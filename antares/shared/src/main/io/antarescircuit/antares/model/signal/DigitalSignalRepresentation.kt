@@ -22,6 +22,7 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
 	    override val digitGroupSize: Int get() = 4
 	    override fun digitCount(bitWidth: BitWidth): Int = bitWidth.width
         override fun represent(signal: DigitalSignal, properties: Any?): String = trimLeadingZeros(signal.binaryString)
+		override fun represent(value: ULong): String = value.toString(2)
 	    override fun signalAt(signal: DigitalSignal, index: Int): DigitalSignal = signal.getSubword(BitWidth.of(bitCount), index)
         override fun digitToWord(bitWidth: BitWidth, digit: Char): DigitalSignal? = BitOperation.binaryDigitToWord(digit)
 	    override fun withDigit(word: DigitalSignal, digitWord: DigitalSignal, index: Int): DigitalSignal = word.withSubwordValue(digitWord, index)
@@ -35,6 +36,7 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
 		override val digitGroupSize: Int get() = 4
 		override fun digitCount(bitWidth: BitWidth): Int = ceil(bitWidth.width / 3.0).toInt()
 		override fun represent(signal: DigitalSignal, properties: Any?): String = trimLeadingZeros(signal.octalString)
+		override fun represent(value: ULong): String = value.toString(8)
 		override fun signalAt(signal: DigitalSignal, index: Int): DigitalSignal = signal.getSubword(BitWidth.of(bitCount), index)
 		override fun digitToWord(bitWidth: BitWidth, digit: Char): DigitalSignal? = BitOperation.octalDigitToWord(bitWidth, digit)
 		override fun withDigit(word: DigitalSignal, digitWord: DigitalSignal, index: Int): DigitalSignal? {
@@ -62,6 +64,7 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
 
 		}
 		override fun represent(signal: DigitalSignal, properties: Any?): String = trimLeadingZeros(signal.decimalString)
+		override fun represent(value: ULong): String = value.toString()
 		override fun digitToWord(bitWidth: BitWidth, digit: Char): DigitalSignal? = BitOperation.decimalDigitToWord(bitWidth, digit)
 		override fun withDigit(word: DigitalSignal, digitWord: DigitalSignal, index: Int): DigitalSignal? {
 			return try {
@@ -96,6 +99,7 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
 	    override fun digitCount(bitWidth: BitWidth): Int = ceil(bitWidth.width.toDouble() / bitCount).toInt()
 	    override fun signalAt(signal: DigitalSignal, index: Int): DigitalSignal = signal.getSubword(BitWidth.of(bitCount), index)
         override fun represent(signal: DigitalSignal, properties: Any?): String = trimLeadingZeros(signal.hexString)
+		override fun represent(value: ULong): String = trimLeadingZeros(value.toHexString(HexFormat.UpperCase))
         override fun digitToWord(bitWidth: BitWidth, digit: Char): DigitalSignal? = BitOperation.hexDigitToWord(bitWidth, digit)
 	    override fun withDigit(word: DigitalSignal, digitWord: DigitalSignal, index: Int): DigitalSignal = word.withSubwordValue(digitWord, index)
     },
@@ -117,6 +121,8 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
 		    } else {
 			    "?"
 		    }
+
+		override fun represent(value: ULong): String = value.toString()
 
 	    override fun signalAt(signal: DigitalSignal, index: Int): DigitalSignal {
 		    throw UnsupportedOperationException("not supported")
@@ -167,6 +173,8 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
 
     /** Represents the specified [DigitalSignal] as a [String].*/
     abstract fun represent(signal: DigitalSignal, properties: Any? = null): String
+
+	abstract fun represent(value: ULong): String
 
     /** Returns the sub-signal of a [DigitalSignal] at the specified digit index, where the least significant index is 0.*/
 	abstract fun signalAt(signal: DigitalSignal, index: Int): DigitalSignal

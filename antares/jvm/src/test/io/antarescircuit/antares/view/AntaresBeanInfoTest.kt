@@ -1,12 +1,16 @@
 package io.antarescircuit.antares.view
 
+import io.antarescircuit.antares.model.Logic
 import io.antarescircuit.antares.AntaresJvmTestRule
 import io.antarescircuit.antares.model.DigitalGraph
+import io.antarescircuit.antares.model.net.DigitalNet
 import io.antarescircuit.antares.view.addressable.RAMView
 import io.antarescircuit.antares.view.addressable.RAMViewBeanInfo
 import io.antarescircuit.antares.view.addressable.ROMView
 import io.antarescircuit.antares.view.addressable.ROMViewBeanInfo
 import io.antarescircuit.antares.view.app.AntaresGraphViewService
+import io.antarescircuit.antares.view.arithmetic.CounterView
+import io.antarescircuit.antares.view.arithmetic.CounterViewBeanInfo
 import io.antarescircuit.antares.view.arithmetic.RandomView
 import io.antarescircuit.antares.view.arithmetic.RandomViewBeanInfo
 import io.antarescircuit.antares.view.gate.*
@@ -21,6 +25,7 @@ import io.antarescircuit.jabbah.base.collection.toImmutableList
 import io.antarescircuit.jabbah.edit.*
 import io.antarescircuit.jabbah.edit.module.EditModule
 import io.antarescircuit.jabbah.edit.properties.AbstractBeanInfo
+import io.antarescircuit.jabbah.edit.properties.AbstractReflectionPropertySwing
 import io.antarescircuit.jabbah.edit.properties.CommandPropertySwing
 import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
@@ -36,6 +41,7 @@ import dev.mokkery.matcher.capture.get
 import dev.mokkery.mock
 import org.junit.Test
 import kotlin.test.Ignore
+import kotlin.test.assertEquals
 
 class AntaresBeanInfoTest {
 
@@ -87,6 +93,93 @@ class AntaresBeanInfoTest {
 	}
 
 	// arithmetic
+
+	@Test
+	fun shouldAllowChangingCounterDataPropertiesWithControlConnections() {
+		val view = CounterView()
+		try {
+			assertCounterDataPropertiesEditable(view, true)
+			for (port in listOf(
+				view.model.clockInput,
+				view.model.enableInput,
+				view.model.enableOutput,
+				view.model.upDownInput,
+				view.model.loadCountInput,
+				view.model.resetInput,
+				view.model.carryOutOutput,
+			)) {
+				DigitalNet().connect(port)
+				assertCounterDataPropertiesEditable(view, true)
+			}
+		} finally {
+			view.dispose()
+		}
+	}
+
+	@Test
+	fun shouldDisableCounterDataPropertiesWhenAnyDataPortIsConnected() {
+		val view = CounterView()
+		try {
+			for (index in 0 until view.branchCount.count) {
+				for (port in listOf(view.model.getDataInput(index), view.model.getDataOutput(index))) {
+					val net = DigitalNet()
+					net.connect(port)
+					assertCounterDataPropertiesEditable(view, false)
+					net.unconnect(port)
+					assertCounterDataPropertiesEditable(view, true)
+				}
+			}
+		} finally {
+			view.dispose()
+		}
+	}
+
+	private fun assertCounterDataPropertiesEditable(view: CounterView, editable: Boolean) {
+		val properties = CounterViewBeanInfo().getProperties(view, editor)
+		for (name in listOf("bitWidth", "branchCount")) {
+			val property = properties.single { it.name == name } as AbstractReflectionPropertySwing<*>
+			assertEquals(editable, property.editable, name)
+		}
+	}
+
+	@Test
+	fun shouldEditCounterEnableLogicPropertiesIndependently() {
+		val view = CounterView()
+		try {
+			readWrite(view, CounterViewBeanInfo())
+			val properties = CounterViewBeanInfo().getProperties(view, editor)
+			for (name in listOf("enableInputLogic", "enableOutputLogic")) {
+				val property = properties.single { it.name == name }
+				property.readFromObject(view)
+				assertEquals(Logic.NEGATIVE, property.value)
+				property.value = Logic.POSITIVE
+				property.writeToObject(view)
+			}
+			assertEquals(Logic.POSITIVE, view.model.enableInputLogic)
+			assertEquals(Logic.POSITIVE, view.model.enableOutputLogic)
+		} finally {
+			view.dispose()
+		}
+	}
+
+	@Test
+	fun shouldEditCounterMasterSlaveBeanProperty() {
+		val view = CounterView()
+		try {
+			readWrite(view, CounterViewBeanInfo())
+			val property = CounterViewBeanInfo().getProperties(view, editor).single { it.name == "masterSlave" }
+			property.readFromObject(view)
+			assertEquals(false, property.value)
+			property.value = true
+			property.writeToObject(view)
+			assertEquals(true, view.model.masterSlave)
+			property.value = false
+			property.writeToObject(view)
+			assertEquals(false, view.model.masterSlave)
+		} finally {
+			view.dispose()
+		}
+	}
 
 	@Test
 	fun shouldReadWriteRandomView() {

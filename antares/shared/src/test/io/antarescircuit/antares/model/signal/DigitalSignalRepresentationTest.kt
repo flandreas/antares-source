@@ -77,6 +77,15 @@ class DigitalSignalRepresentationTest {
 	}
 
 	@Test
+	fun shouldRepresentHexadecimalValue() {
+		assertEquals("0", HEXADECIMAL.represent(0UL))
+		assertEquals("1", HEXADECIMAL.represent(1UL))
+		assertEquals("A", HEXADECIMAL.represent(10UL))
+		assertEquals("10", HEXADECIMAL.represent(16UL))
+		assertEquals("FF", HEXADECIMAL.represent(255UL))
+	}
+
+	@Test
 	fun shouldReplaceDecimalSubWord() {
 		assertEquals(of(BW_8, 129L), DECIMAL.withDigit(of(BW_8, 123L), of(BW_4, 9L), 0))
 		assertEquals(of(BW_8, 193L), DECIMAL.withDigit(of(BW_8, 123L), of(BW_4, 9L), 1))

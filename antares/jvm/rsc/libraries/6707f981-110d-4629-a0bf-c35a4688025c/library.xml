@@ -634,6 +634,7 @@
             <translation lang='de' text='Zähler'/>
           </name>
           <items>
+            <baseLibraryElement _id='158' id='Counter' type='digital'/>
             <containerLibraryElement _id='152' uuid='a3990de2-dd5b-481e-ae95-2c77c12e0f87' type='digital'>
               <name>
                 <translation lang='de' text='Counter n Bit'/>

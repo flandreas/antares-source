@@ -27,7 +27,7 @@ abstract class AbstractBranchCountSplitter(
 		set(value) {
 			if (field != value) {
 				// calling setSplitting() would cause infinite recursion
-				if (isSplittingSupported(bitWidth, value)) {
+				if (BranchCount.isSplittingSupported(bitWidth, value)) {
 					field = value
 					updatePorts()
 				}
@@ -47,7 +47,7 @@ abstract class AbstractBranchCountSplitter(
 		}
 
 	init {
-		if (isSplittingSupported(bitWidth, branchCount)) {
+		if (BranchCount.isSplittingSupported(bitWidth, branchCount)) {
 			setSplitting(bitWidth, branchCount)
 		} else {
 			throw IllegalArgumentException("Splitting with bitWidth $bitWidth and branchCount $branchCount not supported")
@@ -93,18 +93,8 @@ abstract class AbstractBranchCountSplitter(
 
 	protected abstract fun createNarrowSidePort(index: Int): DigitalPort
 
-	private fun isSplittingSupported(bitWidth: BitWidth, branchCount: BranchCount): Boolean {
-		if (branchCount.count < BranchCount.BC_2.count || branchCount.count > bitWidth.width) {
-			return false
-		}
-		if (!BranchCount.forBitWidth(bitWidth).contains(branchCount)) {
-			return false
-		}
-		return true
-	}
-
 	private fun setSplitting(bitWidth: BitWidth, branchCount: BranchCount) {
-		if (!isSplittingSupported(bitWidth, branchCount)) {
+		if (!BranchCount.isSplittingSupported(bitWidth, branchCount)) {
 			return
 		}
 

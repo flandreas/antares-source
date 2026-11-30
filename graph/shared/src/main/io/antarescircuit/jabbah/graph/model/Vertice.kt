@@ -83,6 +83,9 @@ interface Vertice : GraphElement, Describable {
     /** Removes the specified [Port] from this [Vertice].*/
     fun removePort(port: Port<*>)
 
+    /** Removes the last n [Port]s starting with index [index] (inclusive). */
+    fun removeLastPorts(index: Int)
+
     /**
      * Returns the first [Port] of this [Vertice]. Convenience method for [Vertice]s that only contain a single [Port].
      * @throws NoSuchElementException if this [Vertice] doesn't contain a [Port]

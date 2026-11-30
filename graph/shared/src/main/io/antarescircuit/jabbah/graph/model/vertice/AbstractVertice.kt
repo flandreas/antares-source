@@ -75,6 +75,14 @@ abstract class AbstractVertice(
 		ports.remove(port)
 	}
 
+	override fun removeLastPorts(index: Int) {
+		var i = ports.size - 1
+		while (i >= index) {
+			removePort(ports[i])
+			i--
+		}
+	}
+
 	override fun <T : Any> getPort(): Port<T> {
 		@Suppress("UNCHECKED_CAST")
 		return ports[0] as Port<T>

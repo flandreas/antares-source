@@ -13,12 +13,17 @@ enum class DigitalSignalNotation(
 
 		override fun notate(representation: DigitalSignalRepresentation): String = representation.prefix
 
-		override fun notate(signal: DigitalSignal, representation: DigitalSignalRepresentation): String {
-			val r = representation.represent(signal)
-			return if (r.length > 1) {
-				"${representation.prefix}$r"
+		override fun notate(signal: DigitalSignal, representation: DigitalSignalRepresentation): String =
+            notate(representation.represent(signal), representation)
+
+		override fun notate(value: ULong, representation: DigitalSignalRepresentation): String =
+            notate(representation.represent(value), representation)
+
+		private fun notate(s: String, representation: DigitalSignalRepresentation): String {
+			return if (s.length > 1) {
+				"${representation.prefix}$s"
 			} else {
-				r
+				s
 			}
 		}
 	},
@@ -27,12 +32,17 @@ enum class DigitalSignalNotation(
 
 		override fun notate(representation: DigitalSignalRepresentation): String = createBaseSubscript(representation.base)
 
-		override fun notate(signal: DigitalSignal, representation: DigitalSignalRepresentation): String {
-			val r = representation.represent(signal)
-			return if (r.length > 1) {
-				"$r${createBaseSubscript(representation.base)}"
+		override fun notate(signal: DigitalSignal, representation: DigitalSignalRepresentation): String =
+            notate(representation.represent(signal), representation)
+
+		override fun notate(value: ULong, representation: DigitalSignalRepresentation): String =
+			notate(representation.represent(value), representation)
+
+		private fun notate(s: String, representation: DigitalSignalRepresentation): String {
+			return if (s.length > 1) {
+				"$s${createBaseSubscript(representation.base)}"
 			} else {
-				r
+				s
 			}
 		}
 	},
@@ -42,11 +52,18 @@ enum class DigitalSignalNotation(
 		override fun notate(representation: DigitalSignalRepresentation): String = representation.suffix
 
 		override fun notate(signal: DigitalSignal, representation: DigitalSignalRepresentation): String {
-			val r = representation.represent(signal)
-			return if (r.length > 1) {
-				"$r${representation.suffix}"
+			return notate(representation.represent(signal), representation)
+		}
+
+		override fun notate(value: ULong, representation: DigitalSignalRepresentation): String {
+			return notate(representation.represent(value), representation)
+		}
+
+		private fun notate(s: String, representation: DigitalSignalRepresentation): String {
+			return if (s.length > 1) {
+				"$s${representation.suffix}"
 			} else {
-				r
+				s
 			}
 		}
 	},
@@ -56,11 +73,18 @@ enum class DigitalSignalNotation(
 		override fun notate(representation: DigitalSignalRepresentation): String = representation.suffix.uppercase()
 
 		override fun notate(signal: DigitalSignal, representation: DigitalSignalRepresentation): String {
-			val r = representation.represent(signal)
-			return if (r.length > 1) {
-				"$r${representation.suffix.uppercase()}"
+			return notate(representation.represent(signal), representation)
+		}
+
+		override fun notate(value: ULong, representation: DigitalSignalRepresentation): String {
+			return notate(representation.represent(value), representation)
+		}
+
+		private fun notate(s: String, representation: DigitalSignalRepresentation): String {
+			return if (s.length > 1) {
+				"$s${representation.suffix.uppercase()}"
 			} else {
-				r
+				s
 			}
 		}
 	};
@@ -81,6 +105,8 @@ enum class DigitalSignalNotation(
 	abstract fun notate(representation: DigitalSignalRepresentation): String
 
 	abstract fun notate(signal: DigitalSignal, representation: DigitalSignalRepresentation): String
+
+	abstract fun notate(value: ULong, representation: DigitalSignalRepresentation): String
 
 	override fun toString(): String = Translations.getString(translationKey)
 

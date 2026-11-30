@@ -28,6 +28,7 @@ import io.antarescircuit.antares.view.analog.*
 import io.antarescircuit.antares.view.app.AntaresGraphViewService
 import io.antarescircuit.antares.view.app.AutoAdjustBitWidth
 import io.antarescircuit.antares.view.arithmetic.BitExtenderView
+import io.antarescircuit.antares.view.arithmetic.CounterView
 import io.antarescircuit.antares.view.arithmetic.RandomView
 import io.antarescircuit.antares.view.container.DigitalPortViewComponent
 import io.antarescircuit.antares.view.container.DilCase
@@ -167,6 +168,7 @@ object AntaresViewModule : AbstractModule() {
 
 	private const val RANDOM = "Random"
 	private const val BIT_EXTENDER = "BitExtender"
+	private const val COUNTER = "Counter"
 
 	// Analog
 
@@ -401,6 +403,7 @@ object AntaresViewModule : AbstractModule() {
 		typeMap.register("lookupTableView", LookupTableView::class)
 		typeMap.register("wireTapView", WireTapView::class)
 		typeMap.register("powerOnResetView", PowerOnResetView::class)
+		typeMap.register("counterView", CounterView::class)
 
 		typeMap.register("graphView", DigitalGraphView::class)
 		typeMap.register("dilCase", DilCase::class)
@@ -491,6 +494,7 @@ object AntaresViewModule : AbstractModule() {
 
 		factory.register(SelectionDrawingStrategy.REPLACE, RandomView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, BitExtenderView::class, selectedColorSelectionModelFactory)
+		factory.register(SelectionDrawingStrategy.REPLACE, CounterView::class, selectedColorSelectionModelFactory)
 
 		factory.register(SelectionDrawingStrategy.BELOW, DilCase::class) { RectangularBelowSelectionModel(it as AbstractRectangularComponent) }
 		factory.register(SelectionDrawingStrategy.ABOVE, DilCase::class) { RectangularHandleSelectionModel(it as AbstractRectangularComponent) }
@@ -683,6 +687,7 @@ object AntaresViewModule : AbstractModule() {
 
 		repository.register(RANDOM, "library.element.Random", { "/img/random.png" }, RandomView::class)
 		repository.register(BIT_EXTENDER, "library.element.BitExtender", { "/img/bitextender.png" }, BitExtenderView::class)
+		repository.register(COUNTER, "library.element.Counter", { "/img/counter.png" }, CounterView::class)
 
 		// Analog
 
@@ -929,6 +934,7 @@ object AntaresViewModule : AbstractModule() {
 
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/bit-extender"))
+			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/counter"))
 
 			// Other
 			register(Testcase.SCRIPT_HELP_ID, HelpSource("/circuits/circuit-tests"))

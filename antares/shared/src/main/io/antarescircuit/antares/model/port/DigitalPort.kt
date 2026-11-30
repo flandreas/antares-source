@@ -3,6 +3,7 @@ package io.antarescircuit.antares.model.port
 import io.antarescircuit.antares.model.Logic
 import io.antarescircuit.antares.model.OutputAnnotation
 import io.antarescircuit.antares.model.Trigger
+import io.antarescircuit.antares.model.gate.effectiveGateInputBit
 import io.antarescircuit.antares.model.net.DigitalNet
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.BitWidth
@@ -56,4 +57,9 @@ interface DigitalPort : BidirectionalPort<DigitalSignal>, DigitalSignalRepresent
 	 * is in [OscilloscopeProbeVertice], which must probe signals of any [BitWidth].
 	 */
 	var isAdaptive: Boolean
+
+	/**
+	 * Decides whether [Bit] 0 of this [DigitalPort] renders it as "asserted" according to its [Logic].
+	 */
+	val asserted: Boolean get() = effectiveGateInputBit(getIncomingSignal()!!.bitAt(0)).let { logic.evaluate(it.isSet) }
 }

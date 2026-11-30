@@ -9,6 +9,7 @@ import io.antarescircuit.jabbah.edit.model.text.description.Description
 import io.antarescircuit.jabbah.edit.model.text.description.observableDescription
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.graph.model.*
+import io.antarescircuit.jabbah.graph.model.Port.Companion.PROP_DESC
 import io.antarescircuit.jabbah.graph.model.Port.Companion.PROP_NAME
 import io.antarescircuit.jabbah.graph.model.Port.Companion.PROP_PORT_TYPE
 import io.antarescircuit.jabbah.graph.model.net.*
@@ -48,7 +49,9 @@ open class PortImpl<T : Any>(
 		return "PortImpl ${portType.name} '$name'"
 	}
 
-	override var description: Description by observableDescription(Description(description))
+	override var description: Description by observableDescription(Description(description)) {
+		changeSupport.fire(PROP_DESC, null, it)
+	}
 
 	/** ---- [Port] interface */
 

@@ -120,6 +120,7 @@
           <items>
             <baseLibraryElement _id='34' id='Random'/>
             <baseLibraryElement _id='52' id='BitExtender'/>
+            <baseLibraryElement _id='75' id='Counter'/>
           </items>
         </libraryFolder>
       </items>

@@ -30,7 +30,7 @@ import io.antarescircuit.jabbah.io.StoreWriter
  * [AbstractRectangularVerticeView] distinguishes between the location in terms of [Locatable] and the
  * location of the rectangle that defined the basic geometry. The upper left corner of the rectangle is
  * defined relative to the [location] of the [Locatable], which allows to implements concrete [VerticeView]s
- * whose location is at the connection point of one of the [PortView]s and **not** at the upper-left
+ * whose location is at the connection point of one of the [PortView]s and **not** in the upper-left
  * corner of a rectangular box.
  *
  * @param T the type of the model [Vertice] that this [AbstractRectangularVerticeView] displays

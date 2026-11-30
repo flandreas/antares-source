@@ -24,6 +24,7 @@ interface Port<T : Any> : Describable, Bean {
 
 	companion object {
 		const val PROP_NAME = "name"
+		const val PROP_DESC = "description"
 		const val PROP_PORT_TYPE = "portType"
 	}
 

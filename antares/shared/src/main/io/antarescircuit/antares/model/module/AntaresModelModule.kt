@@ -7,6 +7,7 @@ import io.antarescircuit.antares.model.addressable.*
 import io.antarescircuit.antares.model.analog.*
 import io.antarescircuit.antares.model.analysis.CircuitAnalysisService
 import io.antarescircuit.antares.model.arithmetic.BitExtender
+import io.antarescircuit.antares.model.arithmetic.Counter
 import io.antarescircuit.antares.model.arithmetic.Random
 import io.antarescircuit.antares.model.expression.BooleanExpressionLibraryItem
 import io.antarescircuit.antares.model.expression.BooleanExpressionNotation
@@ -167,6 +168,7 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("wireTapConfig", WireTapConfig::class)
 		typeMap.register("fixedPointConfig", FixedPointConfig::class)
 		typeMap.register("powerOnReset", PowerOnReset::class)
+		typeMap.register("counter", Counter::class)
 
 		typeMap.register("truthTable", TruthTable::class)
 		typeMap.register("truthTableInputColumn", TruthTableInputColumn::class)
