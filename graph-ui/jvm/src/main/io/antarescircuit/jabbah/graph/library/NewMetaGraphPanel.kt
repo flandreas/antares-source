@@ -12,9 +12,9 @@ import io.antarescircuit.jabbah.graph.model.module.GraphModelModule
 import java.awt.Component
 import java.awt.Dimension
 import java.awt.Frame
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import javax.swing.*
-import javax.swing.event.AncestorEvent
-import javax.swing.event.AncestorListener
 
 data class NewMetaGraphInfo(
 	val name: TranslatableText,
@@ -37,17 +37,26 @@ class NewMetaGraphPanel(
 			type: GraphType? = null
 		): NewMetaGraphInfo? {
 			val panel = NewMetaGraphPanel(name, type)
-			return when (
-				JOptionPane.showConfirmDialog(
-					parent,
-					panel,
-					Translations.getString("library.action.newGraph.name"),
-					JOptionPane.OK_CANCEL_OPTION,
-					JOptionPane.PLAIN_MESSAGE)
-				) {
+			val optionPane = JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION)
+			val dialog = optionPane.createDialog(parent, Translations.getString("library.action.newGraph.name"))
+
+			dialog.addWindowFocusListener(object : WindowAdapter() {
+				override fun windowGainedFocus(event: WindowEvent) {
+					// Let the option pane finish assigning its initial focus before focusing the name.
+					SwingUtilities.invokeLater { panel.nameField.textComponent.requestFocusInWindow() }
+					dialog.removeWindowFocusListener(this)
+				}
+			})
+
+			try {
+				dialog.isVisible = true
+				return when (optionPane.value) {
 					JOptionPane.OK_OPTION -> NewMetaGraphInfo(panel.nameField.value as TranslatableText, panel.typeField.selectedItem as GraphType)
 					else -> null
 				}
+			} finally {
+				dialog.dispose()
+			}
 		}
 	}
 
@@ -66,7 +75,6 @@ class NewMetaGraphPanel(
 		}
 
 		buildUI()
-		requestFocusInNameField()
 	}
 
 	private fun fillGraphTypes() {
@@ -74,22 +82,6 @@ class NewMetaGraphPanel(
 			.filter { Authorizer.isCurrentUserAuthorizedTo(Operation.View, it) }
 			.forEach { typeField.addItem(it) }
 		typeField.selectedItem = GraphModelModule.graphTypeRegistry.default
-	}
-
-	private fun requestFocusInNameField() {
-		(nameField.textComponent as JComponent).addAncestorListener(object : AncestorListener {
-			override fun ancestorAdded(event: AncestorEvent?) {
-				SwingUtilities.invokeLater {
-					event?.let {
-						it.component.requestFocus()
-						it.component.removeAncestorListener(this)
-					}
-				}
-			}
-
-			override fun ancestorMoved(event: AncestorEvent?) {}
-			override fun ancestorRemoved(event: AncestorEvent?) {}
-		})
 	}
 
 	private fun buildUI() {
