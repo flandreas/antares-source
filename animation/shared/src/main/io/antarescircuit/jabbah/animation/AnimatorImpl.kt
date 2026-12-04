@@ -15,12 +15,14 @@ import io.antarescircuit.jabbah.base.time.SystemSpeedPauseEvent
  *
  * @param timer the [Timer] that delivers the animation pulses
  * @param period the time in milliseconds between two animation pulses
+ * @param dispatcher delivers animation steps; by default they run on the timer's thread
  */
 class AnimatorImpl(
 	override val systemSpeed: SystemSpeed,
 	private val timer: Timer = System.createTimer(),
 	private val period: Int = DEFAULT_PERIOD,
 	private val eventBus: EventBus = BaseModule.eventBus,
+	private val dispatcher: (() -> Unit) -> Unit = { it() },
 ) : Animator {
 
 	private companion object {
@@ -41,7 +43,9 @@ class AnimatorImpl(
 	private val pauseEventListener: EventHandler<SystemSpeedPauseEvent> = { handle(it) }
 
 	init {
-		timer.initialize(period) { animationStep() }
+		timer.initialize(period) {
+			dispatcher { animationStep() }
+		}
 		eventBus.register(SystemSpeedEvent::class, systemSpeedHandler)
 		eventBus.register(SystemSpeedPauseEvent::class, pauseEventListener)
 	}

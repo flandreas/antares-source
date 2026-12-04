@@ -13,8 +13,11 @@ object AnimationModule : AbstractModule() {
 
 	val constantSpeedAnimator = AnimatorImpl(
 		SystemSpeed(SystemSpeed.MAX_SPEED),
-        System.createTimer()
-    )
+		System.createTimer(),
+		// This singleton can predate UI installation. Use the current dispatcher for UI effects
+		// even when its timer was created by the headless JVM timer factory.
+		dispatcher = { System.invokeLater(it) },
+	)
 
 	override fun initialize() {
 		configureProperties(BaseModule.properties)

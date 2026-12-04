@@ -95,6 +95,62 @@ class JvmTimerTest {
 	}
 
 	@Test
+	fun shouldAllowTimerControlWhileAHandlerIsRunning() {
+		val entered = CountDownLatch(1)
+		val release = CountDownLatch(1)
+		val controlled = CountDownLatch(1)
+		val timer = JvmTimer().initialize(0) {
+			entered.countDown()
+			release.await(5, SECONDS)
+		}
+		try {
+			timer.start()
+			assertTrue(entered.await(5, SECONDS))
+			val controller = Thread {
+				timer.isRunning()
+				timer.stop()
+				timer.interval = 60_000
+				timer.start()
+				controlled.countDown()
+			}.apply { isDaemon = true }
+			controller.start()
+			assertTrue(controlled.await(1, SECONDS), "Timer control must not wait for the callback")
+		} finally {
+			release.countDown()
+			controlled.await(5, SECONDS)
+			timer.stop()
+		}
+	}
+
+	@Test
+	fun shouldNotStopARestartedTimerWhenAnOldHandlerFails() {
+		val entered = CountDownLatch(1)
+		val release = CountDownLatch(1)
+		val failed = CountDownLatch(1)
+		val timer = JvmTimer().initialize(0) {
+			Thread.currentThread().uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, _ ->
+				failed.countDown()
+			}
+			entered.countDown()
+			release.await(5, SECONDS)
+			throw IllegalStateException("old handler failed")
+		}
+		try {
+			timer.start()
+			assertTrue(entered.await(5, SECONDS))
+			timer.stop()
+			timer.interval = 60_000
+			timer.start()
+			release.countDown()
+			assertTrue(failed.await(5, SECONDS))
+			assertTrue(timer.isRunning(), "A stale callback must not stop the new timer")
+		} finally {
+			release.countDown()
+			timer.stop()
+		}
+	}
+
+	@Test
 	fun shouldRejectInvalidLifecycleAndIntervals() {
 		val timer = JvmTimer()
 		assertFailsWith<IllegalStateException> { timer.start() }

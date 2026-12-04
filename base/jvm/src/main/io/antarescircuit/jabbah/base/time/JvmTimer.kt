@@ -44,13 +44,20 @@ class JvmTimer : Timer {
 		val scheduledTimer = java.util.Timer("jabbah-timer", true)
 		timer = scheduledTimer
 		val task = object : TimerTask() {
-			override fun run(): Unit = synchronized(this@JvmTimer) {
-				if (timer !== scheduledTimer) return
-				if (!repeats) stop()
+			override fun run() {
+				synchronized(this@JvmTimer) {
+					if (timer !== scheduledTimer) return
+					if (!repeats) stop()
+				}
+				// A callback may wait for another thread that needs to control this timer.
+				// Only timer state is protected by the monitor; never call client code under it.
 				try {
 					handler(ActionEvent(null, this@JvmTimer, 0, "", java.lang.System.currentTimeMillis()))
 				} catch (error: Throwable) {
-					stop()
+					synchronized(this@JvmTimer) {
+						// The handler may have stopped/restarted the timer in the meantime.
+						if (timer === scheduledTimer) stop()
+					}
 					throw error
 				}
 			}
