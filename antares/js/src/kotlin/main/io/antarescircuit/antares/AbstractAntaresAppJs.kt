@@ -39,7 +39,7 @@ abstract class AbstractAntaresAppJs(
 
         // TODO: Find a way to make this dynamic, i.e. read from version.txt also on JS platform
         private val CODE_VERSION = ApplicationVersion("2.5.0")
-        private val DATA_VERSION = ApplicationVersion("2.4.0")
+        private val DATA_VERSION = ApplicationVersion("2.5.0")
     }
 
     private val isUserAuthenticated: Boolean get() =
