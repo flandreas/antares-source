@@ -65,3 +65,16 @@ fun createAluFigure(): Figure =
 		.addPoint(6.0 * SCALE, 2.0 * SCALE)
 		.addPoint(5.0 * SCALE, 0.0)
 		.addPoint(0.0, 0.0))
+
+/** The upper block of CounterView, at half height with the original bottom insets. */
+fun createCounterControlBlockFigure(): Figure =
+	PolylineComponent(PolylineDrawable()
+		.addPoint(0.0, 0.0)
+		.addPoint(18.0 * SCALE, 0.0)
+		.addPoint(18.0 * SCALE, 10.0 * SCALE)
+		.addPoint(16.0 * SCALE, 10.0 * SCALE)
+		.addPoint(16.0 * SCALE, 12.0 * SCALE)
+		.addPoint(2.0 * SCALE, 12.0 * SCALE)
+		.addPoint(2.0 * SCALE, 10.0 * SCALE)
+		.addPoint(0.0, 10.0 * SCALE)
+		.addPoint(0.0, 0.0))
