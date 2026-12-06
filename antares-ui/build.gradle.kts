@@ -5,6 +5,7 @@ plugins {
 }
 
 val version_project: String by project
+val flatLafVersion: String by project
 
 // Installer tool paths and signing credentials come from the user's local Gradle properties.
 val macJpackageHome = providers.gradleProperty("macOS_jpackage_home")
@@ -43,6 +44,37 @@ kotlin {
 	}
 }
 
+// FlatLaf's native libraries are shipped as separate files instead of inside the JAR, so that
+// jpackage signs them along with the app bundle (issue #889). Only the build platform's
+// libraries are staged, because each installer is built on its target platform.
+val flatLafNatives by configurations.creating {
+	isCanBeConsumed = false
+	isTransitive = false
+}
+
+val flatLafNativeClassifiers = System.getProperty("os.name").lowercase().let { os ->
+	when {
+		os.contains("mac") -> listOf("macos-arm64@dylib", "macos-x86_64@dylib")
+		os.contains("win") -> listOf("windows-x86_64@dll", "windows-arm64@dll", "windows-x86@dll")
+		else -> listOf("linux-x86_64@so", "linux-arm64@so")
+	}
+}
+
+dependencies {
+	flatLafNativeClassifiers.forEach { flatLafNatives("com.formdev:flatlaf:$flatLafVersion:$it") }
+}
+
+/**
+ * JVM options that let FlatLaf load its native libraries from [directory]. Native access is granted
+ * explicitly, because the JVM otherwise warns about (and will eventually block) `System.load`.
+ */
+fun flatLafJvmOptions(directory: String) = listOf(
+	"-Dflatlaf.nativeLibraryPath=$directory",
+	"--enable-native-access=ALL-UNNAMED",
+)
+
+fun flatLafJpackageOptions() = flatLafJvmOptions("\$APPDIR").flatMap { listOf("--java-options", it) }.toTypedArray()
+
 tasks {
 	val shadowCreate by registering(ShadowJar::class) {
 		group = "distribution"
@@ -67,10 +99,17 @@ tasks {
 
 	val prepareInstallerInput by registering(Sync::class) {
 		group = "distribution"
-		description = "Stage the desktop JAR and splash images for jpackage"
+		description = "Stage the desktop JAR, FlatLaf native libraries and splash images for jpackage"
 		from(shadowCreate.flatMap { it.archiveFile })
 		from(layout.projectDirectory.dir("jvm/rsc/img")) {
 			include("splash*.png")
+		}
+		// FlatLaf expects the platform's library naming, e.g. libflatlaf-macos-arm64.dylib.
+		from(flatLafNatives) {
+			val mavenName = Regex("flatlaf-${Regex.escape(flatLafVersion)}-(.+)\\.(dylib|so|dll)")
+			rename { name ->
+				mavenName.matchEntire(name)?.let { System.mapLibraryName("flatlaf-${it.groupValues[1]}") } ?: name
+			}
 		}
 		into(installerInput)
 	}
@@ -83,9 +122,10 @@ tasks {
 
 	val run by registering(JavaExec::class) {
 		group = "application"
-		dependsOn(shadowCreate)
+		dependsOn(shadowCreate, prepareInstallerInput)
 		classpath = files(shadowCreate.flatMap { it.archiveFile })
 		mainClass.set("io.antarescircuit.antares.AntaresSwing")
+		jvmArgs(flatLafJvmOptions(installerInput.get().asFile.absolutePath))
 	}
 
 	val packageMac by registering(Exec::class) {
@@ -105,6 +145,7 @@ tasks {
 			"--vendor", "antarescircuit.io",
 			"--icon", installerResources.file("antares.icns").asFile.absolutePath,
 			"--java-options", "-splash:\$APPDIR/splash-light.png",
+			*flatLafJpackageOptions(),
 			"--java-options", "-Dapple.awt.application.name=Antares",
 			"--java-options", "-Dapple.awt.application.appearance=system",
 			"--resource-dir", installerResources.asFile.absolutePath,
@@ -167,6 +208,7 @@ tasks {
 			"--copyright", "Copyright (c) 2026 Andreas Fleischmann",
 			"--icon", installerResources.file("antares.ico").asFile.absolutePath,
 			"--java-options", "-splash:\$APPDIR/splash-light.png",
+			*flatLafJpackageOptions(),
 			// Issue #522: Sorting problem in FileChooser under Windows.
 			"--java-options", "-Djava.util.Arrays.useLegacyMergeSort=true",
 			"--type", "msi",
@@ -191,6 +233,7 @@ tasks {
 			"--vendor", "antarescircuit.io",
 			"--icon", installerResources.file("antares-icon64.png").asFile.absolutePath,
 			"--java-options", "-splash:\$APPDIR/splash-light.png",
+			*flatLafJpackageOptions(),
 			"--java-options", "-Dapple.awt.application.name=Antares",
 			"--java-options", "-Dapple.awt.application.appearance=system",
 			"--java-options", "-Dsun.java2d.xrender=false",
