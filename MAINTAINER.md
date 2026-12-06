@@ -19,11 +19,13 @@ locations:
 
 > **_TODO:_** The release number should exist at only one single place.
 
-* `gradle.properties`
-* `antares/shared/rsc/codeVersion.txt`
-* `antares/shared/rsc/dataVersion.txt` (if persistent data structures have changed)
-* `Info.plist`
-* `io.antarescircuit.antares.AbstractAntaresAppJs.VERSION`
+- `gradle.properties`
+    - version_project
+    - libraryVersion
+- `antares/shared/rsc/codeVersion.txt`
+- `antares/shared/rsc/dataVersion.txt` (if persistent data structures have changed)
+- `Info.plist`
+- `io.antarescircuit.antares.AbstractAntaresAppJs.VERSION`
 
 Commit and push to remote repository.
 
