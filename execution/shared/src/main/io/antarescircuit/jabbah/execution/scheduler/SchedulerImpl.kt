@@ -81,6 +81,9 @@ class SchedulerImpl(
 	 */
 	private var isTraceEnabled: Boolean = LOG.isTraceEnabled()
 
+	/** The [Slot] most recently added or found by [getSlotAt], see there. */
+	private var lastSlot: Slot? = null
+
 	private val initializationActions = mutableListOf<() -> Unit>()
 	private var executionDepth = 0
 	private var actingInitializationRequest = false
@@ -536,6 +539,8 @@ class SchedulerImpl(
 		}
 		queue.add(slot)
 		slotsByTime[slot.relativeTime] = slot
+		slot.isQueued = true
+		lastSlot = slot
 	}
 
 	/** Removes a pending [Slot], including one completed prematurely. */
@@ -551,14 +556,28 @@ class SchedulerImpl(
 			queue.remove(slot)
 		}
 		slotsByTime.remove(slot.relativeTime)
+		slot.isQueued = false
 		if (queue.isEmpty) {
 			task.stop()
 		}
 		executionErrorHandler.reevaluateExecutionErrors(queue.isEmpty, this)
 	}
 
-	/** Returns the pending [Slot] at the specified simulation time in O(1). */
-	private fun getSlotAt(relativeTime: Long): Slot? = slotsByTime[relativeTime]
+	/**
+	 * Returns the pending [Slot] at the specified simulation time in O(1). Requests mostly target the
+	 * executing head [Slot] or the [Slot] of the previous request, which are checked without a map lookup.
+	 */
+	private fun getSlotAt(relativeTime: Long): Slot? {
+		val head = queue.peek()
+		if (head != null && head.relativeTime == relativeTime) {
+			return head
+		}
+		val last = lastSlot
+		if (last != null && last.isQueued && last.relativeTime == relativeTime) {
+			return last
+		}
+		return slotsByTime[relativeTime]?.also { lastSlot = it }
+	}
 
 	private fun getSlotWithRequestForActor(actor: Actor): Slot? =
 		queue.find { it.findRequest(actor) != null }
@@ -578,6 +597,7 @@ class SchedulerImpl(
 		softBreakpointsArmTime = 0
 		queue.clear()
 		slotsByTime.clear()
+		lastSlot = null
 		executionErrorHandler.reset()
 	}
 
@@ -839,6 +859,9 @@ class SchedulerImpl(
 		val isActing: Boolean get() = requests.values.any { it.isActing }
 
 		val empty: Boolean get() = requests.isEmpty()
+
+		/** `true` while this [Slot] is contained in the [queue]. */
+		var isQueued: Boolean = false
 
 		/**
 		 * Contains the [Actor]s to the scheduled at the specified [relativeTime]. A particular [Actor]
