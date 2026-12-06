@@ -75,6 +75,12 @@ class SchedulerImpl(
 	/** Avoid scanning all pending slots for every propagated signal. */
 	private val slotsByTime = mutableMapOf<Long, Slot>()
 
+	/**
+	 * Whether [LOG] traces, refreshed by [refreshTraceEnabled] once per execution step. Asking the logging
+	 * framework for every [Actor] request is a considerable part of the simulation time.
+	 */
+	private var isTraceEnabled: Boolean = LOG.isTraceEnabled()
+
 	private val initializationActions = mutableListOf<() -> Unit>()
 	private var executionDepth = 0
 	private var actingInitializationRequest = false
@@ -332,16 +338,16 @@ class SchedulerImpl(
 
 	override var executionContext: Any? = null
 
-	override val isLogTrace: Boolean get() = LOG.isTraceEnabled()
+	override val isLogTrace: Boolean get() = isTraceEnabled
 
 	override fun logTrace(clazz: KClass<*>, id: Int, msg: () -> String) {
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("${StringUtils.formatLong(executionTime)} ns [${clazz.simpleName} ($id)]: ${msg.invoke()}")
 		}
 	}
 
 	override fun logActorTrace(actor: Actor, msg: () -> String) {
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("${StringUtils.formatLong(executionTime)} ns [${System.getClass(actor).simpleName} (${actor.id})]: ${msg.invoke()}")
 		}
 	}
@@ -442,7 +448,7 @@ class SchedulerImpl(
 		if (!isActive) {
 			return
 		}
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			logActorTrace(actor) { "Request to act after ${StringUtils.formatLong(delay)} ns" }
 		}
 		// TODO Implement adaptive Task scheduling (i.e. vary the time between ticks)
@@ -525,7 +531,7 @@ class SchedulerImpl(
 	}
 
 	private fun addSlot(slot: Slot) {
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("Add slot ${StringUtils.formatLong(slot.relativeTime)}")
 		}
 		queue.add(slot)
@@ -536,7 +542,7 @@ class SchedulerImpl(
 	private fun removeSlot(slot: Slot) {
 		// A synchronous actor may already have removed this slot and scheduled another at the same time.
 		if (slotsByTime[slot.relativeTime] !== slot) return
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("Remove slot ${StringUtils.formatLong(slot.relativeTime)}")
 		}
 		if (queue.peek() === slot) {
@@ -575,9 +581,15 @@ class SchedulerImpl(
 		executionErrorHandler.reset()
 	}
 
+	/** Picks up log level changes, e.g. from the preferences, without asking the logging framework on every request. */
+	private fun refreshTraceEnabled() {
+		isTraceEnabled = LOG.isTraceEnabled()
+	}
+
 	private fun start() {
 		eventBus.post(SchedulerActivationStatePreparationEvent(this))
 		LOG.trace("Scheduler started")
+		refreshTraceEnabled()
 		reset()
 		realStartTime = timeService.nowNanos()
 		pauseTime = 0
@@ -612,7 +624,7 @@ class SchedulerImpl(
 		val newRelativeTime = max(relativeTime, this.relativeTime)
 		if (newRelativeTime > this.relativeTime) {
 			this.relativeTime = newRelativeTime
-			if (LOG.isTraceEnabled()) {
+			if (isTraceEnabled) {
 				LOG.trace("${StringUtils.formatLong(executionTime)} ns Updated relative time")
 			}
 			if (displaySimulationTime) {
@@ -629,6 +641,7 @@ class SchedulerImpl(
 	 * @param resume `true` if the current breakpoint has already been handled, and the execution is to be resumed
 	 */
 	private fun executeImpl(resume: Boolean): ExecutionStepResult {
+		refreshTraceEnabled()
 		executionDepth++
 		try {
 			return executeStep(resume)
@@ -861,7 +874,7 @@ class SchedulerImpl(
 
 		fun actingDone(actor: Actor, request: Request?) {
 			request?.let {
-				logActorTrace(actor) { "Actor is done " }
+				if (isTraceEnabled) logActorTrace(actor) { "Actor is done" }
 				val pending = it.pendingData
 				if (pending != null) {
 					// Requested again while acting: keep the request for the next wave
@@ -924,7 +937,7 @@ class SchedulerImpl(
 
 		fun act() {
 			if (!_isActing) {
-				logActorTrace(actor) { "Actor starts acting" }
+				if (isTraceEnabled) logActorTrace(actor) { "Actor starts acting" }
 				_isActing = true
 				val previous = actingInitializationRequest
 				actingInitializationRequest = initializationRequest
