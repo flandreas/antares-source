@@ -69,6 +69,12 @@ class TimedSchedulerTask(
 
 	private var timerInterval: Int
 
+	/** `true` while executing steps, see [executeNumberOfSteps]. */
+	private var executing = false
+
+	/** `true` while a continuation of [continueAtMaximumSpeed] waits to be invoked. */
+	private var continuationPosted = false
+
 	init {
 		eventBus.register(SystemSpeedEvent::class, systemSpeedHandler)
 
@@ -150,16 +156,42 @@ class TimedSchedulerTask(
 	}
 
 	private fun executeNumberOfSteps(number: Int) {
-		// Deviate number randomly to avoid seemingly unchanged display in oscillating models (#1235)
-		val effNumber = number + Random.nextInt(0, 3)
+		// A synchronous System.invokeLater, as in tests, would otherwise recurse via the continuation
+		if (executing) return
+		executing = true
+		try {
+			// Deviate number randomly to avoid seemingly unchanged display in oscillating models (#1235)
+			val effNumber = number + Random.nextInt(0, 3)
 
-		val startTime = timeService.nowNanos()
-		var count = 0
-		lateinit var result: ExecutionStepResult
-		do {
-			result = scheduler.execute()
-			count++
-		} while (!result.breakpoint && count < effNumber && !scheduler.isQueueEmpty && result.recalculated &&
-			timeService.nowNanos() - startTime < MAX_TICK_NANOS)
+			val startTime = timeService.nowNanos()
+			var count = 0
+			lateinit var result: ExecutionStepResult
+			do {
+				result = scheduler.execute()
+				count++
+			} while (!result.breakpoint && count < effNumber && !scheduler.isQueueEmpty && result.recalculated &&
+				timeService.nowNanos() - startTime < MAX_TICK_NANOS)
+
+			if (!result.breakpoint && !scheduler.isQueueEmpty && result.recalculated) {
+				continueAtMaximumSpeed()
+			}
+		} finally {
+			executing = false
+		}
+	}
+
+	/**
+	 * At maximum speed, continues after pending UI events instead of waiting for the next [timer] tick, which
+	 * would leave the CPU idle for about a tenth of the time.
+	 */
+	private fun continueAtMaximumSpeed() {
+		if (continuationPosted || !timer.isRunning() || !currentSystemSpeedCategory.systemSpeed.isMaximum) return
+		continuationPosted = true
+		System.invokeLater {
+			continuationPosted = false
+			if (timer.isRunning() && currentSystemSpeedCategory.systemSpeed.isMaximum) {
+				executeNumberOfSteps(numberOfSteps)
+			}
+		}
 	}
 }
