@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.base.event.ActionEvent
 import io.antarescircuit.jabbah.base.io.WriteFileWrapper
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.richtext.RichText
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.edit.auth.Operation
 import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.model.vertice.BrokenReferenceException
@@ -29,6 +30,7 @@ class ExportMetaGraphAction(
 	companion object {
 		private val LOG by logger(ExportMetaGraphAction::class)
 		const val EXPORT_FILE_EXTENSION = "zip"
+		const val EXPORT_FILE_USAGE = "graph.metaGraphBundle"
 	}
 
 	override val opensDialog: Boolean get() = true
@@ -38,7 +40,7 @@ class ExportMetaGraphAction(
 		val service = selectedItem!!.library!!.libraryService
 		val metaGraph = service.getMetaGraph(element.library!!, element)
 
-		val fileChooser = JFileChooser()
+		val fileChooser = RememberingFileChooser(EXPORT_FILE_USAGE)
 		val title = Translations.getString("library.action.exportMetaGraph.title", metaGraph.name)
 		fileChooser.dialogTitle = title
 		fileChooser.selectedFile = File("${RichText.stripToPlainText(metaGraph.name)}.$EXPORT_FILE_EXTENSION")

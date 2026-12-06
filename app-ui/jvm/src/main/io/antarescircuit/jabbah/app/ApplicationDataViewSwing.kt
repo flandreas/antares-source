@@ -4,6 +4,7 @@ import io.antarescircuit.jabbah.app.module.AppModuleJvm
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.invocation.BusyHandler
 import io.antarescircuit.jabbah.base.swing.FileExtensionFilter
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.io.Storable
 import java.awt.Frame
 import java.io.File
@@ -47,7 +48,7 @@ class ApplicationDataViewSwing(
 	}
 
 	override fun defineSavableForStoring(storable: Storable, currentSavable: Savable?): Savable? {
-		val fileChooser = JFileChooser()
+		val fileChooser = RememberingFileChooser(fileChooserUsage)
 		fileChooser.isAcceptAllFileFilterUsed = true
 		fileChooser.isFileHidingEnabled = true
 		fileChooser.fileFilter = createFileFilter()
@@ -65,7 +66,7 @@ class ApplicationDataViewSwing(
 	}
 
 	override fun defineSavableForLoading(): Savable? {
-		val fileChooser = JFileChooser()
+		val fileChooser = RememberingFileChooser(fileChooserUsage)
 		fileChooser.isAcceptAllFileFilterUsed = false
 		fileChooser.fileFilter = createFileFilter()
 		if (fileChooser.showOpenDialog(Frame.getFrames()[0]) == JFileChooser.APPROVE_OPTION) {
@@ -87,6 +88,8 @@ class ApplicationDataViewSwing(
 	override fun registerKeepAliveUsage() {
 		AppModuleJvm.applicationUsageService.keepAlive()
 	}
+
+	private val fileChooserUsage: String get() = "app.data.$fileExtension"
 
 	private fun createFileFilter(): FileFilter {
 		return FileExtensionFilter(fileExtension, displayName)

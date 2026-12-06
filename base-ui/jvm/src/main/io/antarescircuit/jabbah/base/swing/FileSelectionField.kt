@@ -103,7 +103,10 @@ class FileSelectionField(
 
 	private inner class SelectAction : AbstractAction(Translations.getString("base.action.select.name")) {
 		override fun actionPerformed(e: ActionEvent?) {
-			val fileChooser = JFileChooser(path)
+			val fileChooser = RememberingFileChooser("fileSelectionField.${usage ?: mode.name}")
+			if (path.isNotBlank()) {
+				fileChooser.currentDirectory = java.io.File(path)
+			}
 			fileChooser.dialogTitle = title
 			fileChooser.fileSelectionMode = mode.selectionMode
 			fileChooser.fileFilter = filter

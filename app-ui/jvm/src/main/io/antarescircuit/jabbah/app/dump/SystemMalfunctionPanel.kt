@@ -2,12 +2,14 @@ package io.antarescircuit.jabbah.app.dump
 
 import io.antarescircuit.jabbah.app.DesktopApplication
 import io.antarescircuit.jabbah.app.SystemMalfunctionEvent
+import io.antarescircuit.jabbah.app.action.ExportLogfileAction
 import io.antarescircuit.jabbah.app.module.AppModuleJvm
 import io.antarescircuit.jabbah.base.*
 import io.antarescircuit.jabbah.base.AbstractAction
 import io.antarescircuit.jabbah.base.Action
 import io.antarescircuit.jabbah.base.event.ActionEvent
 import io.antarescircuit.jabbah.base.swing.DialogBuilder
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.base.swing.UiUtil
 import io.antarescircuit.jabbah.base.ui.UIBasics
 import java.awt.BorderLayout
@@ -106,7 +108,7 @@ class SystemMalfunctionPanel(
 
 	private inner class ExportAction : AbstractAction("application.systemMalfunction.export") {
 		override fun execute(event: ActionEvent) {
-			val fileChooser = JFileChooser()
+			val fileChooser = RememberingFileChooser(ExportLogfileAction.DIAGNOSTICS_FILE_CHOOSER_USAGE)
 			fileChooser.dialogTitle = name
 			fileChooser.dialogType = JFileChooser.SAVE_DIALOG
 			fileChooser.selectedFile = File("${application.systemName}-dump.zip")

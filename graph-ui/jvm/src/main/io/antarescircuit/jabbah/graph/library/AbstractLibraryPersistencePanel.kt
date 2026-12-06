@@ -7,6 +7,7 @@ import io.antarescircuit.jabbah.base.event.ActionEvent
 import io.antarescircuit.jabbah.base.io.WriteFileWrapper
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.richtext.RichText
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.edit.auth.EditAuthModule
 import io.antarescircuit.jabbah.edit.auth.User
 import io.antarescircuit.jabbah.edit.auth.UserHolder
@@ -42,6 +43,8 @@ abstract class AbstractLibraryPersistencePanel(
 	protected abstract val fileExtensionFilterName: String
 	protected abstract fun getExportSuccessMsg(entry: LibraryDictionaryEntry): String
 
+	private val fileChooserUsage: String get() = "graph.library.$fileExtension"
+
 	private fun createFileNameFilter() = FileNameExtensionFilter("$fileTypeName (.$fileExtension)", fileExtension)
 
 	/** Executed after successful import. */
@@ -56,7 +59,7 @@ abstract class AbstractLibraryPersistencePanel(
 	private inner class ExportAction : AbstractAction(exportActionNameKey) {
 		override fun execute(event: ActionEvent) {
 			selectedLibrary?.let {
-				val fileChooser = JFileChooser()
+				val fileChooser = RememberingFileChooser(fileChooserUsage)
 				fileChooser.dialogTitle = name
 				fileChooser.selectedFile = File("${RichText.stripToPlainText(it.name.value).replace("?", "")}.${fileExtension}")
 				fileChooser.fileFilter = createFileNameFilter()
@@ -82,7 +85,7 @@ abstract class AbstractLibraryPersistencePanel(
 	private inner class ImportAction : AbstractAction(importActionNameKey) {
 
 		override fun execute(event: ActionEvent) {
-			val fileChooser = JFileChooser()
+			val fileChooser = RememberingFileChooser(fileChooserUsage)
 			fileChooser.dialogTitle = name
 			fileChooser.fileFilter = createFileNameFilter()
 			if (fileChooser.showOpenDialog(this@AbstractLibraryPersistencePanel) == JFileChooser.APPROVE_OPTION) {
