@@ -27,6 +27,9 @@ class PullResistorView(
 	model: PullResistor = PullResistor(pullDirection = pullDirection)
 ) : OrientableRectangularVerticeView<PullResistor>(styleProvider, model) {
 
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
 	companion object {
 		private const val PULL_DIRECTION_WIDTH = 2 * SCALE
 	}

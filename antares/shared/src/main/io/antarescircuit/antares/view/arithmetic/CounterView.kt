@@ -41,6 +41,9 @@ class CounterView(
 	model: Counter = Counter()
 ) : OrientableRectangularVerticeView<Counter>(styleProvider, model), DigitalSignalRepresenter {
 
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
 	companion object {
 		private const val WIDTH = 18
 		private const val CONTROL_BLOCK_HEIGHT = 24
@@ -372,7 +375,7 @@ class CounterView(
 		context.g.draw(controlBlockShape)
 
 		label.draw(context)
-		if (context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
+		if (context.castedAppContext<GraphApplicationContext>()!!.showNetState) {
 			drawSignalValue(context, valueLabel, DigitalSignalFactory.of(model.bitWidth, model.value), w(WIDTH) - w(4))
 		}
 	}
@@ -380,13 +383,13 @@ class CounterView(
 	private fun drawDataBlocks(context: DrawContext, foregroundColor: Color, backgroundColor: Color) {
 		var y = -hInt(2)
 		context.g.stroke = stroke
-		val isExecute = context.castedAppContext<GraphApplicationContext>()!!.isExecute
+		val showValues = context.castedAppContext<GraphApplicationContext>()!!.showNetState
 		repeat(model.branchCount.count) { index ->
 			context.g.color = backgroundColor
 			context.g.fillRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
 			context.g.color = foregroundColor
 			context.g.drawRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
-			if (isExecute) {
+			if (showValues) {
 				dataValueLabel.location = Point2D(LENGTH + w(WIDTH) / 2, y + h(DATA_ELEMENT_HEIGHT) / 2)
 				drawSignalValue(context, dataValueLabel, model.getDataOutput(index).getOutgoingSignal()!!, w(WIDTH) - w(6))
 			}

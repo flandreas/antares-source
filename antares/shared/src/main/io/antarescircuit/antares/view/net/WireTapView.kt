@@ -34,6 +34,9 @@ class WireTapView(
 	handedness: Handedness = Handedness.RIGHT
 ) : OrientableRectangularVerticeView<WireTap>(styleProvider, model) {
 
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
 	companion object {
 		private const val X_DISPLACEMENT = 2 * Look.SCALE
 		private const val Y_DISPLACEMENT = 2 * Look.SCALE

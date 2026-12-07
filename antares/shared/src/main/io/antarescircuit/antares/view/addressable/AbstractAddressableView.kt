@@ -51,6 +51,9 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 	ControlViewSource<T>
 {
 
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
 	companion object {
 
 		/** The width of a ROMView box if the contents are not displayed.*/

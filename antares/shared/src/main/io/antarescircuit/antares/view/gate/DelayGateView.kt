@@ -20,6 +20,9 @@ class DelayGateView(
     delayGate: DelayGate = DelayGate()
 ) : BoxGateView<DelayGate>(styleProvider, delayGate.delay.toString(), delayGate) {
 
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
     init {
         initExternalLabel(Direction.NORTH)
         customFont = Look.ANNOTATION_FONT

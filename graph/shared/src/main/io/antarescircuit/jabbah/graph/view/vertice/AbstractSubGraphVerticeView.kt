@@ -32,7 +32,6 @@ import io.antarescircuit.jabbah.execution.actor.ActorInteractionContext
 import io.antarescircuit.jabbah.execution.actor.ActorInteractionHandler
 import io.antarescircuit.jabbah.execution.actor.ActorView
 import io.antarescircuit.jabbah.execution.actor.ActorViewBag
-import io.antarescircuit.jabbah.execution.scheduler.Scheduler
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.MetaGraphRepository
 import io.antarescircuit.jabbah.graph.container.ContainerDrawing
@@ -248,7 +247,9 @@ abstract class AbstractSubGraphVerticeView(
 			.filter { it !is ControlViewComponent && controlViewVisibility.drawFilter(it, context) }
 			.forEach { it.draw(context) }
 
-		if (context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
+		// Execution draw scripts visualize internal state, e.g. the data path of a multiplexer, which is hidden
+		// at speeds that hide the state of nets
+		if (context.castedAppContext<GraphApplicationContext>()!!.showNetState) {
 			drawExecScriptInterpreter?.let {
 				DrawExecSymbolFunctions.bind(this, context)
 				try {
@@ -533,8 +534,12 @@ abstract class AbstractSubGraphVerticeView(
 		return editInteractionHandler
 	}
 
-	override fun simulationEventRequiresRepaint(scheduler: Scheduler): Boolean =
-		drawExecScriptInterpreter != null || super.simulationEventRequiresRepaint(scheduler)
+	/**
+	 * Besides its ports, a sub-circuit shows simulation state only by its execution draw script.
+	 * [ControlViewComponent]s repaint by themselves, and an embedded presentation of the inner circuit
+	 * requires repainting by [simulationEventRequiresRepaint].
+	 */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	/** ---- [SubGraphVerticeView] */
 

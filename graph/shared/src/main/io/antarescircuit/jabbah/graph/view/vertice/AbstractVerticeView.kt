@@ -314,8 +314,10 @@ abstract class AbstractVerticeView<T : Vertice>(
 	}
 
 	override fun handleStateChanged(event: GraphElementEvent) {
-		if (event.signalHandler is Scheduler && (event.reason == Vertice.STATE_CHANGE_INPUT || event.reason == Vertice.STATE_CHANGE_OUTPUT)) {
-			if (!simulationEventRequiresRepaint(event.signalHandler)) {
+		val scheduler = event.signalHandler
+		if (scheduler is Scheduler && (event.reason == Vertice.STATE_CHANGE_INPUT || event.reason == Vertice.STATE_CHANGE_OUTPUT ||
+				!showsStateAtAnySpeed && !scheduler.systemSpeedCategory.systemSpeed.isPaused)) {
+			if (!simulationEventRequiresRepaint(scheduler)) {
 				// Avoid leading to unnecessary View repainting
 				return
 			}
@@ -325,6 +327,13 @@ abstract class AbstractVerticeView<T : Vertice>(
 
 	protected open fun simulationEventRequiresRepaint(scheduler: Scheduler): Boolean =
 		GraphApplicationContext.isShowNetState(scheduler)
+
+	/**
+	 * `true` if this view shows simulation state even at speeds that hide the state of nets, see
+	 * [GraphApplicationContext.showNetState], like displays and other results do. Views that only show
+	 * internal state, like gates, return `false` and skip repainting upon any simulation event at those speeds.
+	 */
+	protected open val showsStateAtAnySpeed: Boolean get() = true
 
 	/** ---- [ActorView] interface */
 
