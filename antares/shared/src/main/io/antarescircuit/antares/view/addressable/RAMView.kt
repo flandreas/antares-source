@@ -119,6 +119,20 @@ class RAMView(
 		}
 
 	@Suppress("unused")
+	var loadDataSource: Boolean
+		get() = model.loadDataSource
+		set(value) {
+			model.loadDataSource = value
+		}
+
+	@Suppress("unused")
+	var dataSource: String?
+		get() = model.dataSource
+		set(value) {
+			model.dataSource = value
+		}
+
+	@Suppress("unused")
 	var separateDataPorts: Boolean
 		get() = model.separateDataPorts
 		set(value) {

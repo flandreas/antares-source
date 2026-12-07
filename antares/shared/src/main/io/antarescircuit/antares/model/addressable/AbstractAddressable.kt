@@ -5,6 +5,7 @@ import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.vertice.AdjustableBitWidth
 import io.antarescircuit.jabbah.base.StringUtils
+import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.graph.model.vertice.CalculatingVertice
@@ -71,6 +72,13 @@ abstract class AbstractAddressable<T : AddressableVertice>(
 	}
 
 	override var dataSource: String? = null
+
+	/**
+	 * If `true`, the data in [dataSource] is loaded every time the simulation is started.
+	 * This eases editing data files with an external tool and eliminates the need to manually
+	 * import data after every change.
+	 */
+	var loadDataSource: Boolean = false
 
 	override fun dataAt(address: Int): ULong = memory.read(address)
 
@@ -163,6 +171,16 @@ abstract class AbstractAddressable<T : AddressableVertice>(
 	}
 
 	/** ---- [AbstractAddressable] */
+
+	/** Reads [dataSource] into [memory]; throws if the file doesn't fit [dataWidth]. */
+	protected fun loadFromDataSource() {
+		System.getFileContents(dataSource!!)?.let {
+			val tempMemory = Memory()
+			MemoryDump.read(tempMemory, it)
+			validateDataBitWidth(tempMemory, dataWidth)
+			MemoryDump.read(memory, it)
+		}
+	}
 
 	/** Used for HDL export in templates (reflection).*/
 	fun dataAsPaddedBinaryAt(address: Int): String =

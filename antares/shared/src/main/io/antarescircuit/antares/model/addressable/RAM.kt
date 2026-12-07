@@ -11,7 +11,11 @@ import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
+import io.antarescircuit.jabbah.base.IssueImpl
+import io.antarescircuit.jabbah.base.IssueSeverity
+import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.Translations
+import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.edit.model.text.Translation
 import io.antarescircuit.jabbah.edit.model.text.description.Description
@@ -32,7 +36,7 @@ import io.antarescircuit.jabbah.io.StringStorable
  * Represents a random access (i.e. writable) memory whose address width and data width can be specified.
  *
  * The content of a [RAM] is cleared when execution is started, which is why a [RAM] is not editable
- * in edit mode.
+ * in edit mode. With [loadDataSource] it is then loaded from [dataSource].
  */
 class RAM(
 	hasClock: Boolean = true,
@@ -163,6 +167,9 @@ class RAM(
 		if (separateDataPorts) {
 			writer.writeBoolean("separateDataPorts", separateDataPorts)
 		}
+		if (loadDataSource) {
+			writer.writeBoolean("loadDataSource", loadDataSource)
+		}
 	}
 
 	override fun read(reader: StoreReader) {
@@ -175,6 +182,9 @@ class RAM(
 		}
 		if (reader.hasAttribute("separateDataPorts")) {
 			separateDataPorts = reader.readBoolean("separateDataPorts")
+		}
+		if (reader.hasAttribute("loadDataSource")) {
+			loadDataSource = reader.readBoolean("loadDataSource")
 		}
 	}
 
@@ -190,6 +200,20 @@ class RAM(
 				if (m is StringStorable) {
 					CompressedMemoryDump.read(memory, m.content)
 				}
+			}
+		}
+		if (loadDataSource && StringUtils.isNotBlank(dataSource)) {
+			try {
+				loadFromDataSource()
+				update()
+			} catch (e: Exception) {
+				BaseModule.eventBus.post(IssueImpl(
+					IssueSeverity.Warning,
+					Translations.getString("RAM.loadDataSource.loadError.txt"),
+					e.message,
+					"RAM (ID $id)",
+					null)
+				)
 			}
 		}
 		getDataPort().setOutgoingSignalBuffered(DigitalSignalFactory.undefined(dataWidth), signalHandler)
