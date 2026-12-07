@@ -47,7 +47,8 @@ enum class LogicGateViewRenderers(
 			val outputPortView = logicGateView.getPortView(logicGateView.model.getOutput<DigitalSignal>())!!
 			val appContext = context.castedAppContext<GraphApplicationContext>()!!
 
-			if (appContext.mode.isExecute()) {
+			// Like the signal colors below, the data path state is hidden at speeds that don't show net state
+			if (appContext.isExecute && showNetState(appContext.systemSpeedCategory.systemSpeedCategory)) {
 				val controlState = (logicGateView.model as NonUnaryLogicGate).calculate { it != logicGateView.dataPort.id }
 				if (controlState.isAllOf(Bit.True)) {
 					context.g.stroke = CLOSED_DATA_PATH_STROKE

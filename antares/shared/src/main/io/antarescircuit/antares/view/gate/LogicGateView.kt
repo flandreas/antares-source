@@ -32,6 +32,7 @@ import io.antarescircuit.jabbah.draw.style.StyleType
 import io.antarescircuit.jabbah.edit.Look.SCALE
 import io.antarescircuit.jabbah.edit.model.Size
 import io.antarescircuit.jabbah.edit.model.Size.LARGE
+import io.antarescircuit.jabbah.execution.scheduler.Scheduler
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
 import io.antarescircuit.jabbah.graph.model.Port
@@ -385,6 +386,11 @@ class LogicGateView(
 		}
 
 	override fun handleStateChanged(event: GraphElementEvent) {
+		val signalHandler = event.signalHandler
+		if (signalHandler is Scheduler && !GraphApplicationContext.isShowNetState(signalHandler)) {
+			// Gates show signals only, which are not drawn at this speed, see LogicGateViewRenderer and GateMnemonic
+			return
+		}
 		super.handleStateChanged(event)
 		if (event.signalHandler == null) {
 			explanation.reset()
