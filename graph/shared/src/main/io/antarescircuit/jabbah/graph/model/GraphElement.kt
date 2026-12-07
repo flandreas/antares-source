@@ -162,7 +162,14 @@ object IgnoredSimulationEvents {
 	const val ALL = INPUT or OUTPUT or SIGNAL or OTHER
 
 	/** Returns the flag for events with [reason]. */
-	fun of(reason: String?): Int = when (reason) {
+	fun of(reason: String?): Int =
+		// Tuning: Reasons are passed as the constants, so comparing references mostly avoids comparing strings
+		if (reason === Vertice.STATE_CHANGE_INPUT) INPUT
+		else if (reason === Vertice.STATE_CHANGE_OUTPUT) OUTPUT
+		else if (reason === Net.STATE_CHANGE_SIGNAL) SIGNAL
+		else ofEqual(reason)
+
+	private fun ofEqual(reason: String?): Int = when (reason) {
 		Vertice.STATE_CHANGE_INPUT -> INPUT
 		Vertice.STATE_CHANGE_OUTPUT -> OUTPUT
 		Net.STATE_CHANGE_SIGNAL -> SIGNAL

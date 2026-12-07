@@ -206,7 +206,7 @@ interface OutputPort<T : Any> : Port<T> {
 	/**
 	 * The [CombinedNet] that is the result of [formNet]. Accessible mainly used for testing.
 	 */
-	val combinedNets: Collection<CombinedNet<T>>
+	val combinedNets: List<CombinedNet<T>>
 
 	/** Forms the [CombinedNet] used by this [OutputPort]. */
 	fun formNet(signalHandler: SignalHandler)

@@ -303,8 +303,9 @@ class GraphViewExecutionAnimator(
 
 	/** Determines whether [EdgeViewNetAnimation] is required based on the current system settings.*/
 	private fun requireEdgeViewAnimation(net: Net<*>): Boolean =
-		(edgeViewAnimated[applicationContextHolder.scheduler] == true || applicationContextHolder.scheduler.executionTime > (drawingView.drawing.graph!!.startupTime ?: 0))
-			&& applicationContextHolder.currentSystemSpeedCategory.systemSpeedCategory == SystemSpeedCategory.Explore
+		// Tuning: The speed category is checked first, because it excludes animation at most speeds
+		applicationContextHolder.currentSystemSpeedCategory.systemSpeedCategory == SystemSpeedCategory.Explore
+			&& (edgeViewAnimated[applicationContextHolder.scheduler] == true || applicationContextHolder.scheduler.executionTime > (drawingView.drawing.graph!!.startupTime ?: 0))
 			&& SignalUtil.differ(net.signal, net.signalBuffer)
 
 	/** Determines whether an animation is to be shown while [VerticeView]s are calculating. */

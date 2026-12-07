@@ -193,7 +193,7 @@ open class PortImpl<T : Any>(
 
 	private val _combinedNets = mutableListOf<CombinedNet<T>>()
 
-	override val combinedNets: Collection<CombinedNet<T>> get() = _combinedNets
+	override val combinedNets: List<CombinedNet<T>> get() = _combinedNets
 
 	override fun getOutgoingSignal(): T? {
 		return _outgoingSignal ?: getDefaultSignal()

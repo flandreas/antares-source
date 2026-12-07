@@ -490,7 +490,8 @@ class SchedulerImpl(
 	}
 
 	private fun completeInitializationIfIdle() {
-		if (executionDepth != 0 || !queue.isEmpty) return
+		// Tuning: isInitializing is checked first, because it is false for nearly every call
+		if (!isInitializing || executionDepth != 0 || !queue.isEmpty) return
 		completeInitialization()
 	}
 
@@ -940,7 +941,15 @@ class SchedulerImpl(
 		fun getRequests(): List<Request> = requests.filter { !it.isRemoved }
 
 		/** Returns a snapshot of the [Request]s of this [Slot] that are [Request.isActable]. */
-		fun getActableRequests(): List<Request> = requests.filter { !it.isRemoved && it.isActable }
+		fun getActableRequests(): List<Request> {
+			// Tuning: Sized up front, the list doesn't grow while filling
+			val actable = ArrayList<Request>(size)
+			for (i in requests.indices) {
+				val request = requests[i]
+				if (!request.isRemoved && request.isActable) actable.add(request)
+			}
+			return actable
+		}
 
 		/**
 		 * Adds the specified [Actor] and its [ActorData] as a new [Request] to this [Slot].
