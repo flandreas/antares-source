@@ -37,7 +37,10 @@ object WiredOrNetSignalApplier : DefaultNetSignalApplier<DigitalSignal>() {
 
 		// First replace undefined signal with signals from other consistent accesses
 		outputPort.combinedNets.forEach { combinedNet ->
-			combinedNet.accesses.forEach { access ->
+			// Tuning: An index loop avoids allocating an iterator for every forwarded signal
+			val accesses = combinedNet.accesses
+			for (i in 0 until accesses.size) {
+				val access = accesses[i]
 				if (access.port !== outputPort && access.port.getOutgoingSignal() != null) {
 					s = s.or(access.port.getOutgoingSignal()!!)
 				}

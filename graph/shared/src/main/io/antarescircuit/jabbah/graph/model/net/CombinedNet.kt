@@ -143,7 +143,7 @@ class CombinedNet<T : Any> {
 
 	private val _netTopologyChanger = mutableListOf<NetTopologyChanger>()
 
-	val accesses: Collection<CombinedNetAccess<T>> get() = _accesses
+	val accesses: List<CombinedNetAccess<T>> get() = _accesses
 
 	val nets: Collection<Net<T>> get() = _nets
 
