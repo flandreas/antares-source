@@ -38,6 +38,7 @@ import io.antarescircuit.jabbah.execution.actor.ClickableActorInteractionHandler
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
 import io.antarescircuit.jabbah.graph.model.GraphPort
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.model.PortType
 import io.antarescircuit.jabbah.graph.view.AbstractGraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphPortView
@@ -188,6 +189,9 @@ abstract class AbstractCircuitInOutView<T : CircuitInOut<*>>(
 
 
 	/** ---- [AbstractGraphElementView] */
+
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		invalidate()

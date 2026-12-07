@@ -21,6 +21,9 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 	/** Holds all registered [GraphElementListener]s */
 	private var listeners: MutableList<GraphElementListener>? = null
 
+	/** The simulation events that all [listeners] ignore while the simulation hides its state, see [stateChanged]. */
+	private var ignoredSimulationEvents = IgnoredSimulationEvents.NONE
+
 	protected open val storePropagationDelay: Boolean get() = true
 
 	override var description: Description by observableDescription(Description("")) { stateChanged() }
@@ -49,13 +52,21 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 		}
 		if (!listeners!!.contains(l)) {
 			listeners!!.add(l)
+			updateIgnoredSimulationEvents()
 		}
 	}
 
 	override fun removeGraphElementListener(l: GraphElementListener) {
 		if (listeners != null) {
 			listeners!!.remove(l)
+			updateIgnoredSimulationEvents()
 		}
+	}
+
+	private fun updateIgnoredSimulationEvents() {
+		var ignored = IgnoredSimulationEvents.ALL
+		listeners?.forEach { ignored = ignored and it.ignoredSimulationEvents }
+		ignoredSimulationEvents = ignored
 	}
 
 	override fun bind(deep: Boolean, repository: MetaGraphRepository) { }
@@ -104,6 +115,11 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 	 */
 	protected fun stateChanged(signalHandler: SignalHandler? = null, reason: String? = null, argument: Any? = null) {
 		if (listeners != null && listeners!!.isNotEmpty()) {
+			if (signalHandler != null && ignoredSimulationEvents and IgnoredSimulationEvents.of(reason) != 0 &&
+					IgnoredSimulationEvents.isStateHidden(signalHandler)) {
+				// All listeners would ignore this event
+				return
+			}
 			val event = GraphElementEvent(this, signalHandler, reason, argument)
 			// Tuning: Faster than: listeners!!.toList().forEach { it.stateChanged(event) }
 			var i = 0

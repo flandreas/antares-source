@@ -335,6 +335,14 @@ abstract class AbstractVerticeView<T : Vertice>(
 	 */
 	protected open val showsStateAtAnySpeed: Boolean get() = true
 
+	/**
+	 * Follows [handleStateChanged]. Views that do more upon simulation events, or decide differently in
+	 * [simulationEventRequiresRepaint], must override this.
+	 */
+	override val ignoredSimulationEvents: Int get() =
+		if (showsStateAtAnySpeed) IgnoredSimulationEvents.INPUT or IgnoredSimulationEvents.OUTPUT
+		else IgnoredSimulationEvents.ALL
+
 	/** ---- [ActorView] interface */
 
 	override fun <T: InputEventContext> getExecutionTooltip(context: T): Tooltip? {

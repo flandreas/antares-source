@@ -29,6 +29,7 @@ import io.antarescircuit.jabbah.execution.actor.ClickableActorInteractionHandler
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.Graph
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeLink
 import io.antarescircuit.jabbah.graph.view.AbstractGraphElementView
 import io.antarescircuit.jabbah.graph.view.ControlView
@@ -154,6 +155,9 @@ class KeyboardView(
 			x = AbstractAntaresPortView.LENGTH + 2 * Look.SCALE,
 			y = HEIGHT / 2))
 	}
+
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		invalidate()

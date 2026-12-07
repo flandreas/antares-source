@@ -30,6 +30,7 @@ import io.antarescircuit.jabbah.edit.model.text.RotationDisplayStrategy
 import io.antarescircuit.jabbah.edit.model.text.VerticalAlignment
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.view.OrientableRectangularVerticeView
 import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition
 import io.antarescircuit.jabbah.io.Storable
@@ -298,6 +299,9 @@ class CounterView(
 		valueLabel.ownerRotation = rotation
 		dataValueLabel.ownerRotation = rotation
 	}
+
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		super.handleStateChanged(event)

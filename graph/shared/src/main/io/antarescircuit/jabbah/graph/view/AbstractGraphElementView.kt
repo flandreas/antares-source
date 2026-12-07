@@ -9,6 +9,8 @@ import io.antarescircuit.jabbah.edit.model.AbstractComponent
 import io.antarescircuit.jabbah.graph.model.GraphElement
 import io.antarescircuit.jabbah.graph.model.GraphElementAdapter
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.model.GraphElementListener
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.io.*
 
 /**
@@ -129,6 +131,12 @@ abstract class AbstractGraphElementView<T : GraphElement>(
 		model.addGraphElementListener(modelListener)
 	}
 
+	/**
+	 * The simulation events that [handleStateChanged] ignores while the simulation hides its state, see
+	 * [GraphElementListener.ignoredSimulationEvents]. Must be constant, because it is read upon construction.
+	 */
+	protected open val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
+
 	protected open fun handleStateChanged(event: GraphElementEvent) {
 		invalidate()
 		// TODO This leads to a repainting of the entire GraphView.
@@ -140,5 +148,7 @@ abstract class AbstractGraphElementView<T : GraphElement>(
 		override fun stateChanged(e: GraphElementEvent) {
 			handleStateChanged(e)
 		}
+
+		override val ignoredSimulationEvents: Int get() = this@AbstractGraphElementView.ignoredSimulationEvents
 	}
 }
