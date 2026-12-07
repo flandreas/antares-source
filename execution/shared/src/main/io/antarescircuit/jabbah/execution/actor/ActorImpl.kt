@@ -18,6 +18,13 @@ open class ActorImpl(
 
     private var _state: ActorState = ActorState.NonExecuting
 
+    /**
+     * The first pending request of the [io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl] that runs this
+     * [Actor], which finds it here faster than in a map. Owned by that scheduler; untyped to keep this class
+     * independent of it.
+     */
+    internal var scheduledRequest: Any? = null
+
     /** ---- [Actor] interface */
 
     override var propagationDelay: LongValue = LongValueImpl(propagationDelay)

@@ -14,6 +14,7 @@ import io.antarescircuit.jabbah.execution.ExecutionErrorHandler
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
 import io.antarescircuit.jabbah.execution.actor.ActorData
+import io.antarescircuit.jabbah.execution.actor.ActorImpl
 import io.antarescircuit.jabbah.execution.actor.ActorListener
 import io.antarescircuit.jabbah.execution.issue.IssueCollectorEvent
 import io.antarescircuit.jabbah.execution.module.ExecutionModule
@@ -73,7 +74,7 @@ class SchedulerImpl(
 	private val queue = PriorityQueue<Slot>()
 
 	/** Avoid scanning all pending slots for every propagated signal. */
-	private val slotsByTime = mutableMapOf<Long, Slot>()
+	private val slotsByTime = LongKeyMap<Slot>()
 
 	/**
 	 * Whether [LOG] traces, refreshed by [refreshTraceEnabled] once per execution step. Asking the logging
@@ -85,8 +86,9 @@ class SchedulerImpl(
 	private var lastSlot: Slot? = null
 
 	/**
-	 * The pending [Request]s of each [Actor], chained by [Request.nextOfActor]; mostly just one. A single map
-	 * shared by all [Slot]s stays in the CPU caches, unlike a map per [Slot].
+	 * The first pending [Request] of each [Actor], chained by [Request.nextOfActor]; mostly just one. Most
+	 * [Actor]s keep their first [Request] in [ActorImpl.scheduledRequest] instead, see [firstRequestOf]. This map
+	 * holds it only for other [Actor]s, and for an [ActorImpl] already scheduled by another [SchedulerImpl].
 	 */
 	private val requestsByActor = HashMap<Actor, Request>()
 
@@ -399,7 +401,7 @@ class SchedulerImpl(
 		} else {
 			// Needed for processing 'actPrematurely', for asynchronous listeners, and for a request
 			// already re-armed in the head slot
-			actingRequestOf(actor) ?: requestsByActor[actor]
+			actingRequestOf(actor) ?: firstRequestOf(actor)
 		}
 		if (request == null) {
 			actor.actingDone(this, data)
@@ -426,7 +428,7 @@ class SchedulerImpl(
 	private fun actingRequestOf(actor: Actor): Request? {
 		val head = queue.peek()
 		var found: Request? = null
-		var request = requestsByActor[actor]
+		var request = firstRequestOf(actor)
 		while (request != null) {
 			if (request.isActing) {
 				if (request.slot === head) return request
@@ -440,12 +442,51 @@ class SchedulerImpl(
 	/** Returns the earliest pending [Request] of [actor]. */
 	private fun nextRequestOf(actor: Actor): Request? {
 		var next: Request? = null
-		var request = requestsByActor[actor]
+		var request = firstRequestOf(actor)
 		while (request != null) {
 			if (next == null || request.slot.relativeTime < next.slot.relativeTime) next = request
 			request = request.nextOfActor
 		}
 		return next
+	}
+
+	/** Returns the first [Request] in the chain of pending [Request]s of [actor], see [requestsByActor]. */
+	private fun firstRequestOf(actor: Actor): Request? {
+		if (actor is ActorImpl) {
+			val request = actor.scheduledRequest
+			if (request is Request && request.scheduler === this) return request
+		}
+		return if (requestsByActor.isEmpty()) null else requestsByActor[actor]
+	}
+
+	/**
+	 * Makes [request] the first in the chain of pending [Request]s of [actor], or ends the chain if `null`.
+	 * An [ActorImpl] keeps it unless another [SchedulerImpl] uses its field or the chain already is in [requestsByActor].
+	 */
+	private fun setFirstRequest(actor: Actor, request: Request?) {
+		if (actor is ActorImpl) {
+			val current = actor.scheduledRequest
+			if (current is Request && current.scheduler === this ||
+					current == null && (requestsByActor.isEmpty() || !requestsByActor.containsKey(actor))) {
+				actor.scheduledRequest = request
+				return
+			}
+		}
+		if (request == null) {
+			requestsByActor.remove(actor)
+		} else {
+			requestsByActor[actor] = request
+		}
+	}
+
+	/** Detaches all pending [Request]s from their [ActorImpl]s, so neither keeps the other alive. */
+	private fun clearScheduledRequests() {
+		slotsByTime.forEachValue { slot ->
+			slot.getRequests().forEach { request ->
+				val actor = request.actor
+				if (actor is ActorImpl && actor.scheduledRequest === request) actor.scheduledRequest = null
+			}
+		}
 	}
 
 	private fun completeInitializationIfIdle() {
@@ -609,6 +650,7 @@ class SchedulerImpl(
 		sameTimeWaves = 0
 		oscillatingActors.clear()
 		softBreakpointsArmTime = 0
+		clearScheduledRequests()
 		queue.clear()
 		slotsByTime.clear()
 		lastSlot = null
@@ -944,7 +986,7 @@ class SchedulerImpl(
 		}
 
 		fun findRequest(actor: Actor): Request? {
-			var request = requestsByActor[actor]
+			var request = firstRequestOf(actor)
 			while (request != null) {
 				if (request.slot === this) return request
 				request = request.nextOfActor
@@ -971,23 +1013,20 @@ class SchedulerImpl(
 			val request = Request(this, actor, data)
 			requests.add(request)
 			size++
-			val next = requestsByActor.put(actor, request)
+			val next = firstRequestOf(actor)
+			setFirstRequest(actor, request)
 			if (next != null) {
 				request.nextOfActor = next
 				next.previousOfActor = request
 			}
 		}
 
-		/** Removes [request] from the chain of its [Actor] in [requestsByActor]. */
+		/** Removes [request] from the chain of pending [Request]s of its [Actor], see [firstRequestOf]. */
 		private fun unlinkFromActor(request: Request) {
 			val previous = request.previousOfActor
 			val next = request.nextOfActor
 			if (previous == null) {
-				if (next == null) {
-					requestsByActor.remove(request.actor)
-				} else {
-					requestsByActor[request.actor] = next
-				}
+				setFirstRequest(request.actor, next)
 			} else {
 				previous.nextOfActor = next
 			}
@@ -1013,10 +1052,13 @@ class SchedulerImpl(
 
 		val isActable: Boolean get() = !isActing
 
+		/** The [SchedulerImpl] this [Request] belongs to, see [firstRequestOf]. */
+		val scheduler: SchedulerImpl get() = this@SchedulerImpl
+
 		/** `true` once this [Request] has been removed from its [slot]. */
 		var isRemoved: Boolean = false
 
-		/** Neighbors in the chain of pending [Request]s of [actor], see [requestsByActor]. */
+		/** Neighbors in the chain of pending [Request]s of [actor], see [firstRequestOf]. */
 		var previousOfActor: Request? = null
 		var nextOfActor: Request? = null
 
