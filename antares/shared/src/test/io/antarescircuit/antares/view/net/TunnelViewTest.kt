@@ -7,10 +7,13 @@ import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.antares.view.input.SwitchView
 import io.antarescircuit.antares.view.net.tunnel.TunnelView
+import io.antarescircuit.jabbah.draw.DrawableAdapter
+import io.antarescircuit.jabbah.draw.DrawableEvent
 import io.antarescircuit.jabbah.graph.view.GraphView
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Unit tests for [TunnelView].*/
 class TunnelViewTest : AbstractCircuitTest() {
@@ -74,5 +77,31 @@ class TunnelViewTest : AbstractCircuitTest() {
 
 		assertEquals(DigitalSignalFactory.of(true), receiver.model.getOutput<DigitalSignal>(1).getOutgoingSignal())
 		assertEquals(DigitalSignalFactory.undefined(BitWidth.BW_1), tunnelB.model.getOutput<DigitalSignal>(1).getOutgoingSignal())
+	}
+
+	@Test
+	fun shouldNotRepaintOnSignalChangesWhenNetStateIsHidden() {
+		assertEquals(0, countReceiverInvalidationsWhenToggling(speed = 100))
+	}
+
+	@Test
+	fun shouldRepaintOnSignalChangesWhenNetStateIsShown() {
+		assertTrue(countReceiverInvalidationsWhenToggling(speed = 50) > 0)
+	}
+
+	private fun countReceiverInvalidationsWhenToggling(speed: Int): Int {
+		scheduler.systemSpeedCategory.systemSpeed.speed = speed
+		startSimulation(1100L)
+		proceedUntilQueueIsEmpty()
+		var invalidations = 0
+		receiver.addDrawableListener(object : DrawableAdapter() {
+			override fun drawableInvalidated(event: DrawableEvent) {
+				invalidations++
+			}
+		})
+		switchView.model.toggle(scheduler)
+		proceedUntilQueueIsEmpty()
+		assertEquals(DigitalSignalFactory.of(true), receiver.model.getOutput<DigitalSignal>(1).getOutgoingSignal())
+		return invalidations
 	}
 }

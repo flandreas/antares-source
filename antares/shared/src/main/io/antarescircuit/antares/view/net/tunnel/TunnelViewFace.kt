@@ -42,7 +42,7 @@ enum class TunnelViewFace(
 			context.g.stroke = view.stroke
 			context.g.drawRect(view.xInt, view.yInt, SIZE, SIZE)
 
-			if (context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
+			if (context.castedAppContext<GraphApplicationContext>()!!.showNetState) {
 				context.g.color = Transparent.applyTo(view.transparency, view.model.getInOrOutSignal().color.foregroundColor)
 			}
 
@@ -92,7 +92,7 @@ enum class TunnelViewFace(
 
 			// Fill global TunnelViews with the component's foreground color
 
-			if (context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
+			if (context.castedAppContext<GraphApplicationContext>()!!.showNetState) {
 				context.g.color = Transparent.applyTo(view.transparency, view.model.getInOrOutSignal().color.foregroundColor)
 			} else {
 				context.g.color = if (context.useContextColors) {

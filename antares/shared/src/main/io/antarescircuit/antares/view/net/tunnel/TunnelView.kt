@@ -18,6 +18,10 @@ import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.Drawing
 import io.antarescircuit.jabbah.edit.model.AbstractComponent
+import io.antarescircuit.jabbah.execution.scheduler.Scheduler
+import io.antarescircuit.jabbah.graph.GraphApplicationContext
+import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.view.AbstractGraphElementView
 import io.antarescircuit.jabbah.graph.model.Port
 import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.GraphView
@@ -105,6 +109,17 @@ class TunnelView(
 		face.drawShadow(this, context)
 		super.drawImpl(context)
 		face.draw(this, context, propertiesBackgroundColor)
+	}
+
+	/** ---- [AbstractGraphElementView] */
+
+	override fun handleStateChanged(event: GraphElementEvent) {
+		val signalHandler = event.signalHandler
+		if (signalHandler is Scheduler && !GraphApplicationContext.isShowNetState(signalHandler)) {
+			// A tunnel only shows its signal, which is not drawn at this speed, see TunnelViewFace
+			return
+		}
+		super.handleStateChanged(event)
 	}
 
 	/** ---- [AbstractComponent] */
