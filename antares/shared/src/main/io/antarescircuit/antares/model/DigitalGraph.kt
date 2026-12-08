@@ -13,7 +13,9 @@ import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.graph.model.GraphExecutionContext
 import io.antarescircuit.jabbah.graph.model.Net
 import io.antarescircuit.jabbah.graph.model.graph.GraphImpl
+import io.antarescircuit.jabbah.graph.model.net.CombinedNet
 import io.antarescircuit.jabbah.graph.model.nonvolatile.NonVolatileStorable
+import io.antarescircuit.jabbah.graph.model.vertice.SubGraphVerticeRef
 import io.antarescircuit.jabbah.io.Storable
 import io.antarescircuit.jabbah.io.StoreReader
 import io.antarescircuit.jabbah.io.StoreWriter
@@ -54,7 +56,7 @@ class DigitalGraph(
 	/** ---- [GraphImpl] */
 
 	override fun formNet(signalHandler: SignalHandler) {
-		createTunnelNets(signalHandler)
+		createTunnelNetsDeep(signalHandler)
 		super.formNet(signalHandler)
 	}
 
@@ -97,6 +99,18 @@ class DigitalGraph(
 		.filterIsInstance<Tunnel>()
 		.mapNotNull { it.tunnelName }
 		.toSet()
+
+	/**
+	 * Creates the [Tunnel] nets of this [DigitalGraph] and of all subcircuits executed with it before any
+	 * [CombinedNet] is formed, because a [CombinedNet] can reach into a subcircuit through its in/outs.
+	 */
+	private fun createTunnelNetsDeep(signalHandler: SignalHandler) {
+		createTunnelNets(signalHandler)
+		elements
+			.filterIsInstance<SubGraphVerticeRef>()
+			.filter { !it.hasDesignError && it.isDeepExecution(signalHandler.isDeepExecution) }
+			.forEach { (it.getGraphIfNotBroken() as? DigitalGraph)?.createTunnelNetsDeep(signalHandler) }
+	}
 
 	private fun createTunnelNets(signalHandler: SignalHandler) {
 		// If already connected, this DigitalGraph is already open via a SubGraphVerticeRef,
