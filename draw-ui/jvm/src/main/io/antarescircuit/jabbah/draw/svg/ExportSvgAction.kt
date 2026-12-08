@@ -3,6 +3,7 @@ package io.antarescircuit.jabbah.draw.svg
 import io.antarescircuit.jabbah.base.event.ActionEvent
 import io.antarescircuit.jabbah.base.io.WriteFileWrapper
 import io.antarescircuit.jabbah.base.richtext.RichText
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.draw.view.AbstractViewAction
 import java.awt.Frame
 import java.io.File
@@ -15,7 +16,7 @@ class ExportSvgAction : AbstractViewAction("draw.action.exportSvg") {
 	override fun execute(event: ActionEvent) {
 		view?.let {
 			val mainContent = it.mainContent
-			val fileChooser = JFileChooser()
+			val fileChooser = RememberingFileChooser("draw.svg")
 			fileChooser.dialogTitle = name
 			fileChooser.selectedFile = File("${RichText.stripToPlainText(mainContent.name)}.svg")
 

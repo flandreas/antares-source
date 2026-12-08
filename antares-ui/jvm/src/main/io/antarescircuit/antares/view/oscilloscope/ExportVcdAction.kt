@@ -7,6 +7,7 @@ import io.antarescircuit.antares.view.DigitalGraphView
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.event.ActionEvent
 import io.antarescircuit.jabbah.base.io.WriteFileWrapper
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.draw.view.AbstractViewAction
 import io.antarescircuit.jabbah.graph.model.oscilloscope.SignalHistoriesType
 import io.antarescircuit.jabbah.graph.model.oscilloscope.SignalHistoryEntry
@@ -42,7 +43,7 @@ class ExportVcdAction : AbstractViewAction("antares.action.exportVcd") {
 		}
 		val endTime = scope!!.maxTime
 		val clocked = scope.mode == SignalHistoriesType.Clocked
-		val chooser = JFileChooser().apply {
+		val chooser = RememberingFileChooser("antares.vcd").apply {
 			fileFilter = FileNameExtensionFilter("Value Change Dump (*.vcd)", "vcd")
 		}
 		if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return

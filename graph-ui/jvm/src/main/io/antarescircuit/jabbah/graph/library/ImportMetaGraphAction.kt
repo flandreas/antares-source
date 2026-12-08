@@ -4,6 +4,7 @@ import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.event.ActionEvent
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.swing.FileExtensionFilter
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.edit.auth.Operation
 import io.antarescircuit.jabbah.graph.MetaGraphBundle
 import io.antarescircuit.jabbah.graph.ui.library.LibraryTreeViewController
@@ -30,7 +31,7 @@ class ImportMetaGraphAction(
 	override val opensDialog: Boolean get() = true
 
 	override fun execute(event: ActionEvent) {
-		val fileChooser = JFileChooser()
+		val fileChooser = RememberingFileChooser(ExportMetaGraphAction.EXPORT_FILE_USAGE)
 		fileChooser.dialogTitle = name
 		fileChooser.fileFilter = createFilter()
 		if (fileChooser.showOpenDialog(Frame.getFrames()[0]) == JFileChooser.APPROVE_OPTION) {

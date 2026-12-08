@@ -9,6 +9,7 @@ import io.antarescircuit.jabbah.base.io.WriteFileWrapper
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.base.swing.DialogBuilder
+import io.antarescircuit.jabbah.base.swing.RememberingFileChooser
 import io.antarescircuit.jabbah.base.ui.UIBasics
 import io.antarescircuit.jabbah.edit.Command
 import io.antarescircuit.jabbah.edit.CommandManager
@@ -188,7 +189,7 @@ class AddressableContentsPanel(
 
 	private inner class ImportAction : AbstractAction(Translations.getString("antares.action.memory.import.name")) {
 		override fun actionPerformed(e: ActionEvent?) {
-			val fileChooser = JFileChooser().apply {
+			val fileChooser = RememberingFileChooser("antares.memory").apply {
 				addChoosableFileFilter(FileNameExtensionFilter(Translations.getString("antares.memory.format.import"), "hex", "raw", "amd", "txt"))
 			}
 			if (fileChooser.showOpenDialog(this@AddressableContentsPanel) == JFileChooser.APPROVE_OPTION) {
@@ -228,7 +229,7 @@ class AddressableContentsPanel(
 			val nativeFilter = FileNameExtensionFilter(Translations.getString("antares.memory.format.native"), "amd")
 			val rawFilter = FileNameExtensionFilter(Translations.getString("antares.memory.format.raw"), "raw")
 			val addressedFilter = FileNameExtensionFilter(Translations.getString("antares.memory.format.addressed"), "hex")
-			val fileChooser = JFileChooser().apply {
+			val fileChooser = RememberingFileChooser("antares.memory").apply {
 				addChoosableFileFilter(nativeFilter)
 				addChoosableFileFilter(rawFilter)
 				addChoosableFileFilter(addressedFilter)

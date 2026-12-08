@@ -88,7 +88,10 @@ listOf(
 tasks.register<JavaExec>("run") {
 	group = "application"
 	description = "Run the desktop application built by antares-ui"
-	dependsOn(":antares-ui:shadowCreate")
+	dependsOn(":antares-ui:shadowCreate", ":antares-ui:prepareInstallerInput")
 	classpath = files(project(":antares-ui").layout.buildDirectory.file("libs/antares-$version_project-all.jar"))
 	mainClass.set("io.antarescircuit.antares.AntaresSwing")
+	// FlatLaf's native libraries are staged beside the JAR in the installer input (see antares-ui).
+	val flatLafNatives = project(":antares-ui").layout.buildDirectory.dir("installer-input").get().asFile
+	jvmArgs("-Dflatlaf.nativeLibraryPath=${flatLafNatives.absolutePath}", "--enable-native-access=ALL-UNNAMED")
 }
