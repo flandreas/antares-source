@@ -35,7 +35,10 @@ open class DefaultNetSignalApplier<T : Any> : NetSignalApplier<T> {
 		var replacement = SignalReplacement(outgoingSignal, outputPort)
 
 		// First replace undefined signal with signals from other consistent accesses
-		outputPort.combinedNets.forEach { combinedNet ->
+		// Tuning: Index loops and no collected lists, because this runs for every forwarded signal
+		val combinedNets = outputPort.combinedNets
+		for (n in 0 until combinedNets.size) {
+			val combinedNet = combinedNets[n]
 			val thisAccess = combinedNet.accessOf(outputPort)!!
 			if (thisAccess.isPartiallyUndefined) {
 				combinedNet.getConsistentAccess(signalHandler)?.let { consistentAccess ->
@@ -49,10 +52,11 @@ open class DefaultNetSignalApplier<T : Any> : NetSignalApplier<T> {
 		}
 
 		// Then replace undefined signals with signals from other weak accesses
-		outputPort.combinedNets.forEach { combinedNet ->
+		for (n in 0 until combinedNets.size) {
+			val combinedNet = combinedNets[n]
 			val thisAccess = combinedNet.accessOf(outputPort)!!
 			if (thisAccess.isPartiallyUndefined) {
-				combinedNet.weakOutputPorts.firstOrNull()?.let { weakPortToActivate ->
+				combinedNet.firstWeakOutputPort?.let { weakPortToActivate ->
 					//signalHandler.logTrace(System.getClass(this), outputPort.portId) { "forwarding weak signal into net '${outputPort.net!!.id}'" }
 					val weakSignal = weakPortToActivate.weakBehaviour!!.activateWeakOutput(thisAccess.assertedSignal, weakPortToActivate, signalHandler)
 					replacement = SignalReplacement(
