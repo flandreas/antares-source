@@ -18,10 +18,11 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * RAMs whose shared D port sits on one bus with a tri-state driver, as in a CPU's store path.
- * A RAM that switches to write must release the bus, so the driver's value reaches it.
+ * A RAM that switches to write or is deselected must release the bus, so the driver's value reaches it.
  */
 class RAMSharedDataPortTest : AbstractStandardLibraryBasedCircuitTest() {
 
@@ -101,6 +102,33 @@ class RAMSharedDataPortTest : AbstractStandardLibraryBasedCircuitTest() {
 		write(ram.getClockInput()!!, BW_1, 1UL)
 		proceedUntilQueueIsEmpty()
 		assertEquals(3UL, ram.read(1))
+	}
+
+	@Test
+	fun shouldReleaseBusWhenDeselectedTogetherWithAnotherInput() {
+		select(otherRam, false)
+		select(ram, true)
+		write(ram.getWriteInput(), BW_1, 0UL)
+		write(ram.getAddressInput(), BW_4, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(7UL), bus.signal)
+
+		// Deselected together with an address change, so the act only sees the address as changed port; then selected again for writing
+		write(ram.getChipSelectInput(), BW_1, 0UL)
+		write(ram.getAddressInput(), BW_4, 2UL)
+		proceedUntilQueueIsEmpty()
+		assertTrue(ram.getDataPort().getOutgoingSignal()!!.isFullyUndefined)
+		write(ram.getWriteInput(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		write(ram.getChipSelectInput(), BW_1, 1UL)
+		write(driver.getInputPort(), BW_4, 3UL)
+		write(driver.getEnablePort(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(3UL), bus.signal)
+
+		write(ram.getClockInput()!!, BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(3UL, ram.read(2))
 	}
 
 	@Test
