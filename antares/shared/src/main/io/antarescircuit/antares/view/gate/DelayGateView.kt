@@ -47,6 +47,9 @@ class DelayGateView(
 			}
 		}
 
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
     override fun modelExchanged(oldModel: DelayGate?) {
         super.modelExchanged(oldModel)
 	    addPortView(createInputPortView(model.getInput()))

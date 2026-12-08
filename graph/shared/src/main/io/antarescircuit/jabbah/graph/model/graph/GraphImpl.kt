@@ -451,6 +451,9 @@ open class GraphImpl(
 				handle(e)
 			}
 		}
+
+		/** Handles vetoable events only. */
+		override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.ALL
 	}
 
 	/** Forwards signal changes of a [OscilloscopeProbeVertice] to the [Oscilloscope].*/

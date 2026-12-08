@@ -30,6 +30,7 @@ import io.antarescircuit.jabbah.edit.model.text.RotationDisplayStrategy
 import io.antarescircuit.jabbah.edit.model.text.VerticalAlignment
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.view.OrientableRectangularVerticeView
 import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition
 import io.antarescircuit.jabbah.io.Storable
@@ -296,6 +297,14 @@ class CounterView(
 		dataValueLabel.ownerRotation = rotation
 	}
 
+	/** ---- [AbstractGraphElementView] */
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
+
 	override fun handleStateChanged(event: GraphElementEvent) {
 		super.handleStateChanged(event)
 		if (event.reason == Counter.STATE_CHANGED_VALUE) {
@@ -372,7 +381,7 @@ class CounterView(
 		context.g.draw(controlBlockShape)
 
 		label.draw(context)
-		if (context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
+		if (context.castedAppContext<GraphApplicationContext>()!!.showNetState) {
 			drawSignalValue(context, valueLabel, DigitalSignalFactory.of(model.bitWidth, model.value), w(WIDTH) - w(4))
 		}
 	}
@@ -380,13 +389,13 @@ class CounterView(
 	private fun drawDataBlocks(context: DrawContext, foregroundColor: Color, backgroundColor: Color) {
 		var y = -hInt(2)
 		context.g.stroke = stroke
-		val isExecute = context.castedAppContext<GraphApplicationContext>()!!.isExecute
+		val showValues = context.castedAppContext<GraphApplicationContext>()!!.showNetState
 		repeat(model.branchCount.count) { index ->
 			context.g.color = backgroundColor
 			context.g.fillRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
 			context.g.color = foregroundColor
 			context.g.drawRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
-			if (isExecute) {
+			if (showValues) {
 				dataValueLabel.location = Point2D(LENGTH + w(WIDTH) / 2, y + h(DATA_ELEMENT_HEIGHT) / 2)
 				drawSignalValue(context, dataValueLabel, model.getDataOutput(index).getOutgoingSignal()!!, w(WIDTH) - w(6))
 			}

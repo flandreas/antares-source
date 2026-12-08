@@ -651,6 +651,99 @@ class SchedulerImplTest {
 	}
 
 	@Test
+	fun shouldCompleteActingRequestAndKeepLaterRequestOfSameActor() {
+		val manual = createManualScheduler()
+		val calls = mutableListOf<ActorData>()
+		// Acting completes asynchronously, while the actor already has a request at a later time
+		val actor = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				calls.add(data)
+			}
+		}
+		manual.isActive = true
+		val first = createActorData()
+		val later = createActorData()
+		manual.requestActingAfter(actor, 20, later)
+		manual.requestActingAfter(actor, 10, first)
+		manual.execute()
+
+		manual.actingDone(actor, first)
+		assertEquals(1, manual.numberOfRemainingSlots)
+		manual.execute()
+		manual.actingDone(actor, later)
+
+		assertEquals(listOf(first, later), calls)
+		assertTrue(manual.isQueueEmpty)
+		manual.dispose()
+	}
+
+	@Test
+	fun shouldChainRequestsOfActorsThatDoNotExtendActorImpl() {
+		val manual = createManualScheduler()
+		val calls = mutableListOf<ActorData>()
+		val actor = object : Actor by ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				calls.add(data)
+				signalHandler.actingDone(this, data)
+			}
+		}
+		manual.isActive = true
+		val first = createActorData()
+		val later = createActorData()
+		manual.requestActingAfter(actor, 20, later)
+		manual.requestActingAfter(actor, 10, first)
+
+		while (!manual.isQueueEmpty) manual.execute()
+
+		assertEquals(listOf(first, later), calls)
+		manual.dispose()
+	}
+
+	@Test
+	fun shouldDetachPendingRequestsFromActorWhenStopped() {
+		val manual = createManualScheduler()
+		val actor = ActorImpl()
+		manual.isActive = true
+		manual.requestActingAfter(actor, 10, createActorData())
+		manual.requestActingAfter(actor, 20, createActorData())
+		assertNotNull(actor.scheduledRequest)
+
+		manual.isActive = false
+
+		assertNull(actor.scheduledRequest)
+		manual.dispose()
+	}
+
+	@Test
+	fun shouldScheduleSameActorInTwoSchedulers() {
+		val first = createManualScheduler()
+		val second = createManualScheduler()
+		val calls = mutableListOf<Pair<SignalHandler, ActorData>>()
+		val actor = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				calls.add(signalHandler to data)
+				signalHandler.actingDone(this, data)
+			}
+		}
+		first.isActive = true
+		second.isActive = true
+		val firstData = createActorData()
+		val secondData = createActorData()
+		val laterSecondData = createActorData()
+		first.requestActingAfter(actor, 10, firstData)
+		second.requestActingAfter(actor, 20, laterSecondData)
+		second.requestActingAfter(actor, 5, secondData)
+
+		while (!second.isQueueEmpty) second.execute()
+		while (!first.isQueueEmpty) first.execute()
+
+		assertEquals(listOf<Pair<SignalHandler, ActorData>>(second to secondData, second to laterSecondData, first to firstData), calls)
+		assertNull(actor.scheduledRequest)
+		first.dispose()
+		second.dispose()
+	}
+
+	@Test
 	fun shouldReportFailingActorAndContinueWithLaterSlots() {
 		val manual = createManualScheduler()
 		val issues = mutableListOf<IssueImpl>()

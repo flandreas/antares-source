@@ -193,7 +193,7 @@ open class PortImpl<T : Any>(
 
 	private val _combinedNets = mutableListOf<CombinedNet<T>>()
 
-	override val combinedNets: Collection<CombinedNet<T>> get() = _combinedNets
+	override val combinedNets: List<CombinedNet<T>> get() = _combinedNets
 
 	override fun getOutgoingSignal(): T? {
 		return _outgoingSignal ?: getDefaultSignal()
@@ -312,12 +312,14 @@ open class PortImpl<T : Any>(
 		}
 
 		var anyConflict = false
-		combinedNets.forEach {
-			if (it.checkAllForConflict(this, signalHandler) != null) {
+		// Tuning: An index loop avoids allocating an iterator for every forwarded signal
+		for (i in 0 until _combinedNets.size) {
+			val combinedNet = _combinedNets[i]
+			if (combinedNet.checkAllForConflict(this, signalHandler) != null) {
 				// Try to withdraw all weak signal in the net that might be the cause of inconsistency
-				withdrawWeakSignals(it, signalHandler)
+				withdrawWeakSignals(combinedNet, signalHandler)
 
-				it.checkAllForConflict(this, signalHandler)?.let { conflict ->
+				combinedNet.checkAllForConflict(this, signalHandler)?.let { conflict ->
 					anyConflict = true
 					raiseInconsistentNetError(conflict, signalHandler)
 				}

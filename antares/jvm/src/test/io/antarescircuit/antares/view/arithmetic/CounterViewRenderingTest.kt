@@ -198,7 +198,7 @@ class CounterViewRenderingTest {
 			graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
 			graphics.scale(1.5, 1.5)
 			view.location = Point2D(20.0, 190.0)
-			val context = DrawContext(recording, appContext = GraphApplicationContext(CurrentSystemSpeedCategory(SystemSpeed()), mode))
+			val context = DrawContext(recording, appContext = GraphApplicationContext(CurrentSystemSpeedCategory(SystemSpeed(speed = SystemSpeed.DEFAULT_SPEED)), mode))
 			val transform = graphics.transform
 			view.draw(context)
 			assertEquals(transform, graphics.transform)
@@ -253,7 +253,7 @@ class CounterViewRenderingTest {
 				graphics.fillRect(0, 0, image.width, image.height)
 				graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
 				graphics.scale(1.5, 1.5)
-				val context = DrawContext(Graphics2DJvm(graphics), appContext = GraphApplicationContext(CurrentSystemSpeedCategory(SystemSpeed())))
+				val context = DrawContext(Graphics2DJvm(graphics), appContext = GraphApplicationContext(CurrentSystemSpeedCategory(SystemSpeed(speed = SystemSpeed.DEFAULT_SPEED))))
 				views.forEachIndexed { index, view ->
 					assertTrue(view.label.bounds.minX >= view.x)
 					assertTrue(view.label.bounds.maxX <= view.x + view.width)

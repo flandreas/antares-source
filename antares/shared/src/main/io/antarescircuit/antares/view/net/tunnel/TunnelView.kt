@@ -18,6 +18,7 @@ import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.Drawing
 import io.antarescircuit.jabbah.edit.model.AbstractComponent
+import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
 import io.antarescircuit.jabbah.graph.model.Port
 import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.GraphView
@@ -106,6 +107,11 @@ class TunnelView(
 		super.drawImpl(context)
 		face.draw(this, context, propertiesBackgroundColor)
 	}
+
+	/** ---- [AbstractVerticeView] */
+
+	/** A tunnel only shows its signal, see [TunnelViewFace]. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	/** ---- [AbstractComponent] */
 

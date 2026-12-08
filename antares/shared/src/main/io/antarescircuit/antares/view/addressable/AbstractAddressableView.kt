@@ -4,6 +4,7 @@ import io.antarescircuit.antares.model.addressable.Addressable
 import io.antarescircuit.antares.model.addressable.AddressableVertice
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.jabbah.edit.Look
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.view.OrientableRectangularVerticeView
 import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.event.EventBus
@@ -250,6 +251,12 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 	}
 
 	/** ---- [AbstractGraphElementView] */
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		if (event.signalHandler == null) {

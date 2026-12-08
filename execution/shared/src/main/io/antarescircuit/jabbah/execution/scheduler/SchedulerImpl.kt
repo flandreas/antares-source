@@ -14,6 +14,7 @@ import io.antarescircuit.jabbah.execution.ExecutionErrorHandler
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
 import io.antarescircuit.jabbah.execution.actor.ActorData
+import io.antarescircuit.jabbah.execution.actor.ActorImpl
 import io.antarescircuit.jabbah.execution.actor.ActorListener
 import io.antarescircuit.jabbah.execution.issue.IssueCollectorEvent
 import io.antarescircuit.jabbah.execution.module.ExecutionModule
@@ -73,7 +74,26 @@ class SchedulerImpl(
 	private val queue = PriorityQueue<Slot>()
 
 	/** Avoid scanning all pending slots for every propagated signal. */
-	private val slotsByTime = mutableMapOf<Long, Slot>()
+	private val slotsByTime = LongKeyMap<Slot>()
+
+	/**
+	 * Whether [LOG] traces, refreshed by [refreshTraceEnabled] when the simulation starts or resumes. Asking the
+	 * logging framework for every [Actor] request is a considerable part of the simulation time.
+	 */
+	private var isTraceEnabled: Boolean = LOG.isTraceEnabled()
+
+	/** The [Slot] most recently added or found by [getSlotAt], see there. */
+	private var lastSlot: Slot? = null
+
+	/**
+	 * The first pending [Request] of each [Actor], chained by [Request.nextOfActor]; mostly just one. Most
+	 * [Actor]s keep their first [Request] in [ActorImpl.scheduledRequest] instead, see [firstRequestOf]. This map
+	 * holds it only for other [Actor]s, and for an [ActorImpl] already scheduled by another [SchedulerImpl].
+	 */
+	private val requestsByActor = HashMap<Actor, Request>()
+
+	/** The [Request] whose [Actor] is acting right now, which usually reports [actingDone] synchronously. */
+	private var actingRequest: Request? = null
 
 	private val initializationActions = mutableListOf<() -> Unit>()
 	private var executionDepth = 0
@@ -332,16 +352,16 @@ class SchedulerImpl(
 
 	override var executionContext: Any? = null
 
-	override val isLogTrace: Boolean get() = LOG.isTraceEnabled()
+	override val isLogTrace: Boolean get() = isTraceEnabled
 
 	override fun logTrace(clazz: KClass<*>, id: Int, msg: () -> String) {
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("${StringUtils.formatLong(executionTime)} ns [${clazz.simpleName} ($id)]: ${msg.invoke()}")
 		}
 	}
 
 	override fun logActorTrace(actor: Actor, msg: () -> String) {
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("${StringUtils.formatLong(executionTime)} ns [${System.getClass(actor).simpleName} (${actor.id})]: ${msg.invoke()}")
 		}
 	}
@@ -362,13 +382,10 @@ class SchedulerImpl(
 	override fun actPrematurely(actor: Actor, data: ActorData?) {
 		executionDepth++
 		try {
-			val slot = getSlotWithRequestForActor(actor)
-			if (slot != null) {
-				val request = slot.findRequest(actor)!!
-				if (request.isActable) {
-					logActorTrace(request.actor) { "Executing prematurely" }
-					act(slot, request)
-				}
+			val request = nextRequestOf(actor)
+			if (request != null && request.isActable) {
+				logActorTrace(request.actor) { "Executing prematurely" }
+				act(request.slot, request)
 			}
 		} finally {
 			executionDepth--
@@ -378,52 +395,103 @@ class SchedulerImpl(
 
 	override fun actingDone(actor: Actor, data: ActorData?) {
 		//logActorTrace(actor) { "Acting done" }
-		var slot = queue.peek()
-		if (slot != null) {
-			var request = slot.findRequest(actor)
-
-			// Needed for processing 'actPrematurely', and for a request already re-armed in the head slot
-			if (request == null || !request.isActing) {
-				val actingSlot = queue.find { it.findRequest(actor)?.isActing == true }
-				if (actingSlot != null) {
-					slot = actingSlot
-					request = actingSlot.findRequest(actor)
-				} else if (request == null) {
-					slot = getSlotWithRequestForActor(actor)
-					request = slot?.findRequest(actor)
-				}
-			}
-
-			if (slot != null) {
-				if (request != null && !request.isActing) {
-					// Stale notification, e.g. a second animation of the same net finishing after the
-					// request has been re-armed; removing the request would lose the new signal
-					return
-				}
-				if (request != null) {
-					actor.actingDone(this, request.actorData)
-				}
-				slot.actingDone(actor, request)
-
-				if (isInBreakpointPending && !slot.isActing) {
-					isInBreakpoint = true
-				}
-
-				if (slot.empty) {
-					removeSlot(slot)
-					//postSchedulerStateEvent()
-				}
-			} else {
-				actor.actingDone(this, data)
-			}
+		val current = actingRequest
+		val request = if (current != null && current.actor === actor && current.isActing && !current.isRemoved) {
+			current
 		} else {
-			actor.actingDone(this, data)
+			// Needed for processing 'actPrematurely', for asynchronous listeners, and for a request
+			// already re-armed in the head slot
+			actingRequestOf(actor) ?: firstRequestOf(actor)
 		}
+		if (request == null) {
+			actor.actingDone(this, data)
+		} else if (request.isActing) {
+			val slot = request.slot
+			actor.actingDone(this, request.actorData)
+			slot.actingDone(actor, request)
+
+			if (isInBreakpointPending && !slot.isActing) {
+				isInBreakpoint = true
+			}
+
+			if (slot.empty) {
+				removeSlot(slot)
+				//postSchedulerStateEvent()
+			}
+		}
+		// else: stale notification, e.g. a second animation of the same net finishing after the
+		// request has been re-armed; removing the request would lose the new signal
 		completeInitializationIfIdle()
 	}
 
+	/** Returns the acting [Request] of [actor], preferring the one of the executing head [Slot]. */
+	private fun actingRequestOf(actor: Actor): Request? {
+		val head = queue.peek()
+		var found: Request? = null
+		var request = firstRequestOf(actor)
+		while (request != null) {
+			if (request.isActing) {
+				if (request.slot === head) return request
+				if (found == null) found = request
+			}
+			request = request.nextOfActor
+		}
+		return found
+	}
+
+	/** Returns the earliest pending [Request] of [actor]. */
+	private fun nextRequestOf(actor: Actor): Request? {
+		var next: Request? = null
+		var request = firstRequestOf(actor)
+		while (request != null) {
+			if (next == null || request.slot.relativeTime < next.slot.relativeTime) next = request
+			request = request.nextOfActor
+		}
+		return next
+	}
+
+	/** Returns the first [Request] in the chain of pending [Request]s of [actor], see [requestsByActor]. */
+	private fun firstRequestOf(actor: Actor): Request? {
+		if (actor is ActorImpl) {
+			val request = actor.scheduledRequest
+			if (request is Request && request.scheduler === this) return request
+		}
+		return if (requestsByActor.isEmpty()) null else requestsByActor[actor]
+	}
+
+	/**
+	 * Makes [request] the first in the chain of pending [Request]s of [actor], or ends the chain if `null`.
+	 * An [ActorImpl] keeps it unless another [SchedulerImpl] uses its field or the chain already is in [requestsByActor].
+	 */
+	private fun setFirstRequest(actor: Actor, request: Request?) {
+		if (actor is ActorImpl) {
+			val current = actor.scheduledRequest
+			if (current is Request && current.scheduler === this ||
+					current == null && (requestsByActor.isEmpty() || !requestsByActor.containsKey(actor))) {
+				actor.scheduledRequest = request
+				return
+			}
+		}
+		if (request == null) {
+			requestsByActor.remove(actor)
+		} else {
+			requestsByActor[actor] = request
+		}
+	}
+
+	/** Detaches all pending [Request]s from their [ActorImpl]s, so neither keeps the other alive. */
+	private fun clearScheduledRequests() {
+		slotsByTime.forEachValue { slot ->
+			slot.getRequests().forEach { request ->
+				val actor = request.actor
+				if (actor is ActorImpl && actor.scheduledRequest === request) actor.scheduledRequest = null
+			}
+		}
+	}
+
 	private fun completeInitializationIfIdle() {
-		if (executionDepth != 0 || !queue.isEmpty) return
+		// Tuning: isInitializing is checked first, because it is false for nearly every call
+		if (!isInitializing || executionDepth != 0 || !queue.isEmpty) return
 		completeInitialization()
 	}
 
@@ -442,7 +510,7 @@ class SchedulerImpl(
 		if (!isActive) {
 			return
 		}
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			logActorTrace(actor) { "Request to act after ${StringUtils.formatLong(delay)} ns" }
 		}
 		// TODO Implement adaptive Task scheduling (i.e. vary the time between ticks)
@@ -469,6 +537,7 @@ class SchedulerImpl(
 			return
 		}
 		accumulatedPauseTime += (timeService.nowNanos() - pauseTime)
+		refreshTraceEnabled()
 		executeImpl(resume = true)
 		hardBreakpointReceived = false
 		isInBreakpoint = false
@@ -525,18 +594,20 @@ class SchedulerImpl(
 	}
 
 	private fun addSlot(slot: Slot) {
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("Add slot ${StringUtils.formatLong(slot.relativeTime)}")
 		}
 		queue.add(slot)
 		slotsByTime[slot.relativeTime] = slot
+		slot.isQueued = true
+		lastSlot = slot
 	}
 
 	/** Removes a pending [Slot], including one completed prematurely. */
 	private fun removeSlot(slot: Slot) {
 		// A synchronous actor may already have removed this slot and scheduled another at the same time.
 		if (slotsByTime[slot.relativeTime] !== slot) return
-		if (LOG.isTraceEnabled()) {
+		if (isTraceEnabled) {
 			LOG.trace("Remove slot ${StringUtils.formatLong(slot.relativeTime)}")
 		}
 		if (queue.peek() === slot) {
@@ -545,17 +616,28 @@ class SchedulerImpl(
 			queue.remove(slot)
 		}
 		slotsByTime.remove(slot.relativeTime)
+		slot.isQueued = false
 		if (queue.isEmpty) {
 			task.stop()
 		}
 		executionErrorHandler.reevaluateExecutionErrors(queue.isEmpty, this)
 	}
 
-	/** Returns the pending [Slot] at the specified simulation time in O(1). */
-	private fun getSlotAt(relativeTime: Long): Slot? = slotsByTime[relativeTime]
-
-	private fun getSlotWithRequestForActor(actor: Actor): Slot? =
-		queue.find { it.findRequest(actor) != null }
+	/**
+	 * Returns the pending [Slot] at the specified simulation time in O(1). Requests mostly target the
+	 * executing head [Slot] or the [Slot] of the previous request, which are checked without a map lookup.
+	 */
+	private fun getSlotAt(relativeTime: Long): Slot? {
+		val head = queue.peek()
+		if (head != null && head.relativeTime == relativeTime) {
+			return head
+		}
+		val last = lastSlot
+		if (last != null && last.isQueued && last.relativeTime == relativeTime) {
+			return last
+		}
+		return slotsByTime[relativeTime]?.also { lastSlot = it }
+	}
 
 	/** Resets the [Scheduler].*/
 	private fun reset() {
@@ -570,14 +652,24 @@ class SchedulerImpl(
 		sameTimeWaves = 0
 		oscillatingActors.clear()
 		softBreakpointsArmTime = 0
+		clearScheduledRequests()
 		queue.clear()
 		slotsByTime.clear()
+		lastSlot = null
+		requestsByActor.clear()
+		actingRequest = null
 		executionErrorHandler.reset()
+	}
+
+	/** Picks up log level changes, e.g. from the preferences, made while the simulation was stopped or paused. */
+	private fun refreshTraceEnabled() {
+		isTraceEnabled = LOG.isTraceEnabled()
 	}
 
 	private fun start() {
 		eventBus.post(SchedulerActivationStatePreparationEvent(this))
 		LOG.trace("Scheduler started")
+		refreshTraceEnabled()
 		reset()
 		realStartTime = timeService.nowNanos()
 		pauseTime = 0
@@ -612,7 +704,7 @@ class SchedulerImpl(
 		val newRelativeTime = max(relativeTime, this.relativeTime)
 		if (newRelativeTime > this.relativeTime) {
 			this.relativeTime = newRelativeTime
-			if (LOG.isTraceEnabled()) {
+			if (isTraceEnabled) {
 				LOG.trace("${StringUtils.formatLong(executionTime)} ns Updated relative time")
 			}
 			if (displaySimulationTime) {
@@ -699,7 +791,7 @@ class SchedulerImpl(
 
 			// Requires filtering with creating result collection in order to avoid
 			// ConcurrentModException from Request.act()
-			val actable = slot.getRequests().filter { it.isActable }
+			val actable = slot.getActableRequests()
 			actable.forEach { act(slot, it) }
 			detectOscillation(slot.relativeTime, actable)
 			detectUnsettledInitialization(actable)
@@ -821,26 +913,43 @@ class SchedulerImpl(
 		data: ActorData
 	) : Comparable<Slot> {
 
-		val isExecutable: Boolean get() = requests.values.any { it.isActable }
+		val isExecutable: Boolean get() = anyRequest { it.isActable }
 
-		val isActing: Boolean get() = requests.values.any { it.isActing }
+		val isActing: Boolean get() = anyRequest { it.isActing }
 
-		val empty: Boolean get() = requests.isEmpty()
+		val empty: Boolean get() = size == 0
+
+		/** `true` while this [Slot] is contained in the [queue]. */
+		var isQueued: Boolean = false
 
 		/**
-		 * Contains the [Actor]s to the scheduled at the specified [relativeTime]. A particular [Actor]
-		 * can only be contained at most once.
+		 * The [Request]s to be scheduled at [relativeTime] in the order of their arrival, including removed
+		 * ones until they are compacted away. A particular [Actor] has at most one [Request] that is not removed.
 		 */
-		private val requests = mutableMapOf<Actor, Request>()
+		private val requests = ArrayList<Request>(4)
 
+		/** The number of [requests] that are not removed. */
+		private var size = 0
 
 		init {
-			addRequest(Request(actor, data))
+			addRequest(actor, data)
 		}
 
 		override fun compareTo(other: Slot): Int = relativeTime.compareTo(other.relativeTime)
 
-		fun getRequests(): Iterable<Request> = requests.values
+		/** Returns a snapshot of the [Request]s of this [Slot], which may be changed while iterating it. */
+		fun getRequests(): List<Request> = requests.filter { !it.isRemoved }
+
+		/** Returns a snapshot of the [Request]s of this [Slot] that are [Request.isActable]. */
+		fun getActableRequests(): List<Request> {
+			// Tuning: Sized up front, the list doesn't grow while filling
+			val actable = ArrayList<Request>(size)
+			for (i in requests.indices) {
+				val request = requests[i]
+				if (!request.isRemoved && request.isActable) actable.add(request)
+			}
+			return actable
+		}
 
 		/**
 		 * Adds the specified [Actor] and its [ActorData] as a new [Request] to this [Slot].
@@ -855,44 +964,89 @@ class SchedulerImpl(
 			} else if (request != null) {
 				request.reuse(data)
 			} else {
-				addRequest(Request(actor, data))
+				addRequest(actor, data)
 			}
 		}
 
-		fun actingDone(actor: Actor, request: Request?) {
-			request?.let {
-				logActorTrace(actor) { "Actor is done " }
-				val pending = it.pendingData
-				if (pending != null) {
-					// Requested again while acting: keep the request for the next wave
-					it.reuse(pending, it.pendingInitialization)
-				} else {
-					requests.remove(it.actor)
-				}
-				postSchedulerEvent(actor)
+		fun actingDone(actor: Actor, request: Request) {
+			if (isTraceEnabled) logActorTrace(actor) { "Actor is done" }
+			val pending = request.pendingData
+			if (pending != null) {
+				// Requested again while acting: keep the request for the next wave
+				request.reuse(pending, request.pendingInitialization)
+			} else {
+				removeRequest(request)
 			}
+			postSchedulerEvent(actor)
 		}
 
 		/** Drops [request] regardless of pending data, e.g. after its [Actor] failed. */
 		fun removeRequest(request: Request) {
-			requests.remove(request.actor)
+			if (request.isRemoved) return
+			request.isRemoved = true
+			size--
+			unlinkFromActor(request)
+			if (size == 0) {
+				requests.clear()
+			} else if (requests.size > 2 * size + 8) {
+				// Zero-delay feedback keeps re-adding the same actors to the head slot
+				requests.removeAll { it.isRemoved }
+			}
 		}
 
-		fun findRequest(actor: Actor): Request? = requests[actor]
+		fun findRequest(actor: Actor): Request? {
+			var request = firstRequestOf(actor)
+			while (request != null) {
+				if (request.slot === this) return request
+				request = request.nextOfActor
+			}
+			return null
+		}
 
 		/** Prints this [Slot] to the DEBUG log.*/
 		fun print() {
-			LOG.debug("\tSlot at ${StringUtils.formatLong(relativeTime)} ns with ${requests.size} requests")
-			requests.values.forEach { it.print() }
+			LOG.debug("\tSlot at ${StringUtils.formatLong(relativeTime)} ns with $size requests")
+			getRequests().forEach { it.print() }
 		}
 
-		private fun addRequest(request: Request) {
-			//logActorTrace(request.actor) { "Add actor to slot ${StringUtils.formatLong(relativeTime)} ns" }
-			requests[request.actor] = request
+		private inline fun anyRequest(predicate: (Request) -> Boolean): Boolean {
+			for (i in requests.indices) {
+				val request = requests[i]
+				if (!request.isRemoved && predicate(request)) return true
+			}
+			return false
+		}
+
+		private fun addRequest(actor: Actor, data: ActorData) {
+			//logActorTrace(actor) { "Add actor to slot ${StringUtils.formatLong(relativeTime)} ns" }
+			val request = Request(this, actor, data)
+			requests.add(request)
+			size++
+			val next = firstRequestOf(actor)
+			setFirstRequest(actor, request)
+			if (next != null) {
+				request.nextOfActor = next
+				next.previousOfActor = request
+			}
+		}
+
+		/** Removes [request] from the chain of pending [Request]s of its [Actor], see [firstRequestOf]. */
+		private fun unlinkFromActor(request: Request) {
+			val previous = request.previousOfActor
+			val next = request.nextOfActor
+			if (previous == null) {
+				setFirstRequest(request.actor, next)
+			} else {
+				previous.nextOfActor = next
+			}
+			next?.previousOfActor = previous
+			request.previousOfActor = null
+			request.nextOfActor = null
 		}
 	}
 
 	private inner class Request(
+		val slot: Slot,
 		val actor: Actor,
 		actorData: ActorData
 	) {
@@ -906,6 +1060,16 @@ class SchedulerImpl(
 		val isActing: Boolean get() = _isActing
 
 		val isActable: Boolean get() = !isActing
+
+		/** The [SchedulerImpl] this [Request] belongs to, see [firstRequestOf]. */
+		val scheduler: SchedulerImpl get() = this@SchedulerImpl
+
+		/** `true` once this [Request] has been removed from its [slot]. */
+		var isRemoved: Boolean = false
+
+		/** Neighbors in the chain of pending [Request]s of [actor], see [firstRequestOf]. */
+		var previousOfActor: Request? = null
+		var nextOfActor: Request? = null
 
 		/** Data of a request made while [isActing], to be acted upon once acting is done. */
 		var pendingData: ActorData? = null
@@ -924,14 +1088,17 @@ class SchedulerImpl(
 
 		fun act() {
 			if (!_isActing) {
-				logActorTrace(actor) { "Actor starts acting" }
+				if (isTraceEnabled) logActorTrace(actor) { "Actor starts acting" }
 				_isActing = true
 				val previous = actingInitializationRequest
+				val previousRequest = actingRequest
 				actingInitializationRequest = initializationRequest
+				actingRequest = this
 				try {
 					actor.act(this@SchedulerImpl, actorData)
 				} finally {
 					actingInitializationRequest = previous
+					actingRequest = previousRequest
 				}
 			}
 		}

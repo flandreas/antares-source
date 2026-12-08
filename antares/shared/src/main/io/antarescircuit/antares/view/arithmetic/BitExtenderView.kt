@@ -18,6 +18,7 @@ class BitExtenderView(
 	model: BitExtender = BitExtender()
 ) : OrientableRectangularVerticeView<BitExtender>(styleProvider, model)
 {
+
 	companion object {
 
 		private const val SIZE = 4 * Look.SCALE
@@ -39,6 +40,9 @@ class BitExtenderView(
 		modelExchanged(null)
 		setBounds(getInput().unconnectedLength, -SIZE / 2, SIZE, SIZE)
 	}
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	override fun modelExchanged(oldModel: BitExtender?) {
 		super.modelExchanged(oldModel)

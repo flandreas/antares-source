@@ -5,6 +5,7 @@ import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalRepresentation
 import io.antarescircuit.antares.model.signal.DigitalSignalRepresenter
 import io.antarescircuit.antares.model.signal.DigitalSignalSource
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.view.OrientableRectangularVerticeView
 import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.base.geom.Direction
@@ -105,6 +106,9 @@ abstract class AbstractNumberViewComponent<T : Vertice>(
 	override val useRotation: Boolean get() = false
 
 	override val useOrientation: Boolean get() = true
+
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		if (signalRepresentation == DigitalSignalRepresentation.FIXED_POINT) {

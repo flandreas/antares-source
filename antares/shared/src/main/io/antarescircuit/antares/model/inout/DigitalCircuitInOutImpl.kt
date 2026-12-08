@@ -127,7 +127,7 @@ class DigitalCircuitInOutImpl(
 
 	private fun setIncomingSignal(signal: DigitalSignal?, signalHandler: SignalHandler, delay: Long, force: Boolean = false) {
 		val differs = differ(this.signal, signal)
-		signalHandler.logActorTrace(this) { "GraphInput.setIncomingSignal: enabled=$enabled, differs=$differs" }
+		if (signalHandler.isLogTrace) signalHandler.logActorTrace(this) { "GraphInput.setIncomingSignal: enabled=$enabled, differs=$differs" }
 		if (differs) {
 			this.signal = signal
 			setInteractionEnabled(false, signalHandler)

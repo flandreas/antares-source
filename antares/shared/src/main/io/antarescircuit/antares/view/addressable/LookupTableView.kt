@@ -87,6 +87,9 @@ class LookupTableView(
 
 	/** ---- [AbstractVerticeView] */
 
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
 	override fun handleStateChanged(event: GraphElementEvent) {
 		if (event.signalHandler == null) {
 			invalidate()

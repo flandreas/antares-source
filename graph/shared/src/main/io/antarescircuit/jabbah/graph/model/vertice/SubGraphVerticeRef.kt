@@ -388,7 +388,7 @@ class SubGraphVerticeRef(
 			@Suppress("UNCHECKED_CAST")
 			val graphInput = (input as SubGraphInputPort<Any>).graphInput
 
-			signalHandler.logActorTrace(this) {
+			if (signalHandler.isLogTrace) signalHandler.logActorTrace(this) {
 				"input port ${input.portId} of SubGraphVertice changed to ${input.getIncomingSignal()}"
 			}
 			graphInput?.setIncomingSignal(

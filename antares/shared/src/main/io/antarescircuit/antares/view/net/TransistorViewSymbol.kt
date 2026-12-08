@@ -122,7 +122,7 @@ enum class TransistorViewSymbol(
 
 		private fun drawBulk(view: AbstractTransistorView<*>, context: DrawContext) {
 			view.apply {
-				val dx = if (view.drawOnOff && !model.isOn && context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
+				val dx = if (view.drawOnOff && !model.isOn && context.castedAppContext<GraphApplicationContext>()!!.showNetState) {
 					view.switchOffDisplacement
 				} else {
 					0.0
@@ -239,7 +239,7 @@ enum class TransistorViewSymbol(
 					}
 				} else {
 					// Bar
-					if (view.drawOnOff && context.castedAppContext<GraphApplicationContext>()!!.isExecute && !view.model.isOn) {
+					if (view.drawOnOff && context.castedAppContext<GraphApplicationContext>()!!.showNetState && !view.model.isOn) {
 						drawLine(signalLineX, -4.0 * SCALE, signalLineX, -3.5 * SCALE)
 						drawLine(signalLineX, -3.5 * SCALE, signalLineX + view.switchOffDisplacement, -2.0 * SCALE)
 
@@ -268,7 +268,7 @@ enum class TransistorViewSymbol(
 					}
 				} else {
 					// Bar
-					if (view.drawOnOff && context.castedAppContext<GraphApplicationContext>()!!.isExecute && !view.model.isOn) {
+					if (view.drawOnOff && context.castedAppContext<GraphApplicationContext>()!!.showNetState && !view.model.isOn) {
 						drawLine(signalLineX, 0.0, signalLineX, -0.5 * SCALE)
 						drawLine(signalLineX, -0.5 * SCALE, signalLineX + view.switchOffDisplacement, -2.0 * SCALE)
 					} else {

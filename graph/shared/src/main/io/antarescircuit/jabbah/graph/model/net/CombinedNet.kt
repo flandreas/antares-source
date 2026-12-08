@@ -143,15 +143,36 @@ class CombinedNet<T : Any> {
 
 	private val _netTopologyChanger = mutableListOf<NetTopologyChanger>()
 
-	val accesses: Collection<CombinedNetAccess<T>> get() = _accesses
+	val accesses: List<CombinedNetAccess<T>> get() = _accesses
 
 	val nets: Collection<Net<T>> get() = _nets
 
 	val weakOutputPorts: Collection<OutputPort<T>> get() = _nets.flatMap { it.weakOutputPorts }
 
+	/** The first of [weakOutputPorts], without collecting them. */
+	val firstWeakOutputPort: OutputPort<T>?
+		get() {
+			for (net in _nets) {
+				val ports = net.ports
+				for (i in 0 until ports.size) {
+					val port = ports[i]
+					@Suppress("UNCHECKED_CAST")
+					if (port is OutputPort<*> && port.weakBehaviour != null) return port as OutputPort<T>
+				}
+			}
+			return null
+		}
+
 	val netTopologyChanger: Collection<NetTopologyChanger> get() = _netTopologyChanger
 
-	fun accessOf(outputPort: OutputPort<T>): CombinedNetAccess<T>? = _accesses.firstOrNull { it.port === outputPort }
+	fun accessOf(outputPort: OutputPort<T>): CombinedNetAccess<T>? {
+		// Tuning: Index loops avoid allocating iterators on the hot path of every forwarded signal
+		for (i in 0 until _accesses.size) {
+			val access = _accesses[i]
+			if (access.port === outputPort) return access
+		}
+		return null
+	}
 
 	fun addAccess(access: CombinedNetAccess<T>) {
 		_accesses.add(access)
@@ -188,7 +209,8 @@ class CombinedNet<T : Any> {
 
 		val signal = accessOf(originOutputPort)!!.assertedSignal
 
-		for (access in _accesses) {
+		for (i in 0 until _accesses.size) {
+			val access = _accesses[i]
 			if (access.port !== originOutputPort) {
 				checkForConflict(signal, access, signalHandler)?.let { return it }
 			}
@@ -208,11 +230,12 @@ class CombinedNet<T : Any> {
 	}
 
 	fun revokeSignal() {
-		_nets.forEach { net ->
-			net.ports
-				.filter { it.portType.isInput }
-				.map { it as InputPort<*> }
-				.forEach { it.revokeSignal() }
+		for (net in _nets) {
+			val ports = net.ports
+			for (i in 0 until ports.size) {
+				val port = ports[i]
+				if (port.portType.isInput) (port as InputPort<*>).revokeSignal()
+			}
 		}
 	}
 
@@ -225,18 +248,18 @@ class CombinedNet<T : Any> {
 	 */
 	fun getConsistentAccess(signalHandler: SignalHandler): CombinedNetAccess<T>? {
 		var result: CombinedNetAccess<T>? = null
-		accesses
-			.forEach {
-				if (it.port.weakBehaviour == null && !it.isFullyUndefined) {
-					if (result == null) {
-						result = it
-					} else {
-						if (checkAllForConflict(result.port, signalHandler) != null) {
-							return null
-						}
+		for (i in 0 until _accesses.size) {
+			val access = _accesses[i]
+			if (access.port.weakBehaviour == null && !access.isFullyUndefined) {
+				if (result == null) {
+					result = access
+				} else {
+					if (checkAllForConflict(result.port, signalHandler) != null) {
+						return null
 					}
 				}
 			}
+		}
 		return result
 	}
 }

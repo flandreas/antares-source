@@ -8,6 +8,8 @@ import io.antarescircuit.jabbah.base.dsl.DslError
 import io.antarescircuit.jabbah.edit.model.text.description.Describable
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.ActorState
+import io.antarescircuit.jabbah.execution.scheduler.Scheduler
+import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.MetaGraphRepository
 import io.antarescircuit.jabbah.graph.model.net.CombinedNet
 import io.antarescircuit.jabbah.graph.model.nonvolatile.NonVolatileStorable
@@ -133,6 +135,54 @@ interface GraphElementListener {
 
 	/** Called by [GraphElement]s when its state has changed.*/
     fun stateChanged(e: GraphElementEvent)
+
+	/**
+	 * The simulation events, as [IgnoredSimulationEvents] flags, that this listener ignores while the simulation
+	 * hides its state, see [IgnoredSimulationEvents.isStateHidden]. A [GraphElement] skips creating events that all
+	 * its listeners ignore. Read when this listener is added, so it must not change afterwards.
+	 */
+	val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
+}
+
+/**
+ * Flags for [GraphElementListener.ignoredSimulationEvents] by the reason of a [GraphElementEvent]. At the speeds
+ * that hide the state of nets, most views ignore most simulation events, which are a considerable part of the
+ * simulation time even when ignored.
+ */
+object IgnoredSimulationEvents {
+	const val NONE = 0
+	/** Events with reason [Vertice.STATE_CHANGE_INPUT]. */
+	const val INPUT = 1
+	/** Events with reason [Vertice.STATE_CHANGE_OUTPUT]. */
+	const val OUTPUT = 2
+	/** Events with reason [Net.STATE_CHANGE_SIGNAL]. */
+	const val SIGNAL = 4
+	/** Events with any other reason, or none. */
+	const val OTHER = 8
+	const val ALL = INPUT or OUTPUT or SIGNAL or OTHER
+
+	/** Returns the flag for events with [reason]. */
+	fun of(reason: String?): Int =
+		// Tuning: Reasons are passed as the constants, so comparing references mostly avoids comparing strings
+		if (reason === Vertice.STATE_CHANGE_INPUT) INPUT
+		else if (reason === Vertice.STATE_CHANGE_OUTPUT) OUTPUT
+		else if (reason === Net.STATE_CHANGE_SIGNAL) SIGNAL
+		else ofEqual(reason)
+
+	private fun ofEqual(reason: String?): Int = when (reason) {
+		Vertice.STATE_CHANGE_INPUT -> INPUT
+		Vertice.STATE_CHANGE_OUTPUT -> OUTPUT
+		Net.STATE_CHANGE_SIGNAL -> SIGNAL
+		else -> OTHER
+	}
+
+	/**
+	 * `true` if [signalHandler] is a [Scheduler] that runs without pausing at a speed that hides the state of nets,
+	 * see [GraphApplicationContext.isShowNetState].
+	 */
+	fun isStateHidden(signalHandler: SignalHandler): Boolean =
+		signalHandler is Scheduler && !signalHandler.systemSpeedCategory.systemSpeed.isPaused &&
+			!GraphApplicationContext.isShowNetState(signalHandler)
 }
 
 /** Base class providing default (empty) implementations for [GraphElementListener].*/

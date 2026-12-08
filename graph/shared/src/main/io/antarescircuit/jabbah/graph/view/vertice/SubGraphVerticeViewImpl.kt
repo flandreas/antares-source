@@ -14,6 +14,7 @@ import io.antarescircuit.jabbah.execution.actor.*
 import io.antarescircuit.jabbah.execution.scheduler.Scheduler
 import io.antarescircuit.jabbah.graph.MetaGraphRepository
 import io.antarescircuit.jabbah.graph.library.LibraryModule
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.model.Port
 import io.antarescircuit.jabbah.graph.model.vertice.SubGraphVerticeRef
 import io.antarescircuit.jabbah.graph.view.GraphView
@@ -214,6 +215,9 @@ class SubGraphVerticeViewImpl(
 		this.signalHandler = null
 		super.executionStopped(signalHandler)
 	}
+
+	/** Repaints an embedded presentation at any speed, see [simulationEventRequiresRepaint]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun simulationEventRequiresRepaint(scheduler: Scheduler): Boolean =
 		presentation != null || super.simulationEventRequiresRepaint(scheduler)

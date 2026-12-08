@@ -27,6 +27,7 @@ import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.model.text.*
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.view.ControlView
 import io.antarescircuit.jabbah.graph.view.ControlViewSource
 
@@ -84,6 +85,9 @@ class ProbeView(
 			addPortView(outputPort)
 		}
 	}
+
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		invalidate()

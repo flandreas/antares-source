@@ -26,6 +26,7 @@ import io.antarescircuit.jabbah.execution.actor.ActorView
 import io.antarescircuit.jabbah.execution.scheduler.Scheduler
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.model.Net
 import io.antarescircuit.jabbah.graph.model.Port
 import io.antarescircuit.jabbah.graph.model.PortType
@@ -934,6 +935,8 @@ open class EdgeViewImpl<T : Any>(
 	private data class VerticeViewRef(val verticeViewId: Int, val portId: Int?)
 
 	/** ---- [AbstractGraphElementView] */
+
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.SIGNAL
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		if (event.signalHandler is Scheduler && event.reason == Net.STATE_CHANGE_SIGNAL) {

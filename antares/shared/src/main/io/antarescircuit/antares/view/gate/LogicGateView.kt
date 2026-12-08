@@ -384,6 +384,9 @@ class LogicGateView(
 			it.sourceRect = boundingBox
 		}
 
+	/** Gates show signals only, see [LogicGateViewRenderer] and [GateMnemonic]. */
+	override val showsStateAtAnySpeed: Boolean get() = false
+
 	override fun handleStateChanged(event: GraphElementEvent) {
 		super.handleStateChanged(event)
 		if (event.signalHandler == null) {
