@@ -26,9 +26,6 @@ class PowerOnResetView(
 	model: PowerOnReset = PowerOnReset()
 ) : OrientableRectangularVerticeView<PowerOnReset>(styleProvider, model) {
 
-	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
-	override val showsStateAtAnySpeed: Boolean get() = false
-
 	companion object {
 		private const val SIZE = 4 * SCALE
 
@@ -91,6 +88,11 @@ class PowerOnResetView(
 				update()
 			}
 		}
+
+	/** ---- [AbstractVerticeView] */
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	/** ---- [AbstractDrawable] */
 

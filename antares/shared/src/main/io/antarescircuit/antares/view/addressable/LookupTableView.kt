@@ -27,9 +27,6 @@ class LookupTableView(
 	eventBus: EventBus = BaseModule.eventBus
 ) : BoxGateView<LookupTable>(styleProvider, "LUT", model, minWidth = 10) {
 
-	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
-	override val showsStateAtAnySpeed: Boolean get() = false
-
 	private val inputEventHandler = AddressableInputEventHandler(
 		eventBus,
 	) { view, newDesktopView ->
@@ -89,6 +86,9 @@ class LookupTableView(
 		}
 
 	/** ---- [AbstractVerticeView] */
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		if (event.signalHandler == null) {

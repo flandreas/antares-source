@@ -42,9 +42,6 @@ class CounterView(
 	model: Counter = Counter()
 ) : OrientableRectangularVerticeView<Counter>(styleProvider, model), DigitalSignalRepresenter {
 
-	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
-	override val showsStateAtAnySpeed: Boolean get() = false
-
 	companion object {
 		private const val WIDTH = 18
 		private const val CONTROL_BLOCK_HEIGHT = 24
@@ -299,6 +296,11 @@ class CounterView(
 		valueLabel.ownerRotation = rotation
 		dataValueLabel.ownerRotation = rotation
 	}
+
+	/** ---- [AbstractGraphElementView] */
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
 	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE

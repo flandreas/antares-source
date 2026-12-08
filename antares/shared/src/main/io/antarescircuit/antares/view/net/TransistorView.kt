@@ -18,9 +18,6 @@ class TransistorView(
 ) : AbstractTransistorView<Transistor>(styleProvider, model, handedness)
 {
 
-	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
-	override val showsStateAtAnySpeed: Boolean get() = false
-
 	constructor(type: TransistorType): this(model = Transistor(type), handedness = DEFAULT_HANDEDNESS)
 
 	var bitWidth: BitWidth
@@ -37,6 +34,9 @@ class TransistorView(
 	override val drawOnOff: Boolean get() = true
 
 	override val switchOffDisplacement: Double get() = 0.5 * SCALE
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	override fun modelExchanged(oldModel: Transistor?) {
 		super.modelExchanged(oldModel)

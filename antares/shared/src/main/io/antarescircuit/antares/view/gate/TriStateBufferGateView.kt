@@ -39,9 +39,6 @@ class TriStateBufferGateView(
 	model: TriStateBufferGate = TriStateBufferGate()
 ) : LabeledRectangularVerticeView<TriStateBufferGate>(styleProvider, model, internalLabelText = "1") {
 
-	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
-	override val showsStateAtAnySpeed: Boolean get() = false
-
 	companion object {
 		private const val CONTROL_PORT_VIEW_OFFSET_Y = (AbstractAntaresPortView.LENGTH * 0.75).toInt()
 	}
@@ -96,6 +93,9 @@ class TriStateBufferGateView(
 	}
 
 	/** ---- [AbstractVerticeView] */
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	override fun modelExchanged(oldModel: TriStateBufferGate?) {
 		super.modelExchanged(oldModel)

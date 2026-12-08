@@ -35,9 +35,6 @@ abstract class AbstractBranchCountSplitterView<T : AbstractBranchCountSplitter>(
 	handedness: Handedness = Handedness.RIGHT
 ) : OrientableRectangularVerticeView<T>(styleProvider, model), DigitalSignalRepresenter {
 
-	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
-	override val showsStateAtAnySpeed: Boolean get() = false
-
 	companion object {
 		const val WIDTH = 2 * Look.GRID
 		const val PORT_INSET = Look.SCALE
@@ -178,6 +175,9 @@ abstract class AbstractBranchCountSplitterView<T : AbstractBranchCountSplitter>(
 	}
 
 	/** ---- [AbstractVerticeView] */
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	override fun drawImpl(context: DrawContext) {
 		if (shadow) {

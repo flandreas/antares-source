@@ -17,9 +17,6 @@ class RandomView(
 	model: Random = Random()
 ) : BoxGateView<Random>(styleProvider, "", model) {
 
-	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
-	override val showsStateAtAnySpeed: Boolean get() = false
-
 	companion object {
 		private const val DICE_SIZE = 18
 		private const val DOT_SIZE_HALF = 2
@@ -31,6 +28,9 @@ class RandomView(
 	}
 
 	override val relativeExternalLabelLocation: Point2D get() = Point2D(-LENGTH - width / 2, -height / 2 - LABEL_DIST)
+
+	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
+	override val showsStateAtAnySpeed: Boolean get() = false
 
 	override fun modelExchanged(oldModel: Random?) {
 		super.modelExchanged(oldModel)
