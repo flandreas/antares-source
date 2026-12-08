@@ -335,6 +335,8 @@ class DigitalCircuitInOutImpl(
 			when (portType) {
 				PortType.INOUT -> if (fromOutside) {
 					getOutput<Any>().setOutgoingSignalBuffered(signal, signalHandler)
+					// The port's incoming value may be stale now, so the next signal from inside must pass even if equal
+					getDigitalPort().revokeSignal()
 				} else {
 					propagateToSubGraphOutputPort(signal, signalHandler)
 				}
