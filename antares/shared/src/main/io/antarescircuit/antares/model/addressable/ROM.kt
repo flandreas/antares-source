@@ -89,16 +89,8 @@ class ROM(
 	var currentSelectedAddress: Int = 0
 
 	/**
-	 * If `true`, the data in [dataSource] is loaded every time the simulation is started.
-	 * This eases editing data files with an external tool and eliminates the need to manually
-	 * import data after every change.
-	 * Not used if [memoryStorableUuid] is set.
-	 */
-	var loadDataSource: Boolean = false
-
-	/**
 	 * If set, the contents from the referenced [MemoryStorable] is loaded into [memory] every time
-	 * the simulation is started. Overwrites the property [loadDataSource].
+	 * the simulation is started. Overwrites the property [loadDataSource], which is not used then.
 	 */
 	var memoryStorableUuid: UUID? = null
 
@@ -207,13 +199,6 @@ class ROM(
 		update()
 	}
 
-	private fun loadFromDataSource() {
-		System.getFileContents(dataSource!!)?.let {
-			validateData(it)
-			MemoryDump.read(memory, it)
-		}
-	}
-
 	/** Copies the library memory sparsely, masking values to [dataWidth] like a dump round trip would. */
 	private fun loadFromMemoryStorable() {
 		findMemoryLibraryItem()?.let {
@@ -224,12 +209,6 @@ class ROM(
 			}
 			memory.replaceWith(masked)
 		}
-	}
-
-	private fun validateData(data: String) {
-		val tempMemory = Memory()
-		MemoryDump.read(tempMemory, data)
-		validateDataBitWidth(tempMemory, dataWidth)
 	}
 
 	/** ---- [ROM]  */
