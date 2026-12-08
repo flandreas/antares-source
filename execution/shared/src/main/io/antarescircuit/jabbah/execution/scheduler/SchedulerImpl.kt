@@ -77,8 +77,8 @@ class SchedulerImpl(
 	private val slotsByTime = LongKeyMap<Slot>()
 
 	/**
-	 * Whether [LOG] traces, refreshed by [refreshTraceEnabled] once per execution step. Asking the logging
-	 * framework for every [Actor] request is a considerable part of the simulation time.
+	 * Whether [LOG] traces, refreshed by [refreshTraceEnabled] when the simulation starts or resumes. Asking the
+	 * logging framework for every [Actor] request is a considerable part of the simulation time.
 	 */
 	private var isTraceEnabled: Boolean = LOG.isTraceEnabled()
 
@@ -537,6 +537,7 @@ class SchedulerImpl(
 			return
 		}
 		accumulatedPauseTime += (timeService.nowNanos() - pauseTime)
+		refreshTraceEnabled()
 		executeImpl(resume = true)
 		hardBreakpointReceived = false
 		isInBreakpoint = false
@@ -660,7 +661,7 @@ class SchedulerImpl(
 		executionErrorHandler.reset()
 	}
 
-	/** Picks up log level changes, e.g. from the preferences, without asking the logging framework on every request. */
+	/** Picks up log level changes, e.g. from the preferences, made while the simulation was stopped or paused. */
 	private fun refreshTraceEnabled() {
 		isTraceEnabled = LOG.isTraceEnabled()
 	}
@@ -720,7 +721,6 @@ class SchedulerImpl(
 	 * @param resume `true` if the current breakpoint has already been handled, and the execution is to be resumed
 	 */
 	private fun executeImpl(resume: Boolean): ExecutionStepResult {
-		refreshTraceEnabled()
 		executionDepth++
 		try {
 			return executeStep(resume)
