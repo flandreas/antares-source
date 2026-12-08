@@ -6,6 +6,10 @@ import io.antarescircuit.antares.model.AntaresGraphTypes.Digital
 import io.antarescircuit.antares.model.DigitalGraph
 import io.antarescircuit.antares.model.analog.AnalogCircuitInOut
 import io.antarescircuit.antares.model.analog.AnalogGraph
+import io.antarescircuit.antares.model.flipflop.DFlipFlop
+import io.antarescircuit.antares.model.flipflop.JKFlipFlop
+import io.antarescircuit.antares.model.flipflop.SRFlipFlop
+import io.antarescircuit.antares.model.flipflop.TFlipFlop
 import io.antarescircuit.antares.model.fsm.FSMState
 import io.antarescircuit.antares.model.fsm.FSMTransition
 import io.antarescircuit.antares.model.gate.NonUnaryLogicGateType.*
@@ -37,6 +41,10 @@ import io.antarescircuit.antares.view.container.DilCase
 import io.antarescircuit.antares.view.container.DilCaseDragDestinationHighlight
 import io.antarescircuit.antares.view.figure.*
 import io.antarescircuit.antares.view.find.DigitalGraphViewSearch
+import io.antarescircuit.antares.view.flipflop.DFlipFlopView
+import io.antarescircuit.antares.view.flipflop.JKFlipFlopView
+import io.antarescircuit.antares.view.flipflop.SRFlipFlopView
+import io.antarescircuit.antares.view.flipflop.TFlipFlopView
 import io.antarescircuit.antares.view.gate.*
 import io.antarescircuit.antares.view.inout.AbstractCircuitInOutView
 import io.antarescircuit.antares.view.inout.DigitalCircuitInOutView
@@ -173,6 +181,11 @@ object AntaresViewModule : AbstractModule() {
 	private const val RANDOM = "Random"
 	private const val BIT_EXTENDER = "BitExtender"
 	private const val COUNTER = "Counter"
+
+	private const val SR_FLIP_FLOP = "SRFlipFlop"
+	private const val D_FLIP_FLOP = "DFlipFlop"
+	private const val JK_FLIP_FLOP = "JKFlipFlop"
+	private const val T_FLIP_FLOP = "TFlipFlop"
 
 	// Analog
 
@@ -411,6 +424,11 @@ object AntaresViewModule : AbstractModule() {
 		typeMap.register("powerOnResetView", PowerOnResetView::class)
 		typeMap.register("counterView", CounterView::class)
 
+		typeMap.register("srFlipFlopView", SRFlipFlopView::class)
+		typeMap.register("dFlipFlopView", DFlipFlopView::class)
+		typeMap.register("jkFlipFlopView", JKFlipFlopView::class)
+		typeMap.register("tFlipFlopView", TFlipFlopView::class)
+
 		typeMap.register("graphView", DigitalGraphView::class)
 		typeMap.register("dilCase", DilCase::class)
 
@@ -512,6 +530,11 @@ object AntaresViewModule : AbstractModule() {
 		factory.register(SelectionDrawingStrategy.REPLACE, OrGateFigure::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, XorGateFigure::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, NotGateFigure::class, selectedColorSelectionModelFactory)
+
+		factory.register(SelectionDrawingStrategy.REPLACE, SRFlipFlopView::class, selectedColorSelectionModelFactory)
+		factory.register(SelectionDrawingStrategy.REPLACE, DFlipFlopView::class, selectedColorSelectionModelFactory)
+		factory.register(SelectionDrawingStrategy.REPLACE, JKFlipFlopView::class, selectedColorSelectionModelFactory)
+		factory.register(SelectionDrawingStrategy.REPLACE, TFlipFlopView::class, selectedColorSelectionModelFactory)
 
 		// Analog
 		factory.register(SelectionDrawingStrategy.REPLACE, AnalogOscilloscopeProbeVerticeView::class, selectedColorSelectionModelFactory)
@@ -700,6 +723,11 @@ object AntaresViewModule : AbstractModule() {
 		repository.register(RANDOM, "library.element.Random", { "/img/random.png" }, RandomView::class)
 		repository.register(BIT_EXTENDER, "library.element.BitExtender", { "/img/bitextender.png" }, BitExtenderView::class)
 		repository.register(COUNTER, "library.element.Counter", { "/img/counter.png" }, CounterView::class)
+
+		repository.register(SR_FLIP_FLOP, SRFlipFlop.BASE_KEY, { "/img/sr-flipflop.png" }, SRFlipFlopView::class)
+		repository.register(D_FLIP_FLOP, DFlipFlop.BASE_KEY, { "/img/d-flipflop.png" }, DFlipFlopView::class)
+		repository.register(JK_FLIP_FLOP, JKFlipFlop.BASE_KEY, { "/img/jk-flipflop.png" }, JKFlipFlopView::class)
+		repository.register(T_FLIP_FLOP, TFlipFlop.BASE_KEY, { "/img/t-flipflop.png" }, TFlipFlopView::class)
 
 		// Analog
 
@@ -954,6 +982,12 @@ object AntaresViewModule : AbstractModule() {
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/bit-extender"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/counter"))
+
+			register(HelpId(SRFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
+			register(HelpId(DFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
+			register(HelpId(JKFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
+			register(HelpId(DFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
+
 
 			// Other
 			register(Testcase.SCRIPT_HELP_ID, HelpSource("/circuits/circuit-tests"))

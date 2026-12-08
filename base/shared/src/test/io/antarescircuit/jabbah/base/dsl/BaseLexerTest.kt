@@ -4,6 +4,16 @@ import kotlin.test.Test
 
 class BaseLexerTest : AbstractLexerTest() {
 
+    @Test
+    fun shouldSkipInlineCommentAndContinueOnTheNextLine() {
+        val lexer = BaseLexer("Hello // Comment\nWorld")
+
+        assertId("Hello", lexer)
+        assertId("World", lexer)
+        assertRowColumn(2, 1, lexer.location)
+        assertToken(BaseTokenType.EOF, lexer)
+    }
+
 	@Test
 	fun shouldParseIdentifiers() {
 		val lexer = BaseLexer("These are identifiers99")

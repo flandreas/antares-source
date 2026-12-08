@@ -48,7 +48,7 @@ interface VerticeView<T : Vertice>
 	fun getPortViewAt(x: Double, y: Double): PortView<*>?
 
 	/**
-	 * Returns the [PortView] whose connection point is at the specified absolute location.
+	 * Returns the visible [PortView] whose connection point is at the specified absolute location.
 	 * @return the [PortView] at `(x, y)`, if any.
 	 */
 	fun getPortViewAtConnectionPoint(x: Double, y: Double): PortView<*>?

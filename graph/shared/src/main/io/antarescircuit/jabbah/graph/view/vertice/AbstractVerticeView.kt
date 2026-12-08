@@ -165,6 +165,7 @@ abstract class AbstractVerticeView<T : Vertice>(
 	override fun getPortViewAtConnectionPoint(x: Double, y: Double): PortView<*>? {
 		val p = rotateBack(x, y).subtract(location)
 		portViews
+			.filter { it.visible }
 			.minByOrNull { it.connectionPoint.distance(p) }
 			?.let {
 				if (it.containsConnectionPoint(p)) {
@@ -456,7 +457,7 @@ abstract class AbstractVerticeView<T : Vertice>(
 		context.stylable = this
 		if (drawPortViews) {
 			context.g.stroke = styleProvider.getStyle(GraphStyleType.EDGE).stroke
-			portViews.forEach { it.draw(context) }
+			portViews.filter { it.visible }.forEach { it.draw(context) }
 		}
 		context.stylable = oldStylable
 	}
@@ -466,7 +467,7 @@ abstract class AbstractVerticeView<T : Vertice>(
 		context.stylable = this
 		if (drawPortViews) {
 			context.g.stroke = styleProvider.getStyle(GraphStyleType.EDGE).stroke
-			portViews.forEach { if (beforeBorder) it.drawBelowOwner(context) else it.drawAboveOwner(context) }
+			portViews.filter { it.visible }.forEach { if (beforeBorder) it.drawBelowOwner(context) else it.drawAboveOwner(context) }
 		}
 		context.stylable = oldStylable
 	}

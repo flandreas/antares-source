@@ -12,14 +12,10 @@ enum class Trigger(val customName: String) {
 	EDGE("edge");
 
 	companion object {
-		fun withName(customName: String): Trigger {
-			for (trigger in values()) {
-				if (trigger.customName == customName) {
-					return trigger
-				}
-			}
-			throw IllegalArgumentException("unknown Trigger $customName")
-		}
+
+		fun withName(customName: String): Trigger =
+			entries.firstOrNull { it.customName == customName }
+            	?: throw IllegalArgumentException("Unknown Trigger '$customName'")
 	}
 
 	override fun toString(): String {

@@ -12,6 +12,25 @@ import kotlin.test.assertEquals
 
 class TestcaseLexerTest {
 
+    @Test
+    fun shouldPreserveRowBoundariesAfterInlineComments() {
+        for (newline in listOf("\n", "\r\n")) {
+            val lexer = TestcaseLexer("I O // Header${newline}0 0// First row${newline}1 1 // Final row")
+
+            assertId("I", lexer)
+            assertId("O", lexer)
+            assertToken(BaseTokenType.EOL, lexer)
+            assertEquals(1, lexer.location.row)
+            assertLong(0L, lexer)
+            assertLong(0L, lexer)
+            assertToken(BaseTokenType.EOL, lexer)
+            assertEquals(2, lexer.location.row)
+            assertLong(1L, lexer)
+            assertLong(1L, lexer)
+            assertToken(BaseTokenType.EOF, lexer)
+        }
+    }
+
 	@BeforeTest
 	fun setup() {
 		Translations.withAnyKey()

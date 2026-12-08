@@ -81,12 +81,21 @@ class EnterBehaviorEditor : ComboBoxPropertyEditor() {
     }
 }
 
-class TriggerEditor : ComboBoxPropertyEditor() {
+class TriggerEditor(optional: Boolean = false) : ComboBoxPropertyEditor() {
     init {
-        setAvailableValues(Trigger.entries.toTypedArray())
-        (editor as JComboBox<Trigger>).renderer = EnumRenderer()
+		val list = mutableListOf<Trigger?>()
+		if (optional) {
+			list.add(null)
+		}
+		list.addAll(Trigger.entries.toTypedArray())
+        setAvailableValues(list.toTypedArray())
+        (editor as JComboBox<Trigger>).renderer = TriggerRenderer()
     }
 }
+
+class TriggerRenderer : EnumRenderer<Trigger>(
+	Translations.getString("element.property.trigger.none")
+)
 
 class DigitalSignalRepresentationRenderer : EnumRenderer<DigitalSignalRepresentation>(
 	Translations.getString("element.property.DigitalSignalRepresentation.none")

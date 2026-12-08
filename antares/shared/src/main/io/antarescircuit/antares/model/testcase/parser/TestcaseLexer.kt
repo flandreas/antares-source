@@ -37,6 +37,7 @@ enum class TestcaseTokenType(override val id: String) : TokenType {
 	SHIFT_RIGHT(">>"),
 }
 
+/** Scans line-oriented test scripts, preserving row boundaries after inline `//` comments. */
 class TestcaseLexer(text: String) : BaseLexer(text) {
 
 	companion object {
@@ -71,47 +72,45 @@ class TestcaseLexer(text: String) : BaseLexer(text) {
 		fun hexLiteralToken(value: DigitalSignal) = Token(HEX_LITERAL, value)
 	}
 
-	/**
-	 * Helps to distinguish whether the lexer scans symbols for the "header" or any of the "statements" rows.
-	 * In headers (port names), "X" and "Z" are to be treated as IDs. In statements, they are to be treated
-	 * as special symbols.
-	 * </p>
-	 * Initialize with `false` because the super class calls [nextTokenImpl] from the constructor, where
-	 * this property is not yet initialized and therefore `false`. Set to `true` when the newline
-	 * completing the header line gets scanned.
-	 */
-	private var statementMode: Boolean = false
+    /**
+     * The first non-empty, non-comment row contains the port names, where X and Z are identifiers.
+     * Subsequent rows use X and Z as signal values. Leading comments and blank lines do not start the header.
+     */
+    private var headerRow: Int? = null
 
 	override fun getReservedKeyword(name: String): Token<String>? =
 		RESERVED_KEYWORDS[name] ?: super.getReservedKeyword(name)
 
-	override fun nextTokenImpl(state: State): Token<Any> {
-		when (state.currentChar!!) {
-			'\n' -> {
-				statementMode = true
-				return advanceWith(state, EOL_TOKEN)
-			}
-			'^' -> return advanceWith(state, CARET_TOKEN)
-			// A standalone X/Z is a special value, otherwise it starts an identifier (e.g. a loop variable)
-			'X','x' -> return if (!statementMode || isIdChar(peek(state))) super.nextTokenImpl(state) else advanceWith(state, DONT_CARE_TOKEN)
-			'Z', 'z' -> return if (!statementMode || isIdChar(peek(state))) super.nextTokenImpl(state) else advanceWith(state, UNDEFINED_TOKEN)
-			'{' -> return advanceWith(state, LCURLEY_TOKEN)
-			'}' -> return advanceWith(state, RCURLEY_TOKEN)
-			'>' -> return if (peek(state) == '>') advanceTwiceWith(state, SHIFT_RIGHT_TOKEN) else advanceWith(state, GREATER_TOKEN)
-			'<' -> return if (peek(state) == '<') advanceTwiceWith(state, SHIFT_LEFT_TOKEN) else advanceWith(state, SMALLER_TOKEN)
-			'.' -> if (peek(state) == '.') return advanceTwiceWith(state, RANGE_TOKEN)
-			'(' -> return advanceWith(state, LPAREN_TOKEN)
-			')' -> return advanceWith(state, RPAREN_TOKEN)
-			'+' -> return advanceWith(state, PLUS_TOKEN)
-			'-' -> return advanceWith(state, MINUS_TOKEN)
-			'*' -> return advanceWith(state, MULTIPLY_TOKEN)
-			'&' -> return advanceWith(state, AMPERSAND_TOKEN)
-			'|' -> return advanceWith(state, VERTICAL_BAR_TOKEN)
-			'~' -> return advanceWith(state, TILDE_TOKEN)
-		}
+    override fun nextTokenImpl(state: State): Token<Any> {
+        if (state.currentChar == '\n') {
+            return advanceWith(state, EOL_TOKEN)
+        }
+        if (headerRow == null) {
+            headerRow = state.rowCounter
+        }
+        val statementMode = state.rowCounter > headerRow!!
+        when (state.currentChar!!) {
+            '^' -> return advanceWith(state, CARET_TOKEN)
+            // A standalone X/Z is a special value, otherwise it starts an identifier (e.g. a loop variable)
+            'X', 'x' -> return if (!statementMode || isIdChar(peek(state))) super.nextTokenImpl(state) else advanceWith(state, DONT_CARE_TOKEN)
+            'Z', 'z' -> return if (!statementMode || isIdChar(peek(state))) super.nextTokenImpl(state) else advanceWith(state, UNDEFINED_TOKEN)
+            '{' -> return advanceWith(state, LCURLEY_TOKEN)
+            '}' -> return advanceWith(state, RCURLEY_TOKEN)
+            '>' -> return if (peek(state) == '>') advanceTwiceWith(state, SHIFT_RIGHT_TOKEN) else advanceWith(state, GREATER_TOKEN)
+            '<' -> return if (peek(state) == '<') advanceTwiceWith(state, SHIFT_LEFT_TOKEN) else advanceWith(state, SMALLER_TOKEN)
+            '.' -> if (peek(state) == '.') return advanceTwiceWith(state, RANGE_TOKEN)
+            '(' -> return advanceWith(state, LPAREN_TOKEN)
+            ')' -> return advanceWith(state, RPAREN_TOKEN)
+            '+' -> return advanceWith(state, PLUS_TOKEN)
+            '-' -> return advanceWith(state, MINUS_TOKEN)
+            '*' -> return advanceWith(state, MULTIPLY_TOKEN)
+            '&' -> return advanceWith(state, AMPERSAND_TOKEN)
+            '|' -> return advanceWith(state, VERTICAL_BAR_TOKEN)
+            '~' -> return advanceWith(state, TILDE_TOKEN)
+        }
 
-		return super.nextTokenImpl(state)
-	}
+        return super.nextTokenImpl(state)
+    }
 
 	private fun isIdChar(c: Char?): Boolean = c != null && (c.isLetterOrDigit() || c == '_')
 

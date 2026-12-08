@@ -155,6 +155,13 @@ class StoreXmlReader(
 		return b == "1" || b.lowercase() == "true"
 	}
 
+	override fun readOptionalBoolean(name: String): Boolean? {
+		if (hasAttribute(name)) {
+			return readBoolean(name)
+		}
+		return null
+	}
+
 	override fun readLong(name: String): Long {
 		return xmlReader.getAttributeValue(name).toLong()
 	}

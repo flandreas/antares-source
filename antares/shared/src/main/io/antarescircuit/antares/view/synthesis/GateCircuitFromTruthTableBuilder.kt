@@ -4,6 +4,7 @@ import io.antarescircuit.antares.model.PortCount
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.antares.model.truthtable.TruthTable
+import io.antarescircuit.antares.view.flipflop.DFlipFlopView
 import io.antarescircuit.antares.view.gate.LogicGateView
 import io.antarescircuit.antares.view.net.tunnel.TunnelFlowDirection
 import io.antarescircuit.jabbah.base.Translations
@@ -12,10 +13,8 @@ import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.graph.GraphStorable
 import io.antarescircuit.jabbah.graph.model.InputPort
-import io.antarescircuit.jabbah.graph.model.vertice.SubGraphVerticeRef
 import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.VerticeView
-import io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView
 import kotlin.math.max
 
 /**
@@ -48,7 +47,7 @@ class GateCircuitFromTruthTableBuilder(
 		var yPos = 0
 		/** The gate or constant driving the output, `null` if driven by an input wire. */
 		var rootView: VerticeView<*>? = null
-		var flipFlopView: SubGraphVerticeView<SubGraphVerticeRef>? = null
+        var flipFlopView: DFlipFlopView? = null
 	}
 
 	private val gateViews = LinkedHashMap<GateNode, LogicGateView>()
@@ -230,13 +229,11 @@ class GateCircuitFromTruthTableBuilder(
 		)
 	}
 
-	private fun buildFlipFlop(term: OutputTerm) {
-		val ff = circuitBuilder.addDFlipFlop(Point2D(x, term.yPos))
-			?: throw CircuitFromTruthTableBuilderError("antares.fsm.flipFlopNotFound.error")
-
-		connectOutput(term, ff, ff.model.getInput("D"))
-		term.flipFlopView = ff
-	}
+    private fun buildFlipFlop(term: OutputTerm) {
+        val ff = circuitBuilder.addDFlipFlop(Point2D(x, term.yPos))
+        connectOutput(term, ff, ff.model.dataInput)
+        term.flipFlopView = ff
+    }
 
 	private fun buildOutput(term: OutputTerm) {
 		val outputView = if (truthTable.isStateColumn(term.column)) {
@@ -249,7 +246,7 @@ class GateCircuitFromTruthTableBuilder(
 
 		val flipFlopView = term.flipFlopView
 		if (flipFlopView != null) {
-			circuitBuilder.connect(flipFlopView, flipFlopView.model.getOutput("Q"), outputView)
+            circuitBuilder.connect(flipFlopView, flipFlopView.model.qOutput, outputView)
 		} else {
 			connectOutput(term, outputView, outputView.model.getInput())
 		}
@@ -260,17 +257,18 @@ class GateCircuitFromTruthTableBuilder(
 		return circuitBuilder.connectOutputOpen(clk, Point2D(clkX, endY))
 	}
 
-	private fun buildClkWires(clkWire: EdgeView<DigitalSignal>, terms: List<OutputTerm>) {
-		var edgeView = clkWire
-		terms.forEach { term ->
-			val flipFlopView = term.flipFlopView ?: return@forEach
-			val clkPortView = flipFlopView.getPortView<DigitalSignal>(flipFlopView.model.getPort("C"))!!
-			val p = Point2D(clkX.toDouble(), flipFlopView.location.y + clkPortView.connectionPoint.y)
-			edgeView = circuitBuilder
-				.split(edgeView, 0, p, clkPortView)
-				.tailEdgeView
-		}
-	}
+    private fun buildClkWires(clkWire: EdgeView<DigitalSignal>, terms: List<OutputTerm>) {
+        var edgeView = clkWire
+        terms.forEach { term ->
+            val flipFlopView = term.flipFlopView ?: return@forEach
+            val clkPort = flipFlopView.model.triggerInput
+            val clkPortView = flipFlopView.getPortView<DigitalSignal>(clkPort)!!
+            val p = Point2D(clkX.toDouble(), flipFlopView.getPortConnectionPoint(clkPort).y)
+            edgeView = circuitBuilder
+                .split(edgeView, 0, p, clkPortView)
+                .tailEdgeView
+        }
+    }
 
 	private fun connectOutput(term: OutputTerm, outputView: VerticeView<*>, outputViewPort: InputPort<DigitalSignal>) {
 		val rootView = term.rootView

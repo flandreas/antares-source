@@ -307,7 +307,7 @@ class AntaresModuleJvm(private val app: AntaresDesktop) : AbstractModule() {
 		registry.registerRenderer(InputPortNumber::class.java, EnumRenderer::class.java)
 		registry.registerRenderer(Handedness::class.java, EnumRenderer::class.java)
 		registry.registerRenderer(Logic::class.java, EnumRenderer::class.java)
-		registry.registerRenderer(Trigger::class.java, EnumRenderer::class.java)
+		registry.registerRenderer(Trigger::class.java, TriggerRenderer::class.java)
 		registry.registerRenderer(BranchCount::class.java, ToStringRenderer::class.java)
 		registry.registerRenderer(BitWidth::class.java, ToStringRenderer::class.java)
 		registry.registerRenderer(DigitalSignalRepresentation::class.java, DigitalSignalRepresentationRenderer::class.java)
@@ -339,7 +339,7 @@ class AntaresModuleJvm(private val app: AntaresDesktop) : AbstractModule() {
 		registry.register(InputPortNumber::class.java) { InputPortNumberEditor((it as CommandPropertySwing<InputPortNumber>).filter) }
 		registry.registerEditor(Handedness::class.java, HandednessEditor::class.java)
 		registry.registerEditor(Logic::class.java, LogicEditor::class.java)
-		registry.registerEditor(Trigger::class.java, TriggerEditor::class.java)
+		registry.register(Trigger::class.java) { TriggerEditor((it as CommandPropertySwing<Trigger>).optional)}
 		registry.register(BranchCount::class.java) { BranchCountEditor((it as CommandPropertySwing<BranchCount>).filter) }
 		registry.register(DigitalSignalRepresentation::class.java) {
 			DigitalSignalRepresentationEditor(

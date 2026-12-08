@@ -53,6 +53,7 @@ import io.antarescircuit.jabbah.base.parser.Token
  * Inside expressions, "^" denotes bitwise XOR. This is unambiguous because a clock marker "^"
  * can only precede a whole value, i.e. it never occurs inside parentheses.
  * Since a standalone "X" or "Z" denotes a don't care or undefined value, these are not valid loop variable names.
+ * Line comments starting with // may occupy a whole line or follow headers, signal values, and braces.
  */
 class TestcaseParser(
 	lexer: TestcaseLexer,
@@ -63,9 +64,14 @@ class TestcaseParser(
 
 	private val onLine: Boolean get() = currentToken!!.type != EOF && currentToken!!.type != EOL
 
-	override fun parse(): Node = TestScript(lexer.location, portNames(), statementList()).also {
-		analyser?.analyse(it)
-	}
+    override fun parse(): Node {
+        while (currentToken!!.type == EOL) {
+            eat(EOL)
+        }
+        return TestScript(lexer.location, portNames(), statementList()).also {
+            analyser?.analyse(it)
+        }
+    }
 
 	private fun portNames(): PortNames {
 		val list = mutableListOf<PortName>()

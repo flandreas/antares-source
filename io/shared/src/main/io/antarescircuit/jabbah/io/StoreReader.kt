@@ -81,6 +81,8 @@ interface StoreReader {
     /** Reads the next [Boolean] attribute with the given name.*/
     fun readBoolean(name: String): Boolean
 
+    fun readOptionalBoolean(name: String): Boolean?
+
     /** Reads the next [Long] attribute with the given name.*/
     fun readLong(name: String): Long
 

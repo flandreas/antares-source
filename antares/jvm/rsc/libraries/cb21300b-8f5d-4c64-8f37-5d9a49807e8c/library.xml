@@ -133,6 +133,18 @@
             <baseLibraryElement _id='75' id='Counter'/>
           </items>
         </libraryFolder>
+        <libraryFolder _id='79'>
+          <name>
+            <translation lang='en' text='Flip-Flops'/>
+            <translation lang='de' text='Flipflops'/>
+          </name>
+          <items>
+            <baseLibraryElement _id='80' id='SRFlipFlop'/>
+            <baseLibraryElement _id='81' id='DFlipFlop'/>
+            <baseLibraryElement _id='82' id='JKFlipFlop'/>
+            <baseLibraryElement _id='83' id='TFlipFlop'/>
+          </items>
+        </libraryFolder>
       </items>
     </libraryFolder>
   </folder>

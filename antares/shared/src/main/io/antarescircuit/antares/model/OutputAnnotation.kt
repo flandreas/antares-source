@@ -12,21 +12,19 @@ enum class OutputAnnotation(val customName: String) {
     MASTER_SLAVE("masterSlave");
 
     companion object {
-        fun withName(customName: String): OutputAnnotation {
-            for (outputAnnotation in values()) {
-                if (outputAnnotation.customName == customName) {
-                    return outputAnnotation
-                }
-            }
-            throw IllegalArgumentException("unknown OutputAnnotation $customName")
-        }
+
+        fun withName(customName: String): OutputAnnotation =
+            entries.firstOrNull { it.customName == customName }
+                ?: throw IllegalArgumentException("unknown OutputAnnotation $customName")
+
+        fun ofMasterSlave(masterSlave: Boolean): OutputAnnotation =
+            if (masterSlave) MASTER_SLAVE else NONE
     }
 
-    override fun toString(): String {
-        return when(this) {
+    override fun toString(): String =
+        when(this) {
             NONE -> Translations.getString("element.property.OutputAnnotation.none")
             TRI_STATE -> Translations.getString("element.property.OutputAnnotation.triState")
             MASTER_SLAVE -> Translations.getString("element.property.OutputAnnotation.masterSlave")
         }
-    }
 }

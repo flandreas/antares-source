@@ -23,14 +23,9 @@ enum class Logic(override val customName: String) : EnumProperty<Logic> {
 
 	    fun negated(b: Boolean): Logic = if (b) NEGATIVE else POSITIVE
 
-        fun withName(customName: String): Logic {
-            for (logic in entries) {
-                if (logic.customName == customName) {
-                    return logic
-                }
-            }
-            throw IllegalArgumentException("unknown Logic $customName")
-        }
+        fun withName(customName: String): Logic =
+            entries.firstOrNull { it.customName == customName }
+                ?: throw IllegalArgumentException("Unknown Logic '$customName'")
     }
 
     override fun toString(): String =

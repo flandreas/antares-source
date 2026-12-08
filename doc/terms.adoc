@@ -21,7 +21,7 @@ Description Popup (Beschreibungs-Popup):: Appears above a component after the mo
 Desktop (Werkbank):: Contains the open project and the referenced library.
 Developer Mode (Entwicklermodus):: Antares can be launched in developer mode to access certain features, primarily for troubleshooting purposes.
 Elementary Component (Elementare Komponente):: A component that does not contain any internal circuitry.
-Emmerge (Auftauchen):: After diving down into a subcircuit, return to the outer circuits in the same view.
+Emerge (Auftauchen):: After diving down into a subcircuit, return to the outer circuits in the same view.
 Error (Error):: A digital signal value that indicates an error condition.
 Explorer (Explorer):: The sidebar, which displays the open project and the library being used, as well as the preview and properties view.
 Folder (Verzeichnis):: A recursive organizational structure in projects and libraries.

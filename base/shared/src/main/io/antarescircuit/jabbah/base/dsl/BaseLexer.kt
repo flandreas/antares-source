@@ -83,12 +83,12 @@ open class BaseLexer(text: String) : AbstractLexer(text) {
 	/** Determines whether the current character is the begin of a comment.*/
 	private fun isComment(state: State): Boolean = state.currentChar == '/' && peek(state) == '/'
 
-	private fun skipComment(state: State) {
-		while (state.currentChar != null && state.currentChar != '\n') {
-			advance(state)
-		}
-		advance(state)
-	}
+    private fun skipComment(state: State) {
+        while (state.currentChar != null && state.currentChar != '\n') {
+            advance(state)
+        }
+        // Let the language's lexer handle the newline as whitespace or a significant token.
+    }
 
 	protected open fun isLiteral(state: State): Boolean = isNumber(state) || isString(state)
 

@@ -13,6 +13,10 @@ import io.antarescircuit.antares.model.expression.BooleanExpressionLibraryItem
 import io.antarescircuit.antares.model.expression.BooleanExpressionNotation
 import io.antarescircuit.antares.model.expression.BooleanExpressionService
 import io.antarescircuit.antares.model.expression.BooleanExpressionStorable
+import io.antarescircuit.antares.model.flipflop.DFlipFlop
+import io.antarescircuit.antares.model.flipflop.JKFlipFlop
+import io.antarescircuit.antares.model.flipflop.SRFlipFlop
+import io.antarescircuit.antares.model.flipflop.TFlipFlop
 import io.antarescircuit.antares.model.fsm.*
 import io.antarescircuit.antares.model.gate.*
 import io.antarescircuit.antares.model.gate.NonUnaryLogicGateType.*
@@ -185,6 +189,11 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("fsmLibraryItem", FSMLibraryItem::class)
 		typeMap.register("fsmState", FSMState::class)
 		typeMap.register("fsmTransition", FSMTransition::class)
+
+		typeMap.register("srFlipFlop", SRFlipFlop::class)
+		typeMap.register("dFlipFlop", DFlipFlop::class)
+		typeMap.register("jkFlipFlop", JKFlipFlop::class)
+		typeMap.register("tFlipFlop", TFlipFlop::class)
 
 		// Analog
 		typeMap.register("analogGraph", AnalogGraph::class)

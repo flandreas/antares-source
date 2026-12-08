@@ -1,0 +1,77 @@
+= Flip-Flops
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/flipflops
+
+== Appearance
+
+image:user-manual/base-library/flipflops.png[Flip-Flops, 500]
+
+== Behavior
+
+=== Common behavior
+
+Each built-in flip-flop stores one bit. Q outputs the stored value and !Q its inverse. The initial stored value is 0; the current value is displayed inside the symbol during simulation.
+
+With *edge triggering*, the data inputs are sampled on the active clock edge at C. With *level triggering*, the inputs affect the state while enable E is active; otherwise the stored value is held. All types default to rising-edge triggering.
+
+Positive logic makes an input active at 1; negative logic makes it active at 0. The following descriptions refer to active inputs, regardless of their configured polarity.
+
+Optional asynchronous inputs PRE and CLR set Q to 1 or 0 independently of the clock and data inputs. PRE takes priority if both are active. They also discard any pending master/slave update. Output changes respect the component's propagation delay.
+
+=== SR Flip-Flop
+
+S sets Q to 1; R resets Q to 0. When neither input is active, the state is held. Avoid activating both together; the built-in component gives S priority.
+
+SR supports edge triggering, level triggering, or no trigger. Without a trigger, it behaves as an SR latch: S and R affect the state whenever they change.
+
+=== D Flip-Flop
+
+The stored value follows D while enabled (level triggering), or captures D on the active clock edge (edge triggering). Negative data logic inverts D before storing it.
+
+=== JK Flip-Flop
+
+On the active clock edge, J alone sets Q to 1 and K alone resets Q to 0. With neither input active, the state is held; with both active, Q toggles. JK always uses edge triggering.
+
+=== T Flip-Flop
+
+On each active clock edge, Q toggles if T is active; otherwise it holds its value. T always uses edge triggering.
+
+== Properties
+
+=== Common properties
+
+Trigger logic:: Positive selects the rising clock edge or high enable level; negative selects the falling edge or low level.
+
+Use preset/clear input:: Shows and enables PRE and CLR. Disabled by default; unavailable for an SR latch without a trigger.
+
+Asynchronous preset logic:: Selects whether PRE is active at 1 (positive, default) or 0 (negative).
+
+Asynchronous clear logic:: Selects whether CLR is active at 1 (positive, default) or 0 (negative).
+
+Master/slave:: Samples the next state on the active clock edge and transfers it to the outputs on the opposite edge. Later data changes do not affect the sampled state. Available only with edge triggering; disabled by default.
+
+Pins that would be hidden must be disconnected before changing Trigger or disabling preset/clear. Other shared properties are described under link:{{site.basedir}}/user-manual/english/base-library/base-library[Common Properties].
+
+=== SR Flip-Flop
+
+Trigger:: Selects Edge (default), Level, or <None>. Selecting <None> hides C and disables preset/clear and master/slave.
+
+Synchronous set logic:: Selects the active level of S: 1 for positive logic (default), 0 for negative logic. Also applies without a trigger.
+
+Synchronous reset logic:: Selects the active level of R independently, with the same choices.
+
+=== D Flip-Flop
+
+Trigger:: Selects Edge (default) or Level. A trigger is required.
+
+Synchronous data logic:: Positive stores D unchanged (default); negative stores its inverse.
+
+=== JK Flip-Flop
+
+Synchronous set logic:: Selects the active level of J: 1 for positive logic (default), 0 for negative logic.
+
+Synchronous reset logic:: Selects the active level of K independently, with the same choices.
+
+=== T Flip-Flop
+
+Enable logic:: Selects whether T enables toggling at 1 (positive, default) or 0 (negative).
