@@ -10,6 +10,7 @@ import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.antares.standardlibrary.AbstractStandardLibraryBasedCircuitTest
 import io.antarescircuit.antares.view.addressable.RAMView
+import io.antarescircuit.antares.view.addressable.ROMView
 import io.antarescircuit.antares.view.gate.TriStateBufferGateView
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.graph.model.Net
@@ -21,13 +22,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * RAMs whose shared D port sits on one bus with a tri-state driver, as in a CPU's store path.
- * A RAM that switches to write or is deselected must release the bus, so the driver's value reaches it.
+ * RAMs whose shared D port sits on one bus with a ROM and a tri-state driver, as in a CPU's store path.
+ * A memory that switches to write or is deselected must release the bus, so the driver's value reaches it.
  */
 class RAMSharedDataPortTest : AbstractStandardLibraryBasedCircuitTest() {
 
 	private lateinit var ram: RAM
 	private lateinit var otherRam: RAM
+	private lateinit var rom: ROM
 	private lateinit var driver: TriStateBufferGate
 	private lateinit var bus: Net<DigitalSignal>
 
@@ -45,6 +47,11 @@ class RAMSharedDataPortTest : AbstractStandardLibraryBasedCircuitTest() {
 		driver = driverView.model
 		val edge = builder.connect(driverView, driver.getOutput(), ramView, ram.getDataPort())
 		builder.split(edge, 0, Point2D.ZERO, otherRamView.getPortView(otherRam.getDataPort()))
+		val romView = builder.addVerticeView(ROMView())
+		rom = romView.model
+		rom.addressWidth = BW_4
+		rom.dataWidth = BW_4
+		builder.split(edge, 0, Point2D.ZERO, romView.getPortView(rom.getDataPort()))
 		bus = edge.model
 		return builder.build()
 	}
@@ -54,6 +61,9 @@ class RAMSharedDataPortTest : AbstractStandardLibraryBasedCircuitTest() {
 		startSimulation(1000L)
 		ram.write(1, 7UL)
 		otherRam.write(1, 6UL)
+		rom.write(1, 4UL)
+		write(rom.getChipSelectInput(), BW_1, 0UL)
+		write(rom.getAddressInput(), BW_4, 1UL)
 	}
 
 	@AfterTest
@@ -129,6 +139,65 @@ class RAMSharedDataPortTest : AbstractStandardLibraryBasedCircuitTest() {
 		write(ram.getClockInput()!!, BW_1, 1UL)
 		proceedUntilQueueIsEmpty()
 		assertEquals(3UL, ram.read(2))
+	}
+
+	@Test
+	fun shouldReleaseBusWhenDeselectedTogetherWithItsOwnDataChange() {
+		select(otherRam, false)
+		select(ram, true)
+		write(ram.getWriteInput(), BW_1, 0UL)
+		write(ram.getAddressInput(), BW_4, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(7UL), bus.signal)
+
+		// Deselected together with a change arriving at D, so the act sees D as changed port
+		write(ram.getChipSelectInput(), BW_1, 0UL)
+		write(ram.getDataPort(), BW_4, 5UL)
+		proceedUntilQueueIsEmpty()
+		write(driver.getInputPort(), BW_4, 3UL)
+		write(driver.getEnablePort(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(3UL), bus.signal)
+		assertNull(bus.executionError)
+	}
+
+	@Test
+	fun shouldHandOverBusFromROMToRAMInOneStep() {
+		select(otherRam, false)
+		select(ram, false)
+		write(ram.getWriteInput(), BW_1, 0UL)
+		write(ram.getAddressInput(), BW_4, 1UL)
+		write(rom.getChipSelectInput(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(4UL), bus.signal)
+
+		write(rom.getChipSelectInput(), BW_1, 0UL)
+		write(ram.getChipSelectInput(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(7UL), bus.signal)
+		assertNull(bus.executionError)
+
+		write(ram.getChipSelectInput(), BW_1, 0UL)
+		write(rom.getChipSelectInput(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(4UL), bus.signal)
+		assertNull(bus.executionError)
+	}
+
+	@Test
+	fun shouldHandOverBusFromROMToDriverInOneStep() {
+		select(otherRam, false)
+		select(ram, false)
+		write(rom.getChipSelectInput(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(4UL), bus.signal)
+
+		write(rom.getChipSelectInput(), BW_1, 0UL)
+		write(driver.getInputPort(), BW_4, 3UL)
+		write(driver.getEnablePort(), BW_1, 1UL)
+		proceedUntilQueueIsEmpty()
+		assertEquals(signal(3UL), bus.signal)
+		assertNull(bus.executionError)
 	}
 
 	@Test
