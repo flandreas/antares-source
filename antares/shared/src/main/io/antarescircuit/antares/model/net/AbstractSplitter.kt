@@ -159,7 +159,7 @@ abstract class AbstractSplitter(
 	/** ---- [CalculatingVertice] */
 
 	override fun flush(signalHandler: SignalHandler, data: ActorData) {
-		if ((data as GraphActorData).changedPort === wideSidePort) {
+		if (flushesNarrowSide(data as GraphActorData)) {
 			flushNarrowSide(signalHandler, data.force)
 		} else {
 			flushWideSide(signalHandler, data.force)
@@ -179,6 +179,9 @@ abstract class AbstractSplitter(
 	}
 
 	/** ---- [AbstractSplitter] */
+
+	/** Returns `true` if the calculation upon [data] forwarded from the wide to the narrow side. */
+	protected open fun flushesNarrowSide(data: GraphActorData): Boolean = data.changedPort === wideSidePort
 
 	abstract val wideSidePort: DigitalPort
 

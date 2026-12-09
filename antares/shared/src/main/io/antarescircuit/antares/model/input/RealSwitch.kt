@@ -30,8 +30,8 @@ class RealSwitch(
 
 			override fun handleInputChanged(data: GraphActorData, vertice: RealSwitch, signalHandler: SignalHandler) {
 				if (vertice.isOn) {
-					vertice.getOutput<DigitalSignal>(getOppositePortId(data.changedPort!!.portId))
-						.setOutgoingSignalBuffered(data.getSignal(data.changedPort!!.portId), signalHandler)
+					val changed = data.changedPort as DigitalPort
+					vertice.forwardedTo = vertice.relay(changed, vertice.getPort<DigitalSignal>(getOppositePortId(changed.portId)) as DigitalPort, signalHandler)
 				}
 			}
 
@@ -60,6 +60,9 @@ class RealSwitch(
 			if (portId == 1) 2 else 1
 	}
 
+	/** The port the last input change was forwarded to. */
+	private var forwardedTo: DigitalPort? = null
+
 	override val type: String get() = Translations.getString("${BASE_RESOURCE_KEY}.name")
 	override val typeDesc: String? get() = Translations.getOptionalString("${BASE_RESOURCE_KEY}.desc")
 
@@ -78,7 +81,7 @@ class RealSwitch(
 	override fun flush(signalHandler: SignalHandler, data: ActorData) {
 		if ((data as GraphActorData).changedPort != null) {
 			if (isOn) {
-				getOutput<DigitalSignal>(getOppositePortId(data.changedPort!!.portId)).flush(signalHandler, data.force)
+				forwardedTo?.flush(signalHandler, data.force)
 			}
 		}
 	}

@@ -31,15 +31,31 @@ class BidirectionalSplitter(
 
 		private class Calculator : VerticeCalculator<AbstractSplitter> {
 			override fun calculate(vertice: AbstractSplitter, data: GraphActorData, signalHandler: SignalHandler) {
-				val changedPortId = data.changedPort!!.portId
-				if (changedPortId == 1) {
-					vertice.split(data.getSignal(1)!!, signalHandler)
+				vertice as BidirectionalSplitter
+				vertice.splits = vertice.forwardsFromWideSide(data)
+				if (vertice.splits) {
+					vertice.split(vertice.wideSidePort.getIncomingSignal()!!, signalHandler)
 				} else {
 					vertice.concentrate(signalHandler)
 				}
 			}
 		}
 	}
+
+	/** Whether the last calculation forwarded from the wide to the narrow side. */
+	private var splits = false
+
+	private fun forwardsFromWideSide(data: GraphActorData): Boolean {
+		val fromWideSide = data.changedPort === wideSidePort
+		val wideSide = listOf(wideSidePort)
+		return fromWideSide == if (fromWideSide) {
+			BidirectionalRelay.forwardsChangedSide(wideSide, narrowSidePorts)
+		} else {
+			BidirectionalRelay.forwardsChangedSide(narrowSidePorts, wideSide)
+		}
+	}
+
+	override fun flushesNarrowSide(data: GraphActorData): Boolean = splits
 
 	override val type: String get() = TYPE
 	override val typeDesc: String? get() = TYPE_DESC

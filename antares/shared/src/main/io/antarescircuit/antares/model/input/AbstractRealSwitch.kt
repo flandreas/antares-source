@@ -1,6 +1,7 @@
 package io.antarescircuit.antares.model.input
 
 import io.antarescircuit.antares.model.Logic
+import io.antarescircuit.antares.model.net.BidirectionalRelay
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.BitWidth
@@ -103,6 +104,13 @@ abstract class AbstractRealSwitch<T : AbstractSwitch<T>>(
 
 	protected fun askNetTopologyChangeListenersForResend(signalHandler: SignalHandler) {
 		netTopologyChangeListeners.forEach { it.resendSignal(signalHandler) }
+	}
+
+	/** Forwards between the connected ports [changed] and [opposite] as [BidirectionalRelay] decides, and returns the port forwarded to. */
+	protected fun relay(changed: DigitalPort, opposite: DigitalPort, signalHandler: SignalHandler): DigitalPort {
+		val (from, to) = if (BidirectionalRelay.forwardsChangedSide(listOf(changed), listOf(opposite))) changed to opposite else opposite to changed
+		to.setOutgoingSignalBuffered(from.getIncomingSignal(), signalHandler)
+		return to
 	}
 
 	/** ---- [NetCombiner] interface */

@@ -35,9 +35,11 @@ class DoubleThrowSwitch(
 		private class Calculator : AbstractRealSwitch.Companion.AbstractCalculator<DoubleThrowSwitch>() {
 
 			override fun handleInputChanged(data: GraphActorData, vertice: DoubleThrowSwitch, signalHandler: SignalHandler) {
-				if (!isBlindInput(data.changedPort!!.portId, vertice.isOn)) {
-					vertice.getOutput<DigitalSignal>(getOppositePortId(data.changedPort!!.portId, vertice.isOn))
-						.setOutgoingSignalBuffered(data.getSignal(data.changedPort!!.portId), signalHandler)
+				val changed = data.changedPort as DigitalPort
+				vertice.forwardedTo = if (!isBlindInput(changed.portId, vertice.isOn)) {
+					vertice.relay(changed, vertice.getPort<DigitalSignal>(getOppositePortId(changed.portId, vertice.isOn)) as DigitalPort, signalHandler)
+				} else {
+					null
 				}
 			}
 
@@ -81,6 +83,9 @@ class DoubleThrowSwitch(
 
 	}
 
+	/** The port the last input change was forwarded to. */
+	private var forwardedTo: DigitalPort? = null
+
 	override val type: String get() = Translations.getString("${BASE_RESOURCE_KEY}.name")
 	override val typeDesc: String? get() = Translations.getOptionalString("${BASE_RESOURCE_KEY}.desc")
 
@@ -109,9 +114,7 @@ class DoubleThrowSwitch(
 
 	override fun flush(signalHandler: SignalHandler, data: ActorData) {
 		if ((data as GraphActorData).changedPort != null) {
-			if (!isBlindInput(data.changedPort!!.portId, isOn)) {
-				getOutput<DigitalSignal>(getOppositePortId(data.changedPort!!.portId, isOn)).flush(signalHandler, data.force)
-			}
+			forwardedTo?.flush(signalHandler, data.force)
 		}
 	}
 }
