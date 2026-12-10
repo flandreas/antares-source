@@ -385,7 +385,10 @@ class SchedulerImpl(
 			val request = nextRequestOf(actor)
 			if (request != null && request.isActable) {
 				logActorTrace(request.actor) { "Executing prematurely" }
-				act(request.slot, request)
+				// Pending data belongs to the same request, so it is acted upon prematurely as well
+				do {
+					act(request.slot, request)
+				} while (!request.isRemoved && request.isActable)
 			}
 		} finally {
 			executionDepth--
@@ -953,27 +956,26 @@ class SchedulerImpl(
 
 		/**
 		 * Adds the specified [Actor] and its [ActorData] as a new [Request] to this [Slot].
-		 * If the [Actor] is already present, its [ActorData] is updated.
+		 * If the [Actor] is already present, its [ActorData] is updated or, if it can't replace the
+		 * present one (see [ActorData.isReplaceableBy]), acted upon in a later wave.
 		 * */
 		fun addActor(actor: Actor, data: ActorData) {
 			val request = findRequest(actor)
-			if (request != null && request.isActing) {
-				// Re-arming now would make the pending actingDone() remove the new request
-				request.pendingData = data
-				request.pendingInitialization = isInitializing
-			} else if (request != null) {
+			if (request == null) {
+				addRequest(actor, data)
+			} else if (!request.isActing && !request.hasPendingData && request.actorData.isReplaceableBy(data)) {
 				request.reuse(data)
 			} else {
-				addRequest(actor, data)
+				// Re-arming an acting request now would make the pending actingDone() remove the new request
+				request.addPendingData(data, isInitializing)
 			}
 		}
 
 		fun actingDone(actor: Actor, request: Request) {
 			if (isTraceEnabled) logActorTrace(actor) { "Actor is done" }
-			val pending = request.pendingData
-			if (pending != null) {
-				// Requested again while acting: keep the request for the next wave
-				request.reuse(pending, request.pendingInitialization)
+			if (request.hasPendingData) {
+				// Requested again while acting or with data it couldn't replace: keep the request for the next wave
+				request.reuseNextPendingData()
 			} else {
 				removeRequest(request)
 			}
@@ -1071,19 +1073,34 @@ class SchedulerImpl(
 		var previousOfActor: Request? = null
 		var nextOfActor: Request? = null
 
-		/** Data of a request made while [isActing], to be acted upon once acting is done. */
-		var pendingData: ActorData? = null
+		/**
+		 * Data of requests made while [isActing], or that couldn't replace [actorData], to be acted upon
+		 * one after the other once acting is done, with whether each was made while initializing.
+		 */
+		private var pendingData: ArrayDeque<Pair<ActorData, Boolean>>? = null
 
-		var pendingInitialization: Boolean = false
+		val hasPendingData: Boolean get() = pendingData?.isNotEmpty() == true
 
 		private var initializationRequest = isInitializing
 
 		fun reuse(actorData: ActorData, initializationRequest: Boolean = isInitializing) {
 			this.actorData = actorData
 			this.initializationRequest = initializationRequest
-			pendingData = null
-			pendingInitialization = false
 			_isActing = false
+		}
+
+		/** Adds [data] to be acted upon after the present data, replacing the last pending data if possible. */
+		fun addPendingData(data: ActorData, initializationRequest: Boolean) {
+			val pending = pendingData ?: ArrayDeque<Pair<ActorData, Boolean>>(2).also { pendingData = it }
+			if (pending.isNotEmpty() && pending.last().first.isReplaceableBy(data)) {
+				pending.removeLast()
+			}
+			pending.addLast(data to initializationRequest)
+		}
+
+		fun reuseNextPendingData() {
+			val (data, initialization) = pendingData!!.removeFirst()
+			reuse(data, initialization)
 		}
 
 		fun act() {

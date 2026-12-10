@@ -626,6 +626,105 @@ class SchedulerImplTest {
 	}
 
 	@Test
+	fun shouldActUponEachDataThatCannotBeReplaced() {
+		val manual = createManualScheduler()
+		val calls = mutableListOf<ActorData>()
+		val actor = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				calls.add(data)
+				signalHandler.actingDone(this, data)
+			}
+		}
+		manual.isActive = true
+		val a = KeyedActorData("a")
+		val b = KeyedActorData("b")
+		val laterB = KeyedActorData("b")
+		val laterA = KeyedActorData("a")
+		manual.requestActingAfter(actor, 10, a)
+		manual.requestActingAfter(actor, 10, b)
+		manual.requestActingAfter(actor, 10, laterB)
+		manual.requestActingAfter(actor, 10, laterA)
+
+		while (!manual.isQueueEmpty) manual.execute()
+
+		assertEquals(listOf<ActorData>(a, laterB, laterA), calls)
+		assertEquals(10L, manual.executionTime)
+		manual.dispose()
+	}
+
+	@Test
+	fun shouldReplaceDataOfSameKey() {
+		val manual = createManualScheduler()
+		val calls = mutableListOf<ActorData>()
+		val actor = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				calls.add(data)
+				signalHandler.actingDone(this, data)
+			}
+		}
+		manual.isActive = true
+		val later = KeyedActorData("a")
+		manual.requestActingAfter(actor, 10, KeyedActorData("a"))
+		manual.requestActingAfter(actor, 10, later)
+
+		while (!manual.isQueueEmpty) manual.execute()
+
+		assertEquals(listOf<ActorData>(later), calls)
+		manual.dispose()
+	}
+
+	@Test
+	fun shouldActUponEachDataThatCannotBeReplacedWhenRequestedWhileActing() {
+		val manual = createManualScheduler()
+		val calls = mutableListOf<ActorData>()
+		val first = KeyedActorData("first")
+		val a = KeyedActorData("a")
+		val b = KeyedActorData("b")
+		val laterB = KeyedActorData("b")
+		val actor = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				calls.add(data)
+				if (data === first) {
+					signalHandler.requestActingAfter(this, 0, a)
+					signalHandler.requestActingAfter(this, 0, b)
+					signalHandler.requestActingAfter(this, 0, laterB)
+				}
+				signalHandler.actingDone(this, data)
+			}
+		}
+		manual.isActive = true
+		manual.requestActingAfter(actor, 10, first)
+
+		while (!manual.isQueueEmpty) manual.execute()
+
+		assertEquals(listOf<ActorData>(first, a, laterB), calls)
+		manual.dispose()
+	}
+
+	@Test
+	fun shouldActUponPendingDataWhenActingPrematurely() {
+		val manual = createManualScheduler()
+		val calls = mutableListOf<ActorData>()
+		val actor = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				calls.add(data)
+				signalHandler.actingDone(this, data)
+			}
+		}
+		manual.isActive = true
+		val a = KeyedActorData("a")
+		val b = KeyedActorData("b")
+		manual.requestActingAfter(actor, 100, a)
+		manual.requestActingAfter(actor, 100, b)
+
+		manual.actPrematurely(actor, null)
+
+		assertEquals(listOf<ActorData>(a, b), calls)
+		assertTrue(manual.isQueueEmpty)
+		manual.dispose()
+	}
+
+	@Test
 	fun shouldIgnoreStaleActingDoneAfterRequestWasRearmed() {
 		val manual = createManualScheduler()
 		val calls = mutableListOf<ActorData>()
@@ -865,6 +964,12 @@ class SchedulerImplTest {
 	}
 
 	private fun createActorData(): ActorData = SimpleActorData()
+
+	/** An [ActorData] that only data of the same [key] can replace, like changes of one input. */
+	private class KeyedActorData(val key: String) : ActorData {
+		override fun dataToString(): String = key
+		override fun isReplaceableBy(later: ActorData): Boolean = later is KeyedActorData && later.key == key
+	}
 
 	/**
 	 * An [Actor] that does an animation and requires to be called with

@@ -28,6 +28,10 @@ interface GraphActorData : ActorData {
 
 	/** Returns a [Port]'s signal, sampled on arrival or read live according to the implementation. */
 	fun <T : Any> getSignal(portId: Int): T?
+
+	/** Returns `true` if [later] reports a change of the same [Port] and keeps [force]. */
+	fun isChangeOfSamePort(later: ActorData): Boolean =
+		later is GraphActorData && later.changedPort === changedPort && (later.force || !force)
 }
 
 /** Captures all inputs together when a scripted component receives an input event requiring sampling. */
@@ -46,6 +50,9 @@ class SampledGraphActorData(
 	override fun <T : Any> getSignal(portId: Int): T? = signals[portId] as T?
 
 	override fun dataToString(): String = signals.toString()
+
+	/** A sample of other inputs must not be replaced, since it may be a clock edge that would be lost. */
+	override fun isReplaceableBy(later: ActorData): Boolean = isChangeOfSamePort(later)
 }
 
 /** A [GraphActorData] implementation that stores the single [Port] signal.*/

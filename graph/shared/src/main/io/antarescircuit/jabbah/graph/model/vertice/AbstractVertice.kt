@@ -3,6 +3,7 @@ package io.antarescircuit.jabbah.graph.model.vertice
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.element.AbstractGraphElement
 import io.antarescircuit.jabbah.graph.model.net.NetCombiner
@@ -249,5 +250,8 @@ abstract class AbstractVertice(
 			getInput<T>(portId).getIncomingSignal()
 
 		override fun dataToString(): String = this@AbstractVertice.dataToString()
+
+		/** A change of another input must not be replaced, since calculators may react to the changed port. */
+		override fun isReplaceableBy(later: ActorData): Boolean = isChangeOfSamePort(later)
 	}
 }
