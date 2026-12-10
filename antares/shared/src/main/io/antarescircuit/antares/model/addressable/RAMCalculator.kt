@@ -25,57 +25,34 @@ class RAMCalculator : VerticeCalculator<RAM> {
     }
 
     private fun calculateClocked(ram: RAM, data: GraphActorData, signalHandler: SignalHandler) {
-        if (data.changedPort=== ram.getClearInput()) {
+        if (data.changedPort === ram.getClearInput()) {
             ram.clear()
-            read(ram, signalHandler)
         }
 
-        if (data.changedPort === ram.getChipSelectInput()) {
-	        if (!ram.isSelected) {
-                undefinedOutput(ram, signalHandler)
-                return
-            }
-	        val addressInt: Int? = ram.getAddressInput().getIncomingSignal()?.toMemoryAddress()
-	        if (addressInt == null) {
-		        undefinedOutput(ram, signalHandler)
-		        return
-	        }
-	        ram.currentSelectedAddress = addressInt
-            if (ram.isRead) {
-                read(ram, signalHandler)
-            }
-        }
-
-        if (ram.isChipNotSelected) {
+        // The output follows the current inputs, not only the port that changed, since several inputs can change at once
+        if (!ram.isSelected) {
+            undefinedOutput(ram, signalHandler)
             return
         }
 
-	    val addressInt: Int? = ram.getAddressInput().getIncomingSignal()?.toMemoryAddress()
-	    if (addressInt == null) {
-		    undefinedOutput(ram, signalHandler)
-		    return
-	    }
-	    ram.currentSelectedAddress = addressInt
-
-        if (data.changedPort === ram.getAddressInput()) {
-            if (ram.isRead) {
-                // Read address changed
-                read(ram, signalHandler)
-            }
+        val addressInt: Int? = ram.getAddressInput().getIncomingSignal()?.toMemoryAddress()
+        if (addressInt == null) {
+            undefinedOutput(ram, signalHandler)
+            return
         }
-
-        if (data.changedPort === ram.getWriteInput()) {
-            if (ram.isRead) {
-                read(ram, signalHandler)
-            } else {
-                undefinedOutput(ram, signalHandler)
-            }
-        }
+        ram.currentSelectedAddress = addressInt
 
         if (!signalHandler.isInitializationEvent && data.changedPort === ram.getClockInput()!!) {
             if (ram.getClockInput()!!.getIncomingSignal() == DigitalSignalFactory.of(true) && ram.isWrite) {
                 write(ram, signalHandler)
             }
+        }
+
+        if (ram.isRead) {
+            read(ram, signalHandler)
+        } else if (!ram.separateDataPorts || data.changedPort === ram.getWriteInput()) {
+            // A shared D is released while writing; separate ports keep showing the written data
+            undefinedOutput(ram, signalHandler)
         }
     }
 

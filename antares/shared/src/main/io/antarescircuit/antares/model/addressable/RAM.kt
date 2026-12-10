@@ -23,6 +23,7 @@ import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
 import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.PortType
+import io.antarescircuit.jabbah.graph.model.SignalUtil
 import io.antarescircuit.jabbah.graph.model.nonvolatile.NonVolatile
 import io.antarescircuit.jabbah.graph.model.nonvolatile.NonVolatileStorable
 import io.antarescircuit.jabbah.graph.model.vertice.CalculatingVertice
@@ -84,6 +85,9 @@ class RAM(
 		}
 
 	override var nonVolatile: Boolean = false
+
+	/** The D signal last sent to the net, so that a write releases a shared D once. */
+	private var flushedDataSignal: DigitalSignal? = null
 
 	/**
 	 * Represents the last value of the address input, but gets only updated when the chip is selected (CS).
@@ -217,6 +221,7 @@ class RAM(
 			}
 		}
 		getDataPort().setOutgoingSignalBuffered(DigitalSignalFactory.undefined(dataWidth), signalHandler)
+		flushedDataSignal = null
 	}
 
 	override fun executionStoppedNonVolatile(signalHandler: SignalHandler, nonVolatileData: NonVolatileStorable?) {
@@ -236,8 +241,11 @@ class RAM(
 	/** ---- [CalculatingVertice] interface */
 
 	override fun flush(signalHandler: SignalHandler, data: ActorData) {
-		if (isRead || separateDataPorts) {
+		// A shared D sends its undefined value only once when writing: sending it again would revoke the data of parallel RAMs (#270)
+		val dataSignal = getDataPort().getOutgoingSignal()
+		if (isRead || separateDataPorts || SignalUtil.differ(dataSignal, flushedDataSignal)) {
 			super.flush(signalHandler, data)
+			flushedDataSignal = dataSignal
 		}
 	}
 
