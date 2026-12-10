@@ -82,9 +82,15 @@ class RAMCalculator : VerticeCalculator<RAM> {
 		    readOrWrite(ram, signalHandler)
 	    } else if (data.changedPort === ram.getWriteInput()) {
             if (ram.isRead) {
-                readOrWrite(ram, signalHandler)
+                read(ram, signalHandler)
             } else {
-                undefinedOutput(ram, signalHandler)
+                // A shared D is released while writing; a rising write enable writes the data already present
+                if (!ram.separateDataPorts) {
+                    undefinedOutput(ram, signalHandler)
+                }
+                if (ram.isWrite) {
+                    write(ram, signalHandler)
+                }
             }
         } else if (ram.separateDataPorts && data.changedPort === ram.getDataInput()) {
             readOrWrite(ram, signalHandler)

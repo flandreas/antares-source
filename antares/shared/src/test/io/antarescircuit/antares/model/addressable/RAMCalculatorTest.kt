@@ -105,6 +105,36 @@ class RAMCalculatorTest {
 	}
 
 	@Test
+	fun shouldWriteUnclockedWhenWriteEnableRises() {
+		val ram = createRam(false)
+		ram.getChipSelectInput().setIncomingSignal(DigitalSignalFactory.of(true), signalHandler)
+		ram.getClearInput().setIncomingSignal(DigitalSignalFactory.of(false), signalHandler)
+		ram.getAddressInput().setIncomingSignal(DigitalSignalFactory.of(BitWidth.BW_8, 1L), signalHandler)
+		ram.getDataPort().setIncomingSignal(DigitalSignalFactory.of(BitWidth.BW_8, 99L), signalHandler)
+		ram.getWriteInput().setIncomingSignal(DigitalSignalFactory.of(true), signalHandler)
+
+		calculator.calculate(ram, ram.createActorData(ram.getWriteInput()), signalHandler)
+
+		assertEquals(99UL, ram.read(1))
+		assertEquals(DigitalSignalFactory.undefined(BitWidth.BW_8), ram.getDataPort().getOutgoingSignal())
+	}
+
+	@Test
+	fun shouldNotWriteUnclockedWhenWriteEnableUndefined() {
+		val ram = createRam(false)
+		ram.getChipSelectInput().setIncomingSignal(DigitalSignalFactory.of(true), signalHandler)
+		ram.getClearInput().setIncomingSignal(DigitalSignalFactory.of(false), signalHandler)
+		ram.getAddressInput().setIncomingSignal(DigitalSignalFactory.of(BitWidth.BW_8, 1L), signalHandler)
+		ram.getDataPort().setIncomingSignal(DigitalSignalFactory.of(BitWidth.BW_8, 99L), signalHandler)
+		ram.getWriteInput().setIncomingSignal(DigitalSignalFactory.undefined(BitWidth.BW_1), signalHandler)
+
+		calculator.calculate(ram, ram.createActorData(ram.getWriteInput()), signalHandler)
+
+		assertEquals(0UL, ram.read(1))
+		assertEquals(DigitalSignalFactory.undefined(BitWidth.BW_8), ram.getDataPort().getOutgoingSignal())
+	}
+
+	@Test
 	fun shouldNotReadWhenNotEnabled() {
 		val ram = createRam(false)
 		ram.write(1, 99UL)
