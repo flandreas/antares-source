@@ -9,6 +9,7 @@ import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_8
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.view.inout.DigitalCircuitInOutView
 import io.antarescircuit.antares.view.port.DigitalPortView
+import io.antarescircuit.jabbah.animation.AnimationModule
 import io.antarescircuit.jabbah.base.UUID
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rotation
@@ -36,6 +37,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 class AutoAdjustBitWidthTest {
 
@@ -52,11 +54,9 @@ class AutoAdjustBitWidthTest {
     private val graphView: GraphView get() = (application.controller.data!!.content as MetaGraph).graph.graphView
 
     @BeforeTest
-    fun beforeTest() {
+    fun beforeTest() = onEdt {
         AntaresJvmTestRule.configure()
         GraphModuleUiJvm.projectAkrabClientService = { mock() }
-
-        BaseModule.eventBus.clear()
 
         TempFileLibraryTestRule.configure()
 
@@ -80,19 +80,27 @@ class AutoAdjustBitWidthTest {
             application)
         graphFrameBuilder.graphPanelViewBuilder.libraryPanelBuilder.withLibraryTreeView(libraryTreeView)
 
-
         application.start()
     }
 
     @AfterTest
     fun afterTest() {
-        // These controllers listen on the shared event bus beyond this test unless disposed.
-        if (::application.isInitialized) {
-            application.graphFrameController.containerPanelController.dispose()
-            application.graphFrameController.dispose()
+        onEdt {
+            if (::graphDataViewController.isInitialized) {
+                // Discard test edits without invoking the mocked save dialog.
+                graphDataViewController.data = null
+            }
         }
-        if (::graphDataViewController.isInitialized) {
-            graphDataViewController.dispose()
+        // Let the deferred editor switch finish before disposing its controllers.
+        onEdt {
+            try {
+                AnimationModule.constantSpeedAnimator.cancelAllTasks()
+                if (::libraryTreeView.isInitialized) libraryTreeView.dispose()
+                if (::containerPanel.isInitialized) containerPanel.dispose()
+            } finally {
+                if (::application.isInitialized) application.dispose()
+                else if (::graphDataViewController.isInitialized) graphDataViewController.dispose()
+            }
         }
     }
 
@@ -100,75 +108,82 @@ class AutoAdjustBitWidthTest {
     fun shouldNotAdjustBitWidthToSubCircuitPortUponOpen() {
         // Create subcircuit with BitWidth 8 input
         val subCircuitElem = createAndOpenEmptyNewMetaGraph("SubCircuit")
-        GraphViewModule.graphViewAppService.add(
-            DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(name = "addr", bitWidth = BW_8)),
-            application.editor.view
-        ) as DigitalCircuitInOutView
-        val subCircuitUUID = save()
+        val subCircuitUUID = onEdt {
+            GraphViewModule.graphViewAppService.add(
+                DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(name = "addr", bitWidth = BW_8)),
+                application.editor.view,
+            )
+            save()
+        }
 
         // Create circuit and add SubCircuitRefView
         val mainCircuitElem = createAndOpenEmptyNewMetaGraph("MainCircuit")
-        useContainerLibraryElement(subCircuitUUID)
+        onEdt {
+            val subCircuitView = useContainerLibraryElement(subCircuitUUID)
 
-        // Create circuit input and connect to subcircuit
-        val mainInputView = DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(name = "addr", bitWidth = BW_8))
-        GraphViewModule.graphViewAppService.add(mainInputView, application.editor.view) as DigitalCircuitInOutView
-        GraphViewModule.graphViewConnectService.addConnection<DigitalSignal>(
-            graphView,
-            graphView.drawables.filterIsInstance<DigitalCircuitInOutView>().first(),
-            graphView.drawables.filterIsInstance<SubGraphVerticeView<*>>().first()
-        )
-        save()
+            // Create circuit input and connect to subcircuit.
+            val mainInputView = GraphViewModule.graphViewAppService.add(
+                DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(name = "addr", bitWidth = BW_8)),
+                application.editor.view,
+            ) as DigitalCircuitInOutView
+            GraphViewModule.graphViewConnectService.addConnection<DigitalSignal>(
+                graphView,
+                mainInputView,
+                subCircuitView,
+            )
+            save()
+        }
 
         // Change BitWidth in subcircuit to 16
         open(subCircuitElem)
-        val inOutView = graphView.drawables
-            .filterIsInstance<DigitalCircuitInOutView>()
-            .first()
-
-        inOutView.bitWidth = BW_16
-        assertEquals(BW_16, (getPortViewInContainerDrawing().port as DigitalPort).bitWidth)
-        save()
+        onEdt {
+            val inOutView = graphView.drawables.filterIsInstance<DigitalCircuitInOutView>().single()
+            inOutView.bitWidth = BW_16
+            assertEquals(BW_16, (getPortViewInContainerDrawing().port as DigitalPort).bitWidth)
+            save()
+        }
 
         // Open main circuit
         open(mainCircuitElem)
-
-        // Ensure that BitWidth of CircuitInOut has NOT been adjusted
-        assertEquals(
-            BW_16,
-            (graphView.drawables
-                .filterIsInstance<SubGraphVerticeView<*>>()
-                .first()
-                .model
-                .getInput<DigitalSignal>() as DigitalPort
-            ).bitWidth
-        )
-        // This failed with bug #986
-        assertEquals(
-            BW_8,
-            graphView.drawables
-                .filterIsInstance<DigitalCircuitInOutView>()
-                .first()
-                .bitWidth
-        )
+        onEdt {
+            // The reopened subcircuit port reflects its changed width.
+            assertEquals(
+                BW_16,
+                (graphView.drawables
+                    .filterIsInstance<SubGraphVerticeView<*>>()
+                    .single()
+                    .model
+                    .getInput<DigitalSignal>() as DigitalPort
+                ).bitWidth,
+            )
+            // Regression #986: the connected circuit input must retain its own width.
+            assertEquals(
+                BW_8,
+                graphView.drawables.filterIsInstance<DigitalCircuitInOutView>().single().bitWidth,
+            )
+        }
     }
 
     private fun createAndOpenEmptyNewMetaGraph(circuitName: String): ContainerLibraryElement {
-        val project = LibraryModule.libraryHolder.library as Project
-        val metaGraph = MetaGraph.create(TranslatableText(circuitName), Digital)
-        val element = project.libraryService.addContainerLibraryElement(project, metaGraph, project)
+        val element = onEdt {
+            val project = LibraryModule.libraryHolder.library as Project
+            val metaGraph = MetaGraph.create(TranslatableText(circuitName), Digital)
+            project.libraryService.addContainerLibraryElement(project, metaGraph, project)
+        }
         open(element)
         return element
     }
 
     /**
-     * Opens the element and waits until the EDT has shown its GraphView in the main editor,
-     * which GraphPanelViewController defers via invokeLater. Without waiting, edits on the test thread
-     * may still hit the previously shown GraphView.
+     * Dispatches the open request on the EDT, then lets the deferred editor switch run
+     * before the next phase reads or edits the graph.
      */
     private fun open(element: ContainerLibraryElement) {
-        BaseModule.eventBus.post(OpenContainerLibraryElementRequest(element))
-        SwingUtilities.invokeAndWait {}
+        onEdt { BaseModule.eventBus.post(OpenContainerLibraryElementRequest(element)) }
+        onEdt {
+            assertEquals(element.uuid, (application.controller.data!!.content as MetaGraph).uuid)
+            assertSame<Any>(graphView, application.editor.view.drawing, "The editor must show the opened circuit")
+        }
     }
 
     private fun save(): UUID {
@@ -190,4 +205,12 @@ class AutoAdjustBitWidthTest {
             .filterIsInstance<PortViewComponent>()
             .first()
             .portView as DigitalPortView
+
+    /** Executes UI work atomically on the EDT and propagates failures to the test thread. */
+    private fun <T> onEdt(action: () -> T): T {
+        check(!SwingUtilities.isEventDispatchThread())
+        var result: Result<T>? = null
+        SwingUtilities.invokeAndWait { result = runCatching(action) }
+        return result!!.getOrThrow()
+    }
 }
