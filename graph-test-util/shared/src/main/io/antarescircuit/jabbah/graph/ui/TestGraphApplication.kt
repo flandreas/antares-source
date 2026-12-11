@@ -15,9 +15,11 @@ class TestGraphApplication<T: GraphFrame>(
     val graphFrameController: GraphFrameController<T> = GraphFrameController(graphDataViewController),
 ) : AbstractApplication(graphDataViewController) {
 
+    private val libraryTreeViewActions: LibraryTreeViewActions
+
     init {
 		// Required to create an instance of OpenContainerLibraryElementAction
-		LibraryTreeViewActions(
+        libraryTreeViewActions = LibraryTreeViewActions(
 			graphFrameController.graphPanelViewController.libraryPanelController.libraryTreeViewController,
 			this
 		)
@@ -34,6 +36,17 @@ class TestGraphApplication<T: GraphFrame>(
 		GraphDataViewMockBuilder(controller as GraphDataViewController)
 		openInitialSavable()
 	}
+
+    /** Releases the controllers and event handlers created by this test application. */
+    fun dispose() {
+        try {
+            libraryTreeViewActions.dispose()
+            graphFrameController.containerPanelController.dispose()
+            graphFrameController.dispose()
+        } finally {
+            controller.dispose()
+        }
+    }
 
 	val editor: Editor get() = graphFrameController.editor
 

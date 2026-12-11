@@ -15,6 +15,7 @@ import io.antarescircuit.antares.view.AntaresFrame
 import io.antarescircuit.antares.view.AntaresFrameController
 import io.antarescircuit.antares.view.inout.DigitalCircuitInOutView
 import io.antarescircuit.antares.view.port.DigitalPortView
+import io.antarescircuit.jabbah.animation.AnimationModule
 import io.antarescircuit.jabbah.base.UUID
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
@@ -33,13 +34,13 @@ import io.antarescircuit.jabbah.graph.ui.GraphFrameMockBuilder
 import io.antarescircuit.jabbah.graph.ui.TestGraphApplication
 import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
 import dev.mokkery.mock
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import javax.swing.SwingUtilities
 import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// TODO Fix brittle test
 class ContainerUIIntegrationTest {
 
     private lateinit var graphDataViewController: GraphDataViewController
@@ -53,7 +54,7 @@ class ContainerUIIntegrationTest {
     private lateinit var libraryTreeView: LibraryTreeViewSwing
 
     @BeforeTest
-    fun beforeTest() {
+    fun beforeTest() = onEdt {
         AntaresJvmTestRule.configure()
         GraphModuleUiJvm.projectAkrabClientService = { mock() }
 
@@ -82,73 +83,109 @@ class ContainerUIIntegrationTest {
         application.start()
     }
 
+    @AfterTest
+    fun afterTest() {
+        onEdt {
+            if (::graphDataViewController.isInitialized) {
+                // Discard test edits without invoking the mocked save dialog.
+                graphDataViewController.data = null
+            }
+        }
+        // Let the deferred editor switch finish before disposing its controllers.
+        onEdt {
+            try {
+                AnimationModule.constantSpeedAnimator.cancelAllTasks()
+                if (::libraryTreeView.isInitialized) libraryTreeView.dispose()
+                if (::containerPanel.isInitialized) containerPanel.dispose()
+            } finally {
+                if (::application.isInitialized) application.dispose()
+                else if (::graphDataViewController.isInitialized) graphDataViewController.dispose()
+            }
+        }
+    }
+
     @Test
     fun shouldAddCircuitInOutView() {
         createAndOpenEmptyNewMetaGraph()
-        addCircuitInOutView("addr")
-        assertEquals("addr", getPortViewInContainerDrawing().port.name)
+        onEdt {
+            addCircuitInOutView("addr")
+            assertEquals("addr", getPortViewInContainerDrawing().port.name)
+        }
     }
 
     @Test
     fun shouldChangeNameIn() {
         createAndOpenEmptyNewMetaGraph()
-        val inOutView = addCircuitInOutView("addr")
-        inOutView.name = "changed"
-        assertEquals("changed", getPortViewInContainerDrawing().port.name)
+        onEdt {
+            val inOutView = addCircuitInOutView("addr")
+            inOutView.name = "changed"
+            assertEquals("changed", getPortViewInContainerDrawing().port.name)
+        }
     }
 
     @Test
     fun shouldChangeBitWidth() {
         createAndOpenEmptyNewMetaGraph()
-        val inOutView = addCircuitInOutView("addr", BW_4)
-        inOutView.bitWidth = BW_8
-        assertEquals(BW_8, (getPortViewInContainerDrawing().port as DigitalPort).bitWidth)
+        onEdt {
+            val inOutView = addCircuitInOutView("addr", BW_4)
+            inOutView.bitWidth = BW_8
+            assertEquals(BW_8, (getPortViewInContainerDrawing().port as DigitalPort).bitWidth)
+        }
     }
 
     @Test
     fun shouldSignalRepresentation() {
         createAndOpenEmptyNewMetaGraph()
-        val inOutView = addCircuitInOutView("addr", signalRepresentation = BINARY)
-        inOutView.signalRepresentation = HEXADECIMAL
-        assertEquals(HEXADECIMAL, (getPortViewInContainerDrawing().port as DigitalPort).signalRepresentation)
+        onEdt {
+            val inOutView = addCircuitInOutView("addr", signalRepresentation = BINARY)
+            inOutView.signalRepresentation = HEXADECIMAL
+            assertEquals(HEXADECIMAL, (getPortViewInContainerDrawing().port as DigitalPort).signalRepresentation)
+        }
     }
 
     @Ignore // BUG, currently broken
     @Test
     fun shouldChangeUnconnectedStartValue() {
         createAndOpenEmptyNewMetaGraph()
-        val oldStartValue = DigitalSignalFactory.of(Bit.True)
-        val newStartValue = DigitalSignalFactory.of(Bit.False)
-        val inOutView = addCircuitInOutView("addr", unconnectedStartValue = oldStartValue)
-        (inOutView.model.getOutput<DigitalSignal>() as DigitalPort).unconnectedStartValue = newStartValue
-        assertEquals(newStartValue, (getPortViewInContainerDrawing().port as DigitalPort).unconnectedStartValue)
+        onEdt {
+            val oldStartValue = DigitalSignalFactory.of(Bit.True)
+            val newStartValue = DigitalSignalFactory.of(Bit.False)
+            val inOutView = addCircuitInOutView("addr", unconnectedStartValue = oldStartValue)
+            (inOutView.model.getOutput<DigitalSignal>() as DigitalPort).unconnectedStartValue = newStartValue
+            assertEquals(newStartValue, (getPortViewInContainerDrawing().port as DigitalPort).unconnectedStartValue)
+        }
     }
 
-    /**
-     * Regression test #986.
-     */
+    /** Regression test #986. */
     @Test
     fun shouldNotChangeBitWidthWhenOpeningOtherCircuit() {
         val circuit1 = createAndOpenEmptyNewMetaGraph("Circuit 1")
-        addCircuitInOutView("addr1", BW_8)
-        save()
+        onEdt {
+            addCircuitInOutView("addr1", BW_8)
+            save()
+        }
 
         createAndOpenEmptyNewMetaGraph("Circuit 2")
-        val inOutView = addCircuitInOutView("addr2", BW_8)
-        inOutView.bitWidth = BW_16
-        save()
+        onEdt {
+            val inOutView = addCircuitInOutView("addr2", BW_8)
+            inOutView.bitWidth = BW_16
+            save()
+        }
 
         open(circuit1)
-
-        val port = getPortViewInContainerDrawing().port as DigitalPort
-        assertEquals("addr1", port.name)
-        assertEquals(BW_8, port.bitWidth)
+        onEdt {
+            val port = getPortViewInContainerDrawing().port as DigitalPort
+            assertEquals("addr1", port.name)
+            assertEquals(BW_8, port.bitWidth)
+        }
     }
 
     private fun createAndOpenEmptyNewMetaGraph(circuitName: String = "Test"): ContainerLibraryElement {
-        val project = LibraryModule.libraryHolder.library as Project
-        val metaGraph = MetaGraph.create(TranslatableText(circuitName), Digital)
-        val element = project.libraryService.addContainerLibraryElement(project, metaGraph, project)
+        val element = onEdt {
+            val project = LibraryModule.libraryHolder.library as Project
+            val metaGraph = MetaGraph.create(TranslatableText(circuitName), Digital)
+            project.libraryService.addContainerLibraryElement(project, metaGraph, project)
+        }
         open(element)
         return element
     }
@@ -179,7 +216,15 @@ class ContainerUIIntegrationTest {
 
     /** Opens [element] and waits until the deferred switch of the main editor has run on the EDT. */
     private fun open(element: ContainerLibraryElement) {
-        BaseModule.eventBus.post(OpenContainerLibraryElementRequest(element))
-        SwingUtilities.invokeAndWait {}
+        onEdt { BaseModule.eventBus.post(OpenContainerLibraryElementRequest(element)) }
+        onEdt {}
+    }
+
+    /** Executes UI work atomically on the EDT and preserves assertion failures on the test thread. */
+    private fun <T> onEdt(action: () -> T): T {
+        check(!SwingUtilities.isEventDispatchThread())
+        var result: Result<T>? = null
+        SwingUtilities.invokeAndWait { result = runCatching(action) }
+        return result!!.getOrThrow()
     }
 }

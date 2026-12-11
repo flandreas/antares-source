@@ -18,7 +18,7 @@ The root `build` task is currently affected by a known JS/mock issue, so use the
 
 ## Coding Style & Naming Conventions
 
-Follow the existing Kotlin style: tabs for indentation, braces on the declaration line, and trailing commas in multiline argument lists. Keep packages under `io.antarescircuit.jabbah`; use `PascalCase` for types, `camelCase` for functions and properties, and descriptive interface/implementation pairs such as `Animator` and `AnimatorImpl`. Keep platform-neutral behavior in `shared` and isolate Swing/JVM dependencies in `jvm`. No repository-wide formatter is configured, so match neighboring code.
+Use 4 spaces per indentation level, never tab characters, in new or changed source code. Avoid unrelated indentation or whitespace changes in untouched code. Keep braces on the declaration line and trailing commas in multiline argument lists. Keep packages under `io.antarescircuit.jabbah`; use `PascalCase` for types, `camelCase` for functions and properties, and descriptive interface/implementation pairs such as `Animator` and `AnimatorImpl`. Keep platform-neutral behavior in `shared` and isolate Swing/JVM dependencies in `jvm`. No repository-wide formatter is configured, so match neighboring code apart from the indentation rule above.
 
 ## Testing Guidelines
 
