@@ -98,6 +98,21 @@ class RAMSeparateDataPortsCalculatorTest {
     }
 
     @Test
+    fun shouldWriteUnclockedWhenWriteEnableRises() {
+        val ram = createRam(false)
+        ram.getChipSelectInput().setIncomingSignal(of(true), signalHandler)
+        ram.getClearInput().setIncomingSignal(of(false), signalHandler)
+        ram.getAddressInput().setIncomingSignal(of(BW_8, 1L), signalHandler)
+        ram.getEffectiveDataInput().setIncomingSignal(of(BW_8, 99L), signalHandler)
+        ram.getWriteInput().setIncomingSignal(of(true), signalHandler)
+
+        calculator.calculate(ram, ram.createActorData(ram.getWriteInput()), signalHandler)
+
+        assertEquals(99UL, ram.read(1))
+        assertEquals(of(BW_8, 99L), ram.getDataPort().getOutgoingSignal())
+    }
+
+    @Test
     fun shouldNotReadWhenNotEnabled() {
         val ram = createRam(false)
         ram.write(1, 99UL)
