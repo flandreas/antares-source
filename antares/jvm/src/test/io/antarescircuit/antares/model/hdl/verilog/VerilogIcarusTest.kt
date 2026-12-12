@@ -8,7 +8,9 @@ import io.antarescircuit.antares.hdl.verilog.VerilogGenerator
 import io.antarescircuit.antares.hdl.verilog.VerilogRenaming
 import io.antarescircuit.antares.model.DigitalGraph
 import io.antarescircuit.antares.model.addressable.LookupTable
+import io.antarescircuit.antares.model.addressable.AsynchronousRAM
 import io.antarescircuit.antares.model.addressable.RAM
+import io.antarescircuit.antares.model.addressable.SynchronousRAM
 import io.antarescircuit.antares.model.gate.TriStateBufferGate
 import io.antarescircuit.antares.model.net.BranchCount
 import io.antarescircuit.antares.model.net.Concentrator
@@ -16,7 +18,9 @@ import io.antarescircuit.antares.model.net.Splitter
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.testcase.Testcase
 import io.antarescircuit.antares.view.addressable.LookupTableView
+import io.antarescircuit.antares.view.addressable.AsynchronousRAMView
 import io.antarescircuit.antares.view.addressable.RAMView
+import io.antarescircuit.antares.view.addressable.SynchronousRAMView
 import io.antarescircuit.antares.view.addressable.ROMView
 import io.antarescircuit.antares.view.gate.LogicGateView
 import io.antarescircuit.antares.view.gate.TriStateBufferGateView
@@ -121,6 +125,22 @@ class VerilogIcarusTest : AbstractVerilogTest() {
 		builder.connect(builder.addInput("WR"), ramView, ram.getWriteInput())
 		builder.connect(builder.addInput("CLR"), ramView, ram.getClearInput())
 		builder.connect(ramView, ram.getDataPort(), builder.addOutput("D", BitWidth.BW_8))
+
+        val syncRam = SynchronousRAM().apply { addressWidth = BitWidth.BW_4 }
+        val syncRamView = builder.addVerticeView(SynchronousRAMView(model = syncRam))
+        builder.connect(builder.addInput("SA", BitWidth.BW_4), syncRamView, syncRam.getAddressInput())
+        builder.connect(builder.addInput("SCLK"), syncRamView, syncRam.getClockInput())
+        builder.connect(builder.addInput("SCS"), syncRamView, syncRam.getChipSelectInput())
+        builder.connect(builder.addInput("SWR"), syncRamView, syncRam.getWriteInput())
+        builder.connect(syncRamView, syncRam.getDataPort(), builder.addOutput("SD", BitWidth.BW_8))
+
+        val asyncRam = AsynchronousRAM().apply { addressWidth = BitWidth.BW_4 }
+        val asyncRamView = builder.addVerticeView(AsynchronousRAMView(model = asyncRam))
+        builder.connect(builder.addInput("AA", BitWidth.BW_4), asyncRamView, asyncRam.getAddressInput())
+        builder.connect(builder.addInput("ACE"), asyncRamView, asyncRam.getChipEnableInput())
+        builder.connect(builder.addInput("AOE"), asyncRamView, asyncRam.getOutputEnableInput())
+        builder.connect(builder.addInput("AWE"), asyncRamView, asyncRam.getWriteEnableInput())
+        builder.connect(asyncRamView, asyncRam.getDataPort(), builder.addOutput("AD", BitWidth.BW_8))
 
 		val romView = builder.addVerticeView(ROMView())
 		romView.model.setDataAt(1, 22UL, null)

@@ -107,9 +107,19 @@
             <translation lang='de' text='Speicher'/>
           </name>
           <items>
-            <baseLibraryElement _id='31' id='RAM'/>
+            <baseLibraryElement _id='76' id='SynchronousRAM'/>
+            <baseLibraryElement _id='77' id='AsynchronousRAM'/>
             <baseLibraryElement _id='32' id='ROM'/>
             <baseLibraryElement _id='56' id='LUT'/>
+            <libraryFolder _id='78'>
+              <name>
+                <translation lang='en' text='Deprecated'/>
+                <translation lang='de' text='Veraltet'/>
+              </name>
+              <items>
+                <baseLibraryElement _id='31' id='RAM'/>
+              </items>
+            </libraryFolder>
           </items>
         </libraryFolder>
         <libraryFolder _id='33'>

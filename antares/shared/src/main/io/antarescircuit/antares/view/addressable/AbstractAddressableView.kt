@@ -411,14 +411,17 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 		}
 	}
 
+    /** The width of the box if the contents are not displayed; also the least width with contents. */
+    protected open val minWidth: Int get() = MIN_WIDTH
+
 	private fun calculateWidth(): Int {
 		return if (showContents) {
-			max(MIN_WIDTH, when (rotation) {
+			max(minWidth, when (rotation) {
 				Rotation.R0, Rotation.R180 -> (contentsView.width + 2 * HORIZONTAL_CONTENTS_INSET).toInt()
 				Rotation.R90, Rotation.R270 -> (contentsView.height + 2 * HORIZONTAL_CONTENTS_INSET).toInt()
 			})
 		} else {
-			MIN_WIDTH
+			minWidth
 		}
 	}
 

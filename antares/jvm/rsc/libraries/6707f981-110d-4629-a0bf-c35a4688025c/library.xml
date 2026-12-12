@@ -150,7 +150,8 @@
           </name>
           <items>
             <baseLibraryElement _id='67' id='ROM' type='digital'/>
-            <baseLibraryElement _id='68' id='RAM' type='digital'/>
+            <baseLibraryElement _id='159' id='SynchronousRAM' type='digital'/>
+            <baseLibraryElement _id='160' id='AsynchronousRAM' type='digital'/>
             <baseLibraryElement _id='69' id='LUT' type='digital'/>
             <containerLibraryElement _id='70' uuid='6f5dc317-07a6-498e-a379-b2a2fbde1b24' type='digital'>
               <name>
@@ -223,6 +224,15 @@
                 <translation lang='en' text='Bus Register 16 Bit'/>
               </name>
             </containerLibraryElement>
+            <libraryFolder _id='161'>
+              <name>
+                <translation lang='en' text='Deprecated'/>
+                <translation lang='de' text='Veraltet'/>
+              </name>
+              <items>
+                <baseLibraryElement _id='68' id='RAM' type='digital'/>
+              </items>
+            </libraryFolder>
           </items>
         </libraryFolder>
         <libraryFolder _id='82'>

@@ -22,8 +22,10 @@ import io.antarescircuit.antares.view.AntaresGraphNavigationViewControllerExtens
 import io.antarescircuit.antares.view.DigitalComponentViewDrawer
 import io.antarescircuit.antares.view.DigitalGraphView
 import io.antarescircuit.antares.view.addressable.LookupTableView
+import io.antarescircuit.antares.view.addressable.AsynchronousRAMView
 import io.antarescircuit.antares.view.addressable.RAMView
 import io.antarescircuit.antares.view.addressable.ROMView
+import io.antarescircuit.antares.view.addressable.SynchronousRAMView
 import io.antarescircuit.antares.view.analog.*
 import io.antarescircuit.antares.view.app.AntaresGraphViewService
 import io.antarescircuit.antares.view.app.AutoAdjustBitWidth
@@ -164,6 +166,8 @@ object AntaresViewModule : AbstractModule() {
 
 	private const val ROM = "ROM"
 	private const val RAM = "RAM"
+    private const val SYNCHRONOUS_RAM = "SynchronousRAM"
+    private const val ASYNCHRONOUS_RAM = "AsynchronousRAM"
 	private const val LUT = "LUT"
 
 	private const val RANDOM = "Random"
@@ -382,6 +386,8 @@ object AntaresViewModule : AbstractModule() {
 		typeMap.register("constantView", ConstantView::class)
 		typeMap.register("probeView", ProbeView::class)
 		typeMap.register("ramView", RAMView::class)
+        typeMap.register("synchronousRamView", SynchronousRAMView::class)
+        typeMap.register("asynchronousRamView", AsynchronousRAMView::class)
 		typeMap.register("romView", ROMView::class)
 		typeMap.register("delayView", DelayGateView::class)
 		typeMap.register("tunnelView", TunnelView::class)
@@ -490,6 +496,8 @@ object AntaresViewModule : AbstractModule() {
 
 		factory.register(SelectionDrawingStrategy.REPLACE, ROMView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, RAMView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, SynchronousRAMView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, AsynchronousRAMView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, LookupTableView::class, selectedColorSelectionModelFactory)
 
 		factory.register(SelectionDrawingStrategy.REPLACE, RandomView::class, selectedColorSelectionModelFactory)
@@ -540,6 +548,8 @@ object AntaresViewModule : AbstractModule() {
 		factory.register(SelectionDrawingStrategy.BELOW, DelayGateView::class) { BoxGateViewBelowSelectionModel(component = it as BoxGateView<*>, styleType = EditStyleType.HIGHLIGHT) }
 
 		factory.register(SelectionDrawingStrategy.BELOW, RAMView::class) { BoundingBoxBelowSelectionModel(it, styleType = EditStyleType.HIGHLIGHT) }
+        factory.register(SelectionDrawingStrategy.BELOW, SynchronousRAMView::class) { BoundingBoxBelowSelectionModel(it, styleType = EditStyleType.HIGHLIGHT) }
+        factory.register(SelectionDrawingStrategy.BELOW, AsynchronousRAMView::class) { BoundingBoxBelowSelectionModel(it, styleType = EditStyleType.HIGHLIGHT) }
 		factory.register(SelectionDrawingStrategy.BELOW, ROMView::class) { BoundingBoxBelowSelectionModel(it, styleType = EditStyleType.HIGHLIGHT) }
 		factory.register(SelectionDrawingStrategy.BELOW, LookupTableView::class) { BoundingBoxBelowSelectionModel(it, styleType = EditStyleType.HIGHLIGHT) }
 
@@ -683,6 +693,8 @@ object AntaresViewModule : AbstractModule() {
 
 		repository.register(ROM, "library.element.ROM", { BaseModule.properties.getString(ROMView.PROP_ICON_PATH) }, ROMView::class)
 		repository.register(RAM, "library.element.RAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, RAMView::class)
+        repository.register(SYNCHRONOUS_RAM, "library.element.SynchronousRAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, SynchronousRAMView::class)
+        repository.register(ASYNCHRONOUS_RAM, "library.element.AsynchronousRAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, AsynchronousRAMView::class)
 		repository.register(LUT, "library.element.LookupTable", { "/img/lut.png" }, LookupTableView::class)
 
 		repository.register(RANDOM, "library.element.Random", { "/img/random.png" }, RandomView::class)
@@ -833,8 +845,12 @@ object AntaresViewModule : AbstractModule() {
 
 		val memory = LibraryFolder(Translations.getString("library.folder.memory"))
 		addLibraryItem(library, BaseLibraryElement(Digital, ROM), memory)
-		addLibraryItem(library, BaseLibraryElement(Digital, RAM), memory)
+        addLibraryItem(library, BaseLibraryElement(Digital, SYNCHRONOUS_RAM), memory)
+        addLibraryItem(library, BaseLibraryElement(Digital, ASYNCHRONOUS_RAM), memory)
 		addLibraryItem(library, BaseLibraryElement(Digital, LUT), memory)
+        val deprecatedMemory = LibraryFolder(Translations.getString("library.folder.deprecated"))
+        addLibraryItem(library, BaseLibraryElement(Digital, RAM), deprecatedMemory)
+        addLibraryItem(library, deprecatedMemory, memory)
 		addLibraryItem(library, memory, library)
 
 		val arithmetic = LibraryFolder(Translations.getString("library.folder.arithmetic"))
@@ -931,6 +947,8 @@ object AntaresViewModule : AbstractModule() {
 
 			register(HelpId(ROMView::class.simpleName!!), HelpSource("$base/rom"))
 			register(HelpId(RAMView::class.simpleName!!), HelpSource("$base/ram"))
+            register(HelpId(SynchronousRAMView::class.simpleName!!), HelpSource("$base/synchronous-ram"))
+            register(HelpId(AsynchronousRAMView::class.simpleName!!), HelpSource("$base/asynchronous-ram"))
 			register(HelpId(LookupTableView::class.simpleName!!), HelpSource("$base/lut"))
 
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))

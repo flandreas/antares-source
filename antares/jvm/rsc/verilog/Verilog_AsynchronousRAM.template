@@ -1,0 +1,18 @@
+{%- set moduleName = verilog.setModuleName('Verilog_AsynchronousRAM') -%}
+module {{ moduleName }} #(
+  parameter addrBitWidth = 8,{{ verilog.registerParameter('addrBitWidth', vertice.addressWidth.width) }}
+  parameter dataBitWidth = 8{{ verilog.registerParameter('dataBitWidth', vertice.dataWidth.width) }}
+) (
+  input [addrBitWidth-1:0] A,
+  input CE,
+  input OE,
+  input WE,
+  inout [dataBitWidth-1:0] D);
+  reg [dataBitWidth-1:0] memory [0:(1 << addrBitWidth) - 1];
+  // CE, OE and WE are active low; the cell follows D while CE and WE are 0
+  always @(A or D or CE or WE) begin
+    if (!CE && !WE)
+      memory[A] = D;
+  end
+  assign D = (!CE && !OE && WE) ? memory[A] : {dataBitWidth{1'bz}};
+endmodule
