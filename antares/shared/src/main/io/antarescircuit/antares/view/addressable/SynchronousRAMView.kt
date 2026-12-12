@@ -21,9 +21,6 @@ class SynchronousRAMView(
             model.getWriteInput() to 14,
         )
 
-    /** Wide enough for the label, e.g. "RAM (Asynchronous) 64Ki x 16". */
-    override val minWidth: Int get() = WIDE_WIDTH
-
     init {
         modelExchanged(null)
     }

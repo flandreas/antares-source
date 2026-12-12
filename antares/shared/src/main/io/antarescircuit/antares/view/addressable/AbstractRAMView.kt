@@ -1,6 +1,7 @@
 package io.antarescircuit.antares.view.addressable
 
 import io.antarescircuit.antares.model.addressable.AbstractRAM
+import io.antarescircuit.antares.model.addressable.RAM
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.view.port.DigitalPortView
 import io.antarescircuit.jabbah.base.event.EventBus
@@ -21,11 +22,6 @@ abstract class AbstractRAMView<T : AbstractRAM<T>>(
 ) : AbstractAddressableView<T>(styleProvider, eventBus, model),
     ControlViewSource<T> {
 
-    companion object {
-        /** The width of the RAM boxes whose type name is longer than "RAM". */
-        const val WIDE_WIDTH = 36 * Look.GRID
-    }
-
     /** The control inputs at the bottom, each with its x position in grid units. */
     protected abstract val bottomPorts: List<Pair<DigitalPort, Int>>
 
@@ -37,7 +33,7 @@ abstract class AbstractRAMView<T : AbstractRAM<T>>(
         addPortView(addressPV)
 
         val dataPV = DigitalPortView(styleProvider = styleProvider, port = model.getDataPort(), direction = Direction.EAST)
-        dataPV.setLocation(dataPV.length + minWidth, 0)
+        dataPV.setLocation(dataPV.length + MIN_WIDTH, 0)
         addPortView(dataPV)
 
         model.getDataInput()?.let {
@@ -107,6 +103,8 @@ abstract class AbstractRAMView<T : AbstractRAM<T>>(
     override val iconPath: String get() = BaseModule.properties.getString(ROMView.PROP_ICON_PATH)
 
     /** ---- [AbstractAddressableView] */
+
+    override val labelType: String get() = RAM.TYPE
 
     override fun updatePortViewPositions() {
         model.getDataInput()?.let {

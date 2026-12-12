@@ -411,17 +411,14 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 		}
 	}
 
-    /** The width of the box if the contents are not displayed; also the least width with contents. */
-    protected open val minWidth: Int get() = MIN_WIDTH
-
 	private fun calculateWidth(): Int {
 		return if (showContents) {
-			max(minWidth, when (rotation) {
+			max(MIN_WIDTH, when (rotation) {
 				Rotation.R0, Rotation.R180 -> (contentsView.width + 2 * HORIZONTAL_CONTENTS_INSET).toInt()
 				Rotation.R90, Rotation.R270 -> (contentsView.height + 2 * HORIZONTAL_CONTENTS_INSET).toInt()
 			})
 		} else {
-			minWidth
+			MIN_WIDTH
 		}
 	}
 
@@ -436,6 +433,9 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 		}
 	}
 
+	/** The type name shown in the label. */
+	protected open val labelType: String get() = type
+
 	protected fun buildLabelText(): String =
-		"$type ${StringUtils.removeWhitespace(addressWidth.size)} x ${dataWidth.width}"
+		"$labelType ${StringUtils.removeWhitespace(addressWidth.size)} x ${dataWidth.width}"
 }

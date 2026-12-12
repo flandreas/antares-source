@@ -34,7 +34,8 @@ class RAM(
     companion object {
 
         private const val BASE_RESOURCE_KEY = "library.element.RAM"
-        private val TYPE get() = Translations.getString("$BASE_RESOURCE_KEY.name")
+        /** The type name, also used in the label of every RAM view. */
+        val TYPE get() = Translations.getString("$BASE_RESOURCE_KEY.name")
         private val TYPE_DESC get() = Translations.getOptionalString("$BASE_RESOURCE_KEY.desc")
 
         private const val WRITE_PORT_NAME = "WR"
