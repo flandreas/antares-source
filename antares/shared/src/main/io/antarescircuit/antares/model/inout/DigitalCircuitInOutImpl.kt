@@ -151,6 +151,11 @@ class DigitalCircuitInOutImpl(
 			subGraphOutputPort!!.formNet(signalHandler)
 		} else {
 			super.formNet(signalHandler)
+			if (portType == PortType.INOUT && subGraphOutputPort != null) {
+				// Lets the outer port's undefined signal take the other outer drivers' signal, see innerDriversSignal
+				subGraphOutputPort!!.formNet(signalHandler)
+				innerCombinedNets = null
+			}
 		}
 	}
 
@@ -227,6 +232,7 @@ class DigitalCircuitInOutImpl(
 	}
 
 	private fun resetExecutionState(signalHandler: SignalHandler) {
+		innerCombinedNets = null
 		signal = getDigitalPort().defaultDigitalSignal
 		if (portType.isInput) {
 			getOutput<DigitalSignal>().setOutgoingSignalBuffered(signal, signalHandler)
@@ -323,7 +329,8 @@ class DigitalCircuitInOutImpl(
 		this.signal = signal
 		stateChanged(signalHandler)
 
-		if (signalHandler.executionTime == propagationDelay.value) {
+		// In/outs pass a signal on in its direction from the start, so a signal from inside doesn't become one driven inward
+		if (signalHandler.executionTime == propagationDelay.value && portType != PortType.INOUT) {
 			// start-up
 			if (portType.isOutput) {
 				propagateToSubGraphOutputPort(signal, signalHandler)
@@ -338,12 +345,34 @@ class DigitalCircuitInOutImpl(
 					// The port's incoming value may be stale now, so the next signal from inside must pass even if equal
 					getDigitalPort().revokeSignal()
 				} else {
-					propagateToSubGraphOutputPort(signal, signalHandler)
+					propagateToSubGraphOutputPort(innerDriversSignal(signal, signalHandler), signalHandler)
 				}
 				PortType.INPUT -> getOutput<Any>().setOutgoingSignalBuffered(signal, signalHandler)
 				PortType.OUTPUT -> propagateToSubGraphOutputPort(signal, signalHandler)
 			}
 		}
+	}
+
+	/** The [CombinedNet]s from this in/out to the drivers inside, created on first use. */
+	private var innerCombinedNets: Collection<CombinedNet<DigitalSignal>>? = null
+
+	/**
+	 * Returns [signal] from the inner net if a driver inside drives it, otherwise undefined: then the inner net only carries
+	 * the outer drivers' signal, which may be outdated by now, so the outer port takes theirs instead of sending it back.
+	 */
+	private fun innerDriversSignal(signal: DigitalSignal, signalHandler: SignalHandler): DigitalSignal {
+		@Suppress("UNCHECKED_CAST")
+		val port = getDigitalPort() as OutputPort<DigitalSignal>
+		val combinedNets = innerCombinedNets?.takeIf { nets -> nets.none { it.netTopologyChanger.isNotEmpty() } }
+			?: CombinedNet.createFor(port, signalHandler).also { innerCombinedNets = it }
+		for (combinedNet in combinedNets) {
+			for (access in combinedNet.accesses) {
+				if (access.port !== port && !access.isFullyUndefined) {
+					return signal
+				}
+			}
+		}
+		return DigitalSignalFactory.undefined(bitWidth)
 	}
 
 	private fun propagateToSubGraphOutputPort(signal: DigitalSignal, signalHandler: SignalHandler) {
