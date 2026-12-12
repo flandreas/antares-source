@@ -1,0 +1,37 @@
+{%- if vertice.separateDataPorts == true -%}
+{%- set moduleName = verilog.setModuleName('Verilog_SynchronousRAM_SeparateDataPorts') -%}
+{%- else -%}
+{%- set moduleName = verilog.setModuleName('Verilog_SynchronousRAM') -%}
+{%- endif -%}
+module {{ moduleName }} #(
+  parameter addrBitWidth = 8,{{ verilog.registerParameter('addrBitWidth', vertice.addressWidth.width) }}
+  parameter dataBitWidth = 8{{ verilog.registerParameter('dataBitWidth', vertice.dataWidth.width) }}
+) (
+  input [addrBitWidth-1:0] A,
+  input CLK,
+  input CS,
+  input WR,
+{%- if vertice.separateDataPorts == true %}
+  input [dataBitWidth-1:0] DI,
+  output [dataBitWidth-1:0] D);
+{%- else %}
+  inout [dataBitWidth-1:0] D);
+{%- endif %}
+  reg [dataBitWidth-1:0] memory [0:(1 << addrBitWidth) - 1];
+  reg [dataBitWidth-1:0] q;
+  always @(posedge CLK) begin
+    if (CS) begin
+      if (WR) begin
+        memory[A] <= {% if vertice.separateDataPorts == true %}DI{% else %}D{% endif %};
+        q <= {% if vertice.separateDataPorts == true %}DI{% else %}D{% endif %};
+      end else begin
+        q <= memory[A];
+      end
+    end
+  end
+{%- if vertice.separateDataPorts == true %}
+  assign D = q;
+{%- else %}
+  assign D = (CS && !WR) ? q : {dataBitWidth{1'bz}};
+{%- endif %}
+endmodule

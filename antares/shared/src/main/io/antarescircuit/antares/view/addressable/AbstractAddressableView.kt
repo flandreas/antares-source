@@ -433,6 +433,9 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 		}
 	}
 
+	/** The type name shown in the label. */
+	protected open val labelType: String get() = type
+
 	protected fun buildLabelText(): String =
-		"$type ${StringUtils.removeWhitespace(addressWidth.size)} x ${dataWidth.width}"
+		"$labelType ${StringUtils.removeWhitespace(addressWidth.size)} x ${dataWidth.width}"
 }
