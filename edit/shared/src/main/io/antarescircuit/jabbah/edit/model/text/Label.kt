@@ -238,10 +238,9 @@ class Label(
 	}
 
 	private fun positionDisplayableText(text: RichTextDrawable) {
-		// 1 is a magic number derived from manual/visual optimization
 		text.location = Point2D(
 			location.x + horizontalAlignment.getX(text.baselineRect) - BOUNDS_INSET,
-			location.y - verticalAlignment.getY(text.baselineRect) + 1 - BOUNDS_INSET
+			location.y - verticalAlignment.getY(text.baselineRect) - BOUNDS_INSET
 		)
 	}
 }

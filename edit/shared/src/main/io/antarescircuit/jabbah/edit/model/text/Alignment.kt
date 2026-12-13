@@ -22,7 +22,7 @@ enum class HorizontalAlignment(val customName: String) {
 
     companion object {
         fun withName(name: String): HorizontalAlignment {
-            for (alignment in values()) {
+            for (alignment in entries) {
                 if (alignment.customName == name) {
                     return alignment
                 }
@@ -55,7 +55,7 @@ enum class VerticalAlignment(val customName: String) {
 
 	CENTER("center") {
 		override fun opposite(): VerticalAlignment = CENTER
-		override fun getY(baselineRect: RectangularShape): Double = baselineRect.height / 2 + 1
+		override fun getY(baselineRect: RectangularShape): Double = baselineRect.height / 2 - 1
 	},
 
 	BOTTOM("bottom") {
@@ -65,7 +65,7 @@ enum class VerticalAlignment(val customName: String) {
 
     companion object {
         fun withName(name: String): VerticalAlignment {
-            for (alignment in values()) {
+            for (alignment in entries) {
                 if (alignment.customName == name) {
                     return alignment
                 }
