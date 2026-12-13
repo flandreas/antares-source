@@ -55,7 +55,7 @@ class LibraryFolderPropertiesAction(
 	override val authorizationTarget: Any? get() = if(selectedItem is LibraryDirectory) selectedFolder.library else null
 }
 
-private class LibraryFolderPropertiesPanel(
+internal class LibraryFolderPropertiesPanel(
 	name: TranslatableText,
 	editable: Boolean
 ) : JPanel() {
@@ -86,8 +86,8 @@ private class LibraryFolderPropertiesPanel(
 	private val nameField = TranslatablePropertyEditor(nameLabel, editable = editable)
 
 	init {
-		preferredSize = Dimension(300, 100)
 		buildUI()
+        preferredSize = Dimension(300, preferredSize.height)
 
 		nameField.value = name
 	}
@@ -112,21 +112,10 @@ private class LibraryFolderPropertiesPanel(
 			nameField.customEditor,
 			1, 0,
 			EGBL.REMAINDER, 1,
-			0.0, 0.0,
+            1.0, 0.0,
 			EGBL.WEST,
 			EGBL.HORIZONTAL,
 			0, inset, 0, 0
-		)
-
-		val filler = JPanel()
-		EGBL.add(
-			this,
-			filler,
-			10, 10,
-			EGBL.REMAINDER, EGBL.REMAINDER,
-			1.0, 1.0,
-			EGBL.NORTHWEST,
-			EGBL.BOTH
 		)
 	}
 }

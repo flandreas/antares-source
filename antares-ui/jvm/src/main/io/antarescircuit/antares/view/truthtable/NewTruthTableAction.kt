@@ -26,6 +26,8 @@ class NewTruthTableAction(
 		updateEnabled()
 	}
 
+	override val opensDialog: Boolean get() = true
+
 	override fun execute(event: ActionEvent) {
 		NewTruthTablePanel
 			.showAsDialog(name, Frame.getFrames()[0])
