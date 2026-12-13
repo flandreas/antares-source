@@ -121,8 +121,8 @@ class SelectionToolImpl(
 		if (target != null) {
 			target = target?.mouseMoved(context)
 			if (target != null) {
-				tooltipHandler.clear(editor.view)
-				return
+                tooltipHandler.handle(editor.view, editor.drawing, context)
+                return
 			}
 		}
 		target = editor.view.getInputEventHandler(e).mouseMoved(context)
