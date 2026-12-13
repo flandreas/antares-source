@@ -47,11 +47,13 @@ internal class EmbeddedSubGraphPresentation(
 
 	private val contentBounds = Rectangle2D(graph.boundingBox)
 
-	private fun updateTitle() {
-		title.font = owner.customFont ?: owner.styleProvider.getStyle(GraphStyleType.SUBSYSTEM).font
-		title.text = owner.describingName
-		title.location = Point2D(owner.graphWidth / 2, titleInset)
-	}
+    private fun updateTitle() {
+        title.font = owner.customFont ?: owner.styleProvider.getStyle(GraphStyleType.SUBSYSTEM).font
+        title.text = owner.describingName
+        // Label alignment offsets its bounds from its location; reserve clearance to the actual top.
+        val topOffset = title.location.y - title.boundingBox.minY
+        title.location = Point2D(owner.graphWidth / 2, titleInset + topOffset)
+    }
 
 	/** The north inset already includes clearance for the port labels. */
 	private val titleInset: Double get() = maxOf(
