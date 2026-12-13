@@ -2,6 +2,8 @@
 include::../../page-variables.txt[]
 :page-permalink: /user-manual/english/base-library/ram
 
+NOTE: This RAM is deprecated and can be found in the library folder "Memory / Deprecated". It is kept so that existing circuits keep their behavior. Use the link:{{site.basedir}}/user-manual/english/base-library/synchronous-ram[RAM (Synchronous)] or the link:{{site.basedir}}/user-manual/english/base-library/asynchronous-ram[RAM (Asynchronous)] in new circuits.
+
 == Appearance
 
 image:user-manual/base-library/ram-sample.png[Example RAM, 600]

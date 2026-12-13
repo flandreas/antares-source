@@ -101,12 +101,15 @@ These components are contained in the built-in library "Standard".
 
 === Memory
 
-* image:user-manual/base-library/ram.svg[RAM] link:{{site.basedir}}/user-manual/english/base-library/ram[RAM]
+* image:user-manual/base-library/ram.svg[RAM (Synchronous)] link:{{site.basedir}}/user-manual/english/base-library/synchronous-ram[RAM (Synchronous)]
+* image:user-manual/base-library/ram.svg[RAM (Asynchronous)] link:{{site.basedir}}/user-manual/english/base-library/asynchronous-ram[RAM (Asynchronous)]
 * image:user-manual/base-library/rom.svg[ROM] link:{{site.basedir}}/user-manual/english/base-library/rom[ROM]
 * image:user-manual/base-library/lut.svg[LUT] link:{{site.basedir}}/user-manual/english/base-library/lut[Lookup Table]
 * Register 4,8,16,32 Bit
 * Shift Register Parallel-Out 4,8 Bit
 * Shift Register Parallel-In 4,8 Bit
+* Deprecated
+** image:user-manual/base-library/ram.svg[RAM] link:{{site.basedir}}/user-manual/english/base-library/ram[RAM]
 
 === Arithmetic
 

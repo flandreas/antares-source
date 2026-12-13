@@ -1,0 +1,49 @@
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+{%- if vertice.separateDataPorts == true %}
+    {%- set entityName = vhdl.setEntityName('VHDL_SynchronousRAM_SeparateDataPorts') %}
+{%- else %}
+    {%- set entityName = vhdl.setEntityName('VHDL_SynchronousRAM') %}
+{%- endif %}
+
+entity {{ entityName }} is
+  generic (
+    addrBitWidth: integer;
+    dataBitWidth: integer);
+  port (
+    A: in std_logic_vector((addrBitWidth - 1) downto 0);{{ vhdl.registerGenericValue('addrBitWidth', vertice.addressWidth.width) }}
+    CLK: in std_logic;
+    CS: in std_logic;
+    WR: in std_logic;
+{%- if vertice.separateDataPorts == true %}
+    DI: in std_logic_vector((dataBitWidth - 1) downto 0);
+    D: out std_logic_vector((dataBitWidth - 1) downto 0));{{ vhdl.registerGenericValue('dataBitWidth', vertice.dataWidth.width) }}
+{%- else %}
+    D: inout std_logic_vector((dataBitWidth - 1) downto 0));{{ vhdl.registerGenericValue('dataBitWidth', vertice.dataWidth.width) }}
+{%- endif %}
+end {{ entityName }};
+
+architecture Behavioral of {{ entityName }} is
+  type memoryType is array(0 to (2**addrBitWidth) - 1) of std_logic_vector((dataBitWidth - 1) downto 0);
+  signal memory: memoryType;
+  signal q: std_logic_vector((dataBitWidth - 1) downto 0);
+begin
+  process (CLK)
+  begin
+    if rising_edge(CLK) and (CS='1') then
+      if WR='1' then
+        memory(to_integer(unsigned(A))) <= {% if vertice.separateDataPorts == true %}DI{% else %}D{% endif %};
+        q <= {% if vertice.separateDataPorts == true %}DI{% else %}D{% endif %};
+      else
+        q <= memory(to_integer(unsigned(A)));
+      end if;
+    end if;
+  end process;
+{%- if vertice.separateDataPorts == true %}
+  D <= q;
+{%- else %}
+  D <= q when CS='1' and WR='0' else (others => 'Z');
+{%- endif %}
+end Behavioral;

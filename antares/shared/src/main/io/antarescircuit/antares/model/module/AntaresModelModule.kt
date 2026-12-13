@@ -146,6 +146,8 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("constant", Constant::class)
 		typeMap.register("probe", Probe::class)
 		typeMap.register("ram", RAM::class)
+        typeMap.register("synchronousRam", SynchronousRAM::class)
+        typeMap.register("asynchronousRam", AsynchronousRAM::class)
 		typeMap.register("rom", ROM::class)
 		typeMap.register("delay", DelayGate::class)
 		typeMap.register("tunnel", Tunnel::class)

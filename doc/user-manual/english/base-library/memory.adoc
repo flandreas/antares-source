@@ -2,7 +2,7 @@
 include::../../page-variables.txt[]
 :page-permalink: /user-manual/english/base-library/memory
 
-This chapter describes properties that apply to both the link:{{site.basedir}}/user-manual/english/base-library/rom[ROM]- and the link:{{site.basedir}}/user-manual/english/base-library/ram[RAM] component.
+This chapter describes properties that apply to the link:{{site.basedir}}/user-manual/english/base-library/rom[ROM], the link:{{site.basedir}}/user-manual/english/base-library/synchronous-ram[RAM (Synchronous)], the link:{{site.basedir}}/user-manual/english/base-library/asynchronous-ram[RAM (Asynchronous)] and the deprecated link:{{site.basedir}}/user-manual/english/base-library/ram[RAM] components.
 
 == Behavior
 

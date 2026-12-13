@@ -1,0 +1,48 @@
+= RAM (Synchronous)
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/synchronous-ram
+
+== Behavior
+
+The synchronous RAM is a link:{{site.basedir}}/user-manual/english/base-library/memory[memory] component whose inputs are sampled at the rising edge of the clock input "CLK", like the registered memories of FPGAs. All control inputs are active high.
+
+At a rising edge of "CLK" while "CS" is 1:
+
+* If "WR" is 1, the value at "D" (or "DI" with separate data pins) is written into the memory cell at address "A". The written value is also loaded into the output register.
+* If "WR" is 0, the memory cell at address "A" is read into the output register.
+
+While "CS" is 0 at the rising edge, nothing is read or written and the output register keeps its value. If "CS" or "WR" is undefined at the rising edge, nothing is written and the output register becomes undefined.
+
+The output register is only changed by a rising clock edge. A read therefore shows its data at "D" only after the clock edge, and an address change between two edges doesn't change "D".
+
+The bidirectional pin "D" outputs the output register while "CS" is 1 and "WR" is 0; otherwise it is released, so that other components can drive the bus. With separate data pins, "D" always outputs the output register.
+
+The memory content can be cleared in the dialog that opens with a double click on the component.
+
+== Pins
+
+A:: Input "Address": The address of the memory cell to read or write.
+
+D:: Input/Output "Data": Outputs the data read at the last rising clock edge, or takes the data to be written. If property "Separate data pins" is set, this pin is an output only.
+
+DI:: Input "Data In": Only available if property "Separate data pins" is set. Takes the data to be written.
+
+CS:: Input "Chip Select": The RAM only reads or writes at a rising clock edge if this input is 1, and only drives "D" while it is 1.
+
+WR:: Input "Write": Sampled at the rising clock edge. 1 writes, 0 reads.
+
+CLK:: Input "Clock": A rising edge reads or writes data.
+
+The ids of the pins don't depend on the properties; "DI" always follows the other pins.
+
+== Properties
+
+See the chapter link:{{site.basedir}}/user-manual/english/base-library/memory[Memory] for a description of the general memory properties. In this section only the special properties of the synchronous RAM are described.
+
+Separate data pins:: If set, the RAM has two separate pins for data input "DI" and data output "D". If not set, both data input and data output are handled through the bidirectional pin "D". This property is only enabled if the RAM is not yet connected to wires.
+
+Non-volatile:: If set, the RAM content is preserved across multiple simulation runs, as described for the link:{{site.basedir}}/user-manual/english/base-library/ram[RAM].
+
+Load data on every simulation start:: If set, the RAM is loaded from the data file every time the simulation is started, after it has been cleared.
+
+Data file:: The path of the memory dump file the RAM is loaded from at simulation start.

@@ -1,0 +1,35 @@
+= RAM (Asynchronous)
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/asynchronous-ram
+
+== Behavior
+
+The asynchronous RAM is a link:{{site.basedir}}/user-manual/english/base-library/memory[memory] component that behaves like an asynchronous static RAM chip (e.g. 62256, CY7C109D or IS61C1024). It has no clock; the control inputs "CE", "OE" and "WE" are active low, like on the datasheets.
+
+Read:: While "CE" is 0, "OE" is 0 and "WE" is 1, the bidirectional pin "D" outputs the memory cell at address "A".
+
+Output off:: While "CE" is 1, "OE" is 1 or "WE" is 0, "D" is released, so that other components can drive the bus. "WE" overrides "OE": a write never drives the bus, even if "OE" stays 0.
+
+Write:: While "CE" is 0 and "WE" is 0, the memory cell at address "A" takes the value at "D". The cell keeps the value present when the write ends, i.e. when "WE" or "CE" rises. Nothing is written while "CE" or "WE" is undefined.
+
+The RAM calculates its state from the current values of all inputs, regardless of the order in which they change.
+
+The address must not change during a write: a real chip would then write into other cells. If "A" changes while "CE" and "WE" are 0, Antares reports a warning in the issues list, once per write. This helps to find timing errors of the circuit that generates the write strobe.
+
+If "A" is undefined while the RAM is read, "D" is undefined. The memory content can be cleared in the dialog that opens with a double click on the component.
+
+== Pins
+
+A:: Input "Address": The address of the memory cell to read or write.
+
+D:: Input/Output "Data": Outputs the data at address "A" while reading, or takes the data to be written.
+
+CE:: Input "Chip Enable", active low: The RAM can only be read or written while this input is 0.
+
+OE:: Input "Output Enable", active low: "D" is driven while "CE" and "OE" are 0 and "WE" is 1.
+
+WE:: Input "Write Enable", active low: While "CE" and "WE" are 0, the memory cell at address "A" takes the value at "D".
+
+== Properties
+
+See the chapter link:{{site.basedir}}/user-manual/english/base-library/memory[Memory] for a description of the general memory properties. The properties "Non-volatile", "Load data on every simulation start" and "Data file" work as for the link:{{site.basedir}}/user-manual/english/base-library/synchronous-ram[synchronous RAM].

@@ -6,6 +6,10 @@ import io.antarescircuit.antares.model.DigitalGraph
 import io.antarescircuit.antares.model.net.DigitalNet
 import io.antarescircuit.antares.view.addressable.RAMView
 import io.antarescircuit.antares.view.addressable.RAMViewBeanInfo
+import io.antarescircuit.antares.view.addressable.AsynchronousRAMView
+import io.antarescircuit.antares.view.addressable.AsynchronousRAMViewBeanInfo
+import io.antarescircuit.antares.view.addressable.SynchronousRAMView
+import io.antarescircuit.antares.view.addressable.SynchronousRAMViewBeanInfo
 import io.antarescircuit.antares.view.addressable.ROMView
 import io.antarescircuit.antares.view.addressable.ROMViewBeanInfo
 import io.antarescircuit.antares.view.app.AntaresGraphViewService
@@ -279,6 +283,16 @@ class AntaresBeanInfoTest {
 	fun shouldReadWriteRAMView() {
 		readWrite(RAMView(), RAMViewBeanInfo())
 	}
+
+    @Test
+    fun shouldReadWriteSynchronousRAMView() {
+        readWrite(SynchronousRAMView(), SynchronousRAMViewBeanInfo())
+    }
+
+    @Test
+    fun shouldReadWriteAsynchronousRAMView() {
+        readWrite(AsynchronousRAMView(), AsynchronousRAMViewBeanInfo())
+    }
 
 	// net
 

@@ -1,0 +1,29 @@
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity VHDL_AsynchronousRAM is
+  generic (
+    addrBitWidth: integer;
+    dataBitWidth: integer);
+  port (
+    A: in std_logic_vector((addrBitWidth - 1) downto 0);{{ vhdl.registerGenericValue('addrBitWidth', vertice.addressWidth.width) }}
+    CE: in std_logic;
+    OE: in std_logic;
+    WE: in std_logic;
+    D: inout std_logic_vector((dataBitWidth - 1) downto 0));{{ vhdl.registerGenericValue('dataBitWidth', vertice.dataWidth.width) }}
+end VHDL_AsynchronousRAM;
+
+architecture Behavioral of VHDL_AsynchronousRAM is
+  type memoryType is array(0 to (2**addrBitWidth) - 1) of std_logic_vector((dataBitWidth - 1) downto 0);
+  signal memory: memoryType;
+begin
+  -- CE, OE and WE are active low; the cell follows D while CE and WE are 0
+  process (A, D, CE, WE)
+  begin
+    if CE='0' and WE='0' then
+      memory(to_integer(unsigned(A))) <= D;
+    end if;
+  end process;
+  D <= memory(to_integer(unsigned(A))) when CE='0' and OE='0' and WE='1' else (others => 'Z');
+end Behavioral;
