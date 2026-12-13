@@ -75,7 +75,7 @@ enum class DigitalPortViewStyle(val customName: String) {
 					context.g.color = transparent.applyTo(context.choose(fillColor).backgroundColor)
 					context.g.fillOval(logicBox.x, logicBox.y, logicBox.width, logicBox.height)
 
-					context.g.stroke = Themes.get<AntaresTheme>().figure.stroke
+					context.g.stroke = Themes.get<AntaresTheme>().annotation.stroke
 					context.g.color = transparent.applyTo(context.choose(context.styleColor(styleProvider.getStyle(GraphStyleType.VERTICE).color)).foregroundColor)
 					context.g.drawOval(logicBox.x, logicBox.y, logicBox.width, logicBox.height)
 				}
