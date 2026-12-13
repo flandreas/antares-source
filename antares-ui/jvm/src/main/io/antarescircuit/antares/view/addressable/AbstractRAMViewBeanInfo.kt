@@ -2,11 +2,14 @@ package io.antarescircuit.antares.view.addressable
 
 import io.antarescircuit.antares.view.AntaresProperties
 import io.antarescircuit.antares.view.DigitalComponentViewBeanInfo
+import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.edit.Editor
 import io.antarescircuit.jabbah.edit.componentBeanProvider
 import io.antarescircuit.jabbah.edit.properties.CommandPropertySwing
+import io.antarescircuit.jabbah.edit.properties.FilePathProperty
 import io.antarescircuit.jabbah.graph.view.GraphProperties
 import com.l2fprod.common.propertysheet.Property
+import javax.swing.filechooser.FileNameExtensionFilter
 
 /** The properties shared by all RAM views; [addPortProperties] adds the ones that change the ports. */
 abstract class AbstractRAMViewBeanInfo<T : AbstractRAMView<*>> : DigitalComponentViewBeanInfo<T>() {
@@ -20,7 +23,11 @@ abstract class AbstractRAMViewBeanInfo<T : AbstractRAMView<*>> : DigitalComponen
         private val contentsRowCount = CommandPropertySwing("contentRowsCount", "element.property.Addressable.rowsCount", Int::class.java, componentBeanProvider)
         private val contentsColumnsCount = CommandPropertySwing("contentColumnsCount", "element.property.Addressable.columnsCount", Int::class.java, componentBeanProvider)
         private val loadDataSource = CommandPropertySwing("loadDataSource", "element.property.RAM.loadDataSource", Boolean::class.java, componentBeanProvider)
-        private val dataSource = CommandPropertySwing("dataSource", "element.property.RAM.dataSource", String::class.java, componentBeanProvider)
+        private val dataSource = FilePathProperty(
+            "dataSource",
+            "element.property.RAM.dataSource",
+            fileFilter = FileNameExtensionFilter(Translations.getString("antares.memory.format.import"), "hex", "raw", "amd", "txt"),
+        )
 
         val separateDataPorts = CommandPropertySwing("separateDataPorts", "element.property.RAM.separateDataPorts", Boolean::class.java, componentBeanProvider)
     }

@@ -83,10 +83,14 @@ object EditModuleUiJvm : AbstractModule() {
 		registry.register(Description::class.java) { TranslatablePropertyRenderer((it as CommandPropertySwing<Translatable>).filter) }
 		registry.registerRenderer(ImageIdentification::class.java, ImageIdentificationRenderer::class.java)
 		registry.registerRenderer(MagnitudeValue::class.java, ToStringRenderer::class.java)
+        registry.registerRenderer(FilePath::class.java, ToStringRenderer::class.java)
 	}
 
 	@Suppress("UNCHECKED_CAST")
 	private fun configurePropertyEditors(registry: DynamicPropertyEditorRegistry) {
+        registry.register(FilePath::class.java) { property ->
+            FilePathPropertyEditor(fileFilter = (property as? FilePathProperty)?.fileFilter)
+        }
 		registry.register(Long::class.java) {
 			LongOptionalPropertyEditor(
 				isOptional = (it as CommandPropertySwing<Long>).optional

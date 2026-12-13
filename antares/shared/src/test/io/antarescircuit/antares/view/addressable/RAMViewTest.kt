@@ -3,10 +3,12 @@ package io.antarescircuit.antares.view.addressable
 import io.antarescircuit.antares.AntaresTestRule
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
+import io.antarescircuit.jabbah.edit.properties.FilePath
 import io.antarescircuit.jabbah.io.StorableCloner
 import kotlin.test.assertNotEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class RAMViewTest {
 
@@ -62,4 +64,21 @@ class RAMViewTest {
 			assertEquals(ramView.width, view.width)
 		}
 	}
+
+    @Test
+    fun shouldPersistAndClearDataFilePathsForEveryRamView() {
+        for (view in listOf(ramView, SynchronousRAMView(), AsynchronousRAMView())) {
+            view.model.dataSource = "original.txt"
+            assertEquals(FilePath("original.txt"), view.dataSource)
+
+            view.dataSource = FilePath("directory/memory dump.txt")
+            assertEquals("directory/memory dump.txt", view.model.dataSource)
+            val clone = StorableCloner.clone(view)
+            assertEquals(view.dataSource, clone.dataSource)
+
+            view.dataSource = null
+            assertNull(view.model.dataSource)
+            assertNull(view.dataSource)
+        }
+    }
 }

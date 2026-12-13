@@ -9,6 +9,7 @@ import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.edit.Look
+import io.antarescircuit.jabbah.edit.properties.FilePath
 import io.antarescircuit.jabbah.graph.view.ControlViewSource
 
 /**
@@ -85,10 +86,10 @@ abstract class AbstractRAMView<T : AbstractRAM<T>>(
         }
 
     @Suppress("unused")
-    var dataSource: String?
-        get() = model.dataSource
+    var dataSource: FilePath?
+        get() = model.dataSource?.let(::FilePath)
         set(value) {
-            model.dataSource = value
+            model.dataSource = value?.path
         }
 
     /** ---- [ControlViewSource] */
