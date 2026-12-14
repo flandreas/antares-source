@@ -407,6 +407,8 @@ class EdgeToPortOrEdgeConnector(
 						transitTo(cancelled) {
 							given { escapePressed(it) }
 						}
+                        // Keep the temporary wire under connector control through press, drag and release.
+                        stayOtherwise()
 					}
 
 					state(insideTargetEdgeView) {

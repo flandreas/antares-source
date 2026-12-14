@@ -9,21 +9,18 @@ internal class TransactionStackWriter(title: String) {
         out.appendLine(title)
     }
 
-    fun write(transaction: Transaction) {
-        writeTransaction(transaction, out)
+    fun beginTransaction() {
+        out.appendLine("# Transaction")
+    }
+
+    fun write(command: Command, failed: Boolean = false) {
+        out.append(if (failed) "-- FAILED " else "-- ")
+        // A missing component can also break the description. Preserve the original replay error.
+        val description = runCatching { command.getDetailedDescription() }
+            .recoverCatching { command.getDescription() }
+            .getOrDefault("<description unavailable>")
+        out.appendLine(description)
     }
 
     override fun toString(): String = out.toString()
-
-    private fun writeTransaction(transaction: Transaction, out: StringBuilder) {
-        out.appendLine("# Transaction")
-        transaction.commands.forEach { command ->
-            writeCommand(command, out)
-        }
-    }
-
-    private fun writeCommand(command: Command, out: StringBuilder) {
-        out.append("-- ")
-        out.appendLine(command.getDetailedDescription())
-    }
 }

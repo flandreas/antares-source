@@ -20,12 +20,19 @@ internal class Transaction {
 		commands.add(command)
 	}
 
-	fun execute() {
-		for (c in commands) {
-			c.execute()
-			c.validate()
-		}
-	}
+    fun execute(replayLog: TransactionStackWriter? = null) {
+        replayLog?.beginTransaction()
+        for (command in commands) {
+            try {
+                command.execute()
+                command.validate()
+            } catch (failure: Throwable) {
+                replayLog?.write(command, failed = true)
+                throw failure
+            }
+            replayLog?.write(command)
+        }
+    }
 
 	fun undo() {
 		check(canUndo) { "Cannot undo Transaction" }

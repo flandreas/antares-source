@@ -81,8 +81,7 @@ internal class Snapshot(
 			LOG.trace("Replaying")
 			undoStack.items.forEach {
 				LOG.trace(".. replaying transaction ${it.headCommand.getDescription()}")
-				it.execute()
-				undoStackWriter.write(it)
+                it.execute(undoStackWriter)
 			}
 
 			undoableDataHolder.undoableStateEstablished(clonedData)

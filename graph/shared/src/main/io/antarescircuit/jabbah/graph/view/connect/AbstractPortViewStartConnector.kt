@@ -371,13 +371,14 @@ abstract class AbstractPortViewStartConnector(
 							resetStatusBar()
 						}
 						stayIf { mouseMoved(it) && insideDenyingPortView(draggedEndpointType, it) }
-						stayIf { mouseLeftClicked(it) }
 						transitTo(move) {
 							given { mouseMoved(it) && !insideDenyingPortView(draggedEndpointType, it) }
 						}
 						transitTo(cancelled) {
 							given { escapePressed(it) && isLastUndoAfterRemovingLastPoint() }
 						}
+                        // Keep the temporary wire under connector control through press, drag and release.
+                        stayOtherwise()
 					}
 
 					state(insideTargetEdgeView) {

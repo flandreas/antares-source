@@ -1,7 +1,10 @@
 package io.antarescircuit.jabbah.graph.view.connect
 
+import io.antarescircuit.jabbah.base.event.KeyEvent
 import io.antarescircuit.jabbah.base.event.Modifier
+import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.draw.VirtualCanvas
+import io.antarescircuit.jabbah.edit.select.MoveCommand
 import io.antarescircuit.jabbah.graph.health.GraphViewConsistencyCheck
 import io.antarescircuit.jabbah.graph.view.AbstractGraphViewEditingTest
 import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
@@ -101,4 +104,52 @@ class ReleaseClickConnectorIntegrationTest : AbstractGraphViewEditingTest() {
 		assertNotNull(edge.destination)
 		GraphViewConsistencyCheck.execute(view.drawing)
 	}
+
+    @Test
+    fun shouldReplayWireAfterCancellingTwoRejectedConnections() {
+        builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("v4", 100, 300))
+        builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("v5", 200, 300))
+        editor.commandManager.reset()
+        for (x in listOf(130, 230)) {
+            clickWithMovement(x, 100)
+            clickWithMovement(230, 200)
+            driver.pressKey(KeyEvent.VK_ESCAPE)
+            assertTrue(view.drawing.getEdgeViews().isEmpty())
+            assertFalse(editor.commandManager.canUndo())
+        }
+
+        clickWithMovement(190, 300)
+        clickWithMovement(130, 300)
+        val wire = view.drawing.getEdgeViews().single()
+        val origin = assertNotNull(wire.origin).asReference
+        val destination = assertNotNull(wire.destination).asReference
+
+        // Undoing a move restores the snapshot and replays the wire creation transaction.
+        val vertex = view.drawing.getVerticeView("v1")!!
+        editor.commandManager.execute(MoveCommand(editor, listOf(vertex.id), Point2D(10, 0)))
+        editor.commandManager.undo()
+        val replayed = view.drawing.getEdgeViews().single()
+        assertNotSame(wire, replayed)
+        assertEquals(wire.id, replayed.id)
+        assertEquals(origin, replayed.origin?.asReference)
+        assertEquals(destination, replayed.destination?.asReference)
+        GraphViewConsistencyCheck.execute(view.drawing)
+        editor.commandManager.redo()
+        assertEquals(wire.id, view.drawing.getEdgeViews().single().id)
+        GraphViewConsistencyCheck.execute(view.drawing)
+    }
+
+    @Test
+    fun shouldContinueBranchAfterClickingIncompatibleOutput() {
+        builder.connect(builder.graphView.getVerticeView("v1")!!, builder.graphView.getVerticeView("v2")!!)
+        clickWithMovement(150, 100, modifiers = Modifier.Alt.mask)
+        clickWithMovement(230, 200)
+        clickWithMovement(150, 170)
+        clickWithMovement(190, 200)
+
+        assertNull(GraphViewModule.edgeToPortOrEdgeConnector.adjustment)
+        assertFalse(editor.commandManager.isInTransaction)
+        assertEquals(3, view.drawing.getEdgeViews().size)
+        GraphViewConsistencyCheck.execute(view.drawing)
+    }
 }
