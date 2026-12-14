@@ -12,6 +12,7 @@ import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.draw.ui.Toast
 import io.antarescircuit.jabbah.edit.CommandManager
 import io.antarescircuit.jabbah.edit.auth.EditAuthModule
+import io.antarescircuit.jabbah.edit.model.ComponentMessage
 import io.antarescircuit.jabbah.edit.module.EditModule
 import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.library.*
@@ -161,12 +162,16 @@ class GraphDataViewController(
 			e.message!!)
 	}
 
-	private fun handle(event: CurrentLibraryEvent) {
-		if (event.library == null) {
-			closeData()
-		}
-		mostRecentSavables.clear()
-	}
+    private fun handle(event: CurrentLibraryEvent) {
+        val savable = data?.savable
+        if (event.library == null) {
+            closeData()
+        } else if (savable is AbstractLibraryItemSavable && savable.item.library == null) {
+            // The switch was approved, but opening the replacement element may still fail.
+            closeDataAfterConfirmation()
+        }
+        mostRecentSavables.clear()
+    }
 
 	/**
 	 * Opens the contents of the general [LibraryItem], which complements the earlier, more specialized version
@@ -205,11 +210,17 @@ class GraphDataViewController(
 		}
 	}
 
-	private fun handle(@Suppress("UNUSED_PARAMETER") event: OpenLibraryRequest) {
-		if (!canReplaceSavable("library.action.open.name")) {
-			throw VetoException(Translations.getString("application.replaceSavableVeto.msg"))
-		}
-	}
+    private fun handle(@Suppress("UNUSED_PARAMETER") event: OpenLibraryRequest) {
+        // GraphFrame disables saving while a simulation or use case is running.
+        if (!isSavable) {
+            val key = "graph.action.cannotSwitchWhileExecuting.msg"
+            eventBus.post(ComponentMessage(source = null, messageKey = key))
+            throw VetoException(Translations.getString(key))
+        }
+        if (!canReplaceSavable("library.action.open.name")) {
+            throw VetoException(Translations.getString("application.replaceSavableVeto.msg"))
+        }
+    }
 
 	private fun handle(@Suppress("UNUSED_PARAMETER") event: CloseLibraryRequest) {
 		if (!canReplaceSavable("project.action.close.name")) {

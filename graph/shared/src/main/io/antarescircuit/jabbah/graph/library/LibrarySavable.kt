@@ -5,6 +5,8 @@ import io.antarescircuit.jabbah.app.Savable
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.event.EventBus
 import io.antarescircuit.jabbah.base.module.BaseModule
+import io.antarescircuit.jabbah.edit.model.ComponentMessage
+import io.antarescircuit.jabbah.edit.model.ComponentMessageType
 import io.antarescircuit.jabbah.graph.MetaGraph
 
 /**
@@ -14,8 +16,6 @@ open class LibrarySavable(
 	element: ContainerLibraryElement,
 	private val eventBus: EventBus = BaseModule.eventBus
 ) : AbstractContainerLibraryElementSavable(element) {
-
-	private val library: Library get() = element.library!!
 
 	/** ---- [Savable] */
 
@@ -37,21 +37,32 @@ open class LibrarySavable(
 		return true
 	}
 
-	override fun save(appDataViewController: ApplicationDataViewController): Boolean {
-		library.libraryService.updateContainerLibraryElement(library, appDataViewController.data!!.content as MetaGraph, element, doClone = true)
-		appDataViewController.data = appDataViewController.data!!.withSavable(this)
-		return true
-	}
+    override fun save(appDataViewController: ApplicationDataViewController): Boolean {
+        val library = element.library
+        if (library == null) {
+            eventBus.post(
+                ComponentMessage(
+                    type = ComponentMessageType.Error,
+                    source = null,
+                    messageKey = "graph.action.cannotSaveDetached.msg",
+                ),
+            )
+            return false
+        }
+        val data = appDataViewController.data!!
+        library.libraryService.updateContainerLibraryElement(library, data.content as MetaGraph, element, doClone = true)
+        appDataViewController.data = data.withSavable(this)
+        return true
+    }
 
 	/** ---- [Any] */
 
-	override fun equals(other: Any?): Boolean {
-		if (other !is LibrarySavable) {
-			return false
-		}
-		if (element.library == null) {
-			return false
-		}
-		return element.uuid == other.element.uuid
-	}
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        return other is LibrarySavable &&
+            element.library != null && other.element.library != null &&
+            element.uuid == other.element.uuid
+    }
+
+    override fun hashCode(): Int = element.uuid.hashCode()
 }
