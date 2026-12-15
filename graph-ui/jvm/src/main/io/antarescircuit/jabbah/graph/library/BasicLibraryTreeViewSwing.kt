@@ -203,7 +203,7 @@ open class BasicLibraryTreeViewSwing<T: BasicLibraryTreeView>(
                     if (showBeginnerTips) {
                         component.toolTipText = Translations.getString("library.action.libraryElement.tip")
                     }
-                    component.icon = MetaGraphIconProvider.provideIcon(cle.graphType, basicController.isCurrentItem(cle), false)
+                    component.icon = MetaGraphIconProvider.provideIcon(cle, basicController.isCurrentItem(cle))
                     component.richText?.underline = basicController.isDefaultElement(cle)
                 } else if (value.userObject is Project) {
                     component.icon = projectIcon

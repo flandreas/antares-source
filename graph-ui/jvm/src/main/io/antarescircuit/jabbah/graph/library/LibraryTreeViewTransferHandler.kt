@@ -39,7 +39,7 @@ class LibraryTreeViewTransferHandler(
 		/** Gets the icon [Image] to be used for drag&drop. */
 		fun getIcon(libraryItem: LibraryItem): Image {
 			return if (libraryItem is ContainerLibraryElement) {
-				MetaGraphIconProvider.provideImage(libraryItem.graphType)
+                MetaGraphIconProvider.provideImage(libraryItem)
 			} else {
 				libraryItem.iconPath?.let { iconPath ->
 					ICON_CACHE.getOrPut(iconPath) { UiUtil.themedIcon(iconPath).image }

@@ -19,6 +19,10 @@ interface AntaresApplication : Application {
 		const val ISSUES_URL_DEV = "http://127.0.0.1:4000/docs/issues"
 		const val YOUTUBE_CHANNEL_URL = "https://www.youtube.com/channel/UCFs7EUOuFBXcnFLSlRd8Q0w"
 		val DEF_LIBRARY_UUID = UUID("6707f981-110d-4629-a0bf-c35a4688025c")
+        val SR_FLIP_FLOP_UUID = UUID("50285a47-f299-4c92-bc2b-c52441dbcce8")
+        val D_FLIP_FLOP_UUID = UUID("d6ab312a-a94b-403a-9291-642295ff29c5")
+        val JK_FLIP_FLOP_UUID = UUID("204aeecf-cdca-4678-8c36-f8a834922966")
+        val T_FLIP_FLOP_UUID = UUID("e0786c72-2fa2-4ec4-a1de-0a84b7281bec")
 		const val FREQUENTLY_USED_FOLDER_NAME_EN = "Frequently used"
 
 		const val AKRAB_DEV_URL = "http://api.antares.local:9000/api"

@@ -643,6 +643,11 @@ class AntaresModuleJvm(private val app: AntaresDesktop) : AbstractModule() {
 		}
 
 	private fun configureMetaGraphIcons() {
+        MetaGraphIconProvider.registerLibraryIcon(AntaresApplication.SR_FLIP_FLOP_UUID, "/img/sr-flipflop.png")
+        MetaGraphIconProvider.registerLibraryIcon(AntaresApplication.D_FLIP_FLOP_UUID, "/img/d-flipflop.png")
+        MetaGraphIconProvider.registerLibraryIcon(AntaresApplication.JK_FLIP_FLOP_UUID, "/img/jk-flipflop.png")
+        MetaGraphIconProvider.registerLibraryIcon(AntaresApplication.T_FLIP_FLOP_UUID, "/img/t-flipflop.png")
+
 		MetaGraphIconProvider.register(AntaresGraphTypes.Digital, current = false, scripted = false, AntaresMetaGraphIcon(current = false, false))
 		MetaGraphIconProvider.register(AntaresGraphTypes.Digital, current = true, scripted = false, AntaresMetaGraphIcon(current = true, false))
 		MetaGraphIconProvider.register(AntaresGraphTypes.Digital, current = false, scripted = true, AntaresMetaGraphIcon(current = false, true))

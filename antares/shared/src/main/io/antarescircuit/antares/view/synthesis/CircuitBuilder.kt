@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.view.synthesis
 
+import io.antarescircuit.antares.AntaresApplication
 import io.antarescircuit.antares.model.PortCount
 import io.antarescircuit.antares.model.addressable.LookupTable
 import io.antarescircuit.antares.model.gate.NonUnaryLogicGate
@@ -21,7 +22,6 @@ import io.antarescircuit.antares.view.net.ConstantView
 import io.antarescircuit.antares.view.net.tunnel.TunnelFlowDirection
 import io.antarescircuit.antares.view.net.tunnel.TunnelView
 import io.antarescircuit.jabbah.base.LongValueImpl
-import io.antarescircuit.jabbah.base.UUID
 import io.antarescircuit.jabbah.base.event.EventBus
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
@@ -45,10 +45,6 @@ class CircuitBuilder(
 	private val styleProvider: StyleProvider = DrawStyleModule.styleProvider,
 	private val eventBus: EventBus = BaseModule.eventBus
 ) : GraphViewBuilder<DigitalSignal>(graphStorable) {
-
-	companion object {
-		private val D_FLIP_FLOP_UUID = UUID("d6ab312a-a94b-403a-9291-642295ff29c5")
-	}
 
 	fun addInput(
 		name: String,
@@ -144,7 +140,7 @@ class CircuitBuilder(
 	fun addDFlipFlop(
 		location: Point2D
 	): SubGraphVerticeView<SubGraphVerticeRef>? {
-		val libElem = LibraryModule.libraryHolder.library.getContainerLibraryElement(D_FLIP_FLOP_UUID) ?: return null
+        val libElem = LibraryModule.libraryHolder.library.getContainerLibraryElement(AntaresApplication.D_FLIP_FLOP_UUID) ?: return null
 		return (libElem.getNewInstance<SubGraphVerticeRef>() as SubGraphVerticeView<SubGraphVerticeRef>).also {
 			addVerticeView(it, location)
 		}
