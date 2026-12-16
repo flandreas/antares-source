@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, Cpu, Table2 } from 'lucide-react'
-import { useEngineVersion } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
-import { truthTableApi } from './api'
+import { truthTableApi, useExpression, useExpressionCheck } from './api'
 import { NotationMenu, UndoButtons, useDocumentUndo } from './common'
 import { createCircuit, ExpressionList, saveAs } from './dialogs'
 import { TruthTableGrid } from './TruthTableGrid'
@@ -23,14 +22,15 @@ const EXAMPLES = [
  * Typing is committed on blur (e.g. before another item is opened) and after a pause.
  */
 export function ExpressionEditor({ state }: DocumentEditorProps) {
+	// Starts once the text arrived, so the draft begins with it
+	const loaded = !!useExpression()
 	// A fresh editor per document, so pending typing never goes to another document
-	return <ExpressionDocument key={state.document?.uuid} state={state} />
+	return loaded ? <ExpressionDocument key={state.document?.uuid} state={state} /> : null
 }
 
 function ExpressionDocument({ state }: DocumentEditorProps) {
-	useEngineVersion()
 	useDocumentUndo()
-	const stored = truthTableApi.expression()
+	const stored = useExpression()
 	const editable = !!state.document?.editable
 	const [draft, setDraft] = useState(stored?.text ?? '')
 	const committed = useRef(stored?.text ?? '')
@@ -56,8 +56,9 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 	}
 
 	const singleChar = stored?.singleChar ?? false
-	const check = useMemo(() => truthTableApi.checkExpression(draft, singleChar), [draft, singleChar])
-	if (!stored) return null
+	const check = useExpressionCheck(draft, singleChar)
+	// Nothing to show before the first check, rather than a flash of "no valid expressions"
+	if (!stored || check === undefined) return null
 
 	const lines = draft.split('\n').length
 	const error = check?.error ?? null

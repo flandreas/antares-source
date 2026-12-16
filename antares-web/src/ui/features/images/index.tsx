@@ -1,11 +1,11 @@
 // Images of a project (desktop: ImportImageAction, ImageGraphDesktopItemSwing). Images are imported from the
 // project panel, placed into circuits by dragging their project item onto the canvas, and used by image switches.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, ImagePlus, Pencil, Replace } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { dataUrlMimeType, dataUrlToBytes, IMAGE_TYPES, imageMimeType } from '../../../core/dataUrl'
 import { askNewItemName, download, renameItem } from '../../projectActions'
-import { useEngineVersion } from '../../hooks'
+import { useQuery } from '../../hooks'
 import { documentEditors, documentInspectors, newItemActions, register } from '../registry'
 import './images.css'
 
@@ -22,8 +22,6 @@ interface ImageInfo {
 const MAX_SIZE = 8 * 1024 * 1024
 
 const ACCEPT = [...new Set(Object.values(IMAGE_TYPES)), ...Object.keys(IMAGE_TYPES).map((e) => `.${e}`)].join(',')
-
-const describe = (uuid: string) => JSON.parse(engine.api.images.describe(uuid)) as ImageInfo | null
 
 /** Lets the user pick an image file and returns it as `data:` URL, or null if cancelled or invalid. */
 function pickImage(): Promise<{ name: string; url: string } | null> {
@@ -61,16 +59,14 @@ async function importImage() {
 	if (!picked) return
 	const name = await askNewItemName('Import image', 'image', picked.name || 'Image', 'Import')
 	if (!name) return
-	const uuid = engine.api.images.importImage(name, picked.url)
-	engine.refresh()
+	const uuid = await engine.api.images.importImage(name, picked.url)
 	if (uuid) engine.message('success', '', `Imported “${name}”. Drag it from the project panel onto a circuit to show it there.`)
 }
 
 async function replaceImage(uuid: string) {
 	const picked = await pickImage()
 	if (!picked) return
-	engine.api.images.replaceImage(uuid, picked.url)
-	engine.refresh()
+	await engine.api.images.replaceImage(uuid, picked.url)
 }
 
 async function downloadImage(info: ImageInfo) {
@@ -78,10 +74,10 @@ async function downloadImage(info: ImageInfo) {
 	download(`${safe}.${info.type}`, dataUrlToBytes(info.url), dataUrlMimeType(info.url))
 }
 
+/** The open image; null until it is loaded. */
 function useImage(): ImageInfo | null {
-	const version = useEngineVersion()
-	const uuid = engine.state.document?.kind === 'image' ? engine.state.document.uuid : null
-	return useMemo(() => (uuid ? describe(uuid) : null), [uuid, version])
+	const uuid = engine.state.document?.kind === 'image' ? engine.state.document.uuid : ''
+	return useQuery<ImageInfo | null>('images.describe', uuid) ?? null
 }
 
 type Size = { width: number; height: number }

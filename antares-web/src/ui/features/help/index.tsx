@@ -3,6 +3,7 @@ import { BookOpen, CircleHelp } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { MenuEntry } from '../../Menu'
 import { appMenuContributions, canvasContextActions, register, shortcutDocs } from '../registry'
+import { sessionQuery } from './sessionQuery'
 
 const SHORTCUT = 'F1'
 
@@ -10,18 +11,49 @@ function openPage(url: string) {
 	window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+// Read synchronously by menus and F1, so they are watched all the time
+const selectionUrlQuery = sessionQuery<string | null>('help.selectionUrl')
+const manualUrlQuery = sessionQuery<string>('help.manualUrl')
+
 /** The help page of the single selected component, if any. */
-const selectionUrl = () => (engine.state.circuit ? (engine.api.help.selectionUrl() ?? null) : null)
+const selectionUrl = () => (engine.state.circuit ? (selectionUrlQuery() ?? null) : null)
+
+function openManual() {
+	const url = manualUrlQuery()
+	if (url) openPage(url)
+	else void engine.api.help.manualUrl().then(openPage)
+}
+
+/** The palette element whose help page is watched; one at a time, for its context menu. */
+let paletteWatch: { key: string; unwatch: () => void } | null = null
+
+/** The help page of palette element [key]: null if it has none, undefined until known. */
+function paletteUrl(key: string): string | null | undefined {
+	if (paletteWatch?.key !== key) {
+		paletteWatch?.unwatch()
+		paletteWatch = { key, unwatch: engine.watch(['help', 'paletteUrl'], [key]) }
+	}
+	return engine.value<string | null>(['help', 'paletteUrl'], [key])
+}
 
 /** Context menu entries for a palette element: its help page, if it has one. */
 export function paletteHelpEntries(key: string): MenuEntry[] {
-	const url = engine.api.help.paletteUrl(key) ?? null
+	const url = paletteUrl(key)
+	// Not known yet when the menu opens for the first time: look it up when chosen
+	const open = () => {
+		if (url) openPage(url)
+		else
+			void engine.api.help.paletteUrl(key).then((u) => {
+				if (u) openPage(u)
+				else engine.message('info', 'Help', 'There is no help page for this component.')
+			})
+	}
 	return [
 		{
-			label: url ? 'Help for this component' : 'No help available',
+			label: url === null ? 'No help available' : 'Help for this component',
 			icon: <CircleHelp size={15} />,
-			disabled: !url,
-			onSelect: () => url && openPage(url),
+			disabled: url === null,
+			onSelect: open,
 		},
 	]
 }
@@ -41,7 +73,7 @@ register(appMenuContributions.help, (c) => c.id, {
 	entries: () => {
 		const url = selectionUrl()
 		return [
-			{ label: 'User manual', icon: <BookOpen size={15} />, onSelect: () => openPage(engine.api.help.manualUrl()) },
+			{ label: 'User manual', icon: <BookOpen size={15} />, onSelect: openManual },
 			{
 				label: 'Help for selected component',
 				icon: <CircleHelp size={15} />,
@@ -57,7 +89,9 @@ register(appMenuContributions.help, (c) => c.id, {
 const onKey = (e: KeyboardEvent) => {
 	if (e.key !== 'F1' || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.dialog-backdrop')) return
 	e.preventDefault()
-	openPage(selectionUrl() ?? engine.api.help.manualUrl())
+	const url = selectionUrl()
+	if (url) openPage(url)
+	else openManual()
 }
 window.addEventListener('keydown', onKey)
 import.meta.hot?.dispose(() => window.removeEventListener('keydown', onKey))

@@ -1,5 +1,7 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.jabbah.base.util.JsGlobal
+
 import io.antarescircuit.antares.AntaresApplication
 import io.antarescircuit.antares.model.gate.LogicGateType
 import io.antarescircuit.antares.model.gate.NonUnaryLogicGateType
@@ -53,8 +55,7 @@ import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
 import io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView
 import io.antarescircuit.jabbah.io.Storable
 import io.antarescircuit.jabbah.io.StorableCloner
-import kotlinx.browser.window
-import org.w3c.dom.HTMLCanvasElement
+import io.antarescircuit.jabbah.draw.view.CanvasSurface
 
 /**
  * Editing tools of the circuit editor, mirroring the desktop's drawing toolbars (`GraphPanelViewSwing`,
@@ -368,11 +369,11 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	/** Binds the canvas of the symbol dialog. */
-	fun bindSymbolCanvas(canvas: HTMLCanvasElement) = ctx.guarded(Unit) {
+	fun bindSymbolCanvas(surface: CanvasSurface) = ctx.guarded(Unit) {
 		val edit = symbolEdit ?: return@guarded
 		if (edit.canvas != null) return@guarded
 		// The drawing can only be set once the view has been initialized by its canvas
-		edit.canvas = CanvasJs(canvas, edit.controller.drawingView)
+		edit.canvas = CanvasJs(surface, edit.controller.drawingView)
 		@Suppress("UNCHECKED_CAST")
 		val vv = panel.editViewController.drawingView.drawing.getWithId(edit.verticeId) as SubGraphVerticeView<SubGraphVerticeRef>
 		val libraryGraph = LibraryModule.libraryHolder.getMetaGraph(vv.subGraphVertice!!.graphUUID!!)
@@ -387,10 +388,10 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		vv.invalidate()
 		ctx.editor.commandManager.openCheckpoint("subgraphContainerView", edit)
 		edit.checkpointOpen = true
-		canvas.addEventListener("mousedown", { activateSymbolEdit() })
+		surface.events.addEventListener("mousedown", { activateSymbolEdit() })
 		activateSymbolEdit()
 		edit.controller.active = true
-		window.setTimeout({ edit.controller.drawingView.navigator.fitMaxNormal() }, 0)
+		JsGlobal.setTimeout({ edit.controller.drawingView.navigator.fitMaxNormal() }, 0)
 	}
 
 	private fun activateSymbolEdit() {

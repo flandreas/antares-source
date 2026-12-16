@@ -1,6 +1,7 @@
 // Typed access to the Kotlin `WebFsm` feature module.
 import { engine } from '../../../core/engine'
 import type { PropertySheet } from '../../../core/types'
+import { useQuery } from '../../hooks'
 
 export type FsmTool = 'select' | 'state' | 'transition'
 
@@ -17,6 +18,16 @@ export interface FsmEditorState {
 	editable: boolean
 }
 
+/** The state of the FSM editor, or null while no FSM is shown; undefined until loaded. */
+export function useFsmState(): FsmEditorState | null | undefined {
+	return useQuery<FsmEditorState | null>('fsm.state')
+}
+
+/** Properties of the selection, or of the state machine. */
+export function useFsmProperties(): PropertySheet | null | undefined {
+	return useQuery<PropertySheet | null>('fsm.properties')
+}
+
 export const fsmApi = {
 	get kotlin() {
 		return engine.api.fsm
@@ -24,29 +35,30 @@ export const fsmApi = {
 
 	/** Creates a new state machine in the open project and opens it. */
 	create(name: string) {
-		this.kotlin.create(name)
-		engine.refresh()
-	},
-
-	state(): FsmEditorState | null {
-		return JSON.parse(this.kotlin.state()) as FsmEditorState | null
-	},
-
-	properties(): PropertySheet | null {
-		return JSON.parse(this.kotlin.properties()) as PropertySheet | null
+		void this.kotlin.create(name)
 	},
 
 	setProperty(key: string, value: unknown) {
-		this.kotlin.setProperty(key, JSON.stringify(value))
+		void this.kotlin.setProperty(key, JSON.stringify(value))
 	},
 
 	setTool(tool: FsmTool) {
-		this.kotlin.setTool(tool)
-		engine.refresh()
+		void this.kotlin.setTool(tool)
 	},
 
 	setToolLock(lock: boolean) {
-		this.kotlin.setToolLock(lock)
-		engine.refresh()
+		void this.kotlin.setToolLock(lock)
+	},
+
+	zoomBy(factor: number) {
+		void this.kotlin.zoomBy(factor)
+	},
+
+	zoomToFit() {
+		void this.kotlin.zoomToFit()
+	},
+
+	zoomToNormal() {
+		void this.kotlin.zoomToNormal()
 	},
 }

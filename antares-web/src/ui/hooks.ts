@@ -1,9 +1,40 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { AttachOptions } from '../core/canvasHost'
 import { engine } from '../core/engine'
 
 /** Re-renders the component whenever the editor reports a change. */
 export function useEngineVersion(): number {
 	return useSyncExternalStore(engine.subscribe, () => engine.version)
+}
+
+/**
+ * The result of the Kotlin query method at [path] (e.g. 'simulation.state'), kept up to date by the engine,
+ * parsed from JSON. `undefined` until the first result arrived.
+ */
+export function useQuery<T>(path: string, ...args: unknown[]): T | undefined {
+	useEngineVersion()
+	const segments = path.split('.')
+	const argsKey = JSON.stringify(args)
+	useEffect(() => engine.watch(segments, args), [path, argsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+	return engine.value<T>(segments, args)
+}
+
+/**
+ * A ref for a `<canvas>` that the engine draws, bound with the Kotlin method at [path] (e.g. 'bindSideCanvas')
+ * called with [args] and the canvas. Each canvas element is handed over once and released when it unmounts.
+ */
+export function useEngineCanvas(path: string, args: unknown[] = [], options?: AttachOptions): (canvas: HTMLCanvasElement | null) => void {
+	const detach = useRef<(() => void) | null>(null)
+	const latest = useRef({ path, args, options })
+	latest.current = { path, args, options }
+	return useCallback((canvas: HTMLCanvasElement | null) => {
+		detach.current?.()
+		detach.current = null
+		if (canvas) {
+			const { path, args, options } = latest.current
+			detach.current = engine.attachCanvas(canvas, path.split('.'), args, options)
+		}
+	}, [])
 }
 
 /** Whether the platform uses ⌘ (macOS) rather than Ctrl as primary modifier. */

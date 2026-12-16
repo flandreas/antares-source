@@ -14,8 +14,8 @@ import './export.css'
 const BUNDLE_EXTENSION = 'zip'
 
 /** Downloads the oscilloscope's recorded digital waveforms (desktop: `ExportVcdAction`). */
-function exportVcd() {
-	const result = exportApi.vcd()
+async function exportVcd() {
+	const result = await exportApi.vcd()
 	if (!result) return
 	if ('error' in result) {
 		engine.message('info', 'Export waveforms', result.error)
@@ -27,10 +27,10 @@ function exportVcd() {
 }
 
 /** Downloads the open circuit with its sub-circuits as bundle that Antares Desktop can import. */
-function exportCircuit() {
+async function exportCircuit() {
 	const circuit = engine.state.circuit
 	if (!circuit) return
-	const result = exportApi.circuitBundle(circuit.uuid)
+	const result = await exportApi.circuitBundle(circuit.uuid)
 	if (!result) return
 	if ('error' in result) {
 		engine.message('error', 'Export circuit', result.error)
@@ -70,7 +70,7 @@ async function importCircuitFile(file: File) {
 	// Like the desktop: each confirmed conflict sets its flag and the import runs again
 	let replace = false
 	let copySystem = false
-	let result = exportApi.importCircuitBundle(xml, name, replace, copySystem)
+	let result = await exportApi.importCircuitBundle(xml, name, replace, copySystem)
 	while (result?.result === 'conflict' || result?.result === 'systemConflict') {
 		const system = result.result === 'systemConflict'
 		if (system ? copySystem : replace) break // already confirmed; avoid asking forever
@@ -83,7 +83,7 @@ async function importCircuitFile(file: File) {
 		if (!ok) return
 		if (system) copySystem = true
 		else replace = true
-		result = exportApi.importCircuitBundle(xml, name, replace, copySystem)
+		result = await exportApi.importCircuitBundle(xml, name, replace, copySystem)
 	}
 	if (!result) return
 	if (result.result === 'success') engine.message('success', '', `Imported “${name}” into the folder “Import '${name}'”`)

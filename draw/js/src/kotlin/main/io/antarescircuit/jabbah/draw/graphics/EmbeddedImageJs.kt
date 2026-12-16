@@ -1,10 +1,10 @@
 package io.antarescircuit.jabbah.draw.graphics
 
-import kotlinx.browser.window
-import org.w3c.dom.Image
+import io.antarescircuit.jabbah.base.util.JsGlobal
+
 
 /**
- * A browser image loaded from a URL or a `data:` URL.
+ * A browser image loaded from a URL or a `data:` URL (see [ImageDecoding]).
  * [whenLoaded] lets canvases repaint once the asynchronous download and decoding finish.
  *
  * For `data:` URLs the size is read from the image data right away, so components get their
@@ -12,39 +12,49 @@ import org.w3c.dom.Image
  */
 class EmbeddedImageJs(
 	path: String,
-	onError: () -> Unit = {},
+	private val onError: () -> Unit = {},
 ) : io.antarescircuit.jabbah.draw.graphics.Image {
 
-	val image: Image = Image()
+	/** The decoded image to draw (an `HTMLImageElement` or `ImageBitmap`), `null` until loaded. */
+	var image: dynamic = null
+		private set
+
+	/** The URL of the displayed image. */
+	var src: String = path
+		private set
 
 	private val loadListeners = mutableSetOf<() -> Unit>()
 	private var failed = false
 	private var knownSize: Pair<Int, Int>? = null
+	private var generation = 0
 
-	// SVGs without intrinsic size report a natural width of 0 in some browsers
-	val isLoaded: Boolean get() = image.complete && !failed && (image.naturalWidth > 0 || knownSize != null)
+	val isLoaded: Boolean get() = image != null && !failed
 
 	init {
-		// Preserve CORS checks and allow drawing cross-origin images to an exportable canvas.
-		image.crossOrigin = "anonymous"
-		image.addEventListener("load", {
-			val listeners = loadListeners.toList()
-			loadListeners.clear()
-			listeners.forEach { it() }
-		})
-		image.addEventListener("error", {
-			failed = true
-			loadListeners.clear()
-			onError()
-		})
 		load(path)
 	}
 
 	/** Replaces the displayed image, e.g. after the user replaced an image of a project. */
 	fun load(path: String) {
 		failed = false
+		src = path
+		image = null
 		knownSize = if (path.startsWith("data:")) ImageSizes.ofDataUrl(path) else null
-		image.src = path
+		val current = ++generation
+		ImageDecoding.decode(path).then({ decoded: dynamic ->
+			if (current == generation) {
+				image = decoded
+				val listeners = loadListeners.toList()
+				loadListeners.clear()
+				listeners.forEach { it() }
+			}
+		}, { _: Throwable ->
+			if (current == generation) {
+				failed = true
+				loadListeners.clear()
+				onError()
+			}
+		})
 	}
 
 	fun whenLoaded(listener: () -> Unit) {
@@ -55,10 +65,17 @@ class EmbeddedImageJs(
 		}
 	}
 
-	// ImageComponent computes scale factors before drawing; keep them finite while loading.
-	override val width: Int get() = knownSize?.first ?: image.naturalWidth.coerceAtLeast(1)
+	private fun naturalSize(name: String): Int {
+		val img = image ?: return 1
+		val natural = img["natural${name}"]
+		val size = if (natural != undefined) natural as Int else img[name.lowercase()] as Int
+		return size.coerceAtLeast(1)
+	}
 
-	override val height: Int get() = knownSize?.second ?: image.naturalHeight.coerceAtLeast(1)
+	// ImageComponent computes scale factors before drawing; keep them finite while loading.
+	override val width: Int get() = knownSize?.first ?: naturalSize("Width")
+
+	override val height: Int get() = knownSize?.second ?: naturalSize("Height")
 }
 
 /** Reads the pixel size of PNG, JPEG, GIF and SVG images from `data:` URLs without decoding them. */
@@ -74,7 +91,7 @@ internal object ImageSizes {
 		return try {
 			val data = if (header.endsWith(";base64")) {
 				// The header of an image is enough; JPEG headers can follow larger metadata blocks
-				window.atob(payload.take(256 * 1024).let { it.take(it.length / 4 * 4) })
+				JsGlobal.atob(payload.take(256 * 1024).let { it.take(it.length / 4 * 4) })
 			} else {
 				js("decodeURIComponent")(payload) as String
 			}

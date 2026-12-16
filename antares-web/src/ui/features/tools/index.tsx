@@ -7,21 +7,21 @@ import type { EditorState } from '../../../core/types'
 import { dialogs } from '../../Dialogs'
 import type { MenuEntry } from '../../Menu'
 import { appMenuContributions, canvasContextActions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
-import { toolsApi, type ToolsState } from './api'
+import { toolsApi, useToolsState, type ToolsState } from './api'
 import { editSubCircuitSymbol, renamePorts, showEmbedCode } from './dialogs'
 import { toolInfo, ToolStrip, useToolShortcuts } from './ToolStrip'
 import './tools.css'
 
 /** The tools state while a circuit is edited (not while simulating, in documents or in opened sub-circuits). */
-function editingTools(state: EditorState): ToolsState | null {
+function editingTools(state: EditorState, tools = toolsApi.current()): ToolsState | null {
 	if (!state.circuit || state.document || state.mode !== 'edit') return null
-	return toolsApi.state()
+	return tools
 }
 
 /** ---- Extracting a sub-circuit */
 
 async function extractSubCircuit() {
-	const problem = toolsApi.extractProblem()
+	const problem = await toolsApi.extractProblem()
 	if (problem) {
 		engine.message('info', 'Extract as sub-circuit', problem)
 		return
@@ -44,7 +44,7 @@ async function extractSubCircuit() {
 		validate: (value) => (value.trim() ? null : 'Enter a name'),
 	})
 	if (name === null) return
-	toolsApi.extract(name.trim())
+	void toolsApi.extract(name.trim())
 }
 
 /** ---- Menu entries */
@@ -55,7 +55,7 @@ function gateTypeEntries(tools: ToolsState): MenuEntry[] {
 	return [
 		{ heading: 'Change gate type' },
 		...tools.gateTypes.map(
-			(t): MenuEntry => ({ label: t.label, checked: t.current, onSelect: () => toolsApi.changeGateType(t.id) }),
+			(t): MenuEntry => ({ label: t.label, checked: t.current, onSelect: () => void toolsApi.changeGateType(t.id) }),
 		),
 	]
 }
@@ -68,7 +68,7 @@ function subCircuitEntries(tools: ToolsState): MenuEntry[] {
 			label: 'Reset symbol',
 			icon: <RotateCcw size={15} />,
 			disabled: !tools.resetSymbol,
-			onSelect: () => toolsApi.resetSymbol(),
+			onSelect: () => void toolsApi.resetSymbol(),
 		})
 	}
 	return entries
@@ -82,8 +82,8 @@ const extractEntry = (tools: ToolsState): MenuEntry => ({
 })
 
 const stackingEntries = (tools: ToolsState): MenuEntry[] => [
-	{ label: 'Bring forward', disabled: !tools.oneUp, onSelect: () => toolsApi.perform('oneUp') },
-	{ label: 'Send backward', disabled: !tools.oneDown, onSelect: () => toolsApi.perform('oneDown') },
+	{ label: 'Bring forward', disabled: !tools.oneUp, onSelect: () => void toolsApi.perform('oneUp') },
+	{ label: 'Send backward', disabled: !tools.oneDown, onSelect: () => void toolsApi.perform('oneDown') },
 ]
 
 register(appMenuContributions.edit, (c) => c.id, {
@@ -92,12 +92,12 @@ register(appMenuContributions.edit, (c) => c.id, {
 		const tools = editingTools(state)
 		if (!tools) return []
 		return [
-			{ label: 'Select next', shortcut: 'Mod+→', disabled: !tools.selectNext, onSelect: () => toolsApi.perform('selectNext') },
+			{ label: 'Select next', shortcut: 'Mod+→', disabled: !tools.selectNext, onSelect: () => void toolsApi.perform('selectNext') },
 			{
 				label: 'Select previous',
 				shortcut: 'Mod+←',
 				disabled: !tools.selectPrevious,
-				onSelect: () => toolsApi.perform('selectPrevious'),
+				onSelect: () => void toolsApi.perform('selectPrevious'),
 			},
 			...stackingEntries(tools),
 			'separator',
@@ -121,16 +121,16 @@ register(appMenuContributions.view, (c) => c.id, {
 		if (!tools) return []
 		const gates = state.circuit?.type === 'Digital' && tools.target === 'circuit'
 		return [
-			{ label: 'Grid', checked: tools.grid, disabled: !tools.toolsEnabled, onSelect: () => toolsApi.toggleGrid() },
-			{ label: 'Snap to grid', checked: tools.gridSnap, disabled: !tools.toolsEnabled, onSelect: () => toolsApi.toggleGridSnap() },
+			{ label: 'Grid', checked: tools.grid, disabled: !tools.toolsEnabled, onSelect: () => void toolsApi.toggleGrid() },
+			{ label: 'Snap to grid', checked: tools.gridSnap, disabled: !tools.toolsEnabled, onSelect: () => void toolsApi.toggleGridSnap() },
 			{
 				label: 'Snap to components',
 				checked: tools.componentSnap,
 				disabled: !tools.toolsEnabled,
-				onSelect: () => toolsApi.toggleComponentSnap(),
+				onSelect: () => void toolsApi.toggleComponentSnap(),
 			},
 			...(gates
-				? [{ label: 'Gate mnemonics', checked: tools.gateMnemonic, onSelect: () => toolsApi.toggleGateMnemonic() }]
+				? [{ label: 'Gate mnemonics', checked: tools.gateMnemonic, onSelect: () => void toolsApi.toggleGateMnemonic() }]
 				: []),
 		]
 	},
@@ -159,7 +159,8 @@ register(canvasContextActions, (c) => c.id, {
 /** ---- Canvas overlay */
 
 function ToolsOverlay({ state }: DocumentEditorProps) {
-	const tools = editingTools(state)
+	// Also keeps the tools state watched for the menus (see toolsApi.current)
+	const tools = editingTools(state, useToolsState() ?? null)
 	const shown = !!tools && state.breadcrumbs.length <= 1 && tools.target !== 'instance'
 	useToolShortcuts(shown)
 	if (!shown || !tools) return null

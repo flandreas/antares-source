@@ -39,13 +39,13 @@ function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: Unconn
 	const [type, setType] = useState<UnconnectedType>(storedType)
 	const [nothing, setNothing] = useState(false)
 
-	const run = () => {
+	const run = async () => {
 		try {
 			localStorage.setItem(TYPE_STORAGE_KEY, type)
 		} catch {
 			// Storage unavailable
 		}
-		const count = analysisApi.unconnected(scope, type)
+		const count = await analysisApi.unconnected(scope, type)
 		if (count > 0) {
 			onClose()
 			bottomPanel.show('issues')
@@ -57,7 +57,7 @@ function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: Unconn
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
-					run()
+					void run()
 				}}
 			>
 				<div className="dialog-body analysis-form">
@@ -143,8 +143,8 @@ const STATISTICS_TABS: Array<{ id: StatisticsTab; label: string; description: st
 ]
 
 /** Counts the components of the displayed (sub-)circuit. */
-export function showStatistics() {
-	const statistics = analysisApi.statistics()
+export async function showStatistics() {
+	const statistics = await analysisApi.statistics()
 	if (!statistics) return
 	return dialogs.custom<null>((done) => <StatisticsDialog statistics={statistics} onClose={() => done(null)} />)
 }
@@ -200,8 +200,8 @@ function StatisticsDialog({ statistics, onClose }: { statistics: Statistics; onC
 /** ---- Propagation delay */
 
 /** Calculates the longest propagation delay through the open circuit. */
-export function showPropagationDelay() {
-	const delay = analysisApi.propagationDelay()
+export async function showPropagationDelay() {
+	const delay = await analysisApi.propagationDelay()
 	const circuit = engine.state.circuit?.name ?? ''
 	return dialogs.custom<null>((done) => (
 		<DialogFrame title="Propagation delay" onCancel={() => done(null)}>

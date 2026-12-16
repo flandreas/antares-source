@@ -1,5 +1,6 @@
 // Typed access to the Kotlin `WebAnalysis` API (unconnected ports, issues, log, statistics, tunnels, hierarchy).
 import { engine } from '../../../core/engine'
+import { useQuery } from '../../hooks'
 
 export type UnconnectedScope = 'circuit' | 'project'
 export type UnconnectedType = 'inputs' | 'outputs' | 'all'
@@ -62,63 +63,63 @@ export interface HierarchyNode {
 }
 
 const api = () => engine.api.analysis
+const parse = <T,>(json: string): T => JSON.parse(json) as T
+
+/** The simulation's issues, kept up to date; undefined until loaded. */
+export function useIssues(): Issue[] | undefined {
+	return useQuery<Issue[]>('analysis.issues')
+}
+
+/** The values logged by probes, kept up to date; undefined until loaded. */
+export function useProbeLog(): ProbeLog | null | undefined {
+	return useQuery<ProbeLog | null>('analysis.log')
+}
 
 export const analysisApi = {
 	/** Posts unconnected ports as issues; returns their number. */
-	unconnected(scope: UnconnectedScope, type: UnconnectedType): number {
+	unconnected(scope: UnconnectedScope, type: UnconnectedType): Promise<number> {
 		return api().unconnected(scope, type)
 	},
 
-	issues(): Issue[] {
-		return JSON.parse(api().issues()) as Issue[]
-	},
-
 	openIssue(index: number) {
-		api().openIssue(index)
-		engine.refresh()
+		void api().openIssue(index)
 	},
 
 	clearIssues() {
-		api().clearIssues()
-	},
-
-	log(): ProbeLog | null {
-		return JSON.parse(api().log()) as ProbeLog | null
+		void api().clearIssues()
 	},
 
 	clearLog() {
-		api().clearLog()
+		void api().clearLog()
 	},
 
-	statistics(): Statistics | null {
-		return JSON.parse(api().statistics()) as Statistics | null
+	async statistics(): Promise<Statistics | null> {
+		return parse<Statistics | null>(await api().statistics())
 	},
 
 	/** The longest propagation delay through the open circuit, or -1 if undefined. */
-	propagationDelay(): number {
+	propagationDelay(): Promise<number> {
 		return api().propagationDelay()
 	},
 
-	globalTunnels(): GlobalTunnel[] {
-		return JSON.parse(api().globalTunnels()) as GlobalTunnel[]
+	async globalTunnels(): Promise<GlobalTunnel[]> {
+		return parse<GlobalTunnel[]>(await api().globalTunnels())
 	},
 
 	/** The sub-circuits in the node at [path] ("" for the circuit itself), or null without circuit. */
-	hierarchy(path: string): HierarchyNode[] | null {
-		return JSON.parse(api().hierarchy(path)) as HierarchyNode[] | null
+	async hierarchy(path: string): Promise<HierarchyNode[] | null> {
+		return parse<HierarchyNode[] | null>(await api().hierarchy(path))
 	},
 
-	hierarchyRootName(): string | null {
-		return api().hierarchyRootName() ?? null
+	async hierarchyRootName(): Promise<string | null> {
+		return (await api().hierarchyRootName()) ?? null
 	},
 
 	navigateHierarchy(path: string) {
-		api().navigateHierarchy(path)
-		engine.refresh()
+		void api().navigateHierarchy(path)
 	},
 
 	openHierarchyInSideView(path: string) {
-		api().openHierarchyInSideView(path)
-		engine.refresh()
+		void api().openHierarchyInSideView(path)
 	},
 }

@@ -34,7 +34,7 @@ export class FileStore {
 	private pending = new Map<string, string | null>()
 	/** The write in progress, resolving to whether it succeeded. */
 	private writing: Promise<boolean> | null = null
-	private flushTimer: number | undefined
+	private flushTimer: ReturnType<typeof setTimeout> | undefined
 	private retryDelay = 1000
 	private error: unknown = null
 	/** Set when another tab took over: changes then stay in memory only. */
@@ -115,7 +115,7 @@ export class FileStore {
 	/** Stops persisting changes, because another tab edits the same data now. */
 	suspend() {
 		this.suspended = true
-		window.clearTimeout(this.flushTimer)
+		clearTimeout(this.flushTimer)
 	}
 
 	private notify() {
@@ -130,14 +130,14 @@ export class FileStore {
 		if (!this.db) return
 		// While failing, the retry timer stays in charge
 		if (!this.error) {
-			window.clearTimeout(this.flushTimer)
-			this.flushTimer = window.setTimeout(() => void this.flush(), WRITE_DELAY)
+			clearTimeout(this.flushTimer)
+			this.flushTimer = setTimeout(() => void this.flush(), WRITE_DELAY)
 		}
 	}
 
 	/** Writes all pending changes now, e.g. before the page is closed. Resolves once they are committed or failed. */
 	async flush(): Promise<void> {
-		window.clearTimeout(this.flushTimer)
+		clearTimeout(this.flushTimer)
 		while (this.db && !this.suspended && this.pending.size > 0) {
 			this.writing ??= this.writePending(this.db)
 			const written = await this.writing
@@ -159,7 +159,7 @@ export class FileStore {
 		} catch (e) {
 			console.error('Saving to IndexedDB failed, retrying', e)
 			this.error = e
-			this.flushTimer = window.setTimeout(() => void this.flush(), this.retryDelay)
+			this.flushTimer = setTimeout(() => void this.flush(), this.retryDelay)
 			this.retryDelay = Math.min(this.retryDelay * 2, MAX_RETRY_DELAY)
 			return false
 		} finally {

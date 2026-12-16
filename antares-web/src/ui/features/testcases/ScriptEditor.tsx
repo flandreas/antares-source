@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Maximize2 } from 'lucide-react'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import type { ScriptError } from './api'
@@ -9,7 +9,7 @@ interface ScriptEditorProps {
 	/** Stores the edited script (called on blur, Ctrl/Cmd+Enter or when the large editor is saved) */
 	onCommit: (script: string) => void
 	/** Parses the script, returning the first error */
-	check?: (script: string) => ScriptError | null
+	check?: (script: string) => Promise<ScriptError | null>
 	readOnly?: boolean
 	/** Visible lines */
 	rows?: number
@@ -27,12 +27,17 @@ export function ScriptEditor(props: ScriptEditorProps) {
 	const [text, setText] = useState(value)
 	const [focused, setFocused] = useState(false)
 	const reverted = useRef(false)
+	// The stored script when the last edit was committed: shown until the engine reports the new one, not reverted to
+	const committedOver = useRef<string | null>(null)
 	useEffect(() => {
-		if (!focused) setText(value)
+		if (value !== committedOver.current) committedOver.current = null
+		if (!focused && committedOver.current === null) setText(value)
 	}, [value, focused])
 
 	const commit = (script: string) => {
-		if (script !== value) onCommit(script)
+		if (script === value) return
+		committedOver.current = value
+		onCommit(script)
 	}
 
 	const openLarge = async () => {
@@ -96,7 +101,7 @@ function LargeScriptEditor(props: ScriptEditorProps & { initial: string; done: (
 interface CodeAreaProps {
 	text: string
 	onChange: (text: string) => void
-	check?: (script: string) => ScriptError | null
+	check?: (script: string) => Promise<ScriptError | null>
 	readOnly?: boolean
 	rows: number
 	placeholder?: string
@@ -106,12 +111,29 @@ interface CodeAreaProps {
 	onRevert?: () => void
 }
 
+/** The first error of [text] according to [check]; keeps the previous error while the engine checks a change. */
+function useScriptError(check: CodeAreaProps['check'], text: string): ScriptError | null {
+	const [error, setError] = useState<ScriptError | null>(null)
+	useEffect(() => {
+		if (!check || !text.trim()) {
+			setError(null)
+			return
+		}
+		let current = true
+		void check(text).then((e) => current && setError(e))
+		return () => {
+			current = false
+		}
+	}, [check, text])
+	return error
+}
+
 /** A textarea with a line number gutter; marks the line of the first syntax error. */
 function CodeArea({ text, onChange, check, readOnly, rows, placeholder, autoFocus, onFocus, onBlur, onRevert }: CodeAreaProps) {
 	const area = useRef<HTMLTextAreaElement>(null)
 	const gutter = useRef<HTMLDivElement>(null)
 	const reverting = useRef(false)
-	const error = useMemo(() => (check && text.trim() ? check(text) : null), [check, text])
+	const error = useScriptError(check, text)
 	const lines = Math.max(text.split('\n').length, rows)
 
 	const syncScroll = () => {

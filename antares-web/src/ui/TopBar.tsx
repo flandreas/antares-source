@@ -58,7 +58,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 			{ label: 'New project…', icon: <FilePlus2 size={15} />, onSelect: () => void newProject() },
 			{ label: 'Open project…', icon: <FolderOpen size={15} />, onSelect: onShowProjects },
 			...(others.length > 0
-				? ([{ heading: 'Recent' }, ...others.slice(0, 6).map((p) => ({ label: p.name, onSelect: () => engine.openProject(p.uuid) }))] as MenuEntry[])
+				? ([{ heading: 'Recent' }, ...others.slice(0, 6).map((p) => ({ label: p.name, onSelect: () => void engine.openProject(p.uuid) }))] as MenuEntry[])
 				: []),
 			'separator',
 			...(isLibrary && project

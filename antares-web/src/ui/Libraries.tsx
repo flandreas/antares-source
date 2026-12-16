@@ -1,8 +1,7 @@
 import { BookMarked, Settings2 } from 'lucide-react'
 import { engine } from '../core/engine'
 import { DialogFrame } from './Dialogs'
-import { useEngineVersion } from './hooks'
-import { libraryApi, type LibraryImport } from './features/library/api'
+import { libraryApi, useLibraryImports, type LibraryImport } from './features/library/api'
 import { showLibraryManager } from './features/library/LibraryManager'
 
 /**
@@ -10,10 +9,9 @@ import { showLibraryManager } from './features/library/LibraryManager'
  * the user's own libraries (desktop: `AddLibraryToDesktopAction`, `RemoveLibraryAction`).
  */
 export function LibrariesDialog({ onClose }: { onClose: () => void }) {
-	useEngineVersion()
-	const libraries = libraryApi.imports()
-	const system = libraries.filter((l) => l.system)
-	const own = libraries.filter((l) => !l.system)
+	const libraries = useLibraryImports()
+	const system = libraries?.filter((l) => l.system) ?? []
+	const own = libraries?.filter((l) => !l.system) ?? []
 	const noun = engine.state.project?.kind === 'library' ? 'library' : 'project'
 	const editable = engine.state.mode === 'edit'
 	return (
@@ -39,7 +37,7 @@ export function LibrariesDialog({ onClose }: { onClose: () => void }) {
 						<Settings2 size={13} /> Manage…
 					</button>
 				</h3>
-				{own.length === 0 ? (
+				{!libraries ? null : own.length === 0 ? (
 					<p className="subtle library-none">
 						<BookMarked size={14} /> Create your own libraries to reuse circuits across projects.
 					</p>
@@ -80,8 +78,7 @@ function LibraryRow({ lib, editable }: { lib: LibraryImport; editable: boolean }
 					disabled={locked}
 					aria-label={`Use ${lib.name}`}
 					onChange={(e) => {
-						if (e.target.checked) libraryApi.addImport(lib.uuid)
-						else libraryApi.removeImport(lib.uuid)
+						void (e.target.checked ? libraryApi.addImport(lib.uuid) : libraryApi.removeImport(lib.uuid))
 					}}
 				/>
 				<span className="switch-track" />

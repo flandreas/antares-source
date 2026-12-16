@@ -6,7 +6,7 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { itemNames } from '../../projectActions'
 import { useEngineVersion } from '../../hooks'
 import { dialogViews, documentEditors, documentInspectors, newItemActions, type DialogViewProps, register } from '../registry'
-import { memoryApi, type MemoryInfo } from './api'
+import { memoryApi, useMemoryInfo, type MemoryInfo } from './api'
 import { MemoryView } from './MemoryView'
 import './memory.css'
 
@@ -49,7 +49,7 @@ async function newMemory() {
 	const result = await dialogs.custom<{ name: string; addressWidth: number; dataWidth: number }>((done) => (
 		<NewMemoryDialog initial={base} names={names} done={done} />
 	))
-	if (result) memoryApi.create(result.name, result.addressWidth, result.dataWidth)
+	if (result) await memoryApi.create(result.name, result.addressWidth, result.dataWidth)
 }
 
 function NewMemoryDialog({
@@ -114,7 +114,7 @@ function MemoryDocument() {
 /** Name and widths of the open memory item (desktop: MemoryStorableBeanInfo). */
 function MemoryInspector() {
 	const version = useEngineVersion()
-	const info = memoryApi.info('document')
+	const info = useMemoryInfo('document')
 	const [name, setName] = useState(info?.title ?? '')
 	useEffect(() => setName(info?.title ?? ''), [info?.title, version])
 	if (!info) return null
@@ -125,7 +125,7 @@ function MemoryInspector() {
 		else if (itemNames('memory').includes(trimmed)) {
 			engine.message('error', '', 'An item with this name already exists.')
 			setName(info.title)
-		} else memoryApi.setName(trimmed)
+		} else void memoryApi.setName(trimmed)
 	}
 	return (
 		<>
@@ -148,7 +148,7 @@ function MemoryInspector() {
 					<span className="prop-label">Address width</span>
 					<div className="prop-control">
 						{editable ? (
-							<WidthSelect label="Address width" value={info.addressWidth} widths={ADDRESS_WIDTHS} onChange={(w) => memoryApi.setAddressWidth(w)} />
+							<WidthSelect label="Address width" value={info.addressWidth} widths={ADDRESS_WIDTHS} onChange={(w) => void memoryApi.setAddressWidth(w)} />
 						) : (
 							<span className="prop-static">{info.addressWidth} bits</span>
 						)}
@@ -158,7 +158,7 @@ function MemoryInspector() {
 					<span className="prop-label">Data width</span>
 					<div className="prop-control">
 						{editable ? (
-							<WidthSelect label="Data width" value={info.dataWidth} widths={DATA_WIDTHS} onChange={(w) => memoryApi.setDataWidth(w)} />
+							<WidthSelect label="Data width" value={info.dataWidth} widths={DATA_WIDTHS} onChange={(w) => void memoryApi.setDataWidth(w)} />
 						) : (
 							<span className="prop-static">{info.dataWidth} bits</span>
 						)}
@@ -213,12 +213,11 @@ function contentsNotice(info: MemoryInfo, onClose: () => void) {
 
 /** The contents of a RAM, ROM or lookup table, opened by double-clicking it (desktop: AddressableContentsPanel dialog). */
 function MemoryContentsDialog({ onClose }: DialogViewProps) {
-	const version = useEngineVersion()
-	const info = memoryApi.info('dialog')
+	const info = useMemoryInfo('dialog')
 	// Close when the component no longer exists, e.g. after deleting it or opening another circuit
 	useEffect(() => {
-		if (!info) onClose()
-	}, [info === null, version])
+		if (info === null) onClose()
+	}, [info === null])
 	// Escape closes the dialog unless a field inside handled it (e.g. cancelling a cell edit)
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {

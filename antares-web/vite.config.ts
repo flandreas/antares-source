@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 
 // The Kotlin/JS build is a set of UMD modules linked as `jabbah-antares`.
 // They must be pre-bundled (CommonJS -> ESM) in dev and transformed in production builds.
@@ -11,6 +11,35 @@ const kotlinDev = process.env.ANTARES_KOTLIN_DEV === '1'
 const version = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version
 
 const KOTLIN_JS = /dist[\\/]js[\\/].*\.js$/
+
+// The pre-bundled Kotlin library is cached by a hash that ignores the linked library's content; include its build
+// time, so the browser doesn't keep using an outdated bundle after the Kotlin code is rebuilt.
+const KOTLIN_LIBRARY = fileURLToPath(new URL('../build/antares/dist/js/productionLibrary/jabbah-antares.js', import.meta.url))
+const kotlinBuild = (() => {
+	try {
+		return String(statSync(KOTLIN_LIBRARY).mtimeMs)
+	} catch {
+		return 'missing'
+	}
+})()
+
+/** Restarts the dev server when the Kotlin library is rebuilt, so that it is pre-bundled again. */
+function reloadOnKotlinBuild(): Plugin {
+	return {
+		name: 'antares-reload-on-kotlin-build',
+		apply: 'serve',
+		configureServer(server) {
+			server.watcher.add(KOTLIN_LIBRARY)
+			let timer: ReturnType<typeof setTimeout> | undefined
+			server.watcher.on('change', (path) => {
+				if (path !== KOTLIN_LIBRARY) return
+				// Gradle writes the files one after another; wait until it's done
+				clearTimeout(timer)
+				timer = setTimeout(() => void server.restart(), 1500)
+			})
+		},
+	}
+}
 
 // Kotlin/JS creates a property reference on every read of a delegated property (`by lazy`, `by logger`) and then
 // discards it. Creating one copies the whole KProperty prototype, which costs a large share of simulation and
@@ -74,7 +103,7 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-	plugins: [react(), kotlinOptimizations(), contentSecurityPolicy()],
+	plugins: [react(), kotlinOptimizations(), contentSecurityPolicy(), reloadOnKotlinBuild()],
 	define: { __APP_VERSION__: JSON.stringify(version) },
 	resolve: kotlinDev
 		? {
@@ -88,21 +117,31 @@ export default defineConfig({
 	optimizeDeps: {
 		include: ['jabbah-antares'],
 		esbuildOptions: {
+			define: { __KOTLIN_BUILD__: JSON.stringify(kotlinBuild) },
 			plugins: [
 				{
 					name: 'antares-kotlin-optimizations',
 					setup(build) {
-						build.onLoad({ filter: KOTLIN_JS }, async ({ path }) => ({
-							contents: stripDeadPropertyRefs(readFileSync(path, 'utf8')),
-							loader: 'js',
-						}))
+						let kotlinLoaded = false
+						build.onStart(() => {
+							strippedRefs = 0
+							kotlinLoaded = false
+						})
+						build.onLoad({ filter: KOTLIN_JS }, async ({ path }) => {
+							kotlinLoaded = true
+							return { contents: stripDeadPropertyRefs(readFileSync(path, 'utf8')), loader: 'js' }
+						})
 						build.onEnd(() => {
-							if (strippedRefs === 0) console.warn(NOTHING_STRIPPED)
+							if (kotlinLoaded && strippedRefs === 0) console.warn(NOTHING_STRIPPED)
 						})
 					},
 				},
 			],
 		},
+	},
+	worker: {
+		format: 'es',
+		plugins: () => [kotlinOptimizations()],
 	},
 	build: {
 		commonjsOptions: { include: [/jabbah-antares/, /dist[\\/]js/, /node_modules/] },

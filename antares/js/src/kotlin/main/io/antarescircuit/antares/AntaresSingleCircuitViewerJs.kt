@@ -3,6 +3,7 @@ package io.antarescircuit.antares
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.draw.ViewDecorator
 import io.antarescircuit.jabbah.draw.view.CanvasJs
+import io.antarescircuit.jabbah.draw.view.htmlCanvasSurface
 import io.antarescircuit.jabbah.edit.model.text.HorizontalAlignment
 import io.antarescircuit.jabbah.edit.model.text.Label
 import io.antarescircuit.jabbah.edit.model.text.VerticalAlignment
@@ -54,7 +55,7 @@ class AntaresSingleCircuitViewerJs(
     fun bindCanvas(canvas: HTMLCanvasElement) {
         try {
             val canvasJs =
-                CanvasJs(canvas, controller.drawingView)
+                CanvasJs(htmlCanvasSurface(canvas), controller.drawingView)
             addWatermark()
 
             canvasJs.repaint()

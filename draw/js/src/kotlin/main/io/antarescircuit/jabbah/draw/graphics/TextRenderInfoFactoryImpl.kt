@@ -1,15 +1,11 @@
 package io.antarescircuit.jabbah.draw.graphics
 
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
-import kotlinx.browser.document
 import org.w3c.dom.CanvasRenderingContext2D
-import org.w3c.dom.HTMLCanvasElement
 
 actual object TextRenderInfoFactoryImpl {
 
-	private val canvas = document.createElement("canvas") as HTMLCanvasElement
-
-	private val context = canvas.getContext("2d") as CanvasRenderingContext2D
+	private val context = OffscreenCanvases.context2d(OffscreenCanvases.create(1, 1))
 
 	/** The font last applied to [context]; assigning a font parses it, so unchanged fonts aren't assigned again. */
 	private var appliedFont: Font? = null

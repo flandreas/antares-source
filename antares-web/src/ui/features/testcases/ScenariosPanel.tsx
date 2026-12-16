@@ -19,7 +19,7 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import { useStoredState } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
-import { scenariosApi, type ScenarioInfo, type ScenarioState, type ScenarioStepInfo, type UsecaseInfo } from './api'
+import { scenariosApi, useScenarioState, type ScenarioInfo, type ScenarioState, type ScenarioStepInfo, type UsecaseInfo } from './api'
 import { ScriptEditor } from './ScriptEditor'
 import { FieldRow, NumberField, Switch, TextArea, TextField } from './fields'
 import { uniqueName } from './TestsPanel'
@@ -28,8 +28,9 @@ const api = () => scenariosApi.raw
 
 /** Scenarios, scenario steps and use cases of the open circuit (desktop: "Scenarios" and "Use cases" panes). */
 export function ScenariosPanel(_props: DocumentEditorProps) {
-	const state = scenariosApi.state()
+	const state = useScenarioState()
 	const [view, setView] = useStoredState<'scenarios' | 'usecases'>('antares.scenariosView', 'scenarios')
+	if (state === undefined) return null
 	if (!state) return <div className="inspector-empty">Open a circuit to see its scenarios.</div>
 	return (
 		<div className="panel-scroll inspector-body scenarios-panel">
@@ -297,7 +298,7 @@ function Usecases({ state }: { state: ScenarioState }) {
 	}
 
 	const record = async (u: UsecaseInfo) => {
-		const [delay, between] = api().recordingDefaults()
+		const [delay, between] = await api().recordingDefaults()
 		const options = await dialogs.custom<RecordOptions>((done) => <RecordDialog usecase={u} defaults={{ realtime: false, delay, between }} done={done} />)
 		if (options) api().startRecording(u.id, options.realtime, options.delay, options.between)
 	}

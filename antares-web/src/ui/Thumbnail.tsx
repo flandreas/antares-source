@@ -8,20 +8,19 @@ const HEIGHT = 26
 
 /** Rendered thumbnails by theme and key; empty string = not renderable. */
 const cache = new Map<string, string>()
-const queue: Array<() => void> = []
-let scheduled = false
+const queue: Array<() => Promise<void>> = []
+let running = 0
+const CONCURRENCY = 4
 
-/** Renders queued thumbnails in idle time, a few at a time, to keep the UI responsive. */
+/** Renders queued thumbnails a few at a time in the engine, so palette rendering doesn't delay editing. */
 function schedule() {
-	if (scheduled) return
-	scheduled = true
-	const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 16))
-	idle(() => {
-		scheduled = false
-		const start = performance.now()
-		while (queue.length > 0 && performance.now() - start < 12) queue.shift()!()
-		if (queue.length > 0) schedule()
-	})
+	while (running < CONCURRENCY && queue.length > 0) {
+		running++
+		void queue.shift()!().finally(() => {
+			running--
+			schedule()
+		})
+	}
 }
 
 export const Thumbnail = memo(function Thumbnail({ itemKey, kind }: { itemKey: string; kind: string }) {
@@ -37,10 +36,10 @@ export const Thumbnail = memo(function Thumbnail({ itemKey, kind }: { itemKey: s
 		const observer = new IntersectionObserver((entries) => {
 			if (!entries.some((e) => e.isIntersecting)) return
 			observer.disconnect()
-			queue.push(() => {
+			queue.push(async () => {
 				if (cancelled) return
-				if (!cache.has(cacheKey)) cache.set(cacheKey, engine.thumbnail(itemKey, WIDTH, HEIGHT))
-				setSrc(cache.get(cacheKey))
+				if (!cache.has(cacheKey)) cache.set(cacheKey, await engine.thumbnail(itemKey, WIDTH, HEIGHT).catch(() => ''))
+				if (!cancelled) setSrc(cache.get(cacheKey))
 			})
 			schedule()
 		})

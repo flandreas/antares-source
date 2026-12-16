@@ -1,6 +1,5 @@
 package io.antarescircuit.jabbah.base.util
 
-import kotlinx.browser.window
 
 /**
  * Throttles calls of [function] to not more than once in [interval].
@@ -14,13 +13,13 @@ class Throttle(
     fun invokeFirst() {
         if (timer == null) {
             function.invoke()
-            timer = window.setTimeout({ timer = null }, interval)
+            timer = JsGlobal.setTimeout({ timer = null }, interval)
         }
     }
 
     fun invokeLast() {
         if (timer == null) {
-            timer = window.setTimeout(
+            timer = JsGlobal.setTimeout(
                 {
                     function.invoke()
                     timer = null

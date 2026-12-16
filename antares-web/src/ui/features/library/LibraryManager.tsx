@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { BookMarked, Download, MoreHorizontal, Pencil, Plus, SquarePen, Trash2, Upload } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
-import { useEngineVersion } from '../../hooks'
 import { MenuButton } from '../../Menu'
-import { libraryApi } from './api'
+import { libraryApi, useUserLibraries, type LibraryImport } from './api'
 import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary } from './actions'
 
 /** Shows the user's libraries (desktop: `ShowLibrariesDialogAction` with `LibraryPersistencePanel`). */
@@ -17,14 +16,13 @@ export function showLibraryManager(): Promise<null> {
  * Libraries can be created, edited (opened like a project), renamed, deleted, exported and imported as `.acl` files.
  */
 function LibraryManager({ onClose }: { onClose: () => void }) {
-	useEngineVersion()
-	const libraries = libraryApi.list()
+	const libraries = useUserLibraries()
 	const simulating = engine.state.mode === 'simulate'
 
 	const create = async () => {
 		const uuid = await createLibrary()
 		if (uuid) {
-			openLibrary(uuid)
+			void openLibrary(uuid)
 			onClose()
 		}
 	}
@@ -45,7 +43,7 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 						<Upload size={15} /> Import library file
 					</button>
 				</div>
-				{libraries.length === 0 ? (
+				{libraries === undefined ? null : libraries.length === 0 ? (
 					<div className="library-empty">
 						<BookMarked size={22} />
 						<p>No libraries yet.</p>
@@ -67,7 +65,7 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 										className="btn btn-sm"
 										disabled={simulating}
 										onClick={() => {
-											openLibrary(lib.uuid)
+											void openLibrary(lib.uuid)
 											onClose()
 										}}
 										title="Open the library to edit its circuits"
@@ -81,7 +79,7 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 									align="right"
 									entries={() => [
 										{ label: 'Rename…', icon: <Pencil size={15} />, onSelect: () => void renameLibrary(lib.uuid, lib.name) },
-										{ label: 'Export (.acl)', icon: <Download size={15} />, onSelect: () => exportLibrary(lib.uuid, lib.name) },
+										{ label: 'Export (.acl)', icon: <Download size={15} />, onSelect: () => void exportLibrary(lib.uuid, lib.name) },
 										'separator',
 										{
 											label: 'Delete…',
@@ -110,16 +108,24 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 
 /** Asks for name, description and base library of a new library (desktop: `CreateLibraryPanel`). Returns its UUID. */
 export async function createLibrary(): Promise<string | null> {
+	const [libraries, bases] = await Promise.all([libraryApi.list(), libraryApi.imports()])
+	const existing = libraries.map((l) => l.name)
 	const info = await dialogs.custom<{ name: string; description: string; base: string }>((done) => (
-		<CreateLibraryDialog done={done} />
+		<CreateLibraryDialog existing={existing} bases={bases} done={done} />
 	))
 	if (!info) return null
-	return libraryApi.create(info.name, info.description, info.base) || null
+	return (await libraryApi.create(info.name, info.description, info.base)) || null
 }
 
-function CreateLibraryDialog({ done }: { done: (info: { name: string; description: string; base: string } | null) => void }) {
-	const existing = libraryApi.list().map((l) => l.name)
-	const bases = libraryApi.imports()
+function CreateLibraryDialog({
+	existing,
+	bases,
+	done,
+}: {
+	existing: string[]
+	bases: LibraryImport[]
+	done: (info: { name: string; description: string; base: string } | null) => void
+}) {
 	const [name, setName] = useState(() => {
 		let candidate = 'My library'
 		for (let i = 2; existing.includes(candidate); i++) candidate = `My library ${i}`

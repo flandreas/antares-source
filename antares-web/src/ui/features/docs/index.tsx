@@ -5,7 +5,8 @@ import { BookOpen, Maximize2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import type { MenuEntry } from '../../Menu'
-import { useEngineVersion, useStoredState } from '../../hooks'
+import { useQuery, useStoredState } from '../../hooks'
+import { sessionQuery } from '../help/sessionQuery'
 import { circuitPanels, dialogViews, type DialogViewProps, register } from '../registry'
 import { markdownToHtml } from './markdown'
 import './docs.css'
@@ -15,19 +16,21 @@ interface CircuitDocs {
 	editable: boolean
 }
 
-const docsApi = {
-	circuit: () => JSON.parse(engine.api.docs.circuit()) as CircuitDocs | null,
-	setCircuitText: (text: string) => engine.api.docs.setCircuitText(text),
-	dialog: () => JSON.parse(engine.api.docs.dialog()) as { title: string; text: string } | null,
-}
+/** The documentation of the open circuit, null without circuit, undefined until loaded. */
+const useCircuitDocs = () => useQuery<CircuitDocs | null>('docs.circuit')
+
+const setCircuitText = (text: string) => void engine.api.docs.setCircuitText(text)
+
+// Read when the canvas context menu is built, so it is watched all the time
+const canShowSelected = sessionQuery<boolean>('docs.canShowSelected')
 
 /** Typing pauses after which edits are stored as one undoable change. */
 const COMMIT_DELAY = 800
 
 /** Context menu entries for the canvas: "Show documentation" while a single sub-circuit is selected. */
 export function documentationMenuEntries(): MenuEntry[] {
-	if (!engine.api.docs.canShowSelected()) return []
-	return [{ label: 'Show documentation', icon: <BookOpen size={15} />, onSelect: () => engine.api.docs.showSelected() }]
+	if (!canShowSelected()) return []
+	return [{ label: 'Show documentation', icon: <BookOpen size={15} />, onSelect: () => void engine.api.docs.showSelected() }]
 }
 
 /** Rendered Markdown. */
@@ -38,10 +41,9 @@ export function MarkdownView({ text, empty }: { text: string; empty: string }) {
 }
 
 /** The documentation of a sub-circuit (desktop: DocumentationDesktopViewItemSwing). */
-function DocumentationDialog({ state }: DialogViewProps) {
-	const version = useEngineVersion()
-	const doc = useMemo(() => docsApi.dialog(), [version, state.dialog])
-	const close = () => engine.api.docs.closeDialog()
+function DocumentationDialog(_: DialogViewProps) {
+	const doc = useQuery<{ title: string; text: string } | null>('docs.dialog')
+	const close = () => void engine.api.docs.closeDialog()
 	if (!doc) return null
 	return (
 		<DialogFrame title={`Documentation of “${doc.title}”`} onCancel={close} wide>
@@ -71,7 +73,7 @@ function useDocsDraft(text: string) {
 	const commit = (value = draft) => {
 		window.clearTimeout(timer.current)
 		timer.current = undefined
-		if (value !== text) docsApi.setCircuitText(value)
+		if (value !== text) setCircuitText(value)
 	}
 	useEffect(() => () => window.clearTimeout(timer.current), [])
 	return {
@@ -93,10 +95,10 @@ type Mode = 'write' | 'preview'
 
 /** The documentation of the open circuit, as inspector tab. */
 function DocsPanel() {
-	const version = useEngineVersion()
-	const docs = useMemo(() => docsApi.circuit(), [version])
+	const docs = useCircuitDocs()
 	const [mode, setMode] = useStoredState<Mode>('antares.docs.mode', 'preview')
 	const { draft, change, blur } = useDocsDraft(docs?.text ?? '')
+	if (docs === undefined) return <div className="docs-panel" />
 	if (!docs) return <div className="inspector-empty">Open a circuit to see its documentation.</div>
 	const editable = docs.editable
 	const shown: Mode = editable ? mode : 'preview'
@@ -147,8 +149,7 @@ function openLargeEditor() {
 }
 
 function LargeEditor({ onClose }: { onClose: () => void }) {
-	const version = useEngineVersion()
-	const docs = useMemo(() => docsApi.circuit(), [version])
+	const docs = useCircuitDocs()
 	const { draft, change, blur } = useDocsDraft(docs?.text ?? '')
 	const close = () => {
 		blur()

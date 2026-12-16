@@ -31,7 +31,7 @@ import { LibrariesDialog } from '../../Libraries'
 import { useStoredState } from '../../hooks'
 import { deleteItem, renameItem } from '../../projectActions'
 import { newItemActions } from '../registry'
-import { libraryApi, type Tree, type TreeFolder, type TreeItem, type TreeNode } from './api'
+import { libraryApi, useLibraryTree, type Tree, type TreeFolder, type TreeItem, type TreeNode } from './api'
 import {
 	closeLibrary,
 	deleteFolder,
@@ -91,16 +91,18 @@ const folderKeys = (nodes: TreeNode[], prefix: string, into: string[] = []): str
  * and circuits that can be dragged onto the canvas to use them as sub-circuits.
  */
 export function ProjectTree({ state }: { state: EditorState }) {
-	const tree = libraryApi.tree()
+	const tree = useLibraryTree()
 	const editing = state.mode === 'edit'
 	const [collapsed, setCollapsed] = useStoredState<Record<string, boolean>>('antares.treeCollapsed', {})
 	const [menu, setMenu] = useState<{ x: number; y: number; entries: MenuEntry[] } | null>(null)
 	const [drop, setDrop] = useState<DropTarget | null>(null)
 	const [showLibraries, setShowLibraries] = useState(false)
 	const dragged = useRef<string | null>(null)
-	const allowed = useRef(new Map<string, boolean>())
+	/** Whether the dragged node can move into a folder, by "source>folder"; null while being asked */
+	const allowed = useRef(new Map<string, boolean | null>())
 	const expandTimer = useRef<{ key: string; timer: number } | null>(null)
 
+	if (tree === undefined) return null
 	if (!tree) return <div className="empty-small">Open a project to see its circuits.</div>
 
 	const isLibrary = tree.kind === 'library'
@@ -137,7 +139,7 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		'separator',
 		{ label: 'Component libraries…', icon: <LibraryIcon size={15} />, onSelect: () => setShowLibraries(true) },
 		{ label: isLibrary ? 'Library properties…' : 'Project properties…', icon: <Settings2 size={15} />, onSelect: () => void showProperties() },
-		...(isLibrary ? ([{ label: 'Close library', icon: <X size={15} />, onSelect: closeLibrary }] as MenuEntry[]) : []),
+		...(isLibrary ? ([{ label: 'Close library', icon: <X size={15} />, onSelect: () => void closeLibrary() }] as MenuEntry[]) : []),
 	]
 
 	const folderMenu = (folder: TreeFolder, key: string): MenuEntry[] => {
@@ -202,12 +204,13 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		if (source === null) return false
 		const { folder } = destination(target)
 		const cacheKey = `${source}>${folder}`
-		let ok = allowed.current.get(cacheKey)
+		const ok = allowed.current.get(cacheKey)
 		if (ok === undefined) {
-			ok = libraryApi.canMove(source, folder)
-			allowed.current.set(cacheKey, ok)
+			// Refuses until the engine answered; the browser repeats dragover events while hovering
+			allowed.current.set(cacheKey, null)
+			void libraryApi.canMove(source, folder).then((yes) => dragged.current === source && allowed.current.set(cacheKey, yes))
 		}
-		return ok
+		return ok ?? false
 	}
 
 	const startDrag = (e: DragEvent, path: string, key: string | null) => {
@@ -265,7 +268,7 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		e.preventDefault()
 		e.stopPropagation()
 		const { folder, index } = destination(target)
-		libraryApi.move(source, folder, index)
+		void libraryApi.move(source, folder, index)
 	}
 
 	const rootDragOver = (e: DragEvent) => {
@@ -437,7 +440,7 @@ function LibraryBanner({ tree }: { tree: Tree }) {
 			<button type="button" className="btn btn-sm" onClick={() => void showLibraryManager()} title="Your libraries">
 				Libraries
 			</button>
-			<button type="button" className="icon-btn small" onClick={closeLibrary} title="Close library and return to your project">
+			<button type="button" className="icon-btn small" onClick={() => void closeLibrary()} title="Close library and return to your project">
 				<X size={14} />
 			</button>
 		</div>

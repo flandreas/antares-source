@@ -1,9 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowUpRight, Circle, Lock, Maximize, Minus, MousePointer2, Plus, Table2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
-import { isTypingTarget, useEngineVersion, useThemeName } from '../../hooks'
+import { isTypingTarget, useThemeName } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
-import { fsmApi, type FsmTool } from './api'
+import { fsmApi, useFsmState, type FsmTool } from './api'
 import { createTruthTable } from './actions'
 
 const tools: Array<{ id: FsmTool; label: string; key: string; icon: ReactNode }> = [
@@ -14,27 +14,28 @@ const tools: Array<{ id: FsmTool; label: string; key: string; icon: ReactNode }>
 
 /** Edits a finite state machine on its own canvas with the desktop's shared FSM editor. */
 export function FsmEditor({ state }: DocumentEditorProps) {
-	useEngineVersion()
 	const host = useRef<HTMLDivElement>(null)
 	const uuid = state.document?.uuid
 	// Rebinding applies a new theme to the canvas background
 	const theme = useThemeName()
 
-	// Each binding gets a fresh canvas: the Kotlin canvas can't be detached, and a released editor must not
-	// keep painting into the visible canvas (React runs effects twice in development)
+	// Each binding gets a fresh canvas, as a canvas can be handed to the engine only once. Unlike `useEngineCanvas`,
+	// the effect also releases the Kotlin editor, after detaching and before any new binding (React runs effects twice
+	// in development; `bindCanvas` releases a previous binding itself)
 	useEffect(() => {
 		const canvas = document.createElement('canvas')
 		canvas.className = 'editor-canvas'
 		canvas.setAttribute('aria-label', 'State machine editor')
 		host.current!.prepend(canvas)
-		fsmApi.kotlin.bindCanvas(canvas)
+		const detach = engine.attachCanvas(canvas, ['fsm', 'bindCanvas'])
 		return () => {
-			fsmApi.kotlin.unbind()
+			detach()
+			void fsmApi.kotlin.unbind()
 			canvas.remove()
 		}
 	}, [uuid, theme])
 
-	const fsm = fsmApi.state()
+	const fsm = useFsmState()
 	const editable = !!fsm?.editable && !!state.document?.editable
 
 	// Tool shortcuts, unless the user is typing or a dialog is open
@@ -118,31 +119,25 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 
 			{fsm && (
 				<div className="canvas-overlay bottom-right zoom-controls">
-					<button type="button" className="icon-btn" onClick={() => zoom(0.8)} title="Zoom out">
+					<button type="button" className="icon-btn" onClick={() => fsmApi.zoomBy(0.8)} title="Zoom out">
 						<Minus size={15} />
 					</button>
 					<button
 						type="button"
 						className="zoom-value"
-						onClick={() => {
-							fsmApi.kotlin.zoomToNormal()
-							engine.refresh()
-						}}
+						onClick={() => fsmApi.zoomToNormal()}
 						title="Reset to 100%"
 					>
 						{Math.round((fsm.zoom * 100) / (window.devicePixelRatio || 1))}%
 					</button>
-					<button type="button" className="icon-btn" onClick={() => zoom(1.25)} title="Zoom in">
+					<button type="button" className="icon-btn" onClick={() => fsmApi.zoomBy(1.25)} title="Zoom in">
 						<Plus size={15} />
 					</button>
 					<span className="zoom-divider" />
 					<button
 						type="button"
 						className="icon-btn"
-						onClick={() => {
-							fsmApi.kotlin.zoomToFit()
-							engine.refresh()
-						}}
+						onClick={() => fsmApi.zoomToFit()}
 						title="Zoom to fit"
 					>
 						<Maximize size={14} />
@@ -151,9 +146,4 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 			)}
 		</div>
 	)
-}
-
-function zoom(factor: number) {
-	fsmApi.kotlin.zoomBy(factor)
-	engine.refresh()
 }

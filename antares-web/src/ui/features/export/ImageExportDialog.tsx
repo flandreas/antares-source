@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
 import { download } from '../../projectActions'
-import { exportApi } from './api'
+import { exportApi, type ThemeInfo } from './api'
 
 type ImageFormat = 'png' | 'jpeg' | 'svg'
 
@@ -26,16 +26,24 @@ export const safeFileName = (name: string, fallback: string) => name.replace(/[\
  * asking for format, size, theme and background.
  */
 export async function showImageExport() {
-	const size = engine.state.circuit ? exportApi.drawingSize() : null
+	const size = engine.state.circuit ? await exportApi.drawingSize() : null
 	if (!size) {
 		engine.message('info', 'Export image', 'There is nothing to export. Add some components first.')
 		return
 	}
-	await dialogs.custom<null>((done) => <ImageExportDialog size={size} onClose={() => done(null)} />)
+	const themes = await exportApi.themes()
+	await dialogs.custom<null>((done) => <ImageExportDialog size={size} themes={themes} onClose={() => done(null)} />)
 }
 
-function ImageExportDialog({ size, onClose }: { size: { width: number; height: number }; onClose: () => void }) {
-	const themes = useMemo(() => exportApi.themes(), [])
+function ImageExportDialog({
+	size,
+	themes,
+	onClose,
+}: {
+	size: { width: number; height: number }
+	themes: ThemeInfo[]
+	onClose: () => void
+}) {
 	const [format, setFormat] = useStoredState<ImageFormat>('antares.export.format', 'png')
 	const [scale, setScale] = useStoredState('antares.export.scale', 2)
 	const [storedTheme, setTheme] = useStoredState('antares.export.theme', '')
@@ -53,22 +61,28 @@ function ImageExportDialog({ size, onClose }: { size: { width: number; height: n
 	const tooLarge = raster && (width > MAX_PIXELS || height > MAX_PIXELS)
 	const extension = format === 'jpeg' ? 'jpg' : format
 
-	// The preview is the SVG export, which looks like the raster images
-	const preview = useMemo(() => {
-		const svg = exportApi.svg(theme, transparent)
-		return svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : ''
+	// The preview is the SVG export, which looks like the raster images; the previous one stays while the next loads
+	const [preview, setPreview] = useState('')
+	useEffect(() => {
+		let current = true
+		void exportApi.svg(theme, transparent).then((svg) => {
+			if (current) setPreview(svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : '')
+		})
+		return () => {
+			current = false
+		}
 	}, [theme, transparent])
 
 	const submit = async () => {
 		const fileName = `${safeFileName(name, 'circuit')}.${extension}`
 		if (format === 'svg') {
-			const svg = exportApi.svg(theme, transparent)
+			const svg = await exportApi.svg(theme, transparent)
 			if (!svg) return
 			download(fileName, svg, 'image/svg+xml')
 		} else {
 			if (tooLarge) return
 			const mime = formats.find((f) => f.id === format)!.mime
-			const url = exportApi.rasterImage(width, height, scale, theme, transparent, mime)
+			const url = await exportApi.rasterImage(width, height, scale, theme, transparent, mime)
 			if (!url) {
 				setError('The image could not be created.')
 				return

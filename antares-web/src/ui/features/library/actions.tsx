@@ -17,8 +17,8 @@ const folderNames = (nodes: TreeNode[] | undefined) =>
 	(nodes ?? []).filter((n) => n.kind === 'folder').map((n) => n.name)
 
 /** Children of folder [path] ("" for the root). */
-function childrenOf(path: string): TreeNode[] | undefined {
-	let nodes = libraryApi.tree()?.children
+async function childrenOf(path: string): Promise<TreeNode[] | undefined> {
+	let nodes = (await libraryApi.tree())?.children
 	if (path === '') return nodes
 	for (const index of path.split('.')) {
 		const node = nodes?.[Number(index)]
@@ -29,7 +29,7 @@ function childrenOf(path: string): TreeNode[] | undefined {
 
 /** Asks for a name and adds a folder to folder [parent] (desktop: `AddLibraryFolderAction`). */
 export async function newFolder(parent: string): Promise<void> {
-	const names = folderNames(childrenOf(parent))
+	const names = folderNames(await childrenOf(parent))
 	const name = await dialogs.prompt({
 		title: 'New folder',
 		label: 'Folder name',
@@ -37,13 +37,13 @@ export async function newFolder(parent: string): Promise<void> {
 		confirmLabel: 'Create folder',
 		validate: (v) => (names.includes(v) ? 'A folder with this name already exists here.' : null),
 	})
-	if (name) libraryApi.addFolder(parent, name)
+	if (name) await libraryApi.addFolder(parent, name)
 }
 
 /** Renames folder [path] in the current language, keeping other translations. */
 export async function renameFolder(path: string, current: string): Promise<void> {
 	const parent = path.includes('.') ? path.slice(0, path.lastIndexOf('.')) : ''
-	const names = folderNames(childrenOf(parent)).filter((n) => n !== current)
+	const names = folderNames(await childrenOf(parent)).filter((n) => n !== current)
 	const name = await dialogs.prompt({
 		title: 'Rename folder',
 		label: 'Folder name',
@@ -52,16 +52,16 @@ export async function renameFolder(path: string, current: string): Promise<void>
 		validate: (v) => (names.includes(v) ? 'A folder with this name already exists here.' : null),
 	})
 	if (!name || name === current) return
-	const info = libraryApi.folder(path)
-	libraryApi.renameFolder(path, { ...(info?.name ?? {}), en: name })
+	const info = await libraryApi.folder(path)
+	await libraryApi.renameFolder(path, { ...(info?.name ?? {}), en: name })
 }
 
 /** Shows the properties of folder [path] (desktop: `LibraryFolderPropertiesAction`). */
 export async function folderProperties(path: string, editable: boolean): Promise<void> {
-	const info = libraryApi.folder(path)
+	const info = await libraryApi.folder(path)
 	if (!info) return
 	const name = await dialogs.custom<Translations>((done) => <FolderPropertiesDialog info={info} editable={editable} done={done} />)
-	if (name) libraryApi.renameFolder(path, name)
+	if (name) await libraryApi.renameFolder(path, name)
 }
 
 export async function deleteFolder(path: string, name: string): Promise<void> {
@@ -75,7 +75,7 @@ export async function deleteFolder(path: string, name: string): Promise<void> {
 		confirmLabel: 'Delete',
 		danger: true,
 	})
-	if (ok) libraryApi.deleteFolder(path)
+	if (ok) await libraryApi.deleteFolder(path)
 }
 
 /** Asks for a name and creates a circuit in folder [folder]. */
@@ -88,7 +88,7 @@ export async function newCircuitIn(folder: string, type: 'digital' | 'analog'): 
 		confirmLabel: 'Create circuit',
 		validate: (v) => (names.includes(v) ? 'A circuit with this name already exists.' : null),
 	})
-	if (name) libraryApi.createCircuit(name, type, folder)
+	if (name) await libraryApi.createCircuit(name, type, folder)
 }
 
 const itemUuids = (nodes: TreeNode[] | undefined, into = new Set<string>()): Set<string> => {
@@ -101,30 +101,31 @@ const itemUuids = (nodes: TreeNode[] | undefined, into = new Set<string>()): Set
  * into folder [folder].
  */
 export async function newItemIn(folder: string, run: () => void | Promise<void>): Promise<void> {
-	const before = itemUuids(libraryApi.tree()?.children)
+	const before = itemUuids((await libraryApi.tree())?.children)
 	await run()
 	if (folder === '') return
-	for (const uuid of itemUuids(libraryApi.tree()?.children)) {
-		if (!before.has(uuid)) libraryApi.moveItem(uuid, folder)
+	// Engine calls run in order, so this sees the item created by [run]
+	for (const uuid of itemUuids((await libraryApi.tree())?.children)) {
+		if (!before.has(uuid)) void libraryApi.moveItem(uuid, folder)
 	}
 }
 
 /** ---- User libraries */
 
 /** Opens user library [uuid] for editing, replacing the open project. */
-export function openLibrary(uuid: string) {
-	libraryApi.open(uuid)
+export function openLibrary(uuid: string): Promise<void> {
+	return libraryApi.open(uuid)
 }
 
 /** Closes the open library and reopens the most recent project, if any. */
-export function closeLibrary() {
-	libraryApi.close()
+export async function closeLibrary(): Promise<void> {
+	await libraryApi.close()
 	const last = engine.lastProject
-	if (last) engine.openProject(last)
+	if (last) await engine.openProject(last)
 }
 
 export async function renameLibrary(uuid: string, current: string): Promise<void> {
-	const names = libraryApi.list().filter((l) => l.uuid !== uuid).map((l) => l.name)
+	const names = (await libraryApi.list()).filter((l) => l.uuid !== uuid).map((l) => l.name)
 	const name = await dialogs.prompt({
 		title: 'Rename library',
 		label: 'Library name',
@@ -132,11 +133,11 @@ export async function renameLibrary(uuid: string, current: string): Promise<void
 		confirmLabel: 'Rename',
 		validate: (v) => (names.includes(v) ? 'A library with this name already exists.' : null),
 	})
-	if (name && name !== current) libraryApi.rename(uuid, name)
+	if (name && name !== current) await libraryApi.rename(uuid, name)
 }
 
 export async function deleteLibrary(uuid: string, name: string): Promise<boolean> {
-	const users = libraryApi.usedBy(uuid)
+	const users = await libraryApi.usedBy(uuid)
 	const ok = await dialogs.confirm({
 		title: 'Delete library',
 		message: (
@@ -154,14 +155,14 @@ export async function deleteLibrary(uuid: string, name: string): Promise<boolean
 		confirmLabel: 'Delete library',
 		danger: true,
 	})
-	if (ok) libraryApi.delete(uuid)
+	if (ok) await libraryApi.delete(uuid)
 	return ok
 }
 
 const safeFileName = (name: string, fallback: string) => name.replace(/[^\w\- ]+/g, '').trim() || fallback
 
-export function exportLibrary(uuid: string, name: string) {
-	const json = libraryApi.exportLibrary(uuid)
+export async function exportLibrary(uuid: string, name: string): Promise<void> {
+	const json = await libraryApi.exportLibrary(uuid)
 	if (!json) return
 	download(`${safeFileName(name, 'library')}.acl`, libraryToAcl(json), 'application/zip')
 	engine.message('success', '', `Exported “${name}”`)
@@ -183,7 +184,7 @@ export function importLibrary(): Promise<void> {
 				engine.message('error', 'Import failed', 'The file is not an Antares library (.acl).')
 				return resolve()
 			}
-			let result = libraryApi.importLibrary(parsed.json, false)
+			let result = await libraryApi.importLibrary(parsed.json, false)
 			if (result.status === 'exists') {
 				const replace = await dialogs.confirm({
 					title: 'Replace library?',
@@ -197,7 +198,7 @@ export function importLibrary(): Promise<void> {
 					danger: true,
 				})
 				if (!replace) return resolve()
-				result = libraryApi.importLibrary(parsed.json, true)
+				result = await libraryApi.importLibrary(parsed.json, true)
 			}
 			const messages: Record<typeof result.status, [string, string]> = {
 				ok: ['success', `Imported “${result.name}”`],

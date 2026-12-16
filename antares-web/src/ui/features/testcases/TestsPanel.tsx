@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Copy, ListChecks, MoreHorizontal, Pencil, Play, Plu
 import { dialogs } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import type { DocumentEditorProps } from '../registry'
-import { statusOf, testcasesApi, useTestResults, type TestcaseInfo, type TestResult } from './api'
+import { statusOf, testcasesApi, useTestcases, useTestResults, type TestcaseInfo, type TestResult } from './api'
 import { ScriptEditor } from './ScriptEditor'
 import { reportResults, showResults, StatusIcon, summarize } from './TestResults'
 import { FieldRow, NumberField, Switch, TextArea } from './fields'
@@ -24,7 +24,7 @@ const SCRIPT_HELP = (
 
 /** Test cases of the open digital circuit (desktop: "Test cases" pane and test results pane). */
 export function TestsPanel({ state }: DocumentEditorProps) {
-	const list = testcasesApi.list()
+	const list = useTestcases()
 	const snapshot = useTestResults()
 	const [selectedId, setSelectedId] = useState<number | null>(null)
 	const [running, setRunning] = useState(false)
@@ -39,18 +39,17 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	const editable = !!list?.editable
 	const canRun = !!list?.digital && !list.simulating
 
-	/** Runs tests after the UI has shown the busy state, since tests run synchronously. */
-	const runLater = useCallback((run: () => TestResult[], scope: string | null) => {
+	/** Runs tests, showing the busy state meanwhile. */
+	const runTests = useCallback(async (run: () => Promise<TestResult[]>, scope: string | null) => {
 		setRunning(true)
-		window.setTimeout(() => {
-			try {
-				reportResults(run(), scope)
-			} finally {
-				setRunning(false)
-			}
-		}, 30)
+		try {
+			reportResults(await run(), scope)
+		} finally {
+			setRunning(false)
+		}
 	}, [])
 
+	if (list === undefined) return null
 	if (!list) return <div className="inspector-empty">Open a circuit to see its test cases.</div>
 	if (!list.digital) {
 		return (
@@ -72,13 +71,13 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 			validate: (v) => (v.trim() ? null : 'Please enter a name.'),
 		})
 		if (!name) return
-		const id = testcasesApi.raw.add(name.trim())
+		const id = await testcasesApi.raw.add(name.trim())
 		if (id >= 0) setSelectedId(id)
 	}
 
 	const rename = async (t: TestcaseInfo) => {
 		const name = await dialogs.prompt({ title: 'Rename test case', label: 'Name', initial: t.name, confirmLabel: 'Rename' })
-		if (name?.trim()) testcasesApi.raw.setProperty(t.id, 'name', name.trim())
+		if (name?.trim()) void testcasesApi.raw.setProperty(t.id, 'name', name.trim())
 	}
 
 	const duplicate = async (t: TestcaseInfo) => {
@@ -89,7 +88,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 			confirmLabel: 'Duplicate',
 		})
 		if (!name?.trim()) return
-		const id = testcasesApi.raw.duplicate(t.id, name.trim())
+		const id = await testcasesApi.raw.duplicate(t.id, name.trim())
 		if (id >= 0) setSelectedId(id)
 	}
 
@@ -100,10 +99,10 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 			confirmLabel: 'Delete',
 			danger: true,
 		})
-		if (ok) testcasesApi.raw.delete(t.id)
+		if (ok) void testcasesApi.raw.delete(t.id)
 	}
 
-	const runOne = (t: TestcaseInfo) => runLater(() => testcasesApi.run([t.id]), circuitUuid)
+	const runOne = (t: TestcaseInfo) => void runTests(() => testcasesApi.run([t.id]), circuitUuid)
 
 	const itemMenu = (t: TestcaseInfo, index: number): MenuEntry[] => [
 		{ label: 'Run', icon: <Play size={14} />, disabled: !canRun, onSelect: () => runOne(t) },
@@ -126,7 +125,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 			label: 'Run all tests of the project',
 			icon: <ListChecks size={14} />,
 			disabled: !canRun,
-			onSelect: () => runLater(() => testcasesApi.runProject(), null),
+			onSelect: () => void runTests(() => testcasesApi.runProject(), null),
 		},
 		{
 			label: 'Show last results',
@@ -147,7 +146,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 					type="button"
 					className="btn btn-sm"
 					disabled={!canRun || items.length === 0 || running}
-					onClick={() => runLater(() => testcasesApi.runAll(), circuitUuid)}
+					onClick={() => void runTests(() => testcasesApi.runAll(), circuitUuid)}
 					title="Run all test cases of this circuit"
 				>
 					{running ? <span className="spinner small" /> : <Play size={13} />} Run all

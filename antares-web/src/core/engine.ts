@@ -1,21 +1,24 @@
-// Typed wrapper around the Kotlin `AntaresWebEditor`, plus a tiny observable store for React.
-import * as lib from 'jabbah-antares'
-import { FileStore, type SaveStatus } from './fileStore'
+// The page's handle on the engine worker, which runs the Kotlin editor, simulation and drawing (see engineHost.ts).
+// Reads come from snapshots the worker pushes after every change (watched queries); writes are asynchronous calls.
+import type * as lib from 'jabbah-antares'
+import { attachCanvas, type AttachOptions, type CanvasPort } from './canvasHost'
+import type { SaveStatus } from './fileStore'
+import type { CanvasBinding, FromWorker, InputEvent, ToWorker } from './protocol'
 import { TabLock } from './tabLock'
-import type {
-	ActionName,
-	EditorState,
-	Message,
-	PaletteNode,
-	ProjectNode,
-	ProjectEntry,
-	PropertySheet,
-} from './types'
+import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet } from './types'
 
-const web = lib.io.antarescircuit.antares.web
-type KotlinEditor = InstanceType<typeof web.AntaresWebEditor>
+type KotlinEditor = InstanceType<typeof lib.io.antarescircuit.antares.web.AntaresWebEditor>
 
-const DATA_URL = `${import.meta.env.BASE_URL}data`
+/** An asynchronous view of a Kotlin API object: its methods return promises. */
+export type Remote<T> = {
+	[K in keyof T]: T[K] extends (...args: infer A) => infer R
+		? (...args: A) => Promise<Awaited<R>>
+		: T[K] extends object
+			? Remote<T[K]>
+			: never
+}
+
+const DATA_URL = new URL(`${import.meta.env.BASE_URL}data`, location.href).href
 
 interface DataIndex {
 	system: Array<{ uuid: string; circuits: string[] }>
@@ -51,76 +54,132 @@ export function dragType(key: string): string {
 
 type Listener = () => void
 
-export class Engine {
-	readonly files = new FileStore()
+/** The queries every page needs, watched from the start. */
+const BASE_QUERIES: Record<string, string[]> = {
+	state: ['state'],
+	items: ['items'],
+	properties: ['properties'],
+	palette: ['palette'],
+	projects: ['projects'],
+}
+
+function queryKey(path: string[], args: unknown[]): string {
+	return args.length ? `${path.join('.')}(${JSON.stringify(args)})` : path.join('.')
+}
+
+export class Engine implements CanvasPort {
 	readonly tabLock = new TabLock()
-	private kotlin!: KotlinEditor
-	private index!: DataIndex
+	private worker!: Worker
 	private listeners = new Set<Listener>()
 	private messageListeners = new Set<(m: Message) => void>()
 	private messageId = 0
-	private cache: {
-		state?: EditorState
-		items?: ProjectNode[] | null
-		properties?: PropertySheet | null
-		projects?: ProjectEntry[]
-	} = {}
+	private requestId = 0
+	private readonly calls = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
+
+	/** Raw JSON of watched queries and their parsed values, parsed on first read. */
+	private readonly raw = new Map<string, string>()
+	private readonly parsed = new Map<string, unknown>()
+	private readonly watchCounts = new Map<string, number>()
+	private saveStatus: SaveStatus = 'saved'
+	private saveError: string | null = null
+
+	private canvasId = 0
+	private readonly cursorListeners = new Map<number, (cursor: string) => void>()
+	private readonly focusListeners = new Map<number, () => void>()
 
 	/** Answers yes/no questions from the editor; the UI replaces this with its own dialog. */
 	confirmHandler: (question: string) => Promise<boolean> = (q) => Promise.resolve(window.confirm(q))
 
-	/** Increments with every change notification, so React can subscribe via useSyncExternalStore. */
+	/** Increments with every change, so React can subscribe via useSyncExternalStore. */
 	version = 0
 
 	private starting: Promise<void> | null = null
+	private index: DataIndex | null = null
 
-	/** Starts the editor once; repeated calls return the same promise. */
+	/** Starts the engine worker once; repeated calls return the same promise. */
 	start(dark: boolean): Promise<void> {
 		return (this.starting ??= this.startImpl(dark))
 	}
 
 	private async startImpl(dark: boolean): Promise<void> {
-		const json = async <T,>(name: string) => (await (await fetch(`${DATA_URL}/${name}`)).json()) as T
-		const [index, system] = await Promise.all([
-			json<DataIndex>('index.json'),
-			json<Record<string, string>>('system.json'),
-			this.files.open(),
-		])
-		this.index = index
-		this.files.addStatic(system)
-
-		const store = new web.WebFileStore(this.files.read, this.files.write, this.files.remove)
-		this.kotlin = new web.AntaresWebEditor(
-			store,
-			DATA_URL,
-			() => this.changed(),
-			(type, title, text) => this.message(type as Message['type'], title, text),
-			(question, answer) => void this.confirmHandler(question).then(answer),
-		)
-		await this.kotlin.start(dark)
-		let lastStatus: SaveStatus = this.files.status
-		this.files.onStatusChange(() => {
-			const status = this.files.status
-			if (status === 'failed' && lastStatus !== 'failed') {
-				this.message(
-					'error',
-					'Changes are not saved',
-					`The browser refused to store them (${this.files.errorMessage ?? 'unknown error'}). Antares keeps trying; export the project to keep a copy.`,
-				)
-			}
-			lastStatus = status
-			this.changed()
+		if (typeof OffscreenCanvas === 'undefined' || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) {
+			throw new Error('This browser is too old for Antares. Please update it, or use a current Chrome, Edge, Firefox or Safari.')
+		}
+		this.worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module', name: 'antares-engine' })
+		const started = new Promise<void>((resolve, reject) => {
+			this.onStarted = (error) => (error ? reject(new Error(error)) : resolve())
+			this.worker.onerror = (e) => reject(new Error(e.message || 'The engine could not be started'))
 		})
+		this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
+		this.send({ t: 'start', dark, dataUrl: DATA_URL })
+		await started
+		const firstUpdate = new Promise<void>((resolve) => (this.onFirstState = resolve))
+		for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
+		await firstUpdate
 		// Another tab takes over: save, then leave the stored files to it
 		this.tabLock.onTakeover = async () => {
-			this.save()
-			await this.files.flush()
-			this.files.suspend()
+			await this.flush()
+			this.send({ t: 'suspendFiles' })
+		}
+	}
+
+	private onStarted: ((error?: string) => void) | null = null
+	private onFirstState: (() => void) | null = null
+
+	private send(message: ToWorker, transfer: Transferable[] = []) {
+		this.worker.postMessage(message, transfer)
+	}
+
+	private receive(m: FromWorker) {
+		switch (m.t) {
+			case 'started':
+				this.onStarted?.(m.error)
+				break
+			case 'result': {
+				const call = this.calls.get(m.id)
+				this.calls.delete(m.id)
+				if (m.error !== undefined) call?.reject(new Error(m.error))
+				else call?.resolve(m.value)
+				break
+			}
+			case 'update':
+				for (const [key, json] of Object.entries(m.values)) {
+					this.raw.set(key, json)
+					this.parsed.delete(key)
+				}
+				this.saveStatus = m.saveStatus
+				this.saveError = m.saveError
+				if (this.raw.has('state') && this.onFirstState) {
+					this.onFirstState()
+					this.onFirstState = null
+				}
+				this.changed()
+				break
+			case 'message':
+				this.message(m.type, m.title, m.text)
+				break
+			case 'confirm':
+				void this.confirmHandler(m.question).then((yes) => this.send({ t: 'confirmed', id: m.id, yes }))
+				break
+			case 'cursor':
+				this.cursorListeners.get(m.id)?.(m.cursor)
+				break
+			case 'focusCanvas':
+				this.focusListeners.get(m.id)?.()
+				break
+			case 'clipboard':
+				void navigator.clipboard?.writeText(m.text).catch(() => {})
+				break
+			case 'decodeImage':
+				decodeImage(m.url).then(
+					(bitmap) => this.send({ t: 'imageDecoded', id: m.id, bitmap }, [bitmap]),
+					(e: unknown) => this.send({ t: 'imageDecoded', id: m.id, error: String(e) }),
+				)
+				break
 		}
 	}
 
 	private changed() {
-		this.cache = {}
 		this.version++
 		this.listeners.forEach((l) => l())
 	}
@@ -140,186 +199,275 @@ export class Engine {
 		this.messageListeners.forEach((l) => l(m))
 	}
 
-	/** ---- Reads (cached until the next change) */
+	/** ---- Calls and queries */
+
+	/** Calls the Kotlin method at [path] (e.g. `['simulation', 'toggle']`); `['$host', …]` calls the worker host. */
+	call<T = unknown>(path: string[], ...args: unknown[]): Promise<T> {
+		return new Promise<T>((resolve, reject) => {
+			const id = ++this.requestId
+			this.calls.set(id, { resolve: resolve as (v: unknown) => void, reject })
+			this.send({ t: 'call', id, path, args })
+		}).catch((e: unknown) => {
+			// Kotlin reports its errors to the user itself; failures here are bugs or lost workers
+			console.error(`${path.join('.')} failed`, e)
+			throw e
+		})
+	}
+
+	/**
+	 * The Kotlin editor API for feature modules (`api.memory`, `api.truthTables`, …). Every method returns a promise;
+	 * structured results are JSON strings. Use [query] / `useQuery` for values shown in the UI.
+	 */
+	readonly api: Remote<KotlinEditor> = this.remote([])
+
+	private remote<T>(path: string[]): Remote<T> {
+		const engine = this
+		const cache = new Map<string, unknown>()
+		const fn = (...args: unknown[]) => engine.call(path, ...args)
+		return new Proxy(fn, {
+			get(_, name) {
+				if (typeof name !== 'string' || name === 'then') return undefined
+				if (!cache.has(name)) cache.set(name, engine.remote([...path, name]))
+				return cache.get(name)
+			},
+		}) as unknown as Remote<T>
+	}
+
+	/**
+	 * Keeps the result of the Kotlin method at [path] up to date for [value], re-evaluated after every change.
+	 * Returns a function that stops watching. Watches are reference-counted per path and arguments.
+	 */
+	watch(path: string[], args: unknown[] = []): () => void {
+		const key = queryKey(path, args)
+		const count = this.watchCounts.get(key) ?? 0
+		this.watchCounts.set(key, count + 1)
+		if (count === 0) this.send({ t: 'watch', key, path, args })
+		return () => {
+			const n = (this.watchCounts.get(key) ?? 1) - 1
+			if (n > 0) {
+				this.watchCounts.set(key, n)
+				return
+			}
+			this.watchCounts.delete(key)
+			// Keep the last value for a moment, so remounting components don't flash empty
+			setTimeout(() => {
+				if (this.watchCounts.has(key)) return
+				this.send({ t: 'unwatch', key })
+				this.raw.delete(key)
+				this.parsed.delete(key)
+			}, 1000)
+		}
+	}
+
+	/** The latest parsed result of a watched query, or `undefined` before the first result arrived. */
+	value<T>(path: string[], args: unknown[] = []): T | undefined {
+		const key = queryKey(path, args)
+		if (this.parsed.has(key)) return this.parsed.get(key) as T
+		const json = this.raw.get(key)
+		if (json === undefined) return undefined
+		let value: unknown
+		try {
+			value = JSON.parse(json)
+		} catch {
+			value = json
+		}
+		this.parsed.set(key, value)
+		return value as T
+	}
+
+	/** ---- Reads */
 
 	get state(): EditorState {
-		return (this.cache.state ??= this.readState())
+		const state = this.value<Omit<EditorState, 'saveStatus'> & { saving: boolean }>(['state'])!
+		const saveStatus: SaveStatus = this.saveStatus === 'failed' ? 'failed' : state.saving ? 'saving' : this.saveStatus
+		return this.withSaveStatus(state, saveStatus)
 	}
 
-	private readState(): EditorState {
-		const state = JSON.parse(this.kotlin.state()) as Omit<EditorState, 'saveStatus'> & { saving: boolean }
-		const files = this.files.status
-		const saveStatus: SaveStatus = files === 'failed' ? 'failed' : state.saving ? 'saving' : files
-		return { ...state, saveStatus }
+	private stateCache: { source: unknown; status: SaveStatus; state: EditorState } | null = null
+
+	/** Keeps the identity of the state object while nothing changed, for React. */
+	private withSaveStatus(state: Omit<EditorState, 'saveStatus'>, saveStatus: SaveStatus): EditorState {
+		if (this.stateCache?.source !== state || this.stateCache.status !== saveStatus) {
+			this.stateCache = { source: state, status: saveStatus, state: { ...state, saveStatus } }
+		}
+		return this.stateCache.state
 	}
 
-	/** The palette rarely changes; keep the parsed one (and its identity for React) while its JSON is the same. */
-	private paletteJson = ''
-	private paletteNodes: PaletteNode[] = []
+	/** Whether changes are still being written to the browser's storage. */
+	get hasPendingChanges(): boolean {
+		return this.saveStatus !== 'saved' || this.state.saveStatus === 'saving'
+	}
+
+	/** Why saving failed, if it did. */
+	get saveErrorMessage(): string | null {
+		return this.saveError
+	}
 
 	get palette(): PaletteNode[] {
-		const json = this.kotlin.palette()
-		if (json !== this.paletteJson) {
-			this.paletteJson = json
-			this.paletteNodes = JSON.parse(json) as PaletteNode[]
-		}
-		return this.paletteNodes
+		return this.value<PaletteNode[]>(['palette']) ?? []
 	}
 
 	/** All items of the open project (circuits, truth tables, …), or null without project. */
 	get items(): ProjectNode[] | null {
-		if (this.cache.items === undefined) this.cache.items = JSON.parse(this.kotlin.items()) as ProjectNode[] | null
-		return this.cache.items
+		return this.value<ProjectNode[] | null>(['items']) ?? null
 	}
 
 	get properties(): PropertySheet | null {
-		if (this.cache.properties === undefined) this.cache.properties = JSON.parse(this.kotlin.properties()) as PropertySheet | null
-		return this.cache.properties
+		return this.value<PropertySheet | null>(['properties']) ?? null
 	}
 
 	get projects(): ProjectEntry[] {
-		return (this.cache.projects ??= JSON.parse(this.kotlin.projects()) as ProjectEntry[])
+		return this.value<ProjectEntry[]>(['projects']) ?? []
 	}
 
-	/** ---- Canvas */
+	/** ---- Canvases */
 
-	bindCanvas(canvas: HTMLCanvasElement) {
-		this.kotlin.bindCanvas(canvas)
+	/** Hands [canvas] to the engine for the Kotlin bind method at [path]; returns a function that detaches it. */
+	attachCanvas(canvas: HTMLCanvasElement, path: string[], args: unknown[] = [], options?: AttachOptions): () => void {
+		return attachCanvas(this, canvas, { path, args }, options)
 	}
 
-	bindSymbolCanvas(canvas: HTMLCanvasElement) {
-		this.kotlin.bindSymbolCanvas(canvas)
+	attach(canvas: OffscreenCanvas, binding: CanvasBinding, metrics: { cssWidth: number; cssHeight: number; dpr: number }): number {
+		const id = ++this.canvasId
+		this.send({ t: 'canvas', id, canvas, binding, ...metrics }, [canvas])
+		return id
+	}
+
+	resize(id: number, metrics: { cssWidth: number; cssHeight: number; dpr: number }) {
+		this.send({ t: 'resize', id, ...metrics })
+	}
+
+	input(id: number, event: InputEvent) {
+		this.send({ t: 'input', id, event })
+	}
+
+	focus(id: number, focused: boolean) {
+		this.send({ t: 'focus', id, focused })
+	}
+
+	detach(id: number) {
+		this.send({ t: 'disposeCanvas', id })
+	}
+
+	onCursor(id: number, listener: ((cursor: string) => void) | null) {
+		if (listener) this.cursorListeners.set(id, listener)
+		else this.cursorListeners.delete(id)
+	}
+
+	onFocusRequest(id: number, listener: (() => void) | null) {
+		if (listener) this.focusListeners.set(id, listener)
+		else this.focusListeners.delete(id)
 	}
 
 	showSymbol(symbol: boolean) {
-		this.kotlin.showSymbol(symbol)
-		this.changed()
+		void this.api.showSymbol(symbol)
 	}
 
 	/** ---- Editing */
 
-	perform(action: ActionName): boolean {
-		return this.kotlin.perform(action)
+	perform(action: ActionName): Promise<boolean> {
+		return this.api.perform(action)
 	}
 
-	pasteText(text: string): boolean {
-		return this.kotlin.pasteText(text)
+	pasteText(text: string): Promise<boolean> {
+		return this.api.pasteText(text)
 	}
 
 	zoomIn() {
-		this.kotlin.zoomIn()
-		this.changed()
+		void this.api.zoomIn()
 	}
 
 	zoomOut() {
-		this.kotlin.zoomOut()
-		this.changed()
-	}
-
-	zoomAt(factor: number, x: number, y: number) {
-		this.kotlin.zoomAt(factor, x, y)
-	}
-
-	panBy(dx: number, dy: number) {
-		this.kotlin.panBy(dx, dy)
+		void this.api.zoomOut()
 	}
 
 	zoomToFit() {
-		this.kotlin.zoomToFit()
-		this.changed()
+		void this.api.zoomToFit()
 	}
 
 	zoomToNormal() {
-		this.kotlin.zoomToNormal()
-		this.changed()
+		void this.api.zoomToNormal()
 	}
 
 	navigateTo(index: number) {
-		this.kotlin.navigateTo(index)
-		this.changed()
+		void this.api.navigateTo(index)
 	}
 
 	placeAtCenter(key: string) {
-		this.kotlin.placeAtCenter(key)
+		void this.api.placeAtCenter(key)
 	}
 
 	/** Returns a PNG data URL preview of a palette item, or '' if it cannot be rendered. */
-	thumbnail(key: string, width: number, height: number): string {
-		if (!this.palette) return ''
-		return this.kotlin.thumbnail(key, width, height, window.devicePixelRatio || 1)
+	thumbnail(key: string, width: number, height: number): Promise<string> {
+		return this.api.thumbnail(key, width, height, window.devicePixelRatio || 1)
 	}
 
-	paletteItemInfo(key: string): { name: string; description: string } | null {
-		return JSON.parse(this.kotlin.paletteItemInfo(key)) as { name: string; description: string } | null
+	async paletteItemInfo(key: string): Promise<{ name: string; description: string } | null> {
+		return JSON.parse(await this.api.paletteItemInfo(key)) as { name: string; description: string } | null
 	}
 
 	setProperty(key: string, value: unknown) {
-		this.kotlin.setProperty(key, JSON.stringify(value))
+		void this.api.setProperty(key, JSON.stringify(value))
 	}
 
 	/** Saves the open document; the files are written to IndexedDB shortly after, see [flush]. */
 	save() {
-		this.kotlin.saveNow()
+		void this.api.saveNow()
 	}
 
 	/** Saves the open document and writes all changes to IndexedDB now. */
 	flush(): Promise<void> {
-		this.save()
-		return this.files.flush()
+		return new Promise<void>((resolve) => {
+			const id = ++this.requestId
+			this.calls.set(id, { resolve: () => resolve(), reject: () => resolve() })
+			this.send({ t: 'flush', id })
+		})
 	}
 
 	/** ---- Simulation */
 
 	setSimulating(simulating: boolean) {
-		this.kotlin.setSimulating(simulating)
-		this.changed()
+		void this.api.setSimulating(simulating)
 	}
 
 	togglePause() {
-		this.kotlin.togglePause()
+		void this.api.togglePause()
 	}
 
 	step() {
-		this.kotlin.step()
+		void this.api.step()
 	}
 
 	setSpeed(speed: number) {
-		this.kotlin.setSpeed(speed)
+		void this.api.setSpeed(speed)
 	}
 
 	/** ---- Projects & circuits */
 
-	createProject(name: string): string {
-		const uuid = this.kotlin.createProject(name)
-		this.changed()
-		return uuid
+	createProject(name: string): Promise<string> {
+		return this.api.createProject(name)
 	}
 
-	openProject(uuid: string) {
-		this.kotlin.openProject(uuid)
+	async openProject(uuid: string): Promise<void> {
 		localStorage.setItem('antares.lastProject', uuid)
-		this.changed()
+		await this.api.openProject(uuid)
 	}
 
 	renameProject(uuid: string, name: string) {
-		this.kotlin.renameProject(uuid, name)
-		this.changed()
+		void this.api.renameProject(uuid, name)
 	}
 
-	deleteProject(uuid: string) {
-		this.kotlin.deleteProject(uuid)
+	async deleteProject(uuid: string): Promise<void> {
 		if (localStorage.getItem('antares.lastProject') === uuid) localStorage.removeItem('antares.lastProject')
-		this.changed()
+		await this.api.deleteProject(uuid)
 	}
 
-	exportProject(): string {
-		return this.kotlin.exportProject()
+	exportProject(): Promise<string> {
+		return this.api.exportProject()
 	}
 
-	importProject(json: string): string {
-		const uuid = this.kotlin.importProject(json)
-		this.changed()
-		return uuid
+	importProject(json: string): Promise<string> {
+		return this.api.importProject(json)
 	}
 
 	get lastProject(): string | null {
@@ -328,65 +476,49 @@ export class Engine {
 	}
 
 	/** System libraries and whether the open project uses them. */
-	libraries(): LibraryEntry[] {
-		return JSON.parse(this.kotlin.libraries()) as LibraryEntry[]
+	async libraries(): Promise<LibraryEntry[]> {
+		return JSON.parse(await this.api.libraries()) as LibraryEntry[]
 	}
 
 	addLibrary(uuid: string) {
-		this.kotlin.addLibrary(uuid)
-		this.changed()
+		void this.api.addLibrary(uuid)
 	}
 
 	removeLibrary(uuid: string) {
-		this.kotlin.removeLibrary(uuid)
-		this.changed()
+		void this.api.removeLibrary(uuid)
 	}
 
 	createCircuit(name: string, type: 'digital' | 'analog') {
-		this.kotlin.createCircuit(name, type)
-		this.changed()
+		void this.api.createCircuit(name, type)
 	}
 
 	openItem(uuid: string) {
-		this.kotlin.openItem(uuid)
-		this.changed()
+		void this.api.openItem(uuid)
 	}
 
 	renameItem(uuid: string, name: string) {
-		this.kotlin.renameItem(uuid, name)
-		this.changed()
+		void this.api.renameItem(uuid, name)
 	}
 
 	duplicateCircuit(uuid: string) {
-		this.kotlin.duplicateCircuit(uuid)
-		this.changed()
+		void this.api.duplicateCircuit(uuid)
 	}
 
 	deleteItem(uuid: string) {
-		this.kotlin.deleteItem(uuid)
-		this.changed()
+		void this.api.deleteItem(uuid)
 	}
 
 	closeDialog() {
-		this.kotlin.closeDialog()
+		void this.api.closeDialog()
 	}
 
-	/**
-	 * The Kotlin editor API, for feature modules (`api.memory`, `api.truthTables`, `api.fsm`, `api.testcases`, `api.hdl`).
-	 * Structured results are JSON strings. Call [changed] after mutations that the UI should reflect immediately.
-	 */
-	get api(): KotlinEditor {
-		return this.kotlin
-	}
-
-	/** Invalidates cached reads and re-renders the UI. */
+	/** Asks the worker to re-evaluate the watched queries. */
 	refresh() {
-		this.changed()
+		void this.call(['$host', 'noop'])
 	}
 
 	setDefaultCircuit(uuid: string) {
-		this.kotlin.setDefaultCircuit(uuid)
-		this.changed()
+		void this.api.setDefaultCircuit(uuid)
 	}
 
 	/** ---- Samples */
@@ -396,6 +528,7 @@ export class Engine {
 	/** Reads names and descriptions of the bundled sample projects. */
 	async samples(): Promise<SampleInfo[]> {
 		if (this.sampleInfos) return this.sampleInfos
+		this.index ??= (await (await fetch(`${DATA_URL}/index.json`)).json()) as DataIndex
 		const infos = await Promise.all(
 			this.index.samples.map(async ({ uuid, circuits }) => {
 				const xml = await (await fetch(`${DATA_URL}/samples/${uuid}/library.xml`)).text()
@@ -420,29 +553,34 @@ export class Engine {
 	}
 
 	/** Fetches a sample project and imports it as an editable project. Returns the project UUID. */
-	async importSample(uuid: string): Promise<string> {
-		const sample = this.index.samples.find((s) => s.uuid === uuid)
-		if (!sample) throw new Error('Unknown sample')
-		await this.files.preload([
-			[`samples/${uuid}/library.xml`, `${DATA_URL}/samples/${uuid}/library.xml`],
-			...sample.circuits.map((c): [string, string] => [`samples/${uuid}/${c}.cir`, `${DATA_URL}/samples/${uuid}/${c}.cir`]),
-		])
-		const projectUuid = this.kotlin.importSample(uuid)
-		this.changed()
-		return projectUuid
+	importSample(uuid: string): Promise<string> {
+		return this.call<string>(['$host', 'importSample'], uuid)
 	}
 
 	/** ---- Preferences */
 
 	setConnectMethod(method: ConnectMethod) {
-		this.kotlin.setConnectMethod(method)
+		void this.api.setConnectMethod(method)
 	}
 
 	/** ---- Appearance */
 
 	setDark(dark: boolean) {
-		this.kotlin.setDark(dark)
+		void this.api.setDark(dark)
 	}
+}
+
+/** Decodes an image for the worker, which can't decode SVGs itself. */
+async function decodeImage(url: string): Promise<ImageBitmap> {
+	const image = new Image()
+	image.crossOrigin = 'anonymous'
+	image.src = url
+	await image.decode()
+	if (image.naturalWidth > 0 && image.naturalHeight > 0) return createImageBitmap(image)
+	// SVGs without intrinsic size: rasterize at the default size the editor assumes for them
+	const canvas = new OffscreenCanvas(image.width || 100, image.height || 100)
+	canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
+	return canvas.transferToImageBitmap()
 }
 
 export const engine = new Engine()

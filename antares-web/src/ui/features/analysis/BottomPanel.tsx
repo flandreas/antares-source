@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CircleAlert, ScrollText, Trash2, TriangleAlert, X } from 'lucide-react'
 import type { DocumentEditorProps } from '../registry'
-import { analysisApi, type Issue } from './api'
+import { analysisApi, useIssues, useProbeLog, type Issue } from './api'
 import { bottomPanel, useBottomPanel, type BottomTab } from './store'
 
 export function BottomPanel({ state }: DocumentEditorProps) {
@@ -13,7 +13,8 @@ export function BottomPanel({ state }: DocumentEditorProps) {
 }
 
 function BottomPanelContent({ state, tab }: DocumentEditorProps & { tab: BottomTab }) {
-	const issues = analysisApi.issues()
+	const loaded = useIssues()
+	const issues = loaded ?? []
 	const errors = issues.filter((i) => i.severity === 'error').length
 	return (
 		<section
@@ -62,14 +63,16 @@ function BottomPanelContent({ state, tab }: DocumentEditorProps & { tab: BottomT
 						<X size={15} />
 					</button>
 				</header>
-				{tab === 'issues' ? <IssuesList issues={issues} /> : <LogTable simulating={state.mode === 'simulate'} />}
+				{tab === 'issues' ? <IssuesList issues={loaded} /> : <LogTable simulating={state.mode === 'simulate'} />}
 			</div>
 		</section>
 	)
 }
 
-function IssuesList({ issues }: { issues: Issue[] }) {
+function IssuesList({ issues }: { issues: Issue[] | undefined }) {
 	const [selected, setSelected] = useState<number | null>(null)
+	// Loading: keep the panel's size without claiming there are no issues
+	if (!issues) return <div className="analysis-scroll" />
 	if (issues.length === 0) {
 		return (
 			<div className="analysis-empty">
@@ -113,7 +116,7 @@ function IssuesList({ issues }: { issues: Issue[] }) {
 }
 
 function LogTable({ simulating }: { simulating: boolean }) {
-	const log = analysisApi.log()
+	const log = useProbeLog()
 	const scroller = useRef<HTMLDivElement>(null)
 	const stick = useRef(true)
 	const rows = log?.rows.length ?? 0
@@ -127,6 +130,7 @@ function LogTable({ simulating }: { simulating: boolean }) {
 		stick.current = true
 	}, [simulating])
 
+	if (log === undefined) return <div className="analysis-scroll" />
 	if (!log || log.columns.length === 0) {
 		return (
 			<div className="analysis-empty">

@@ -18,7 +18,7 @@ import io.antarescircuit.jabbah.edit.Editor
 import io.antarescircuit.jabbah.edit.editor.EditorImpl
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.edit.model.text.description.Name
-import org.w3c.dom.HTMLCanvasElement
+import io.antarescircuit.jabbah.draw.view.CanvasSurface
 
 /**
  * Finite state machines: creates them and hosts the desktop's shared [FSMPanelController] on a canvas
@@ -56,20 +56,20 @@ class WebFsm internal constructor(private val ctx: WebEditorContext) {
 	/** ---- Canvas */
 
 	/** Shows the open FSM document on [canvas] and makes it the active view. Call [unbind] when the canvas is removed. */
-	fun bindCanvas(canvas: HTMLCanvasElement) = ctx.guarded(Unit) {
+	fun bindCanvas(surface: CanvasSurface) = ctx.guarded(Unit) {
 		unbind()
 		val item = openItem ?: return@guarded
 		val drawing = ctx.dataController().data?.content as? FSMDrawing ?: return@guarded
 		val c = FSMPanelController(item)
 		c.view = WebFsmPanelView
 		// Like on the desktop, the canvas must exist before the drawing is set
-		canvasJs = CanvasJs(canvas, c.drawingView)
+		canvasJs = CanvasJs(surface, c.drawingView)
 		c.setDrawing(drawing)
 		controller = c
 		c.editor.addPropertyChangeListener(changeListener)
 		c.drawingView.addPropertyChangeListener(changeListener)
-		canvas.addEventListener("focus", { activate() })
-		canvas.addEventListener("mousedown", { activate() })
+		surface.events.addEventListener("focus", { activate() })
+		surface.events.addEventListener("mousedown", { activate() })
 		activate()
 		c.drawingView.zoomStrategy = ZoomStrategy.NORMAL
 		ctx.notifyChanged()

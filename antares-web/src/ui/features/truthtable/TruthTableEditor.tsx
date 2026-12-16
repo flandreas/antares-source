@@ -1,7 +1,7 @@
 import { Columns3, Cpu, FileDown, FileUp, Grid2x2, Sigma, Table2 } from 'lucide-react'
-import { useEngineVersion, useStoredState } from '../../hooks'
+import { useStoredState } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
-import { truthTableApi } from './api'
+import { useExpressions, useTable } from './api'
 import { NotationMenu, UndoButtons, useDocumentUndo } from './common'
 import { createCircuit, editColumns, exportCsv, ExpressionList, importCsv, saveAs } from './dialogs'
 import { KarnaughMap } from './KarnaughMap'
@@ -9,14 +9,13 @@ import { TruthTableGrid } from './TruthTableGrid'
 
 /** The truth table document: table and Karnaugh map views, minimized expressions and synthesis. */
 export function TruthTableEditor({ state }: DocumentEditorProps) {
-	useEngineVersion()
 	useDocumentUndo()
 	const [view, setView] = useStoredState<'table' | 'karnaugh'>('antares.truthTableView', 'table')
-	const table = truthTableApi.table()
+	const table = useTable()
+	const expressions = useExpressions()
 	if (!table) return null
 	const editable = !!state.document?.editable
 	const sequential = table.stateColumnCount > 0
-	const expressions = truthTableApi.expressions()
 
 	return (
 		<div className="tt-editor">
@@ -49,7 +48,7 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void importCsv()}>
 					<FileUp size={14} /> Import CSV…
 				</button>
-				<button type="button" className="btn btn-sm" onClick={() => exportCsv(table.name)}>
+				<button type="button" className="btn btn-sm" onClick={() => void exportCsv(table.name)}>
 					<FileDown size={14} /> Export CSV
 				</button>
 				<button type="button" className="btn btn-sm btn-primary" onClick={() => void createCircuit('truthTable', table.name, sequential)}>
@@ -77,7 +76,7 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 						<h3 className="tt-section-title">Minimized expressions</h3>
 						<NotationMenu />
 					</div>
-					<ExpressionList expressions={expressions} />
+					<ExpressionList expressions={expressions ?? []} />
 					<button type="button" className="btn btn-sm" onClick={() => void saveAs('truthTable', 'expression', `${table.name} expressions`, true)}>
 						<Sigma size={14} /> Save as expressions…
 					</button>

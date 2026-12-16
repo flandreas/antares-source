@@ -1,5 +1,7 @@
 // Typed access to the Kotlin `WebTruthTables` feature module.
+import { useRef } from 'react'
 import { engine } from '../../../core/engine'
+import { useQuery } from '../../hooks'
 
 /** A truth table, see `WebTruthTableJson.table`. Input values follow from the row index (input 0 is the MSB). */
 export interface TableData {
@@ -85,156 +87,147 @@ const NOTATION_KEY = 'antares.expressionNotation'
 let notationRestored = false
 
 const parse = <T,>(json: string): T => JSON.parse(json) as T
+const kotlin = () => engine.api.truthTables
+
+/** Applies the notation settings stored in this browser, once; queries using the notation call it first. */
+function restoreNotation() {
+	if (notationRestored) return
+	notationRestored = true
+	try {
+		const stored = localStorage.getItem(NOTATION_KEY)
+		if (!stored) return
+		const { notation, omitAnd, andParenthesis } = JSON.parse(stored) as NotationSettings
+		void kotlin().setNotation(notation, omitAnd, andParenthesis)
+	} catch {
+		// Invalid or unavailable storage: keep the defaults
+	}
+}
+
+/** Like `useQuery`, but keeps the previous result while the result for new arguments loads. */
+function useStableQuery<T>(path: string, ...args: unknown[]): T | undefined {
+	const value = useQuery<T>(path, ...args)
+	const last = useRef(value)
+	if (value !== undefined) last.current = value
+	return last.current
+}
+
+/** ---- Queries of the open document, kept up to date */
+
+export function useTable(): TableData | null | undefined {
+	restoreNotation()
+	return useQuery<TableData | null>('truthTables.table')
+}
+
+export function useExpressions(): string[] | undefined {
+	restoreNotation()
+	return useQuery<string[]>('truthTables.expressions')
+}
+
+export function useKarnaugh(column: number): KarnaughData | null | undefined {
+	restoreNotation()
+	return useStableQuery<KarnaughData | null>('truthTables.karnaugh', column)
+}
+
+export function useExpression(): ExpressionData | null | undefined {
+	restoreNotation()
+	return useQuery<ExpressionData | null>('truthTables.expression')
+}
+
+/** Checks [text] while typing; keeps the previous result until the new one arrived. */
+export function useExpressionCheck(text: string, singleChar: boolean): ExpressionCheck | null | undefined {
+	restoreNotation()
+	return useStableQuery<ExpressionCheck | null>('truthTables.checkExpression', text, singleChar)
+}
+
+export function useNotation(): NotationSettings | undefined {
+	restoreNotation()
+	return useQuery<NotationSettings>('truthTables.notation')
+}
+
+/** ---- Calls; the ones returning a string resolve to an error message or '' */
 
 export const truthTableApi = {
-	get kotlin() {
-		return engine.api.truthTables
-	},
-
-	/** Applies the notation settings stored in this browser, once. */
-	restoreNotation() {
-		if (notationRestored) return
-		notationRestored = true
-		try {
-			const stored = localStorage.getItem(NOTATION_KEY)
-			if (!stored) return
-			const { notation, omitAnd, andParenthesis } = JSON.parse(stored) as NotationSettings
-			this.kotlin.setNotation(notation, omitAnd, andParenthesis)
-		} catch {
-			// Invalid or unavailable storage: keep the defaults
-		}
-	},
-
-	notation(): NotationSettings {
-		this.restoreNotation()
-		return parse<NotationSettings>(this.kotlin.notation())
-	},
-
 	setNotation(notation: string, omitAnd: boolean, andParenthesis: boolean) {
-		this.kotlin.setNotation(notation, omitAnd, andParenthesis)
+		void kotlin().setNotation(notation, omitAnd, andParenthesis)
 		try {
 			localStorage.setItem(NOTATION_KEY, JSON.stringify({ notation, omitAnd, andParenthesis }))
 		} catch {
 			// Storage unavailable
 		}
-		engine.refresh()
 	},
 
 	undo() {
-		this.kotlin.undo()
-		engine.refresh()
+		void kotlin().undo()
 	},
 
 	redo() {
-		this.kotlin.redo()
-		engine.refresh()
+		void kotlin().redo()
 	},
 
-	/** Returns an error message, or '' after creating and opening the truth table. */
-	createTruthTable(name: string, inputs: string, outputs: string): string {
-		const error = this.kotlin.createTruthTable(name, inputs, outputs)
-		engine.refresh()
-		return error
+	/** Creates and opens the truth table. */
+	createTruthTable(name: string, inputs: string, outputs: string): Promise<string> {
+		return kotlin().createTruthTable(name, inputs, outputs)
 	},
 
-	createExpression(name: string): string {
-		const error = this.kotlin.createExpression(name)
-		engine.refresh()
-		return error
-	},
-
-	table(): TableData | null {
-		this.restoreNotation()
-		return parse<TableData | null>(this.kotlin.table())
-	},
-
-	expressions(): string[] {
-		return parse<string[]>(this.kotlin.expressions())
-	},
-
-	karnaugh(column: number): KarnaughData | null {
-		return parse<KarnaughData | null>(this.kotlin.karnaugh(column))
+	createExpression(name: string): Promise<string> {
+		return kotlin().createExpression(name)
 	},
 
 	/** Sets output cells as one undo step; [column] counts inputs and outputs. */
 	setCells(cells: Array<[row: number, column: number, value: CellValue]>) {
 		if (cells.length === 0) return
-		this.kotlin.setCells(JSON.stringify(cells))
-		engine.refresh()
+		void kotlin().setCells(JSON.stringify(cells))
 	},
 
-	paste(row: number, column: number, text: string): string {
-		const error = this.kotlin.paste(row, column, text)
-		engine.refresh()
-		return error
+	paste(row: number, column: number, text: string): Promise<string> {
+		return kotlin().paste(row, column, text)
 	},
 
-	restructure(inputs: ColumnSpec[], outputs: ColumnSpec[]): string {
-		const error = this.kotlin.restructure(JSON.stringify(inputs), JSON.stringify(outputs))
-		engine.refresh()
-		return error
+	restructure(inputs: ColumnSpec[], outputs: ColumnSpec[]): Promise<string> {
+		return kotlin().restructure(JSON.stringify(inputs), JSON.stringify(outputs))
 	},
 
 	setName(name: string) {
-		this.kotlin.setName(name)
-		engine.refresh()
+		void kotlin().setName(name)
 	},
 
 	setDescription(description: string) {
-		this.kotlin.setDescription(description)
-		engine.refresh()
+		void kotlin().setDescription(description)
 	},
 
-	importCsv(text: string, headers: boolean, inputColumns: boolean): string {
-		const error = this.kotlin.importCsv(text, headers, inputColumns)
-		engine.refresh()
-		return error
+	importCsv(text: string, headers: boolean, inputColumns: boolean): Promise<string> {
+		return kotlin().importCsv(text, headers, inputColumns)
 	},
 
-	exportCsv(): string {
-		return this.kotlin.exportCsv()
-	},
-
-	expression(): ExpressionData | null {
-		this.restoreNotation()
-		return parse<ExpressionData | null>(this.kotlin.expression())
-	},
-
-	checkExpression(text: string, singleChar: boolean): ExpressionCheck | null {
-		return parse<ExpressionCheck | null>(this.kotlin.checkExpression(text, singleChar))
+	exportCsv(): Promise<string> {
+		return kotlin().exportCsv()
 	},
 
 	setExpressionText(text: string) {
-		this.kotlin.setExpressionText(text)
-		engine.refresh()
+		void kotlin().setExpressionText(text)
 	},
 
 	setSingleChar(singleChar: boolean) {
-		this.kotlin.setSingleChar(singleChar)
-		engine.refresh()
+		void kotlin().setSingleChar(singleChar)
 	},
 
-	synthesisTypes(source: TableSource): SynthesisType[] {
-		return parse<SynthesisType[]>(this.kotlin.synthesisTypes(source))
+	async synthesisTypes(source: TableSource): Promise<SynthesisType[]> {
+		return parse<SynthesisType[]>(await kotlin().synthesisTypes(source))
 	},
 
-	/** Creates and opens a circuit; returns an error message or ''. */
-	synthesize(source: TableSource, name: string, type: string, twoInputGatesOnly: boolean, createTestcase: boolean): string {
-		const error = this.kotlin.synthesize(source, name, type, twoInputGatesOnly, createTestcase)
-		engine.refresh()
-		return error
+	/** Creates and opens a circuit. */
+	synthesize(source: TableSource, name: string, type: string, twoInputGatesOnly: boolean, createTestcase: boolean): Promise<string> {
+		return kotlin().synthesize(source, name, type, twoInputGatesOnly, createTestcase)
 	},
 
-	/** Saves the truth table of [source] as truth table or as minimized expressions; returns an error message or ''. */
-	saveAs(source: TableSource, kind: 'truthTable' | 'expression', name: string, open: boolean): string {
-		const error = this.kotlin.saveAs(source, kind, name, open)
-		engine.refresh()
-		return error
+	/** Saves the truth table of [source] as truth table or as minimized expressions. */
+	saveAs(source: TableSource, kind: 'truthTable' | 'expression', name: string, open: boolean): Promise<string> {
+		return kotlin().saveAs(source, kind, name, open)
 	},
 
-	analyse(): AnalysisResult | null {
-		this.restoreNotation()
-		return parse<AnalysisResult | null>(this.kotlin.analyse())
+	async analyse(): Promise<AnalysisResult | null> {
+		restoreNotation()
+		return parse<AnalysisResult | null>(await kotlin().analyse())
 	},
 }
 

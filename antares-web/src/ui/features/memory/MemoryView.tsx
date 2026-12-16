@@ -1,19 +1,22 @@
 // The memory contents editor (desktop: AddressableContentsPanel/AddressableDisplayPanel), used for memory items
 // and for the contents of RAM/ROM/lookup table components. Rows are virtualized, so large memories stay fast.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Download, Eraser, Locate, PaintBucket, Upload } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { dialogs, DialogFrame } from '../../Dialogs'
 import { Menu, type MenuEntry } from '../../Menu'
 import { download } from '../../projectActions'
-import { isMac, useEngineVersion, useStoredState } from '../../hooks'
+import { isMac, useStoredState } from '../../hooks'
 import {
 	formatAddress,
 	formatLabels,
 	memoryApi,
 	parseAddress,
+	useMemoryCells,
+	useMemoryInfo,
 	valueChars,
 	type DumpFormat,
+	type MemoryCells,
 	type MemoryInfo,
 	type MemoryTarget,
 	type ValueFormat,
@@ -44,13 +47,13 @@ interface Editing {
 
 /** Shows the memory of [target], or [empty] if there is none. */
 export function MemoryView({ target, empty, notice }: { target: MemoryTarget; empty?: ReactNode; notice?: (info: MemoryInfo) => ReactNode }) {
-	const version = useEngineVersion()
-	const info = useMemo(() => memoryApi.info(target), [target, version])
+	const info = useMemoryInfo(target)
+	if (info === undefined) return null
 	if (!info) return <>{empty ?? null}</>
-	return <MemoryEditor target={target} info={info} version={version} notice={notice?.(info)} />
+	return <MemoryEditor target={target} info={info} notice={notice?.(info)} />
 }
 
-function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget; info: MemoryInfo; version: number; notice: ReactNode }) {
+function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: MemoryInfo; notice: ReactNode }) {
 	const [format, setFormat] = useStoredState<ValueFormat>('antares.memory.format', 'hex')
 	const [layout, setLayout] = useStoredState('antares.memory.columns', 16)
 	const cols = LAYOUTS.includes(layout) ? layout : 16
@@ -71,6 +74,8 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 	const goToInput = useRef<HTMLInputElement>(null)
 	const reveal = useRef<number | null>(null)
 	const dragging = useRef(false)
+	/** Set while Enter/Tab commits a cell, so the blur that follows doesn't commit it again */
+	const finishing = useRef(false)
 
 	const totalRows = Math.floor(maxAddress / cols) + 1
 	const pages = Math.ceil(totalRows / PAGE_ROWS)
@@ -124,11 +129,11 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 	const lastRow = Math.min(pageRows - 1, Math.ceil((scrollTop + bodyH) / ROW_H) + OVERSCAN)
 	const fetchStart = (pageStart + firstRow) * cols
 	const fetchCount = (lastRow - firstRow + 1) * cols
-	const cells = useMemo(
-		() => memoryApi.cells(target, fetchStart, fetchCount, format),
-		// The version changes with every edit and while simulating
-		[target, fetchStart, fetchCount, format, version, dataWidth],
-	)
+	// Shows the previous cells while the rows scrolled into view are loading
+	const fetched = useMemoryCells(target, fetchStart, fetchCount, format)
+	const loaded = useRef<{ start: number; cells: MemoryCells | null }>({ start: 0, cells: null })
+	if (fetched !== undefined) loaded.current = { start: fetchStart, cells: fetched }
+	const { start: cellsStart, cells } = loaded.current
 
 	const selFrom = Math.min(sel.anchor, sel.focus)
 	const selTo = Math.max(sel.anchor, sel.focus)
@@ -138,23 +143,34 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 
 	/** ---- Editing */
 
-	const startEdit = (address: number, field: Field, text?: string) => {
-		if (!editable) return
-		const current = valuesAt(address, 1)?.[field === 'comment' ? 'comments' : 'values'][0] ?? ''
-		setEditing({ address, field, text: text ?? current })
-		reveal.current = address
+	/** The loaded cells [start] to [start] + [count] - 1, or null if they aren't all loaded. */
+	const loadedAt = (start: number, count: number): MemoryCells | null => {
+		const i = start - cellsStart
+		if (!cells || i < 0 || i + count > cells.values.length) return null
+		return {
+			values: cells.values.slice(i, i + count),
+			comments: cells.comments.slice(i, i + count),
+			disassembly: cells.disassembly?.slice(i, i + count) ?? null,
+		}
 	}
 
-	const valuesAt = (start: number, count: number) => memoryApi.cells(target, start, count, format)
+	const valuesAt = async (start: number, count: number) => loadedAt(start, count) ?? memoryApi.cells(target, start, count, format)
+
+	const startEdit = async (address: number, field: Field, text?: string) => {
+		if (!editable) return
+		reveal.current = address
+		const current = text ?? ((await valuesAt(address, 1))?.[field === 'comment' ? 'comments' : 'values'][0] ?? '')
+		setEditing({ address, field, text: current })
+	}
 
 	/** Commits the edited text; returns false if the value is invalid. */
-	const commit = (e: Editing): boolean => {
+	const commit = async (e: Editing): Promise<boolean> => {
 		if (e.field === 'comment') {
-			memoryApi.setComment(target, e.address, e.text)
+			void memoryApi.setComment(target, e.address, e.text)
 			return true
 		}
 		if (e.text.trim() === '') return true
-		const error = memoryApi.setValues(target, e.address, [e.text], format)
+		const error = await memoryApi.setValues(target, e.address, [e.text], format)
 		if (error) {
 			engine.message('error', 'Invalid value', error)
 			return false
@@ -162,18 +178,23 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 		return true
 	}
 
-	const finishEdit = (move: number) => {
-		if (!editing) return
-		if (!commit(editing)) return
-		setEditing(null)
-		const next = clampAddress(editing.address + move)
-		setSel({ anchor: next, focus: next, field: editing.field })
-		reveal.current = next
-		focusGrid()
+	const finishEdit = async (move: number) => {
+		if (!editing || finishing.current) return
+		finishing.current = true
+		try {
+			if (!(await commit(editing))) return
+			setEditing(null)
+			const next = clampAddress(editing.address + move)
+			setSel({ anchor: next, focus: next, field: editing.field })
+			reveal.current = next
+			focusGrid()
+		} finally {
+			finishing.current = false
+		}
 	}
 
-	const setRange = (from: number, texts: string[]) => {
-		const error = memoryApi.setValues(target, from, texts, format)
+	const setRange = async (from: number, texts: string[]) => {
+		const error = await memoryApi.setValues(target, from, texts, format)
 		if (error) engine.message('error', 'Invalid value', error)
 		return !error
 	}
@@ -190,7 +211,7 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 		}
 		if (mod && (key === 'z' || key === 'y')) {
 			handled()
-			memoryApi.undo(target, key === 'y' || e.shiftKey)
+			void memoryApi.undo(target, key === 'y' || e.shiftKey)
 			return
 		}
 		if (mod && key === 'g') {
@@ -234,7 +255,7 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 			case 'Enter':
 			case 'F2':
 				handled()
-				startEdit(sel.focus, sel.field)
+				void startEdit(sel.focus, sel.field)
 				return
 			case 'Tab':
 				handled()
@@ -245,17 +266,17 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 				handled()
 				if (!editable) return
 				if (sel.field === 'comment') {
-					for (let a = selFrom; a <= Math.min(selTo, selFrom + 4095); a++) memoryApi.setComment(target, a, '')
+					for (let a = selFrom; a <= Math.min(selTo, selFrom + 4095); a++) void memoryApi.setComment(target, a, '')
 				} else if (selCount > MAX_COPY) {
-					memoryApi.fill(target, selFrom, selTo, '0', format)
+					void memoryApi.fill(target, selFrom, selTo, '0', format)
 				} else {
-					setRange(selFrom, Array<string>(selCount).fill('0'))
+					void setRange(selFrom, Array<string>(selCount).fill('0'))
 				}
 				return
 		}
 		if (e.key.length === 1 && editable && e.key !== ' ') {
 			handled()
-			startEdit(sel.focus, sel.field, e.key)
+			void startEdit(sel.focus, sel.field, e.key)
 		}
 	}
 
@@ -267,14 +288,17 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 			engine.message('info', '', `At most ${MAX_COPY} cells can be copied at once.`)
 			return
 		}
-		const data = valuesAt(selFrom, selCount)
-		if (!data) return
-		const list = sel.field === 'comment' ? data.comments : data.values
-		const text =
-			sel.field === 'comment' || single
+		const toText = (data: MemoryCells) => {
+			const list = sel.field === 'comment' ? data.comments : data.values
+			return sel.field === 'comment' || single
 				? list.join('\n')
 				: list.map((v, i) => v + ((selFrom + i + 1) % cols === 0 ? '\n' : ' ')).join('').trimEnd()
-		e.clipboardData.setData('text/plain', text)
+		}
+		// Visible cells are copied right away; others are read first and written to the clipboard afterwards
+		const data = loadedAt(selFrom, selCount)
+		if (data) e.clipboardData.setData('text/plain', toText(data))
+		else
+			void memoryApi.cells(target, selFrom, selCount, format).then((d) => d && navigator.clipboard.writeText(toText(d)))
 	}
 
 	const onPaste = (e: React.ClipboardEvent) => {
@@ -284,15 +308,13 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 		if (!editable) return
 		const text = e.clipboardData.getData('text/plain')
 		if (sel.field === 'comment') {
-			text.split(/\r?\n/).forEach((line, i) => selFrom + i <= maxAddress && memoryApi.setComment(target, selFrom + i, line))
+			text.split(/\r?\n/).forEach((line, i) => selFrom + i <= maxAddress && void memoryApi.setComment(target, selFrom + i, line))
 			return
 		}
 		const tokens = text.split(/[\s,;]+/).filter(Boolean)
 		if (tokens.length === 0) return
-		if (setRange(selFrom, tokens)) {
-			const end = clampAddress(selFrom + tokens.length - 1)
-			setSel({ anchor: selFrom, focus: end, field: 'value' })
-		}
+		const from = selFrom
+		void setRange(from, tokens).then((ok) => ok && setSel({ anchor: from, focus: clampAddress(from + tokens.length - 1), field: 'value' }))
 	}
 
 	/** ---- Mouse */
@@ -328,7 +350,7 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 
 	const onDoubleClick = (e: React.MouseEvent) => {
 		const cell = cellAt(e.target)
-		if (cell) startEdit(cell.address, cell.field)
+		if (cell) void startEdit(cell.address, cell.field)
 	}
 
 	/** ---- Toolbar actions */
@@ -346,7 +368,7 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 	const fill = async () => {
 		const result = await askFill(info, format, selFrom, selCount > 1 ? selTo : maxAddress)
 		if (!result) return
-		const error = memoryApi.fill(target, result.from, result.to, result.value, format)
+		const error = await memoryApi.fill(target, result.from, result.to, result.value, format)
 		if (error) engine.message('error', 'Fill failed', error)
 		else setSel({ anchor: result.from, focus: result.to, field: 'value' })
 	}
@@ -358,7 +380,7 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 			const ok = await dialogs.confirm({ title: 'Clear memory', message: 'Set all cells of this RAM to zero?', confirmLabel: 'Clear', danger: true })
 			if (!ok) return
 		}
-		memoryApi.clear(target)
+		void memoryApi.clear(target)
 	}
 
 	const importDump = () => {
@@ -368,23 +390,23 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 		input.onchange = async () => {
 			const file = input.files?.[0]
 			if (!file) return
-			const error = memoryApi.importDump(target, await file.text(), file.name)
+			const error = await memoryApi.importDump(target, await file.text(), file.name)
 			if (error) engine.message('error', 'Import failed', error)
 			else engine.message('success', '', `Imported ${file.name}`)
 		}
 		input.click()
 	}
 
-	const exportDump = (dumpFormat: DumpFormat) => {
-		const text = memoryApi.exportDump(target, dumpFormat)
+	const exportDump = async (dumpFormat: DumpFormat) => {
+		const text = await memoryApi.exportDump(target, dumpFormat)
 		const safe = info.title.replace(/[^\w\- ]+/g, '').trim() || 'memory'
 		download(`${safe}.${dumpFormat}`, text, 'text/plain')
 	}
 
 	const exportEntries: MenuEntry[] = [
-		{ label: 'Antares memory dump (.amd)', onSelect: () => exportDump('amd') },
-		{ label: 'Logisim raw image (.raw)', onSelect: () => exportDump('raw') },
-		{ label: 'Logisim addressed words (.hex)', onSelect: () => exportDump('hex') },
+		{ label: 'Antares memory dump (.amd)', onSelect: () => void exportDump('amd') },
+		{ label: 'Logisim raw image (.raw)', onSelect: () => void exportDump('raw') },
+		{ label: 'Logisim addressed words (.hex)', onSelect: () => void exportDump('hex') },
 	]
 
 	/** ---- Rendering */
@@ -410,11 +432,11 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 					continue
 				}
 				items.push(
-					renderCell(address, 'value', cells.values[address - fetchStart] ?? '', c),
+					renderCell(address, 'value', cells.values[address - cellsStart] ?? '', c),
 				)
 			}
 			if (single) {
-				const i = rowAddress - fetchStart
+				const i = rowAddress - cellsStart
 				if (cells.disassembly) items.push(<div key="dis" className="mem-cell mem-dis">{cells.disassembly[i]}</div>)
 				items.push(renderCell(rowAddress, 'comment', cells.comments[i] ?? '', 'comment'))
 			} else {
@@ -451,17 +473,17 @@ function MemoryEditor({ target, info, version, notice }: { target: MemoryTarget;
 						onFocus={(e) => (editing.text.length > 1 ? e.target.select() : undefined)}
 						onChange={(e) => setEditing({ ...editing, text: e.target.value })}
 						onBlur={() => {
-							commit(editing)
+							if (!finishing.current) void commit(editing)
 							setEditing(null)
 						}}
 						onKeyDown={(e) => {
 							e.stopPropagation()
 							if (e.key === 'Enter') {
 								e.preventDefault()
-								finishEdit(e.shiftKey ? -1 : 1)
+								void finishEdit(e.shiftKey ? -1 : 1)
 							} else if (e.key === 'Tab') {
 								e.preventDefault()
-								finishEdit(e.shiftKey ? -1 : 1)
+								void finishEdit(e.shiftKey ? -1 : 1)
 							} else if (e.key === 'Escape') {
 								e.preventDefault()
 								setEditing(null)

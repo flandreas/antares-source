@@ -32,11 +32,12 @@ export interface HdlExportOptions {
 
 export const hdlApi = {
 	/** Returns `null` if no digital circuit is open. */
-	exportInfo(language: HdlLanguage): HdlExportInfo | null {
-		return JSON.parse(engine.api.hdl.exportInfo(language)) as HdlExportInfo | null
+	async exportInfo(language: HdlLanguage): Promise<HdlExportInfo | null> {
+		return JSON.parse(await engine.api.hdl.exportInfo(language)) as HdlExportInfo | null
 	},
 
-	export(language: HdlLanguage, o: HdlExportOptions): HdlExportResult | null {
-		return JSON.parse(engine.api.hdl.export(language, o.baseName, o.testcaseId, o.waitTime, o.useDelayModel)) as HdlExportResult | null
+	async export(language: HdlLanguage, o: HdlExportOptions): Promise<HdlExportResult | null> {
+		const json = await engine.api.hdl.export(language, o.baseName, o.testcaseId, o.waitTime, o.useDelayModel)
+		return JSON.parse(json) as HdlExportResult | null
 	},
 }

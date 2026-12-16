@@ -4,7 +4,8 @@ import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.TranslationServiceJs
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.text.PropertiesFileParser
-import kotlinx.browser.window
+import io.antarescircuit.jabbah.base.util.JsGlobal
+import org.w3c.fetch.Response
 import kotlin.js.Promise
 
 /** Loads translation bundles as static `<name>_<lang>.properties` files below `<baseUrl>/translations`. */
@@ -21,7 +22,7 @@ class StaticTranslationServiceJs(private val baseUrl: String) : TranslationServi
 
 	private fun fetch(name: String): Promise<Map<String, String>> {
 		val url = "$baseUrl/translations/${name}_${System.currentLanguage().code}.properties"
-		return window.fetch(url)
+		return (JsGlobal.fetch(url) as Promise<Response>)
 			.then { it.text() }
 			.then { PropertiesFileParser.parse(it) }
 			.catch {

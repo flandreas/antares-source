@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../../../core/engine'
 import type { PropertyDescriptor } from '../../../core/types'
-import { useEngineVersion } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
-import { fsmApi } from './api'
+import { fsmApi, useFsmProperties, useFsmState } from './api'
 
 const groupLabels: Record<string, string> = { general: 'Properties', documentation: 'Documentation', appearance: 'Appearance' }
 
 /** Properties of the selected states/transitions, or of the state machine (FSM*BeanInfo). */
 export function FsmInspector({ state }: DocumentEditorProps) {
-	useEngineVersion()
-	const sheet = fsmApi.properties()
-	const fsm = fsmApi.state()
+	const sheet = useFsmProperties()
+	const fsm = useFsmState()
 	if (!sheet || !fsm) return null
 
 	const editable = sheet.editable && !!state.document?.editable

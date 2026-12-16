@@ -7,9 +7,9 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { findBar } from '../find/store'
 import { analysisApi, type GlobalTunnel, type TunnelUsage } from './api'
 
-export function showGlobalTunnels() {
+export async function showGlobalTunnels() {
 	// Collected before rendering, as collecting saves the open circuit, which notifies the UI
-	const tunnels = analysisApi.globalTunnels()
+	const tunnels = await analysisApi.globalTunnels()
 	return dialogs.custom<null>((done) => <TunnelsDialog tunnels={tunnels} onClose={() => done(null)} />)
 }
 

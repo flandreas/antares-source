@@ -1,5 +1,6 @@
 // Typed access to the Kotlin `WebSimulation` API (simulation options and view toggles).
 import { engine } from '../../../core/engine'
+import { useQuery } from '../../hooks'
 
 export type SimulationOption =
 	| 'deepSimulation'
@@ -36,15 +37,19 @@ export interface SimulationState {
 
 const api = () => engine.api.simulation
 
+/** The simulation state of the open circuit, kept up to date (`undefined` until loaded). */
+export function useSimulationState() {
+	return useQuery<SimulationState | null>('simulation.state')
+}
+
 export const simulationApi = {
-	state(): SimulationState | null {
-		return JSON.parse(api().state()) as SimulationState | null
-	},
+	/** The latest simulation state, available while a circuit canvas (and so `SimulationStatus`) is shown. */
+	current: (): SimulationState | null => engine.value<SimulationState | null>(['simulation', 'state']) ?? null,
 	toggle: (option: SimulationOption) => api().toggle(option),
 	setNoise: (id: string) => api().setNoise(id),
 	setConflictBehaviour: (id: string) => api().setConflictBehaviour(id),
 	setScenarioMode: (id: string) => api().setScenarioMode(id),
 	setCurrentFlow: (speed: number, turbo: boolean) => api().setCurrentFlow(speed, turbo),
 	/** Returns an error message, or an empty string on success. */
-	resetExecutionTime: (): string => api().resetExecutionTime(),
+	resetExecutionTime: (): Promise<string> => api().resetExecutionTime(),
 }

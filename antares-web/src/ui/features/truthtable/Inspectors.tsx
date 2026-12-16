@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useEngineVersion } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
-import { truthTableApi } from './api'
+import { truthTableApi, useExpression, useTable } from './api'
 
 /** A text field that commits on blur or Enter (Mod+Enter for multiline) and reverts on Escape. */
 function CommitField({
@@ -51,8 +50,7 @@ function CommitField({
 
 /** Properties of the open truth table (TruthTableBeanInfo: name and description) and its structure. */
 export function TruthTableInspector({ state }: DocumentEditorProps) {
-	useEngineVersion()
-	const table = truthTableApi.table()
+	const table = useTable()
 	if (!table) return null
 	const readOnly = !state.document?.editable
 	return (
@@ -107,8 +105,7 @@ export function TruthTableInspector({ state }: DocumentEditorProps) {
 
 /** Properties of the open boolean expressions (BooleanExpressionStorableBeanInfo: name). */
 export function ExpressionInspector({ state }: DocumentEditorProps) {
-	useEngineVersion()
-	const expression = truthTableApi.expression()
+	const expression = useExpression()
 	if (!expression) return null
 	const readOnly = !state.document?.editable
 	return (

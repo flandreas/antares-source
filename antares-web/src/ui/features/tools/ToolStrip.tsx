@@ -57,24 +57,24 @@ export function useToolShortcuts(enabled: boolean, inDialog = false) {
 			if (e.defaultPrevented || isTypingTarget(e.target)) return
 			if (!inDialog && document.querySelector('.dialog-backdrop')) return
 			if (engine.state.mode !== 'edit') return
-			const s = toolsApi.state()
+			const s = toolsApi.current()
 			if (!s) return
 			if (matches(e, 'Mod+ArrowRight') || matches(e, 'Mod+ArrowLeft')) {
 				e.preventDefault()
-				toolsApi.perform(e.key === 'ArrowRight' ? 'selectNext' : 'selectPrevious')
+				void toolsApi.perform(e.key === 'ArrowRight' ? 'selectNext' : 'selectPrevious')
 				return
 			}
 			if (!s.toolsEnabled) return
 			if (e.key === 'Escape' && s.tool !== 'select') {
 				e.preventDefault()
 				e.stopImmediatePropagation()
-				toolsApi.setTool('select')
+				void toolsApi.setTool('select')
 				return
 			}
 			const tool = s.tools.find((t) => matches(e, toolInfo[t].shortcut))
 			if (tool) {
 				e.preventDefault()
-				toolsApi.setTool(tool)
+				void toolsApi.setTool(tool)
 			}
 		}
 		// Capture phase, so that Escape returns to selection before dialogs close on it
@@ -100,7 +100,7 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 						aria-pressed={active}
 						disabled={disabled}
 						title={`${info.label} (${formatShortcut(info.shortcut)})`}
-						onClick={() => toolsApi.setTool(id)}
+						onClick={() => void toolsApi.setTool(id)}
 					>
 						{info.icon}
 					</button>
@@ -113,7 +113,7 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 				aria-pressed={tools.gridSnap}
 				disabled={disabled}
 				title="Snap to grid"
-				onClick={() => toolsApi.toggleGridSnap()}
+				onClick={() => void toolsApi.toggleGridSnap()}
 			>
 				<Grid3x3 size={16} />
 			</button>
@@ -123,7 +123,7 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 				aria-pressed={tools.componentSnap}
 				disabled={disabled}
 				title="Snap to components (align)"
-				onClick={() => toolsApi.toggleComponentSnap()}
+				onClick={() => void toolsApi.toggleComponentSnap()}
 			>
 				<Magnet size={16} />
 			</button>

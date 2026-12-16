@@ -5,10 +5,10 @@ import { Boxes, ChevronRight, CircuitBoard, PanelRight } from 'lucide-react'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { analysisApi, type HierarchyNode } from './api'
 
-export function showHierarchy() {
-	const nodes = analysisApi.hierarchy('')
+export async function showHierarchy() {
+	const [nodes, rootName] = await Promise.all([analysisApi.hierarchy(''), analysisApi.hierarchyRootName()])
 	if (!nodes) return
-	const root = analysisApi.hierarchyRootName() ?? 'Circuit'
+	const root = rootName ?? 'Circuit'
 	return dialogs.custom<null>((done) => <HierarchyDialog root={root} nodes={nodes} onClose={() => done(null)} />)
 }
 
@@ -56,7 +56,7 @@ function HierarchyItem({
 }) {
 	const [children, setChildren] = useState<HierarchyNode[] | null>(null)
 	const expanded = children !== null
-	const toggle = () => setChildren(expanded ? null : (analysisApi.hierarchy(node.path) ?? []))
+	const toggle = async () => setChildren(expanded ? null : ((await analysisApi.hierarchy(node.path)) ?? []))
 	const showCircuit = node.circuit !== node.name && !node.name.includes(node.circuit)
 	return (
 		<>
@@ -70,7 +70,7 @@ function HierarchyItem({
 					if (!node.hasChildren) return
 					if ((e.key === 'ArrowRight' && !expanded) || (e.key === 'ArrowLeft' && expanded)) {
 						e.preventDefault()
-						toggle()
+						void toggle()
 					}
 				}}
 			>
@@ -78,7 +78,7 @@ function HierarchyItem({
 					<button
 						type="button"
 						className={`hierarchy-toggle${expanded ? ' expanded' : ''}`}
-						onClick={toggle}
+						onClick={() => void toggle()}
 						aria-label={expanded ? 'Collapse' : 'Expand'}
 						tabIndex={-1}
 					>

@@ -6,7 +6,7 @@ import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { askNewItemName, download, itemNames } from '../../projectActions'
 import { TruthTableGrid } from './TruthTableGrid'
-import { truthTableApi, type ColumnSpec, type TableData, type TableSource } from './api'
+import { truthTableApi, type ColumnSpec, type SynthesisType, type TableData, type TableSource } from './api'
 
 function uniqueName(base: string, existing: string[]): string {
 	if (!existing.includes(base)) return base
@@ -36,9 +36,17 @@ function FormDialog({
 	disabled?: boolean
 }) {
 	const [error, setError] = useState('')
+	const [busy, setBusy] = useState(false)
 	const onSubmit = async (e: FormEvent) => {
 		e.preventDefault()
-		setError(await submit())
+		// Submitting twice while the engine works would e.g. create two items
+		if (busy) return
+		setBusy(true)
+		try {
+			setError(await submit())
+		} finally {
+			setBusy(false)
+		}
 	}
 	return (
 		<DialogFrame title={title} onCancel={onCancel} wide={wide}>
@@ -90,9 +98,9 @@ function NewTruthTableDialog({ done }: { done: (v: boolean | null) => void }) {
 			title="New truth table"
 			confirmLabel="Create truth table"
 			onCancel={() => done(null)}
-			submit={() => {
+			submit={async () => {
 				if (itemNames('truthTable').includes(name.trim())) return 'An item with this name already exists.'
-				const error = truthTableApi.createTruthTable(name.trim(), inputs, outputs)
+				const error = await truthTableApi.createTruthTable(name.trim(), inputs, outputs)
 				if (!error) done(true)
 				return error
 			}}
@@ -116,7 +124,7 @@ function NewTruthTableDialog({ done }: { done: (v: boolean | null) => void }) {
 export async function newExpression(): Promise<void> {
 	const name = await askNewItemName('New boolean expressions', 'expression', 'Expressions', 'Create expressions')
 	if (!name) return
-	const error = truthTableApi.createExpression(name)
+	const error = await truthTableApi.createExpression(name)
 	if (error) engine.message('error', 'New boolean expressions', error)
 }
 
@@ -187,9 +195,9 @@ function ColumnsDialog({ table, done }: { table: TableData; done: (v: boolean | 
 			title="Inputs and outputs"
 			confirmLabel="Apply"
 			onCancel={() => done(null)}
-			submit={() => {
+			submit={async () => {
 				const strip = (c: ColumnRow): ColumnSpec => ({ name: c.name.trim(), from: c.from })
-				const error = truthTableApi.restructure(inputs.map(strip), outputs.map(strip))
+				const error = await truthTableApi.restructure(inputs.map(strip), outputs.map(strip))
 				if (!error) done(true)
 				return error
 			}}
@@ -238,7 +246,7 @@ function CsvImportDialog({ done }: { done: (v: boolean | null) => void }) {
 				} catch {
 					// Storage unavailable
 				}
-				const error = truthTableApi.importCsv(await file.text(), headers, inputColumns)
+				const error = await truthTableApi.importCsv(await file.text(), headers, inputColumns)
 				if (!error) {
 					done(true)
 					engine.message('success', '', `Imported ${file.name}`)
@@ -260,30 +268,32 @@ function CsvImportDialog({ done }: { done: (v: boolean | null) => void }) {
 	)
 }
 
-export function exportCsv(name: string) {
-	download(`${safeFileName(name, 'truth-table')}.csv`, truthTableApi.exportCsv(), 'text/csv')
+export async function exportCsv(name: string) {
+	download(`${safeFileName(name, 'truth-table')}.csv`, await truthTableApi.exportCsv(), 'text/csv')
 }
 
 /** ---- Synthesis */
 
 export async function createCircuit(source: TableSource, suggestedName: string, sequential = false): Promise<void> {
+	const types = await truthTableApi.synthesisTypes(source)
 	await dialogs.custom<boolean>((done) => (
-		<SynthesisDialog source={source} suggestedName={suggestedName} sequential={sequential} done={done} />
+		<SynthesisDialog source={source} types={types} suggestedName={suggestedName} sequential={sequential} done={done} />
 	))
 }
 
 function SynthesisDialog({
 	source,
+	types,
 	suggestedName,
 	sequential,
 	done,
 }: {
 	source: TableSource
+	types: SynthesisType[]
 	suggestedName: string
 	sequential: boolean
 	done: (v: boolean | null) => void
 }) {
-	const types = truthTableApi.synthesisTypes(source)
 	const [name, setName] = useState(() => uniqueName(suggestedName, itemNames('circuit')))
 	const [type, setType] = useState(types[0]?.id ?? '')
 	const [twoInput, setTwoInput] = useState(false)
@@ -295,9 +305,9 @@ function SynthesisDialog({
 			confirmLabel="Create circuit"
 			disabled={!name.trim()}
 			onCancel={() => done(null)}
-			submit={() => {
+			submit={async () => {
 				if (itemNames('circuit').includes(name.trim())) return 'A circuit with this name already exists.'
-				const error = truthTableApi.synthesize(source, name, type, supportsTwoInput && twoInput, !sequential && testcase)
+				const error = await truthTableApi.synthesize(source, name, type, supportsTwoInput && twoInput, !sequential && testcase)
 				if (!error) done(true)
 				return error
 			}}
@@ -328,7 +338,7 @@ export async function saveAs(source: TableSource, kind: 'truthTable' | 'expressi
 	const title = kind === 'truthTable' ? 'Save truth table' : 'Save expressions'
 	const name = await askNewItemName(title, kind, base, 'Save')
 	if (!name) return false
-	const error = truthTableApi.saveAs(source, kind, name, open)
+	const error = await truthTableApi.saveAs(source, kind, name, open)
 	if (error) {
 		engine.message('error', title, error)
 		return false
@@ -339,8 +349,8 @@ export async function saveAs(source: TableSource, kind: 'truthTable' | 'expressi
 
 /** ---- Circuit analysis */
 
-export function analyseCircuit() {
-	const result = truthTableApi.analyse()
+export async function analyseCircuit() {
+	const result = await truthTableApi.analyse()
 	if (!result) return
 	if (result.error !== null) {
 		const message = result.error

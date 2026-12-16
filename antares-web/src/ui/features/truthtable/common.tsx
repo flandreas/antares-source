@@ -3,7 +3,7 @@ import { Redo2, Type, Undo2 } from 'lucide-react'
 import type { EditorState } from '../../../core/types'
 import { formatShortcut, isTypingTarget } from '../../hooks'
 import { MenuButton, type MenuEntry } from '../../Menu'
-import { truthTableApi } from './api'
+import { truthTableApi, useNotation } from './api'
 
 /**
  * Undo/redo of document edits with Mod+Z / Mod+Shift+Z (and Mod+Y). The editor's own undo action is bound to the
@@ -56,8 +56,9 @@ export function UndoButtons({ state }: { state: EditorState }) {
 
 /** The notation of generated expressions (the desktop's expression preferences). */
 export function NotationMenu() {
+	const n = useNotation()
 	const entries = (): MenuEntry[] => {
-		const n = truthTableApi.notation()
+		if (!n) return []
 		return [
 			{ heading: 'Notation' },
 			...n.choices.map(

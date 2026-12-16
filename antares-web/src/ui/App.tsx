@@ -5,6 +5,7 @@ import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
 import { commands, matches } from './commands'
 import { DialogFrame, DialogHost, dialogs } from './Dialogs'
+import { ErrorBoundary } from './ErrorBoundary'
 import { Inspector } from './Inspector'
 import { PreferencesDialog, storedConnectMethod } from './Preferences'
 import { ProjectsScreen } from './Projects'
@@ -131,8 +132,13 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	// Reopen the most recent project. Runs after CanvasArea has bound the canvases (child effects run first).
 	useEffect(() => {
 		const last = engine.lastProject
-		if (last) engine.openProject(last)
-		setRestoring(false)
+		if (!last) return setRestoring(false)
+		// The opened project's state arrives just after the call returns
+		void engine
+			.openProject(last)
+			.catch(() => {})
+			.then(() => nextUpdate())
+			.then(() => setRestoring(false))
 	}, [])
 
 	useEffect(() => {
@@ -159,7 +165,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 				const shortcuts = [c.shortcut, ...(c.altShortcuts ?? [])].filter(Boolean) as string[]
 				if (shortcuts.some((s) => matches(e, s))) {
 					e.preventDefault()
-					if (c.enabled(engine.state)) c.run()
+					if (c.enabled(engine.state)) void c.run()
 					return
 				}
 			}
@@ -169,7 +175,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			const action = e.type === 'cut' ? 'cut' : 'copy'
 			if (engine.state.mode === 'edit' && engine.state.actions[action]) {
 				e.preventDefault()
-				engine.perform(action)
+				void engine.perform(action)
 			}
 		}
 		const onPaste = (e: ClipboardEvent) => {
@@ -177,8 +183,8 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			const text = e.clipboardData?.getData('text/plain') ?? ''
 			e.preventDefault()
 			// Content copied in another tab or the desktop app arrives as XML through the system clipboard
-			if (text.trimStart().startsWith('<')) engine.pasteText(text)
-			else engine.perform('paste')
+			if (text.trimStart().startsWith('<')) void engine.pasteText(text)
+			else void engine.perform('paste')
 		}
 		window.addEventListener('keydown', onKey)
 		document.addEventListener('copy', onCopy)
@@ -200,7 +206,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 		}
 		const onUnload = (e: BeforeUnloadEvent) => {
 			void engine.flush()
-			if (engine.files.hasPendingChanges) e.preventDefault()
+			if (engine.hasPendingChanges) e.preventDefault()
 		}
 		document.addEventListener('visibilitychange', onHide)
 		window.addEventListener('beforeunload', onUnload)
@@ -257,11 +263,43 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	)
 }
 
+/** Resolves with the engine's next pushed change, or after [timeout] ms if nothing changes. */
+function nextUpdate(timeout = 300): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			off()
+			window.clearTimeout(timer)
+			resolve()
+		}
+		const off = engine.subscribe(done)
+		const timer = window.setTimeout(done, timeout)
+	})
+}
+
 /** Shows the document that the editor opened in a dialog, e.g. memory contents. */
 function FeatureDialog({ state }: { state: EditorState }) {
 	const View = state.dialog ? dialogViews[state.dialog.kind] : undefined
 	if (!View) return null
-	return <View state={state} onClose={() => engine.closeDialog()} />
+	const close = () => engine.closeDialog()
+	return (
+		<ErrorBoundary
+			key={state.dialog?.kind}
+			fallback={() => (
+				<DialogFrame title="Something went wrong" onCancel={close}>
+					<div className="dialog-body">
+						<p className="field-error">This dialog could not be shown.</p>
+					</div>
+					<div className="dialog-actions">
+						<button type="button" className="btn btn-primary" onClick={close}>
+							Close
+						</button>
+					</div>
+				</DialogFrame>
+			)}
+		>
+			<View state={state} onClose={close} />
+		</ErrorBoundary>
+	)
 }
 
 /** Shows version and background information. */

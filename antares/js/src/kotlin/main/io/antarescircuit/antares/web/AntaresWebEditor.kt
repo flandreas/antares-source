@@ -1,5 +1,7 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.jabbah.base.util.JsGlobal
+
 import io.antarescircuit.antares.module.AntaresModuleJs
 import io.antarescircuit.antares.view.theme.AntaresThemes
 import io.antarescircuit.antares.model.AntaresGraphTypes
@@ -58,8 +60,7 @@ import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
 import io.antarescircuit.jabbah.io.Storable
 import io.antarescircuit.jabbah.io.StorableCloner
 import io.antarescircuit.jabbah.io.StoreXmlReader
-import kotlinx.browser.window
-import org.w3c.dom.HTMLCanvasElement
+import io.antarescircuit.jabbah.draw.view.CanvasSurface
 import kotlin.js.Promise
 
 /**
@@ -156,11 +157,11 @@ class AntaresWebEditor(
 	}
 
 	/** Binds the canvas of side view [id] (see `state().sideViews`). */
-	fun bindSideCanvas(id: Int, canvas: HTMLCanvasElement) = guarded(Unit) {
+	fun bindSideCanvas(id: Int, surface: CanvasSurface) = guarded(Unit) {
 		val view = sideViews.firstOrNull { it.id == id } ?: return@guarded
 		if (sideCanvases.containsKey(id)) return@guarded
-		sideCanvases[id] = CanvasJs(canvas, view.drawingView)
-		canvas.addEventListener("mousedown", { DrawViewModule.viewManager.activeView = view })
+		sideCanvases[id] = CanvasJs(surface, view.drawingView)
+		surface.events.addEventListener("mousedown", { DrawViewModule.viewManager.activeView = view })
 	}
 
 	/** Closes side view [id], like the close button of a desktop item. */
@@ -216,7 +217,7 @@ class AntaresWebEditor(
 			notifyScheduled = true
 			val simulating = ::frame.isInitialized && modeHolder.currentMode.isExecute()
 			val delay = if (simulating) (lastNotify + MIN_NOTIFY_INTERVAL - kotlin.js.Date.now()).coerceAtLeast(0.0) else 0.0
-			window.setTimeout({
+			JsGlobal.setTimeout({
 				notifyScheduled = false
 				lastNotify = kotlin.js.Date.now()
 				onChange()
@@ -236,7 +237,7 @@ class AntaresWebEditor(
 
 		// Like Swing's invokeLater, run deferred work after the current event has been processed
 		System.invoker = { runnable ->
-			window.setTimeout({
+			JsGlobal.setTimeout({
 				try {
 					runnable()
 				} catch (t: Throwable) {
@@ -466,17 +467,20 @@ class AntaresWebEditor(
 	/** ---- Canvas binding */
 
 	/** Binds the canvas displaying the circuit. */
-	fun bindCanvas(canvas: HTMLCanvasElement) {
-		mainCanvas = CanvasJs(canvas, editor.view)
-		canvas.addEventListener("focus", { activateMainView() })
-		canvas.addEventListener("mousedown", { activateMainView() })
+	fun bindCanvas(surface: CanvasSurface) {
+		mainCanvas = CanvasJs(surface, editor.view)
+		surface.events.addEventListener("focus", { activateMainView() })
+		surface.events.addEventListener("mousedown", { activateMainView() })
 		library.bindDropTarget(mainCanvas!!, { editor }, ::canPlace)
 		DrawViewModule.viewManager.activeView = editView
 	}
 
+	/** Paint counts and times of the circuit canvas as JSON, for performance measurements. */
+	fun renderStats(): String = mainCanvas?.renderStats() ?: "null"
+
 	/** Binds the canvas displaying the symbol (container) of the circuit. */
-	fun bindSymbolCanvas(canvas: HTMLCanvasElement) {
-		containerCanvas = CanvasJs(canvas, frame.containerPanelController.drawingView)
+	fun bindSymbolCanvas(surface: CanvasSurface) {
+		containerCanvas = CanvasJs(surface, frame.containerPanelController.drawingView)
 	}
 
 	private fun activateMainView() {
@@ -628,21 +632,15 @@ class AntaresWebEditor(
 	 * e.g. for pinch gestures. The factor is limited to the allowed zoom range.
 	 */
 	fun zoomAt(factor: Double, x: Double, y: Double) = guarded(Unit) {
-		val view = activeView
-		val target = view.zoomFactor * factor
-		if (!view.navigator.isZoomFactorInValidRange(target)) return@guarded
-		val ratio = window.devicePixelRatio
-		view.zoomStrategy = ZoomStrategy.NONE
-		view.navigator.multiplyZoomFactor(factor, Point2D(x * ratio, y * ratio))
+		activeCanvas?.zoomAt(factor, x, y)
 	}
 
 	/** Pans the active view by ([dx], [dy]) CSS pixels. */
 	fun panBy(dx: Double, dy: Double) = guarded(Unit) {
-		val view = activeView
-		val ratio = window.devicePixelRatio
-		view.zoomStrategy = ZoomStrategy.NONE
-		view.navigator.panBy((dx * ratio).toInt(), (dy * ratio).toInt())
+		activeCanvas?.panBy(dx, dy)
 	}
+
+	private val activeCanvas: CanvasJs? get() = activeView.canvas as? CanvasJs
 
 	fun zoomToFit() = guarded(Unit) {
 		(DrawViewModule.viewManager.activeView?.view ?: editor.view).zoomStrategy = ZoomStrategy.FIT_MAX_NORMAL
@@ -680,8 +678,8 @@ class AntaresWebEditor(
 	/** ---- Saving */
 
 	private fun scheduleAutosave() {
-		autosaveTimer?.let { window.clearTimeout(it) }
-		autosaveTimer = window.setTimeout({
+		autosaveTimer?.let { JsGlobal.clearTimeout(it) }
+		autosaveTimer = JsGlobal.setTimeout({
 			autosaveTimer = null
 			saveNow()
 			notifyChanged()
@@ -693,7 +691,7 @@ class AntaresWebEditor(
 	 * The desktop's explicit save resets the history, which would hurt continuous saving.
 	 */
 	fun saveNow() = guarded(Unit) {
-		autosaveTimer?.let { window.clearTimeout(it); autosaveTimer = null }
+		autosaveTimer?.let { JsGlobal.clearTimeout(it); autosaveTimer = null }
 		val data = dataController.data ?: return@guarded
 		val savable = data.savable as? AbstractLibraryItemSavable ?: return@guarded
 		if (!savable.editable || modeHolder.currentMode.isExecute() || !(unsaved || editor.commandManager.hasChanges())) return@guarded
@@ -775,8 +773,8 @@ class AntaresWebEditor(
 	 * Renders a preview image of palette item [key] in the current theme and returns it as PNG data URL,
 	 * or an empty string if it cannot be rendered.
 	 */
-	fun thumbnail(key: String, width: Int, height: Int, pixelRatio: Double): String =
-		library.element(key)?.let { thumbnails.render(it, width, height, pixelRatio) } ?: ""
+	fun thumbnail(key: String, width: Int, height: Int, pixelRatio: Double): Promise<String> =
+		guarded(null) { library.element(key)?.let { thumbnails.render(it, width, height, pixelRatio) } } ?: Promise.resolve("")
 
 	/** Returns a description and preview availability of the palette item [key] as JSON. */
 	fun paletteItemInfo(key: String): String = guarded("null") { library.info(key) }

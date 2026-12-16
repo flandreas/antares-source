@@ -7,7 +7,7 @@ import type { EditorState } from '../../../core/types'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import type { MenuEntry } from '../../Menu'
 import { appMenuContributions, canvasContextActions, canvasOverlays, register, type DocumentEditorProps } from '../registry'
-import { simulationApi, type Choice, type SimulationOption, type SimulationState } from './api'
+import { simulationApi, useSimulationState, type Choice, type SimulationOption, type SimulationState } from './api'
 import './simulation.css'
 
 const circuitOpen = (state: EditorState) => !!state.circuit && !state.document
@@ -29,14 +29,14 @@ const noiseLabels: Record<string, string> = {
 }
 
 async function resetExecutionTime() {
-	const error = simulationApi.resetExecutionTime()
+	const error = await simulationApi.resetExecutionTime()
 	if (error) engine.message('info', 'Reset execution time', error)
 }
 
 register(appMenuContributions.simulate, (c) => c.id, {
 	id: 'simulation-options',
 	entries: (state) => {
-		const sim = circuitOpen(state) ? simulationApi.state() : null
+		const sim = circuitOpen(state) ? simulationApi.current() : null
 		if (!sim) return []
 		return [
 			option(sim, 'deepSimulation', 'Deep simulation'),
@@ -58,7 +58,7 @@ register(appMenuContributions.simulate, (c) => c.id, {
 register(appMenuContributions.view, (c) => c.id, {
 	id: 'simulation-view',
 	entries: (state) => {
-		const sim = circuitOpen(state) ? simulationApi.state() : null
+		const sim = circuitOpen(state) ? simulationApi.current() : null
 		if (!sim) return []
 		return [
 			option(sim, 'oscilloscope', 'Oscilloscope'),
@@ -76,7 +76,7 @@ register(canvasContextActions, (c) => c.id, {
 
 /** Shows the IDs of the selected components (desktop: `DisplayIdsAction`). */
 function showIds() {
-	const ids = simulationApi.state()?.selectedIds
+	const ids = simulationApi.current()?.selectedIds
 	if (!ids) return
 	return dialogs.custom<null>((done) => <IdsDialog ids={ids} onClose={() => done(null)} />)
 }
@@ -105,14 +105,15 @@ function IdsDialog({ ids, onClose }: { ids: string; onClose: () => void }) {
 	)
 }
 
-/** Simulation time and analog current flow speed, at the bottom left of the canvas while simulating. */
+/**
+ * Simulation time and analog current flow speed, at the bottom left of the canvas while simulating.
+ * Also keeps `simulation.state` watched while a circuit is shown, for the menus (see `simulationApi.current`).
+ */
 function SimulationStatus({ state }: DocumentEditorProps) {
-	if (state.mode !== 'simulate' || !circuitOpen(state)) return null
-	const sim = simulationApi.state()
-	if (!sim) return null
+	const sim = useSimulationState()
+	if (state.mode !== 'simulate' || !circuitOpen(state) || !sim) return null
 	const showTime = sim.options.simulationTime.checked && !!sim.time
 	if (!showTime && !sim.analog) return null
-	const flow = sim.currentFlow
 	return (
 		<div className="canvas-overlay sim-status-overlay">
 			{showTime && (
@@ -121,24 +122,32 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 					<span className="sim-time">{sim.time?.replace(/_/g, '\u2009')}</span>
 				</div>
 			)}
-			{sim.analog && (
-				<div className="sim-status">
-					<label className="sim-flow">
-						<span>Current speed</span>
-						<input
-							type="range"
-							min={flow.min}
-							max={flow.max}
-							value={Math.min(flow.speed, flow.max)}
-							onChange={(e) => simulationApi.setCurrentFlow(Number(e.target.value), flow.turbo)}
-						/>
-					</label>
-					<label className="sim-turbo" title="× 1,000 for small currents">
-						<input type="checkbox" checked={flow.turbo} onChange={(e) => simulationApi.setCurrentFlow(flow.speed, e.target.checked)} />
-						Turbo
-					</label>
-				</div>
-			)}
+			{sim.analog && <CurrentFlow flow={sim.currentFlow} />}
+		</div>
+	)
+}
+
+/** Current flow speed controls; shows the user's input until the engine reports it, so the slider doesn't jump back. */
+function CurrentFlow({ flow }: { flow: SimulationState['currentFlow'] }) {
+	const [pending, setPending] = useState<{ speed: number; turbo: boolean } | null>(null)
+	if (pending && pending.speed === flow.speed && pending.turbo === flow.turbo) setPending(null)
+	const { speed, turbo } = pending ?? flow
+	const set = (value: number, turbo: boolean) => {
+		// Kotlin clamps the speed to this range, so the pending value matches what it reports
+		const speed = Math.min(Math.max(value, flow.min), flow.max)
+		setPending({ speed, turbo })
+		void simulationApi.setCurrentFlow(speed, turbo)
+	}
+	return (
+		<div className="sim-status">
+			<label className="sim-flow">
+				<span>Current speed</span>
+				<input type="range" min={flow.min} max={flow.max} value={Math.min(speed, flow.max)} onChange={(e) => set(Number(e.target.value), turbo)} />
+			</label>
+			<label className="sim-turbo" title="× 1,000 for small currents">
+				<input type="checkbox" checked={turbo} onChange={(e) => set(speed, e.target.checked)} />
+				Turbo
+			</label>
 		</div>
 	)
 }

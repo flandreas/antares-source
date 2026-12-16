@@ -15,7 +15,7 @@ export async function newStateMachine(): Promise<void> {
  */
 export async function createTruthTable(): Promise<void> {
 	engine.save()
-	const error = fsmApi.kotlin.truthTableError()
+	const error = await fsmApi.kotlin.truthTableError()
 	if (error) {
 		engine.message('warning', 'Can’t create a truth table', error)
 		return
@@ -23,6 +23,5 @@ export async function createTruthTable(): Promise<void> {
 	const fsmName = engine.state.document?.name ?? 'State machine'
 	const name = await askNewItemName('Create truth table', 'truthTable', fsmName, 'Create truth table')
 	if (!name) return
-	fsmApi.kotlin.createTruthTable(name)
-	engine.refresh()
+	await fsmApi.kotlin.createTruthTable(name)
 }

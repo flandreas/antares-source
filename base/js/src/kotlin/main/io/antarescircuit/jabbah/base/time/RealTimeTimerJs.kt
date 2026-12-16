@@ -1,5 +1,7 @@
 package io.antarescircuit.jabbah.base.time
 
+import io.antarescircuit.jabbah.base.util.JsGlobal
+
 import io.antarescircuit.jabbah.base.event.ActionEvent
 import kotlin.js.Date
 
@@ -48,12 +50,12 @@ class RealTimeTimerJs : Timer {
 	    	return
 	    }
 	    id = if (repeats) {
-		    kotlinx.browser.window.setInterval({
-			    handler!!(ActionEvent(null, kotlinx.browser.window, 0, "timer", Date().getTime().toLong()))
+		    JsGlobal.setInterval({
+			    handler!!(ActionEvent(null, this, 0, "timer", Date().getTime().toLong()))
 		    }, interval)
 	    } else {
-	    	kotlinx.browser.window.setTimeout({
-			    handler!!(ActionEvent(null, kotlinx.browser.window, 0, "timer", Date().getTime().toLong()))
+	    	JsGlobal.setTimeout({
+			    handler!!(ActionEvent(null, this, 0, "timer", Date().getTime().toLong()))
 		    }, interval)
 	    }
     }
@@ -64,9 +66,9 @@ class RealTimeTimerJs : Timer {
         }
 	    id?.let {
 	    	if (repeats) {
-			    kotlinx.browser.window.clearInterval(it)
+			    JsGlobal.clearInterval(it)
 		    } else {
-		        kotlinx.browser.window.clearTimeout(it)
+		        JsGlobal.clearTimeout(it)
 		    }
 		    id = null
 	    }

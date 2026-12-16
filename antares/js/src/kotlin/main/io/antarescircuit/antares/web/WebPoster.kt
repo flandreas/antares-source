@@ -1,5 +1,8 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.jabbah.draw.graphics.OffscreenCanvases
+import kotlin.js.Promise
+
 import io.antarescircuit.antares.view.theme.AntaresThemes
 import io.antarescircuit.jabbah.base.geom.Margin
 import io.antarescircuit.jabbah.base.logger
@@ -18,9 +21,6 @@ import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.library.ContainerLibraryElement
 import io.antarescircuit.jabbah.graph.poster.PosterElement
 import io.antarescircuit.jabbah.graph.poster.PosterPacker
-import kotlinx.browser.document
-import org.w3c.dom.CanvasRenderingContext2D
-import org.w3c.dom.HTMLCanvasElement
 
 /**
  * A printable overview of the circuits of the open project (desktop: `CreatePosterAction`, `PosterViewerSwing`).
@@ -80,7 +80,7 @@ class WebPoster internal constructor(private val ctx: WebEditorContext) {
 	 * ("portrait" or "landscape") with [pixelsPerMm] and returns a PNG data URL, or `null` on failure.
 	 * Posters are meant for printing, so they always use the light theme.
 	 */
-	fun render(uuids: Array<String>, size: String, orientation: String, borders: Boolean, pixelsPerMm: Double): String? =
+	fun render(uuids: Array<String>, size: String, orientation: String, borders: Boolean, pixelsPerMm: Double): Promise<String>? =
 		ctx.guarded(null) {
 			val project = ctx.project ?: return@guarded null
 			val page = Page(PageSize.predefinedWithName(size), PageOrientation.withName(orientation), PAGE_MARGIN)
@@ -99,13 +99,11 @@ class WebPoster internal constructor(private val ctx: WebEditorContext) {
 			}
 		}
 
-	private fun draw(page: Page, elements: List<PosterElement>, pixelsPerMm: Double): String {
-		val canvas = document.createElement("canvas") as HTMLCanvasElement
-		canvas.width = (page.width * pixelsPerMm).toInt()
-		canvas.height = (page.height * pixelsPerMm).toInt()
-		val g = Graphics2DJs(canvas.getContext("2d") as CanvasRenderingContext2D)
+	private fun draw(page: Page, elements: List<PosterElement>, pixelsPerMm: Double): Promise<String> {
+		val canvas = OffscreenCanvases.create((page.width * pixelsPerMm).toInt(), (page.height * pixelsPerMm).toInt())
+		val g = Graphics2DJs(OffscreenCanvases.context2d(canvas))
 		g.color = Themes.get<DrawTheme>().background.color.backgroundColor
-		g.fillRect(0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
+		g.fillRect(0.0, 0.0, (canvas.width as Int).toDouble(), (canvas.height as Int).toDouble())
 		g.scale(pixelsPerMm, pixelsPerMm)
 		val context = DrawModule.drawContextFactory(g, null, appContext)
 		elements.forEach { element ->
@@ -115,7 +113,7 @@ class WebPoster internal constructor(private val ctx: WebEditorContext) {
 				LOG.error("Cannot draw ${element.metaGraph.name} on the poster: ${t.message}")
 			}
 		}
-		return canvas.toDataURL("image/png")
+		return OffscreenCanvases.toDataUrl(canvas, "image/png")
 	}
 
 	private fun circuitsOf(): List<ContainerLibraryElement> =

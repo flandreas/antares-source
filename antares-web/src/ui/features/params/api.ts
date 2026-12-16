@@ -1,5 +1,6 @@
 // Typed access to the Kotlin `WebParams` API (parameter definitions of the open circuit).
 import { engine } from '../../../core/engine'
+import { useQuery } from '../../hooks'
 
 export interface ParamChoice {
 	id: string
@@ -45,21 +46,37 @@ export interface ParamDraft {
 	description: string
 }
 
-export const paramsApi = {
-	/** Returns `null` if no circuit is open. */
-	definitions(): ParamDefinitions | null {
-		return JSON.parse(engine.api.hdl.params.definitions()) as ParamDefinitions | null
-	},
+/** The parameter definitions of the open circuit, `null` without circuit, undefined until loaded. */
+export function useParamDefinitions(): ParamDefinitions | null | undefined {
+	return useQuery<ParamDefinitions | null>('hdl.params.definitions')
+}
 
-	/** Adds (empty [originalName]) or replaces a definition; returns an error message or null. */
-	save(originalName: string, d: ParamDraft): string | null {
-		const error = engine.api.hdl.params.save(originalName, d.name, d.type, d.value, d.semantic, d.description)
-		engine.refresh()
-		return error || null
+/** Resolves once the engine pushed the results of the last call (or soon, if nothing changed). */
+function nextUpdate(): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			unsubscribe()
+			clearTimeout(timer)
+			resolve()
+		}
+		const unsubscribe = engine.subscribe(done)
+		const timer = setTimeout(done, 250)
+	})
+}
+
+export const paramsApi = {
+	/**
+	 * Adds (empty [originalName]) or replaces a definition; returns an error message or null.
+	 * Resolves after the definitions were updated, so a renamed definition can be selected right away.
+	 */
+	async save(originalName: string, d: ParamDraft): Promise<string | null> {
+		const error = await engine.api.hdl.params.save(originalName, d.name, d.type, d.value, d.semantic, d.description)
+		if (error) return error
+		await nextUpdate()
+		return null
 	},
 
 	remove(name: string) {
-		engine.api.hdl.params.remove(name)
-		engine.refresh()
+		void engine.api.hdl.params.remove(name)
 	},
 }

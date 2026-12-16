@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../core/engine'
+import { ErrorBoundary } from './ErrorBoundary'
 import { circuitPanels, documentInspectors } from './features/registry'
 import { useStoredState } from './hooks'
 import { kindTitle } from './projectActions'
@@ -27,7 +28,13 @@ export function Inspector({ state }: { state: EditorState }) {
 					<h2 className="truncate">{state.document.name}</h2>
 				</header>
 				<div className="panel-scroll inspector-body">
-					{DocumentInspector ? <DocumentInspector state={state} /> : <div className="empty-small">No properties.</div>}
+					{DocumentInspector ? (
+						<ErrorBoundary key={state.document.uuid} label="The properties">
+							<DocumentInspector state={state} />
+						</ErrorBoundary>
+					) : (
+						<div className="empty-small">No properties.</div>
+					)}
 				</div>
 			</aside>
 		)
@@ -57,7 +64,9 @@ export function Inspector({ state }: { state: EditorState }) {
 		return (
 			<aside className="inspector">
 				{tabs}
-				<Panel state={state} />
+				<ErrorBoundary key={`${panel.id}:${state.circuit?.uuid}`} label={`The ${panel.label} panel`}>
+					<Panel state={state} />
+				</ErrorBoundary>
 			</aside>
 		)
 	}

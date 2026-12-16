@@ -1,5 +1,6 @@
 // Typed access to the Kotlin `WebTools` API (drawing tools, grid/snap, gate types, sub-circuits, port renaming).
 import { engine } from '../../../core/engine'
+import { useQuery } from '../../hooks'
 
 export type ToolId = 'select' | 'text' | 'label' | 'rectangle' | 'ellipse' | 'polyline' | 'quadCurve' | 'cubicCurve' | 'dilCase'
 
@@ -43,7 +44,11 @@ export type ToolAction = 'selectNext' | 'selectPrevious' | 'oneUp' | 'oneDown'
 const api = () => engine.api.tools
 
 export const toolsApi = {
-	state: () => JSON.parse(api().state()) as ToolsState | null,
+	/**
+	 * The latest tools state, for menus and key handlers outside render. Available while [useToolsState] is mounted
+	 * somewhere (the canvas overlay and the symbol dialog watch it).
+	 */
+	current: () => engine.value<ToolsState | null>(['tools', 'state']) ?? null,
 	setTool: (id: ToolId) => api().setTool(id),
 	toggleGrid: () => api().toggleGrid(),
 	toggleGridSnap: () => api().toggleGridSnap(),
@@ -54,15 +59,16 @@ export const toolsApi = {
 	extractProblem: () => api().extractProblem(),
 	extract: (name: string) => api().extract(name),
 	beginEditSymbol: () => api().beginEditSymbol(),
-	bindSymbolCanvas: (canvas: HTMLCanvasElement) => api().bindSymbolCanvas(canvas),
 	undoSymbol: (redo: boolean) => api().undoSymbol(redo),
-	symbolHistory: () => JSON.parse(api().symbolHistory()) as { canUndo: boolean; canRedo: boolean } | null,
 	endEditSymbol: (apply: boolean) => api().endEditSymbol(apply),
 	resetSymbol: () => api().resetSymbol(),
-	ports: () => JSON.parse(api().ports()) as CircuitPort[],
-	canEditPorts: () => api().canEditPorts(),
 	renamePort: (id: number, name: string) => api().renamePort(id, name),
 	focusPort: (id: number, zoom: boolean) => api().focusPort(id, zoom),
-	embedThemes: () => JSON.parse(api().embedThemes()) as string[],
+	embedThemes: async () => JSON.parse(await api().embedThemes()) as string[],
 	embedCode: (theme: string) => api().embedCode(theme),
 }
+
+export const useToolsState = () => useQuery<ToolsState | null>('tools.state')
+export const useSymbolHistory = () => useQuery<{ canUndo: boolean; canRedo: boolean } | null>('tools.symbolHistory')
+export const usePorts = () => useQuery<CircuitPort[]>('tools.ports')
+export const useCanEditPorts = () => useQuery<boolean>('tools.canEditPorts')

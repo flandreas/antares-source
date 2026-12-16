@@ -22,7 +22,7 @@ export async function newProject(): Promise<void> {
 		validate: (v) => (names.includes(v) ? 'A project with this name already exists.' : null),
 	})
 	if (!name) return
-	const uuid = engine.createProject(name)
+	const uuid = await engine.createProject(name)
 	if (uuid) localStorage.setItem('antares.lastProject', uuid)
 }
 
@@ -52,7 +52,7 @@ export async function deleteProject(uuid: string, name: string): Promise<boolean
 		confirmLabel: 'Delete project',
 		danger: true,
 	})
-	if (ok) engine.deleteProject(uuid)
+	if (ok) await engine.deleteProject(uuid)
 	return ok
 }
 
@@ -66,10 +66,10 @@ export function download(filename: string, content: BlobPart, type: string) {
 	window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function exportProject() {
+export async function exportProject() {
 	const project = engine.state.project
 	if (!project) return
-	const json = engine.exportProject()
+	const json = await engine.exportProject()
 	if (!json) return
 	const safe = project.name.replace(/[^\w\- ]+/g, '').trim() || 'project'
 	download(`${safe}.acp`, projectToAcp(json), 'application/zip')
@@ -101,9 +101,9 @@ export function importProject(): Promise<void> {
 					})
 					if (!replace) return resolve()
 				}
-				const uuid = engine.importProject(json)
+				const uuid = await engine.importProject(json)
 				if (uuid) {
-					engine.openProject(uuid)
+					await engine.openProject(uuid)
 					engine.message('success', '', `Imported “${name}”`)
 				}
 			} catch {
@@ -118,7 +118,7 @@ export function importProject(): Promise<void> {
 export async function openSample(uuid: string): Promise<void> {
 	try {
 		const projectUuid = await engine.importSample(uuid)
-		if (projectUuid) engine.openProject(projectUuid)
+		if (projectUuid) await engine.openProject(projectUuid)
 	} catch (e) {
 		engine.message('error', 'Could not open example', String(e))
 	}

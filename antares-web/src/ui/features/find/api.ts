@@ -11,16 +11,16 @@ export interface FindResult {
 
 export const findApi = {
 	/** Selects all components matching [text] (by ID, type or label). */
-	search(text: string, match: FindMatch, ignoreCase: boolean): FindResult {
-		return JSON.parse(engine.api.find.search(text, match, ignoreCase)) as FindResult
+	async search(text: string, match: FindMatch, ignoreCase: boolean): Promise<FindResult> {
+		return JSON.parse(await engine.api.find.search(text, match, ignoreCase)) as FindResult
 	},
 
 	/** Selects the next or previous match and brings it into view. */
-	navigate(forward: boolean): FindResult {
-		return JSON.parse(engine.api.find.navigate(forward)) as FindResult
+	async navigate(forward: boolean): Promise<FindResult> {
+		return JSON.parse(await engine.api.find.navigate(forward)) as FindResult
 	},
 
 	reset() {
-		engine.api.find.reset()
+		void engine.api.find.reset()
 	},
 }

@@ -49,22 +49,30 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 	// Search again when the query changes or another drawing is shown (sub-circuit, symbol, other circuit)
 	const drawing = `${state.circuit?.uuid}|${state.view}|${state.breadcrumbs.join('/')}`
 	useEffect(() => {
-		if (text.trim()) {
-			const found = findApi.search(text, match, ignoreCase)
-			if (revealFirst.current && found.count > 0) {
-				revealFirst.current = false
-				setResult(findApi.navigate(true))
-			} else setResult(found)
-		} else {
+		if (!text.trim()) {
 			findApi.reset()
 			setResult(EMPTY)
+			return
+		}
+		// Results of an older query must not replace newer ones
+		let current = true
+		void (async () => {
+			let found = await findApi.search(text, match, ignoreCase)
+			if (current && revealFirst.current && found.count > 0) {
+				revealFirst.current = false
+				found = await findApi.navigate(true)
+			}
+			if (current) setResult(found)
+		})()
+		return () => {
+			current = false
 		}
 	}, [text, match, ignoreCase, drawing])
 
 	useEffect(() => () => findApi.reset(), [])
 
 	const navigate = (forward: boolean) => {
-		if (result.count > 0) setResult(findApi.navigate(forward))
+		if (result.count > 0) void findApi.navigate(forward).then(setResult)
 	}
 
 	const close = () => {

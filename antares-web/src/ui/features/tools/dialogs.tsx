@@ -1,12 +1,12 @@
 // Dialogs of the editing tools: a sub-circuit's symbol (desktop: EditSubGraphVerticeViewPanel), port renaming
 // (GraphPortRenamingPanelSwing) and embedding a circuit in a web page (MetaGraphEmbedPanel).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Copy, Redo2, Undo2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { matches } from '../../commands'
 import { DialogFrame, dialogs } from '../../Dialogs'
-import { formatShortcut, isTypingTarget, useEngineVersion, useStoredState } from '../../hooks'
-import { toolsApi, type CircuitPort } from './api'
+import { formatShortcut, isTypingTarget, useEngineCanvas, useStoredState } from '../../hooks'
+import { toolsApi, useCanEditPorts, usePorts, useSymbolHistory, useToolsState, type CircuitPort } from './api'
 import { ToolStrip, useToolShortcuts } from './ToolStrip'
 
 /** ---- Symbol of a single sub-circuit */
@@ -16,26 +16,18 @@ import { ToolStrip, useToolShortcuts } from './ToolStrip'
  * applying them is a single undoable change of the circuit.
  */
 export async function editSubCircuitSymbol() {
-	const name = toolsApi.beginEditSymbol()
+	const name = await toolsApi.beginEditSymbol()
 	if (!name) return
 	await dialogs.custom<boolean>((done) => <SymbolDialog name={name} done={done} />)
 }
 
 function SymbolDialog({ name, done }: { name: string; done: (apply: boolean | null) => void }) {
-	useEngineVersion()
-	const canvas = useRef<HTMLCanvasElement>(null)
-	const tools = toolsApi.state()
-	const history = toolsApi.symbolHistory()
-
-	useEffect(() => {
-		toolsApi.bindSymbolCanvas(canvas.current!)
-		// The canvas adapts its resolution on window resize; it has its final size once the dialog is laid out
-		const frame = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
-		return () => cancelAnimationFrame(frame)
-	}, [])
+	const canvas = useEngineCanvas('tools.bindSymbolCanvas')
+	const tools = useToolsState()
+	const history = useSymbolHistory()
 
 	const close = (apply: boolean) => {
-		toolsApi.endEditSymbol(apply)
+		void toolsApi.endEditSymbol(apply)
 		done(apply)
 	}
 
@@ -47,16 +39,16 @@ function SymbolDialog({ name, done }: { name: string; done: (apply: boolean | nu
 			if (isTypingTarget(e.target)) return
 			if (matches(e, 'Mod+Z') || matches(e, 'Mod+Shift+Z') || matches(e, 'Mod+Y')) {
 				e.preventDefault()
-				toolsApi.undoSymbol(!matches(e, 'Mod+Z'))
+				void toolsApi.undoSymbol(!matches(e, 'Mod+Z'))
 			} else if (e.key === 'Delete' || e.key === 'Backspace') {
 				e.preventDefault()
-				engine.perform('delete')
+				void engine.perform('delete')
 			} else if (matches(e, 'Mod+A')) {
 				e.preventDefault()
-				engine.perform('selectAll')
+				void engine.perform('selectAll')
 			} else if (matches(e, 'R') || matches(e, 'Shift+R')) {
 				e.preventDefault()
-				engine.perform(e.shiftKey ? 'rotateLeft' : 'rotateRight')
+				void engine.perform(e.shiftKey ? 'rotateLeft' : 'rotateRight')
 			}
 		}
 		window.addEventListener('keydown', onKey)
@@ -77,7 +69,7 @@ function SymbolDialog({ name, done }: { name: string; done: (apply: boolean | nu
 					className="icon-btn"
 					disabled={!history?.canUndo}
 					title={`Undo (${formatShortcut('Mod+Z')})`}
-					onClick={() => toolsApi.undoSymbol(false)}
+					onClick={() => void toolsApi.undoSymbol(false)}
 				>
 					<Undo2 size={15} />
 				</button>
@@ -86,7 +78,7 @@ function SymbolDialog({ name, done }: { name: string; done: (apply: boolean | nu
 					className="icon-btn"
 					disabled={!history?.canRedo}
 					title={`Redo (${formatShortcut('Mod+Shift+Z')})`}
-					onClick={() => toolsApi.undoSymbol(true)}
+					onClick={() => void toolsApi.undoSymbol(true)}
 				>
 					<Redo2 size={15} />
 				</button>
@@ -109,9 +101,8 @@ export async function renamePorts() {
 }
 
 function PortRenamingDialog({ done }: { done: () => void }) {
-	const version = useEngineVersion()
-	const ports = useMemo(() => toolsApi.ports(), [version])
-	const editable = toolsApi.canEditPorts()
+	const ports = usePorts()
+	const editable = useCanEditPorts() ?? false
 	const [zoom, setZoom] = useStoredState('antares.portRenaming.zoomToPort', true)
 	const [error, setError] = useState('')
 	const [selected, setSelected] = useState<number | null>(null)
@@ -119,7 +110,7 @@ function PortRenamingDialog({ done }: { done: () => void }) {
 	const select = (id: number) => {
 		if (selected === id) return
 		setSelected(id)
-		toolsApi.focusPort(id, zoom)
+		void toolsApi.focusPort(id, zoom)
 	}
 
 	return (
@@ -129,7 +120,9 @@ function PortRenamingDialog({ done }: { done: () => void }) {
 					<input type="checkbox" checked={zoom} onChange={(e) => setZoom(e.target.checked)} />
 					Zoom to the selected port
 				</label>
-				{ports.length === 0 ? (
+				{!ports ? (
+					<div className="port-renaming-table" />
+				) : ports.length === 0 ? (
 					<div className="empty-small">This circuit has no inputs or outputs.</div>
 				) : (
 					<div className="port-renaming-table" role="table">
@@ -180,10 +173,10 @@ function PortRow({
 	useEffect(() => {
 		if (!editing.current) setDraft(port.name)
 	}, [port.name])
-	const commit = () => {
+	const commit = async () => {
 		editing.current = false
 		if (draft === port.name) return
-		const error = toolsApi.renamePort(port.id, draft)
+		const error = await toolsApi.renamePort(port.id, draft)
 		onError(error)
 		if (error) setDraft(port.name)
 	}
@@ -202,11 +195,11 @@ function PortRow({
 					editing.current = true
 					setDraft(e.target.value)
 				}}
-				onBlur={commit}
+				onBlur={() => void commit()}
 				onKeyDown={(e) => {
 					if (e.key === 'Enter') {
 						e.preventDefault()
-						commit()
+						void commit()
 						const inputs = [...document.querySelectorAll<HTMLInputElement>('.port-renaming-row input')]
 						inputs[inputs.indexOf(e.currentTarget) + 1]?.focus()
 					} else if (e.key === 'Escape' && draft !== port.name) {
@@ -226,13 +219,21 @@ function PortRow({
 /** ---- Embedding */
 
 export async function showEmbedCode() {
-	await dialogs.custom<void>((done) => <EmbedDialog done={() => done(null)} />)
+	const themes = await toolsApi.embedThemes()
+	await dialogs.custom<void>((done) => <EmbedDialog themes={themes} done={() => done(null)} />)
 }
 
-function EmbedDialog({ done }: { done: () => void }) {
-	const themes = useMemo(() => toolsApi.embedThemes(), [])
+function EmbedDialog({ themes, done }: { themes: string[]; done: () => void }) {
 	const [theme, setTheme] = useStoredState('antares.embed.theme', themes[0] ?? '')
-	const code = toolsApi.embedCode(themes.includes(theme) ? theme : (themes[0] ?? ''))
+	const shownTheme = themes.includes(theme) ? theme : (themes[0] ?? '')
+	const [code, setCode] = useState('')
+	useEffect(() => {
+		let current = true
+		void toolsApi.embedCode(shownTheme).then((c) => current && setCode(c))
+		return () => {
+			current = false
+		}
+	}, [shownTheme])
 	const copy = async () => {
 		await navigator.clipboard.writeText(code)
 		engine.message('success', '', 'Embed code copied')
@@ -257,7 +258,7 @@ function EmbedDialog({ done }: { done: () => void }) {
 				</p>
 			</div>
 			<div className="dialog-actions">
-				<button type="button" className="btn" onClick={copy}>
+				<button type="button" className="btn" disabled={!code} onClick={copy}>
 					<Copy size={14} /> Copy
 				</button>
 				<button type="button" className="btn btn-primary" onClick={done}>

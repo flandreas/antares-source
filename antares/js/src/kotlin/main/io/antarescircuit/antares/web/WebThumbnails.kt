@@ -1,5 +1,8 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.jabbah.draw.graphics.OffscreenCanvases
+import kotlin.js.Promise
+
 import io.antarescircuit.antares.view.DigitalComponentViewDrawer
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.logger
@@ -12,9 +15,6 @@ import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.library.LibraryElement
 import io.antarescircuit.jabbah.graph.model.GraphElement
-import kotlinx.browser.document
-import org.w3c.dom.CanvasRenderingContext2D
-import org.w3c.dom.HTMLCanvasElement
 import kotlin.math.min
 
 /**
@@ -28,13 +28,11 @@ internal class WebThumbnails {
 		private const val PADDING = 2.0
 	}
 
-	private val canvas = document.createElement("canvas") as HTMLCanvasElement
-	private val ctx = canvas.getContext("2d") as CanvasRenderingContext2D
 	private val drawer = DigitalComponentViewDrawer(DefaultDrawableDrawer())
 	private val appContext = GraphApplicationContext(CurrentSystemSpeedCategory(SystemSpeed()))
 
 	/** Returns a PNG data URL of [element] fitted into [width] x [height] CSS pixels, or `null` on failure. */
-	fun render(element: LibraryElement, width: Int, height: Int, pixelRatio: Double): String? =
+	fun render(element: LibraryElement, width: Int, height: Int, pixelRatio: Double): Promise<String>? =
 		try {
 			val component: Component = element.getNewInstance<GraphElement>()
 			component.location = Point2D(0, 0)
@@ -43,10 +41,9 @@ internal class WebThumbnails {
 				min((width - 2 * PADDING) / box.width, (height - 2 * PADDING) / box.height),
 				1.0
 			)
-			canvas.width = (width * pixelRatio).toInt()
-			canvas.height = (height * pixelRatio).toInt()
-			ctx.setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-			ctx.clearRect(0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
+			// A canvas per thumbnail, as encoding it finishes asynchronously
+			val canvas = OffscreenCanvases.create((width * pixelRatio).toInt(), (height * pixelRatio).toInt())
+			val ctx = OffscreenCanvases.context2d(canvas)
 			val s = scale * pixelRatio
 			val dx = (width - box.width * scale) / 2 - box.x * scale
 			val dy = (height - box.height * scale) / 2 - box.y * scale
@@ -55,7 +52,7 @@ internal class WebThumbnails {
 			g.translate(dx * pixelRatio, dy * pixelRatio)
 			g.scale(s, s)
 			drawer.process(DrawModule.drawContextFactory(g, null, appContext), component)
-			canvas.toDataURL("image/png")
+			OffscreenCanvases.toDataUrl(canvas, "image/png")
 		} catch (t: Throwable) {
 			LOG.debug("Cannot render thumbnail of ${element.name.value}: ${t.message}")
 			null

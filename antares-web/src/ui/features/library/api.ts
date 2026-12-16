@@ -2,6 +2,7 @@
 // properties, and user libraries.
 import { engine } from '../../../core/engine'
 import type { ItemKind } from '../../../core/types'
+import { useQuery } from '../../hooks'
 
 const api = () => engine.api.libraryManager
 
@@ -102,41 +103,50 @@ export type ImportStatus = 'ok' | 'exists' | 'nameExists' | 'staleReference' | '
 
 const parse = <T,>(json: string, fallback: T): T => (json ? (JSON.parse(json) as T) : fallback)
 
-/** Runs a mutation and refreshes the UI. */
-function change<T>(run: () => T): T {
-	const result = run()
-	engine.refresh()
-	return result
+/** The tree of the open project or library; null without one, `undefined` until loaded. */
+export function useLibraryTree() {
+	return useQuery<Tree | null>('libraryManager.tree')
+}
+
+/** The user's libraries, kept up to date; `undefined` until loaded. */
+export function useUserLibraries() {
+	return useQuery<UserLibrary[]>('libraryManager.list')
+}
+
+/** The libraries the open project or library can import, kept up to date; `undefined` until loaded. */
+export function useLibraryImports() {
+	return useQuery<LibraryImport[]>('libraryManager.imports')
 }
 
 export const libraryApi = {
-	tree: (): Tree | null => parse(api().tree(), null),
-	addFolder: (parent: string, name: string): string => change(() => api().addFolder(parent, name)),
-	folder: (path: string): FolderInfo | null => parse(api().folder(path), null),
-	renameFolder: (path: string, name: Translations) => change(() => api().renameFolder(path, JSON.stringify(name))),
-	deleteFolder: (path: string) => change(() => api().deleteFolder(path)),
-	canMove: (source: string, target: string): boolean => api().canMove(source, target),
-	move: (source: string, target: string, index: number) => change(() => api().move(source, target, index)),
-	moveItem: (uuid: string, target: string) => change(() => api().moveItem(uuid, target)),
-	createCircuit: (name: string, type: 'digital' | 'analog', folder: string): string =>
-		change(() => api().createCircuit(name, type, folder)),
+	tree: async (): Promise<Tree | null> => parse(await api().tree(), null),
+	/** Returns the path of the new folder, or '' if it couldn't be added. */
+	addFolder: (parent: string, name: string): Promise<string> => api().addFolder(parent, name),
+	folder: async (path: string): Promise<FolderInfo | null> => parse(await api().folder(path), null),
+	renameFolder: (path: string, name: Translations) => api().renameFolder(path, JSON.stringify(name)),
+	deleteFolder: (path: string) => api().deleteFolder(path),
+	canMove: (source: string, target: string): Promise<boolean> => api().canMove(source, target),
+	move: (source: string, target: string, index: number) => api().move(source, target, index),
+	moveItem: (uuid: string, target: string) => api().moveItem(uuid, target),
+	/** Returns the UUID of the new circuit, or '' if it couldn't be created. */
+	createCircuit: (name: string, type: 'digital' | 'analog', folder: string): Promise<string> => api().createCircuit(name, type, folder),
 
-	properties: (): LibraryProperties | null => parse(api().properties(), null),
-	setProperties: (update: PropertiesUpdate) => change(() => api().setProperties(JSON.stringify(update))),
+	properties: async (): Promise<LibraryProperties | null> => parse(await api().properties(), null),
+	setProperties: (update: PropertiesUpdate) => api().setProperties(JSON.stringify(update)),
 
-	list: (): UserLibrary[] => parse(api().list(), []),
-	create: (name: string, description: string, importUuid: string): string =>
-		change(() => api().create(name, description, importUuid)),
-	open: (uuid: string) => change(() => api().open(uuid)),
-	close: () => change(() => api().close()),
-	rename: (uuid: string, name: string) => change(() => api().rename(uuid, name)),
-	usedBy: (uuid: string): string[] => parse(api().usedBy(uuid), []),
-	delete: (uuid: string) => change(() => api().delete(uuid)),
-	exportLibrary: (uuid: string): string => api().exportLibrary(uuid),
-	importLibrary: (json: string, replace: boolean): { status: ImportStatus; uuid: string; name: string } =>
-		change(() => parse(api().importLibrary(json, replace), { status: 'invalid' as ImportStatus, uuid: '', name: '' })),
+	list: async (): Promise<UserLibrary[]> => parse(await api().list(), []),
+	/** Returns the UUID of the new library, or '' if it couldn't be created. */
+	create: (name: string, description: string, importUuid: string): Promise<string> => api().create(name, description, importUuid),
+	open: (uuid: string) => api().open(uuid),
+	close: () => api().close(),
+	rename: (uuid: string, name: string) => api().rename(uuid, name),
+	usedBy: async (uuid: string): Promise<string[]> => parse(await api().usedBy(uuid), []),
+	delete: (uuid: string) => api().delete(uuid),
+	exportLibrary: (uuid: string): Promise<string> => api().exportLibrary(uuid),
+	importLibrary: async (json: string, replace: boolean): Promise<{ status: ImportStatus; uuid: string; name: string }> =>
+		parse(await api().importLibrary(json, replace), { status: 'invalid' as ImportStatus, uuid: '', name: '' }),
 
-	imports: (): LibraryImport[] => parse(api().imports(), []),
-	addImport: (uuid: string) => change(() => api().addImport(uuid)),
-	removeImport: (uuid: string) => change(() => api().removeImport(uuid)),
+	imports: async (): Promise<LibraryImport[]> => parse(await api().imports(), []),
+	addImport: (uuid: string) => api().addImport(uuid),
+	removeImport: (uuid: string) => api().removeImport(uuid),
 }

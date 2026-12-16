@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useThemeName } from '../../hooks'
-import { truthTableApi, inputValue, nextValue, outputValue, type TableData } from './api'
+import { truthTableApi, useKarnaugh, inputValue, nextValue, outputValue, type TableData } from './api'
 
 const CELL = 48
 const MARGIN = 12
@@ -21,7 +21,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 	const dark = useThemeName() === 'dark'
 	const palette = dark ? DARK : LIGHT
 	const column = Math.min(output, table.outputs.length - 1)
-	const map = truthTableApi.karnaugh(table.inputs.length + column)
+	const map = useKarnaugh(table.inputs.length + column)
 
 	if (!map) return null
 	if (map.tooManyInputs) {

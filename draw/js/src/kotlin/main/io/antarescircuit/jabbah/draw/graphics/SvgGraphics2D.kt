@@ -1,9 +1,7 @@
 package io.antarescircuit.jabbah.draw.graphics
 
 import io.antarescircuit.jabbah.base.geom.*
-import kotlinx.browser.document
 import org.w3c.dom.CanvasRenderingContext2D
-import org.w3c.dom.HTMLCanvasElement
 import kotlin.math.*
 
 /**
@@ -365,15 +363,15 @@ class SvgGraphics2D : AbstractGraphics2D() {
 
 	/** Returns the image as `data:` URL, so the SVG file is self-contained. */
 	private fun dataUrlOf(image: EmbeddedImageJs): String? {
-		val src = image.image.src
+		val src = image.src
 		if (src.startsWith("data:")) return src
 		if (!image.isLoaded) return null
 		return try {
-			val canvas = document.createElement("canvas") as HTMLCanvasElement
-			canvas.width = image.width
-			canvas.height = image.height
-			(canvas.getContext("2d") as CanvasRenderingContext2D).drawImage(image.image, 0.0, 0.0, image.width.toDouble(), image.height.toDouble())
-			canvas.toDataURL("image/png")
+			// Only page canvases encode synchronously; the web editor keeps its images as data: URLs anyway
+			val canvas = OffscreenCanvases.create(image.width, image.height)
+			if (canvas.toDataURL == undefined) return null
+			OffscreenCanvases.context2d(canvas).drawImage(image.image, 0.0, 0.0, image.width.toDouble(), image.height.toDouble())
+			canvas.toDataURL("image/png") as String
 		} catch (_: Throwable) {
 			null
 		}

@@ -31,13 +31,19 @@ export function Switch({ checked, disabled, onChange }: { checked: boolean; disa
 	)
 }
 
-/** Keeps a local draft while focused; commits on blur, reverts on Escape. */
-function useDraft(value: string, onCommit: (value: string) => void) {
+/**
+ * Keeps a local draft while focused; commits on blur, reverts on Escape. [onCommit] returns false if it rejected
+ * the draft, which then reverts.
+ */
+function useDraft(value: string, onCommit: (value: string) => boolean | void) {
 	const [draft, setDraft] = useState(value)
 	const [focused, setFocused] = useState(false)
 	const reverting = useRef(false)
+	// The value when the draft was committed: the draft stays until the engine reports the new value
+	const committedOver = useRef<string | null>(null)
 	useEffect(() => {
-		if (!focused) setDraft(value)
+		if (value !== committedOver.current) committedOver.current = null
+		if (!focused && committedOver.current === null) setDraft(value)
 	}, [value, focused])
 	return {
 		value: draft,
@@ -49,7 +55,8 @@ function useDraft(value: string, onCommit: (value: string) => void) {
 				reverting.current = false
 				setDraft(value)
 			} else if (draft !== value) {
-				onCommit(draft)
+				if (onCommit(draft) === false) setDraft(value)
+				else committedOver.current = value
 			}
 		},
 		revert: (el: HTMLElement) => {
@@ -119,7 +126,8 @@ export function NumberField({
 }) {
 	const { revert, ...draft } = useDraft(String(value), (v) => {
 		const n = Number(v)
-		if (Number.isInteger(n) && (min === undefined || n >= min)) onCommit(n)
+		if (!Number.isInteger(n) || (min !== undefined && n < min)) return false
+		onCommit(n)
 	})
 	return (
 		<input

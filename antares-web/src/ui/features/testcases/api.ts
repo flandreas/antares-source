@@ -1,6 +1,7 @@
 // Typed access to the Kotlin `WebTestcases` / `WebScenarios` APIs (JSON results parsed here).
 import { useSyncExternalStore } from 'react'
 import { engine } from '../../../core/engine'
+import { useQuery } from '../../hooks'
 
 export interface ScriptError {
 	message: string
@@ -112,13 +113,22 @@ export interface ScenarioState {
 	recording: { usecaseId: number; active: boolean; log: string } | null
 }
 
-const parse = <T,>(json: string): T => JSON.parse(json) as T
+const parse = async <T,>(json: Promise<string>): Promise<T> => JSON.parse(await json) as T
+
+/** Test cases of the open circuit, kept up to date; null without circuit, `undefined` until loaded. */
+export function useTestcases() {
+	return useQuery<TestcaseList | null>('testcases.list')
+}
+
+/** Scenarios and use cases of the open circuit, kept up to date; null without circuit, `undefined` until loaded. */
+export function useScenarioState() {
+	return useQuery<ScenarioState | null>('testcases.scenarios.state')
+}
 
 export const testcasesApi = {
 	get raw() {
 		return engine.api.testcases
 	},
-	list: () => parse<TestcaseList | null>(engine.api.testcases.list()),
 	check: (id: number, script: string) => parse<ScriptError | null>(engine.api.testcases.check(id, script)),
 	run: (ids: number[]) => parse<TestResult[]>(engine.api.testcases.run(ids)),
 	runAll: () => parse<TestResult[]>(engine.api.testcases.runAll()),
@@ -129,7 +139,6 @@ export const scenariosApi = {
 	get raw() {
 		return engine.api.testcases.scenarios
 	},
-	state: () => parse<ScenarioState | null>(engine.api.testcases.scenarios.state()),
 	check: (scenarioId: number, stepId: number, script: string) =>
 		parse<ScriptError | null>(engine.api.testcases.scenarios.check(scenarioId, stepId, script)),
 	checkUsecase: (id: number, script: string) => parse<ScriptError | null>(engine.api.testcases.scenarios.checkUsecase(id, script)),

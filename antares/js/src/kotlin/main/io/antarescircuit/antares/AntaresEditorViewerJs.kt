@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.base.UUID
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.draw.view.CanvasJs
+import io.antarescircuit.jabbah.draw.view.htmlCanvasSurface
 import io.antarescircuit.jabbah.draw.view.DrawViewModule
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.DrawingView
@@ -90,7 +91,7 @@ class AntaresEditorViewerJs(
 
     fun bindCanvas(canvas: HTMLCanvasElement) {
         try {
-            val canvasJs = CanvasJs(canvas, controller.drawingView)
+            val canvasJs = CanvasJs(htmlCanvasSurface(canvas), controller.drawingView)
             // No watermark in editor view
 
             canvasJs.repaint()
@@ -102,7 +103,7 @@ class AntaresEditorViewerJs(
 
     fun bindPreviewCanvas(canvas: HTMLCanvasElement) {
         try {
-            val canvasJs = CanvasJs(canvas, previewDrawingView)
+            val canvasJs = CanvasJs(htmlCanvasSurface(canvas), previewDrawingView)
             canvasJs.repaint()
         } catch (e: Throwable) {
             e.printStackTrace()

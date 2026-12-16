@@ -2,6 +2,8 @@ package io.antarescircuit.jabbah.draw.graphics
 
 import io.antarescircuit.jabbah.base.geom.*
 import org.w3c.dom.*
+import kotlin.math.abs
+import kotlin.math.min
 
 /**
  * Bridges [Graphics2D] methods to [CanvasRenderingContext2D] functionality.
@@ -11,7 +13,11 @@ class Graphics2DJs(
 	private val requestRepaint: () -> Unit = {},
 ) : AbstractGraphics2D() {
 
-	val clip: Rectangle2D = Rectangle2D()
+	/**
+	 * The area being repainted in device pixels (the coordinates without any transform), set by the canvas for
+	 * partial repaints. While set, drawables outside it are culled via [getClipBounds]; `null` disables clipping.
+	 */
+	var deviceClip: Rectangle2D? = null
 
 	companion object {
 
@@ -82,7 +88,7 @@ class Graphics2DJs(
 
 	/** ---- [Graphics2D] interface */
 
-	override val supportClipping: Boolean get() = false
+	override val supportClipping: Boolean get() = deviceClip != null
 
 	/** HTML canvas doesn't support to change the antialias property. */
 	override var antialiasing: Boolean = true
@@ -103,12 +109,16 @@ class Graphics2DJs(
 	 * HTML canvas doesn't provide access to the current transform yet, so keep a local
 	 * [AffineTransform] and forward all changes to the rendering context.
 	 */
-	override var transform: AffineTransform = AffineTransformImpl(m00 = 1.0, m11 = 1.0)
-		get() = AffineTransformImpl(field as AffineTransformImpl)
+	override var transform: AffineTransform
+		get() = AffineTransformImpl(current)
 		set(value) {
-			field = value
+			current = AffineTransformImpl(value as AffineTransformImpl)
 			forwardTransform()
 		}
+
+	/** The transform applied to [ctx], kept in sync by [scale], [translate], [rotate], [save] and [restore]. */
+	private var current = AffineTransformImpl(m00 = 1.0, m11 = 1.0)
+	private val savedTransforms = mutableListOf<AffineTransformImpl>()
 
 	/**
 	 * The fill/stroke style, stroke and font last applied to [ctx], or `null` if unknown. Assigning these canvas
@@ -125,6 +135,8 @@ class Graphics2DJs(
 	fun resetAppliedState() {
 		applied = AppliedState()
 		savedStates.clear()
+		savedTransforms.clear()
+		current = AffineTransformImpl(m00 = 1.0, m11 = 1.0)
 	}
 
 	override var color: Color = Color(0, 0, 0, 255)
@@ -198,27 +210,29 @@ class Graphics2DJs(
 
 	override fun save() {
 		savedStates.add(applied.copy())
+		savedTransforms.add(AffineTransformImpl(current))
 		ctx.save()
 	}
 
 	override fun restore() {
 		applied = savedStates.removeLastOrNull() ?: AppliedState()
+		savedTransforms.removeLastOrNull()?.let { current = it }
 		ctx.restore()
 	}
 
 	override fun scale(sx: Double, sy: Double) {
-		transform.scale(sx, sy)
+		current.scale(sx, sy)
 		ctx.scale(sx, sy)
 	}
 
 	override fun translate(tx: Double, ty: Double) {
-		transform.translate(tx, ty)
+		current.translate(tx, ty)
 		ctx.translate(tx, ty)
 	}
 
 	override fun rotate(theta: Double) {
 		rotationAngle += theta
-		transform.rotate(theta)
+		current.rotate(theta)
 		ctx.rotate(theta)
 	}
 
@@ -322,14 +336,23 @@ class Graphics2DJs(
 		}
 	}
 
-	override fun getClipBounds(): Rectangle2D? {
-		return if (supportClipping) {
-			Rectangle2D(clip)
-		} else null
-	}
+	override fun getClipBounds(): Rectangle2D? = deviceClip?.let { getClipBounds(Rectangle2D()) }
 
+	/** Returns the clip in the current user space, i.e. [deviceClip] mapped back through [transform]. */
 	override fun getClipBounds(r: Rectangle2D): Rectangle2D {
-		r.setFrame(clip.x, clip.y, clip.width, clip.height)
+		val clip = deviceClip ?: return r.also { it.setFrame(0.0, 0.0, 0.0, 0.0) }
+		val t = current
+		val a = t.inverseTransform(Point2D(clip.x, clip.y))
+		val b = t.inverseTransform(Point2D(clip.x + clip.width, clip.y + clip.height))
+		if (t.shearX == 0.0 && t.shearY == 0.0) {
+			r.setFrame(min(a.x, b.x), min(a.y, b.y), abs(b.x - a.x), abs(b.y - a.y))
+		} else {
+			val c = t.inverseTransform(Point2D(clip.x + clip.width, clip.y))
+			val d = t.inverseTransform(Point2D(clip.x, clip.y + clip.height))
+			val x1 = minOf(a.x, b.x, c.x, d.x)
+			val y1 = minOf(a.y, b.y, c.y, d.y)
+			r.setFrame(x1, y1, maxOf(a.x, b.x, c.x, d.x) - x1, maxOf(a.y, b.y, c.y, d.y) - y1)
+		}
 		return r
 	}
 
@@ -368,7 +391,7 @@ class Graphics2DJs(
 	}
 
 	private fun forwardTransform() {
-		val matrix = transform.getMatrix()
+		val matrix = current.getMatrix()
 		ctx.setTransform(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5])
 	}
 

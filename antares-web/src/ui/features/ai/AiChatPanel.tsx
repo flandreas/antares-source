@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowUp, Eye, EyeOff, Loader2, MessageSquareText, Settings2, Square, SquarePen, X } from 'lucide-react'
 import { markdownToHtml } from '../docs/markdown'
-import { aiInfo, chat, useChat, type ChatEntry } from './chat'
+import { chat, useAiInfo, useChat, type ChatEntry } from './chat'
 import { aiSettings } from './openRouter'
 
 export function AiChatPanel() {
@@ -12,21 +12,14 @@ export function AiChatPanel() {
 	const [model, setModel] = useState(aiSettings.model)
 	const input = useRef<HTMLTextAreaElement>(null)
 	const transcript = useRef<HTMLDivElement>(null)
-	const info = aiInfo()
+	const info = useAiInfo()
+	const shownModel = model || info?.defaultModel || ''
 
 	const focusInput = () => requestAnimationFrame(() => input.current?.focus())
 
 	useEffect(() => {
 		if (!busy) focusInput()
 	}, [busy])
-
-	// The circuit canvas gets narrower while the panel is shown; the Kotlin canvases adapt on window resize events
-	useLayoutEffect(() => {
-		window.dispatchEvent(new Event('resize'))
-		return () => {
-			requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
-		}
-	}, [])
 
 	useLayoutEffect(() => {
 		const el = transcript.current
@@ -58,8 +51,8 @@ export function AiChatPanel() {
 			<header className="ai-header">
 				<MessageSquareText size={15} className="ai-header-icon" />
 				<span className="ai-title">AI Assistant</span>
-				<span className="ai-model truncate" title={`Model: ${model || info.defaultModel}`}>
-					{model || info.defaultModel}
+				<span className="ai-model truncate" title={`Model: ${shownModel}`}>
+					{shownModel}
 				</span>
 				<span className="ai-spacer" />
 				<button
@@ -93,7 +86,7 @@ export function AiChatPanel() {
 			{settingsOpen && (
 				<AiSettings
 					model={model}
-					defaultModel={info.defaultModel}
+					defaultModel={info?.defaultModel ?? ''}
 					onModel={(value) => {
 						setModel(value)
 						aiSettings.setModel(value)
@@ -113,7 +106,7 @@ export function AiChatPanel() {
 							components and change bit widths. Everything it changes can be undone with a single Undo.
 						</p>
 						<div className="ai-examples">
-							{info.examples.map((example) => (
+							{info?.examples.map((example) => (
 								<button
 									key={example.name}
 									type="button"

@@ -1,5 +1,8 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.jabbah.draw.graphics.OffscreenCanvases
+import kotlin.js.Promise
+
 import io.antarescircuit.antares.model.oscilloscope.DigitalTrace
 import io.antarescircuit.antares.model.oscilloscope.VcdExport
 import io.antarescircuit.antares.model.signal.DigitalSignal
@@ -23,9 +26,6 @@ import io.antarescircuit.jabbah.graph.model.oscilloscope.SignalHistoryEntry
 import io.antarescircuit.jabbah.graph.model.vertice.BrokenReferenceException
 import io.antarescircuit.jabbah.graph.view.oscilloscope.OscilloscopeView
 import io.antarescircuit.jabbah.io.StorableCloner
-import kotlinx.browser.document
-import org.w3c.dom.CanvasRenderingContext2D
-import org.w3c.dom.HTMLCanvasElement
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -117,17 +117,15 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 	 * `RasterImageExporter`: scaled to fit (never enlarged beyond [maxScale]) and centered.
 	 * Returns the image as `data:` URL, or an empty string if there is nothing to export.
 	 */
-	fun rasterImage(width: Int, height: Int, maxScale: Double, theme: String, transparent: Boolean, type: String): String = ctx.guarded("") {
+	fun rasterImage(width: Int, height: Int, maxScale: Double, theme: String, transparent: Boolean, type: String): Promise<String> = ctx.guarded(null) {
 		require(width in 1..MAX_IMAGE_SIZE && height in 1..MAX_IMAGE_SIZE) { "The image must be between 1 and $MAX_IMAGE_SIZE pixels wide and high" }
 		withTheme(theme) { content ->
 			val box = content.drawable.boundingBox
 			val zoom = min(maxScale, min((width - 2 * INSET) / box.width, (height - 2 * INSET) / box.height))
 			val dx = (width - zoom * box.width) / 2
 			val dy = (height - zoom * box.height) / 2
-			val canvas = document.createElement("canvas") as HTMLCanvasElement
-			canvas.width = width
-			canvas.height = height
-			val c2d = canvas.getContext("2d") as CanvasRenderingContext2D
+			val canvas = OffscreenCanvases.create(width, height)
+			val c2d = OffscreenCanvases.context2d(canvas)
 			if (!transparent || type == "image/jpeg") {
 				c2d.fillStyle = io.antarescircuit.jabbah.draw.graphics.AbstractGraphics2D.toJsColor(content.background)
 				c2d.fillRect(0.0, 0.0, width.toDouble(), height.toDouble())
@@ -137,9 +135,9 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 			g.scale(zoom, zoom)
 			g.translate(-box.x, -box.y)
 			(content.drawable as DrawableContainer<*>).drawStandalone(DrawModule.drawContextFactory(g, null, view.applicationContext))
-			canvas.toDataURL(type)
-		} ?: ""
-	}
+			OffscreenCanvases.toDataUrl(canvas, type)
+		}
+	} ?: Promise.resolve("")
 
 	/**
 	 * Returns the waveforms recorded by the oscilloscope of the open digital circuit as Value Change Dump

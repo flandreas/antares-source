@@ -2,17 +2,18 @@ import { useState } from 'react'
 import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { dialogs } from '../../Dialogs'
 import type { DocumentEditorProps } from '../registry'
-import { paramsApi, type ParamDefinition, type ParamDefinitions, type ParamDraft } from './api'
+import { paramsApi, useParamDefinitions, type ParamDefinition, type ParamDefinitions, type ParamDraft } from './api'
 
 /**
  * Parameter definitions of the open circuit (desktop: "Parameter Definitions" dialog of the circuit's
  * "Parameters" property). Each saved change is undoable.
  */
 export function ParamsPanel(_: DocumentEditorProps) {
-	const defs = paramsApi.definitions()
+	const defs = useParamDefinitions()
 	const [selectedName, setSelectedName] = useState<string | null>(null)
 	const [adding, setAdding] = useState(false)
 
+	if (defs === undefined) return <div className="panel-scroll inspector-body" />
 	if (!defs) return <div className="inspector-empty">Open a circuit to define its parameters.</div>
 
 	const selected = adding ? null : (defs.items.find((d) => d.name === selectedName) ?? null)
@@ -152,6 +153,7 @@ function ParamForm({
 			: { name: uniqueName(defs), type: firstType?.id ?? '', value: firstType?.initial ?? '', semantic: '', description: '' },
 	)
 	const [error, setError] = useState<string | null>(null)
+	const [busy, setBusy] = useState(false)
 	const type = defs.types.find((t) => t.id === draft.type)
 	const dirty =
 		!definition ||
@@ -166,8 +168,9 @@ function ParamForm({
 		setError(null)
 	}
 
-	const save = () => {
-		const err = paramsApi.save(definition?.name ?? '', draft)
+	const save = async () => {
+		setBusy(true)
+		const err = await paramsApi.save(definition?.name ?? '', draft).finally(() => setBusy(false))
 		if (err) setError(err)
 		else onSaved(draft.name.trim())
 	}
@@ -177,7 +180,7 @@ function ParamForm({
 			className="params-form"
 			onSubmit={(e) => {
 				e.preventDefault()
-				if (editable && dirty) save()
+				if (editable && dirty && !busy) void save()
 			}}
 		>
 			<Row label="Name">

@@ -8,7 +8,7 @@ import { hdlApi, type HdlExportInfo, type HdlFile, type HdlLanguage } from './ap
 
 /** Shows the export dialog for the open circuit (desktop: `ExportHDLPanel`). */
 export async function showHdlExport(language: HdlLanguage) {
-	const info = hdlApi.exportInfo(language)
+	const info = await hdlApi.exportInfo(language)
 	if (!info) {
 		engine.message('info', 'HDL export', 'Open a digital circuit to export it.')
 		return
@@ -33,12 +33,17 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 	const [waitTime, setWaitTime] = useState(String(info.waitTime))
 	const [useDelayModel, setUseDelayModel] = useStoredState(`antares.hdl.${language}.useDelayModel`, true)
 	const [error, setError] = useState<string | null>(null)
+	const [busy, setBusy] = useState(false)
 
 	const withTestBench = testcaseId >= 0
 	const fileNames = `${baseName || '…'}${info.fileExtension}${withTestBench ? ' + test bench' : ''}`
 
-	const submit = () => {
-		const result = hdlApi.export(language, { baseName, testcaseId, waitTime: Number(waitTime), useDelayModel })
+	const submit = async () => {
+		if (busy) return
+		setBusy(true)
+		const result = await hdlApi.export(language, { baseName, testcaseId, waitTime: Number(waitTime), useDelayModel }).finally(() =>
+			setBusy(false),
+		)
 		if (!result) return
 		if ('error' in result) {
 			setError(result.error)
@@ -54,7 +59,7 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
-					submit()
+					void submit()
 				}}
 			>
 				<div className="dialog-body hdl-form">
@@ -122,7 +127,7 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 					<button type="button" className="btn" onClick={onClose}>
 						Cancel
 					</button>
-					<button type="submit" className="btn btn-primary">
+					<button type="submit" className="btn btn-primary" disabled={busy}>
 						Export
 					</button>
 				</div>

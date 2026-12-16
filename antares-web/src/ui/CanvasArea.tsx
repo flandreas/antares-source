@@ -1,62 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, SkipForward, Square } from 'lucide-react'
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
-import { formatShortcut } from './hooks'
+import { formatShortcut, useEngineCanvas } from './hooks'
 import { Menu, type MenuEntry } from './Menu'
 import { SideViews } from './SideViews'
 import { canvasContextActions, canvasOverlays, documentEditors } from './features/registry'
 import { documentationMenuEntries } from './features/docs'
+import { ErrorBoundary } from './ErrorBoundary'
 
 export function CanvasArea({ state }: { state: EditorState }) {
-	const host = useRef<HTMLDivElement>(null)
-	const circuitCanvas = useRef<HTMLCanvasElement>(null)
-	const symbolCanvas = useRef<HTMLCanvasElement>(null)
 	const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 	const [dragOver, setDragOver] = useState(false)
-
-	useEffect(() => {
-		const c = circuitCanvas.current!
-		const s = symbolCanvas.current!
-		if (!c.dataset.bound) {
-			c.dataset.bound = '1'
-			engine.bindCanvas(c)
-			engine.bindSymbolCanvas(s)
-		}
-		// The Kotlin canvases adapt their resolution on window resize; forward layout changes of the host
-		let frame = 0
-		const observer = new ResizeObserver(() => {
-			cancelAnimationFrame(frame)
-			frame = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
-		})
-		observer.observe(host.current!)
-
-		// Browser conventions for the wheel: scroll pans, pinch (ctrlKey) or ⌘/Ctrl + scroll zooms at the pointer.
-		// Handled here (capture phase) instead of in the shared Kotlin code, which zooms on every wheel event.
-		const onWheel = (e: WheelEvent) => {
-			if (!(e.target instanceof HTMLCanvasElement)) return
-			e.preventDefault()
-			e.stopPropagation()
-			const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
-			const dx = e.deltaX * scale
-			const dy = e.deltaY * scale
-			if (e.ctrlKey || e.metaKey) {
-				const rect = e.target.getBoundingClientRect()
-				engine.zoomAt(Math.exp(-dy * 0.01), e.clientX - rect.left, e.clientY - rect.top)
-			} else if (e.shiftKey && dx === 0) {
-				engine.panBy(-dy, 0)
-			} else {
-				engine.panBy(-dx, -dy)
-			}
-		}
-		const el = host.current!
-		el.addEventListener('wheel', onWheel, { passive: false, capture: true })
-		return () => {
-			observer.disconnect()
-			el.removeEventListener('wheel', onWheel, { capture: true })
-		}
-	}, [])
+	// Palette items can be dropped while editing; the editor checks the rest (e.g. read-only sub-circuits)
+	const acceptDrop = (types: string[]) => engine.state.mode === 'edit' && types.some((t) => t.startsWith(DRAG_TYPE_PREFIX))
+	const circuitCanvas = useEngineCanvas('bindCanvas', [], { acceptDrop })
+	const symbolCanvas = useEngineCanvas('bindSymbolCanvas')
 
 	const DocumentEditor = state.document ? documentEditors[state.document.kind] : undefined
 	const documentShown = state.document !== null
@@ -85,7 +45,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			entry('selectAll'),
 			...documentationMenuEntries(),
 			...(state.canOpenInSideView
-				? ([{ label: 'Open in separate view', onSelect: () => engine.api.openInSideView() }] as MenuEntry[])
+				? ([{ label: 'Open in separate view', onSelect: () => void engine.api.openInSideView() }] as MenuEntry[])
 				: []),
 			...canvasContextActions.flatMap((a): MenuEntry[] => {
 				const entries = a.entries(state)
@@ -98,7 +58,6 @@ export function CanvasArea({ state }: { state: EditorState }) {
 
 	return (
 		<main
-			ref={host}
 			className={`canvas-area${simulating ? ' simulating' : ''}${dragOver ? ' drag-over' : ''}${state.sideViews.length > 0 && !documentShown ? ' has-side' : ''}`}
 			onContextMenu={(e) => {
 				if (!state.circuit) return
@@ -126,7 +85,9 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			{state.document && (
 				<div className="document-host">
 					{DocumentEditor ? (
-						<DocumentEditor state={state} />
+						<ErrorBoundary key={state.document.uuid} label="This editor">
+							<DocumentEditor state={state} />
+						</ErrorBoundary>
 					) : (
 						<div className="canvas-empty">
 							<div className="canvas-empty-card">
@@ -278,7 +239,11 @@ export function CanvasArea({ state }: { state: EditorState }) {
 
 			{state.circuit &&
 				!documentShown &&
-				canvasOverlays.map(({ id, component: Overlay }) => <Overlay key={id} state={state} />)}
+				canvasOverlays.map(({ id, component: Overlay }) => (
+					<ErrorBoundary key={id} label="This overlay">
+						<Overlay state={state} />
+					</ErrorBoundary>
+				))}
 			{!documentShown && <SideViews state={state} />}
 			{menu && <Menu entries={contextMenu()} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
 		</main>

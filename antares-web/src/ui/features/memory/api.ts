@@ -1,5 +1,6 @@
 // Typed access to the Kotlin `WebMemory` API (memory items and RAM/ROM/lookup table contents).
 import { engine } from '../../../core/engine'
+import { useQuery } from '../../hooks'
 
 /** Which memory a call refers to: the open memory item, or the component shown in the contents dialog. */
 export type MemoryTarget = 'document' | 'dialog'
@@ -35,50 +36,37 @@ export interface MemoryCells {
 
 const api = () => engine.api.memory
 
+/** Size and state of the memory of [target], kept up to date; null without memory, `undefined` until loaded. */
+export function useMemoryInfo(target: MemoryTarget) {
+	return useQuery<MemoryInfo | null>('memory.info', target)
+}
+
+/** The cells [start] to [start] + [count] - 1, kept up to date (also while simulating). */
+export function useMemoryCells(target: MemoryTarget, start: number, count: number, format: ValueFormat) {
+	return useQuery<MemoryCells | null>('memory.cells', target, start, count, format)
+}
+
 export const memoryApi = {
-	info(target: MemoryTarget): MemoryInfo | null {
-		return JSON.parse(api().info(target)) as MemoryInfo | null
-	},
-	cells(target: MemoryTarget, start: number, count: number, format: ValueFormat): MemoryCells | null {
-		return JSON.parse(api().cells(target, start, count, format)) as MemoryCells | null
+	async cells(target: MemoryTarget, start: number, count: number, format: ValueFormat): Promise<MemoryCells | null> {
+		return JSON.parse(await api().cells(target, start, count, format)) as MemoryCells | null
 	},
 	/** Returns an error message, or '' on success. */
-	setValues(target: MemoryTarget, start: number, texts: string[], format: ValueFormat): string {
-		return api().setValues(target, start, texts, format)
-	},
-	fill(target: MemoryTarget, from: number, to: number, text: string, format: ValueFormat): string {
-		return api().fill(target, from, to, text, format)
-	},
-	setComment(target: MemoryTarget, address: number, comment: string) {
-		api().setComment(target, address, comment)
-	},
-	undo(target: MemoryTarget, redo = false) {
-		api().undo(target, redo)
-	},
-	clear(target: MemoryTarget) {
-		api().clear(target)
-	},
-	importDump(target: MemoryTarget, text: string, fileName: string): string {
-		return api().importDump(target, text, fileName)
-	},
-	exportDump(target: MemoryTarget, format: DumpFormat): string {
-		return api().exportDump(target, format)
-	},
-	create(name: string, addressWidth: number, dataWidth: number): string {
-		const uuid = api().create(name, addressWidth, dataWidth)
-		engine.refresh()
-		return uuid
-	},
-	setAddressWidth(width: number) {
-		api().setAddressWidth(width)
-	},
-	setDataWidth(width: number) {
-		api().setDataWidth(width)
-	},
-	setName(name: string) {
-		api().setName(name)
-		engine.refresh()
-	},
+	setValues: (target: MemoryTarget, start: number, texts: string[], format: ValueFormat): Promise<string> =>
+		api().setValues(target, start, texts, format),
+	/** Returns an error message, or '' on success. */
+	fill: (target: MemoryTarget, from: number, to: number, text: string, format: ValueFormat): Promise<string> =>
+		api().fill(target, from, to, text, format),
+	setComment: (target: MemoryTarget, address: number, comment: string) => api().setComment(target, address, comment),
+	undo: (target: MemoryTarget, redo = false) => api().undo(target, redo),
+	clear: (target: MemoryTarget) => api().clear(target),
+	/** Returns an error message, or '' on success. */
+	importDump: (target: MemoryTarget, text: string, fileName: string): Promise<string> => api().importDump(target, text, fileName),
+	exportDump: (target: MemoryTarget, format: DumpFormat): Promise<string> => api().exportDump(target, format),
+	/** Creates and opens a memory item; returns its UUID. */
+	create: (name: string, addressWidth: number, dataWidth: number): Promise<string> => api().create(name, addressWidth, dataWidth),
+	setAddressWidth: (width: number) => api().setAddressWidth(width),
+	setDataWidth: (width: number) => api().setDataWidth(width),
+	setName: (name: string) => api().setName(name),
 }
 
 const radix: Record<ValueFormat, number> = { hex: 16, dec: 10, oct: 8, bin: 2 }

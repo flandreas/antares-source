@@ -125,8 +125,7 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 			const text = e.clipboardData?.getData('text/plain') ?? ''
 			// A single value fills the whole selection
 			if (/^\s*[01xX]\s*$/.test(text)) return fill(text.trim().toUpperCase() as CellValue)
-			const error = truthTableApi.paste(r.top, inputs + r.left, text)
-			if (error) engine.message('error', 'Paste', error)
+			void truthTableApi.paste(r.top, inputs + r.left, text).then((error) => error && engine.message('error', 'Paste', error))
 		}
 		el.addEventListener('copy', onCopy)
 		el.addEventListener('paste', onPaste)

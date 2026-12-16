@@ -1,13 +1,13 @@
 // The poster dialog: the circuits of the project packed onto one page, printable or downloadable as PNG
 // (desktop: PosterViewerSwing with page size, orientation, resolution and borders).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, Printer } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
 import { download } from '../../projectActions'
 
-interface PosterOptions {
+export interface PosterOptions {
 	project: string
 	circuits: { uuid: string; name: string }[]
 	sizes: string[]
@@ -31,11 +31,14 @@ const PREVIEW_PIXELS = 900
 /** Page dimensions in millimeter, as on the desktop (`PageSize`). */
 const PAGE_MM: Record<string, [number, number]> = { A4: [210, 297], A3: [297, 420], A2: [420, 594] }
 
-const render = (uuids: string[], s: PosterSettings, pixelsPerMm: number) =>
-	engine.api.poster.render(uuids, s.size, s.orientation, s.borders, pixelsPerMm) ?? null
+/** Renders the poster as PNG data URL; null if it could not be rendered. */
+const render = async (uuids: string[], s: PosterSettings, pixelsPerMm: number) =>
+	(await engine.api.poster.render(uuids, s.size, s.orientation, s.borders, pixelsPerMm)) || null
 
-export function PosterDialog({ onClose }: { onClose: () => void }) {
-	const options = useMemo(() => JSON.parse(engine.api.poster.options()) as PosterOptions | null, [])
+/** The project's poster options, null without project. */
+export const posterOptions = async () => JSON.parse(await engine.api.poster.options()) as PosterOptions | null
+
+export function PosterDialog({ options, onClose }: { options: PosterOptions; onClose: () => void }) {
 	const [settings, setSettings] = useStoredState<PosterSettings>('antares.poster', {
 		size: 'A4',
 		orientation: 'landscape',
@@ -46,37 +49,34 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
 	const [preview, setPreview] = useState<string | null>(null)
 	const change = (changes: Partial<PosterSettings>) => setSettings({ ...settings, ...changes })
 
-	const circuits = options?.circuits ?? []
+	const circuits = options.circuits
 	const selected = circuits.filter((c) => !excluded.has(c.uuid)).map((c) => c.uuid)
 	const selectedKey = selected.join(',')
 	const [shortSide, longSide] = PAGE_MM[settings.size] ?? PAGE_MM.A4
 	const landscape = settings.orientation === 'landscape'
 	const [widthMm, heightMm] = landscape ? [longSide, shortSide] : [shortSide, longSide]
 
-	// Render the preview after the dialog has painted, so that opening it never feels stuck
+	// Render the preview in the background; the previous one stays until the next is ready
 	useEffect(() => {
-		const timer = window.setTimeout(() => {
-			const ppm = (PREVIEW_PIXELS * (window.devicePixelRatio || 1)) / longSide
-			setPreview(render(selectedKey ? selectedKey.split(',') : [], settings, ppm))
-		}, 30)
-		return () => window.clearTimeout(timer)
+		let current = true
+		const ppm = (PREVIEW_PIXELS * (window.devicePixelRatio || 1)) / longSide
+		void render(selectedKey ? selectedKey.split(',') : [], settings, ppm).then((url) => current && setPreview(url))
+		return () => {
+			current = false
+		}
 	}, [selectedKey, settings, longSide])
-
-	if (!options) return null
 
 	const fileName = `${options.project.replace(/[^\w\- ]+/g, '').trim() || 'project'} poster.png`
 	const pixels = (mm: number) => Math.floor((mm / MM_PER_INCH) * settings.dpi)
 
-	const savePng = () => {
-		const url = render(selected, settings, settings.dpi / MM_PER_INCH)
+	const savePng = async () => {
+		const url = await render(selected, settings, settings.dpi / MM_PER_INCH)
 		if (!url) return
-		void fetch(url)
-			.then((r) => r.blob())
-			.then((blob) => download(fileName, blob, 'image/png'))
+		download(fileName, await (await fetch(url)).blob(), 'image/png')
 	}
 
-	const print = () => {
-		const url = render(selected, settings, PRINT_DPI / MM_PER_INCH)
+	const print = async () => {
+		const url = await render(selected, settings, PRINT_DPI / MM_PER_INCH)
 		if (url) printImage(url, `${settings.size} ${settings.orientation}`, `Poster of “${options.project}”`)
 	}
 
@@ -185,10 +185,10 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
 					{pixels(widthMm)} × {pixels(heightMm)} px
 				</span>
 				<span className="poster-spacer" />
-				<button type="button" className="btn" onClick={savePng} disabled={selected.length === 0}>
+				<button type="button" className="btn" onClick={() => void savePng()} disabled={selected.length === 0}>
 					<Download size={14} /> Download PNG
 				</button>
-				<button type="button" className="btn btn-primary" onClick={print} disabled={selected.length === 0}>
+				<button type="button" className="btn btn-primary" onClick={() => void print()} disabled={selected.length === 0}>
 					<Printer size={14} /> Print…
 				</button>
 			</div>
