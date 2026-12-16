@@ -105,6 +105,9 @@ class AntaresWebEditor(
 
 		private const val MIN_NOTIFY_INTERVAL = 100.0
 
+		/** How far (in steps of two grid units) click-to-add looks for a free place. */
+		private const val MAX_PLACEMENT_RINGS = 24
+
 		const val LIGHT_THEME = "Winter"
 		const val DARK_THEME = "Darcula"
 	}
@@ -725,19 +728,29 @@ class AntaresWebEditor(
 	fun placeAtCenter(key: String) = guarded(Unit) {
 		val view = editor.view
 		val center = view.viewToModel(Point2D(view.width / 2, view.height / 2))
-		place(key, freeLocationNear(center))
+		place(key, freeLocationNear(key, center))
 	}
 
-	/** Finds a location near [p] that is not covered by another component, so repeated clicks don't stack parts. */
-	private fun freeLocationNear(p: Point2D): Point2D {
-		val drawables = editor.view.drawing.drawables
-		val step = editor.view.grid.distance * 4
-		for (ring in 0..6) {
+	/**
+	 * Finds a location near [p] where the component [key] doesn't overlap another one (keeping a margin of two grid
+	 * steps), searching outwards in rings, so that repeated clicks lay parts out next to each other.
+	 */
+	private fun freeLocationNear(key: String, p: Point2D): Point2D {
+		val probe = try {
+			library.element(key)?.getNewInstance<io.antarescircuit.jabbah.graph.model.GraphElement>()
+		} catch (_: Throwable) {
+			null
+		} ?: return p
+		val grid = editor.view.grid.distance
+		val occupied = editor.view.drawing.drawables.map { io.antarescircuit.jabbah.base.geom.Rectangle2D(it.boundingBox).expandBy(grid * 2) }
+		val step = grid * 2
+		for (ring in 0..MAX_PLACEMENT_RINGS) {
 			for (dy in -ring..ring) {
 				for (dx in -ring..ring) {
 					if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) != ring) continue
-					val candidate = p.add(dx * step, dy * step * 0.75)
-					if (drawables.none { it.boundingBox.contains(candidate) }) return candidate
+					probe.location = snap(p.add(dx * step, dy * step))
+					val box = probe.boundingBox
+					if (occupied.none { it.intersects(box) }) return probe.location
 				}
 			}
 		}
