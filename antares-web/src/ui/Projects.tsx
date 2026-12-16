@@ -18,12 +18,7 @@ export function ProjectsScreen({ onClose, closable }: { onClose: () => void; clo
 		engine.samples().then(setSamples, () => setSamples([]))
 	}, [])
 
-	// Close once a project is open after an action; the new state arrives shortly after the action finished
-	const [closePending, setClosePending] = useState(false)
-	useEffect(() => {
-		if (closePending && engine.state.project) onClose()
-	})
-
+	// Close once an action opened a project (actions can be cancelled, e.g. at a name prompt)
 	const run = async (key: string, action: () => Promise<void> | void) => {
 		setBusy(key)
 		try {
@@ -31,7 +26,7 @@ export function ProjectsScreen({ onClose, closable }: { onClose: () => void; clo
 		} finally {
 			setBusy(null)
 		}
-		setClosePending(true)
+		if (engine.state.project) onClose()
 	}
 
 	return (

@@ -51,19 +51,6 @@ export function useParamDefinitions(): ParamDefinitions | null | undefined {
 	return useQuery<ParamDefinitions | null>('hdl.params.definitions')
 }
 
-/** Resolves once the engine pushed the results of the last call (or soon, if nothing changed). */
-function nextUpdate(): Promise<void> {
-	return new Promise((resolve) => {
-		const done = () => {
-			unsubscribe()
-			clearTimeout(timer)
-			resolve()
-		}
-		const unsubscribe = engine.subscribe(done)
-		const timer = setTimeout(done, 250)
-	})
-}
-
 export const paramsApi = {
 	/**
 	 * Adds (empty [originalName]) or replaces a definition; returns an error message or null.
@@ -71,9 +58,7 @@ export const paramsApi = {
 	 */
 	async save(originalName: string, d: ParamDraft): Promise<string | null> {
 		const error = await engine.api.hdl.params.save(originalName, d.name, d.type, d.value, d.semantic, d.description)
-		if (error) return error
-		await nextUpdate()
-		return null
+		return error || null
 	},
 
 	remove(name: string) {

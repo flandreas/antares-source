@@ -137,11 +137,9 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	useEffect(() => {
 		const last = engine.lastProject
 		if (!last) return setRestoring(false)
-		// The opened project's state arrives just after the call returns
 		void engine
 			.openProject(last)
 			.catch(() => {})
-			.then(() => nextUpdate())
 			.then(() => setRestoring(false))
 	}, [])
 
@@ -265,19 +263,6 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			<Toasts />
 		</div>
 	)
-}
-
-/** Resolves with the engine's next pushed change, or after [timeout] ms if nothing changes. */
-function nextUpdate(timeout = 300): Promise<void> {
-	return new Promise((resolve) => {
-		const done = () => {
-			off()
-			window.clearTimeout(timer)
-			resolve()
-		}
-		const off = engine.subscribe(done)
-		const timer = window.setTimeout(done, timeout)
-	})
 }
 
 /** Shows the document that the editor opened in a dialog, e.g. memory contents. */
