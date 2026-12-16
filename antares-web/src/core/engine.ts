@@ -75,6 +75,13 @@ export class Engine implements CanvasPort {
 	private messageId = 0
 	private requestId = 0
 	private readonly calls = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
+	/** Finished calls waiting for the update that carries their effects. */
+	private readonly settling: Array<{ after: number; settle: () => void }> = []
+	private lastUpdate = 0
+	/** Calls sent and not yet settled; their changes may not have reached the worker's storage. */
+	private inFlight = 0
+	private fatalError: string | null = null
+	private readonly fatalListeners = new Set<(message: string) => void>()
 
 	/** Raw JSON of watched queries and their parsed values, parsed on first read. */
 	private readonly raw = new Map<string, string>()
@@ -94,6 +101,9 @@ export class Engine implements CanvasPort {
 	version = 0
 
 	private starting: Promise<void> | null = null
+
+	/** Whether the engine started (a later failure is a crash, not a start problem). */
+	started = false
 	private index: DataIndex | null = null
 
 	/** Starts the engine worker once; repeated calls return the same promise. */
@@ -113,6 +123,9 @@ export class Engine implements CanvasPort {
 		this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
 		this.send({ t: 'start', dark, dataUrl: DATA_URL })
 		await started
+		this.started = true
+		this.worker.onerror = (e) => this.fail(e.message || 'The editor engine stopped unexpectedly')
+		this.worker.onmessageerror = () => this.fail('The editor engine sent an unreadable message')
 		const firstUpdate = new Promise<void>((resolve) => (this.onFirstState = resolve))
 		for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
 		await firstUpdate
@@ -138,12 +151,19 @@ export class Engine implements CanvasPort {
 			case 'result': {
 				const call = this.calls.get(m.id)
 				this.calls.delete(m.id)
-				if (m.error !== undefined) call?.reject(new Error(m.error))
-				else call?.resolve(m.value)
+				const settle = () => {
+					if (m.error !== undefined) call?.reject(new Error(m.error))
+					else call?.resolve(m.value)
+				}
+				if (m.after === undefined || m.after <= this.lastUpdate) settle()
+				else this.settling.push({ after: m.after, settle })
 				break
 			}
 			case 'update':
+				this.lastUpdate = m.seq
 				for (const [key, json] of Object.entries(m.values)) {
+					// Updates of queries unwatched in the meantime would otherwise linger in the cache
+					if (!this.watchCounts.has(key) && !(key in BASE_QUERIES)) continue
 					this.raw.set(key, json)
 					this.parsed.delete(key)
 				}
@@ -154,6 +174,9 @@ export class Engine implements CanvasPort {
 					this.onFirstState = null
 				}
 				this.changed()
+				for (let i = this.settling.length - 1; i >= 0; i--) {
+					if (this.settling[i].after <= m.seq) this.settling.splice(i, 1)[0].settle()
+				}
 				break
 			case 'message':
 				this.message(m.type, m.title, m.text)
@@ -204,8 +227,14 @@ export class Engine implements CanvasPort {
 	/** Calls the Kotlin method at [path] (e.g. `['simulation', 'toggle']`); `['$host', …]` calls the worker host. */
 	call<T = unknown>(path: string[], ...args: unknown[]): Promise<T> {
 		return new Promise<T>((resolve, reject) => {
+			if (this.fatalError) throw new Error(this.fatalError)
 			const id = ++this.requestId
-			this.calls.set(id, { resolve: resolve as (v: unknown) => void, reject })
+			this.inFlight++
+			const done = () => this.inFlight--
+			this.calls.set(id, {
+				resolve: (v) => (done(), resolve(v as T)),
+				reject: (e) => (done(), reject(e)),
+			})
 			this.send({ t: 'call', id, path, args })
 		}).catch((e: unknown) => {
 			// Kotlin reports its errors to the user itself; failures here are bugs or lost workers
@@ -293,9 +322,26 @@ export class Engine implements CanvasPort {
 		return this.stateCache.state
 	}
 
-	/** Whether changes are still being written to the browser's storage. */
+	/** Whether changes may still be on their way to the browser's storage (including calls not yet processed). */
 	get hasPendingChanges(): boolean {
-		return this.saveStatus !== 'saved' || this.state.saveStatus === 'saving'
+		return this.inFlight > 0 || this.saveStatus !== 'saved' || this.state.saveStatus === 'saving'
+	}
+
+	/** Calls [listener] if the engine worker crashes; pending and later calls fail then. */
+	onFatal(listener: (message: string) => void): () => void {
+		this.fatalListeners.add(listener)
+		return () => this.fatalListeners.delete(listener)
+	}
+
+	private fail(message: string) {
+		if (this.fatalError) return
+		this.fatalError = message
+		console.error('Engine failed:', message)
+		const error = new Error(message)
+		for (const call of this.calls.values()) call.reject(error)
+		this.calls.clear()
+		this.settling.length = 0
+		this.fatalListeners.forEach((l) => l(message))
 	}
 
 	/** Why saving failed, if it did. */

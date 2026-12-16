@@ -41,6 +41,9 @@ export class EngineHost {
 	private readonly pending = new Map<number, (value: unknown) => void>()
 	private requestId = 0
 	private updateScheduled = false
+	/** Calls finished since the last update, which must be followed by an update even if nothing changed. */
+	private callsPending = false
+	private updateSeq = 0
 	private lastSaveStatus = ''
 
 	constructor(private readonly post: Post) {}
@@ -173,13 +176,20 @@ export class EngineHost {
 			} else {
 				value = await this.invoke(path, args)
 			}
-			// Send the changes first, so that the page sees the new state once the call's promise resolves
-			this.sendUpdate()
-			this.post({ t: 'result', id, value })
+			this.post({ t: 'result', id, value, after: this.nextUpdate() })
 		} catch (e) {
-			this.sendUpdate()
-			this.post({ t: 'result', id, error: errorText(e) })
+			this.post({ t: 'result', id, error: errorText(e), after: this.nextUpdate() })
 		}
+	}
+
+	/**
+	 * Schedules the update that publishes a call's effects and returns its number. The page resolves the call only
+	 * after applying that update, so it sees the new state; calls in a burst share one update.
+	 */
+	private nextUpdate(): number {
+		this.callsPending = true
+		this.scheduleUpdate()
+		return this.updateSeq + 1
 	}
 
 	/** Calls the Kotlin method at [path] (e.g. `['simulation', 'toggle']`) with [args]. */
@@ -202,6 +212,8 @@ export class EngineHost {
 	}
 
 	private sendUpdate() {
+		const force = this.callsPending
+		this.callsPending = false
 		const values: Record<string, string> = {}
 		let changed = false
 		for (const [key, watch] of this.watches) {
@@ -222,9 +234,9 @@ export class EngineHost {
 		const saveStatus = this.files.status
 		const saveError = this.files.errorMessage ?? null
 		const statusKey = `${saveStatus}:${saveError}`
-		if (changed || statusKey !== this.lastSaveStatus) {
+		if (changed || force || statusKey !== this.lastSaveStatus) {
 			this.lastSaveStatus = statusKey
-			this.post({ t: 'update', values, saveStatus, saveError })
+			this.post({ t: 'update', seq: ++this.updateSeq, values, saveStatus, saveError })
 		}
 	}
 

@@ -163,6 +163,8 @@ class CanvasJs(
 		}
 		scrollX += x
 		scrollY += y
+		// Areas waiting to be repainted move with the scrolled pixels
+		dirty.forEach { it.moveBy(Point2D(x, y)) }
 		scheduleFrame()
 	}
 

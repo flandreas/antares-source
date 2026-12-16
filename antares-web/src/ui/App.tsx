@@ -37,6 +37,10 @@ export function App() {
 		engine.start(dark).then(
 			() => {
 				engine.setConnectMethod(storedConnectMethod())
+				engine.onFatal((message) => {
+					setError(message)
+					setStatus('failed')
+				})
 				setStatus('ready')
 			},
 			(e: unknown) => {
@@ -64,7 +68,7 @@ export function App() {
 
 	if (status === 'loading') return <Splash />
 	if (status === 'busy' || status === 'moved') return <OtherTab moved={status === 'moved'} onUseHere={() => void takeOver()} />
-	if (status === 'failed') return <Failure message={error} />
+	if (status === 'failed') return <Failure message={error} started={engine.started} />
 	return (
 		<Editor
 			dark={dark}
@@ -104,11 +108,11 @@ function OtherTab({ moved, onUseHere }: { moved: boolean; onUseHere: () => void 
 	)
 }
 
-function Failure({ message }: { message: string }) {
+function Failure({ message, started }: { message: string; started: boolean }) {
 	return (
 		<div className="splash">
 			<AlertTriangle size={32} color="var(--danger)" />
-			<div className="splash-title">The editor could not start</div>
+			<div className="splash-title">{started ? 'The editor stopped' : 'The editor could not start'}</div>
 			<p className="subtle">{message}</p>
 			<button type="button" className="btn" onClick={() => location.reload()}>
 				Reload

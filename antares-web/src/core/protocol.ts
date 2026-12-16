@@ -58,9 +58,10 @@ export type ToWorker =
 
 export type FromWorker =
 	| { t: 'started'; error?: string }
-	| { t: 'result'; id: number; value?: unknown; error?: string }
-	/** Changed results of watched queries (JSON strings as returned by Kotlin), and the save status */
-	| { t: 'update'; values: Record<string, string>; saveStatus: SaveStatus; saveError: string | null }
+	/** [after]: the number of the update that carries the call's effects; the page resolves the call once it applied it */
+	| { t: 'result'; id: number; value?: unknown; error?: string; after?: number }
+	/** Changed results of watched queries (JSON strings as returned by Kotlin), and the save status; numbered */
+	| { t: 'update'; seq: number; values: Record<string, string>; saveStatus: SaveStatus; saveError: string | null }
 	| { t: 'message'; type: 'info' | 'success' | 'warning' | 'error'; title: string; text: string }
 	| { t: 'confirm'; id: number; question: string }
 	| { t: 'cursor'; id: number; cursor: string }

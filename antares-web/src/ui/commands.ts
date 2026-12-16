@@ -136,9 +136,10 @@ export const commands: Command[] = [
 		group: 'File',
 		shortcut: 'Mod+S',
 		enabled: () => true,
-		run: () => {
-			engine.save()
-			engine.message('success', '', 'All changes saved in this browser')
+		run: async () => {
+			await engine.flush()
+			if (engine.hasPendingChanges) engine.message('warning', '', 'Changes could not be saved yet; Antares keeps trying')
+			else engine.message('success', '', 'All changes saved in this browser')
 		},
 	},
 ]
