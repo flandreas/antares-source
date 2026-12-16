@@ -14,7 +14,9 @@ const KOTLIN_JS = /dist[\\/]js[\\/].*\.js$/
 
 // The pre-bundled Kotlin library is cached by a hash that ignores the linked library's content; include its build
 // time, so the browser doesn't keep using an outdated bundle after the Kotlin code is rebuilt.
-const KOTLIN_LIBRARY = fileURLToPath(new URL('../build/antares/dist/js/productionLibrary/jabbah-antares.js', import.meta.url))
+const KOTLIN_LIBRARY = fileURLToPath(
+	new URL(`../build/antares/dist/js/${kotlinDev ? 'development' : 'production'}Library/jabbah-antares.js`, import.meta.url),
+)
 const kotlinBuild = (() => {
 	try {
 		return String(statSync(KOTLIN_LIBRARY).mtimeMs)

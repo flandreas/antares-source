@@ -37,6 +37,9 @@ class CanvasJs(
 
 		/** Device pixels repainted around partial areas, covering antialiased edges. */
 		private const val AA_MARGIN = 2.0
+
+		/** More separate areas than this are repainted at once. */
+		private const val MAX_AREAS = 48
 	}
 
 	private val element: dynamic = surface.canvas
@@ -195,8 +198,8 @@ class CanvasJs(
 	private var fullRepaint = true
 	private var scrollX = 0
 	private var scrollY = 0
-	/** The union of the areas to repaint in device pixels, or `null`. */
-	private var dirty: Rectangle2D? = null
+	/** The areas to repaint in device pixels, merged where they overlap. */
+	private val dirty = mutableListOf<Rectangle2D>()
 	private var frameRequested = false
 	private val stats = RenderStats()
 
@@ -213,8 +216,17 @@ class CanvasJs(
 			repaint()
 			return
 		}
-		val area = Rectangle2D(x.toDouble(), y.toDouble(), width.toDouble(), height.toDouble())
-		dirty = dirty?.let { it.add(area) as Rectangle2D } ?: area
+		var area = Rectangle2D(x.toDouble(), y.toDouble(), width.toDouble(), height.toDouble())
+		var i = 0
+		while (i < dirty.size) {
+			if (dirty[i].intersects(area)) {
+				area = area.add(dirty.removeAt(i)) as Rectangle2D
+				i = 0
+			} else {
+				i++
+			}
+		}
+		dirty.add(area)
 		scheduleFrame()
 	}
 
@@ -234,13 +246,13 @@ class CanvasJs(
 		val start = js("performance.now()") as Double
 		val dx = scrollX
 		val dy = scrollY
-		val area = dirty
+		val areas = dirty.toList()
 		val full = fullRepaint || (dx != 0 || dy != 0) && (kotlin.math.abs(dx) >= w || kotlin.math.abs(dy) >= h) ||
-			area != null && area.width * area.height > 0.5 * w * h
+			areas.sumOf { it.width * it.height } > 0.5 * w * h || areas.size > MAX_AREAS
 		fullRepaint = false
 		scrollX = 0
 		scrollY = 0
-		dirty = null
+		dirty.clear()
 		g.resetAppliedState()
 		val kind = when {
 			full -> {
@@ -249,11 +261,11 @@ class CanvasJs(
 			}
 			dx != 0 || dy != 0 -> {
 				scroll(dx, dy, w, h)
-				area?.let { paintArea(it.x, it.y, it.width, it.height, clipped = true) }
+				areas.forEach { paintArea(it.x, it.y, it.width, it.height, clipped = true) }
 				RenderStats.Kind.SCROLL
 			}
-			area != null -> {
-				paintArea(area.x, area.y, area.width, area.height, clipped = true)
+			areas.isNotEmpty() -> {
+				areas.forEach { paintArea(it.x, it.y, it.width, it.height, clipped = true) }
 				RenderStats.Kind.PARTIAL
 			}
 			else -> return

@@ -140,6 +140,17 @@ export class EngineHost {
 	private readonly hostMethods: Record<string, (...args: never[]) => unknown> = {
 		/** Does nothing; the update after every call re-evaluates the watched queries. */
 		noop: () => undefined,
+		/** Returns and clears the worker's debug log (`globalThis.antaresDebugLog`). */
+		takeDebugLog: () => {
+			const g = globalThis as Record<string, unknown>
+			const log = (g.antaresDebugLog as unknown[] | undefined) ?? []
+			g.antaresDebugLog = []
+			return log
+		},
+		/** Sets a global flag in the worker, for debugging (e.g. `antaresTraceRepaints`). */
+		setDebugFlag: (name: string, value: unknown) => {
+			;(globalThis as Record<string, unknown>)[name] = value
+		},
 		/** Fetches a bundled sample project and imports it as an editable project; returns the project UUID. */
 		importSample: async (uuid: string) => {
 			const sample = this.index.samples.find((s) => s.uuid === uuid)

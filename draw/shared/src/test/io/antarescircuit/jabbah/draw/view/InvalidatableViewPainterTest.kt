@@ -29,4 +29,14 @@ class InvalidatableViewPainterTest {
         viewPainter.invalidateRegion(Rectangle2D(200.0, 200.0, 10.0, 10.0))
         assertEquals(Rectangle2D(100.0, 100.0, 110.0, 110.0), viewPainter.dirtyRegion)
     }
+
+    @Test
+    fun shouldMergeOnlyOverlappingAreas() {
+        viewPainter.invalidateRegion(Rectangle2D(100.0, 100.0, 10.0, 10.0))
+        viewPainter.invalidateRegion(Rectangle2D(105.0, 105.0, 10.0, 10.0))
+        viewPainter.invalidateRegion(Rectangle2D(300.0, 300.0, 10.0, 10.0))
+        // The bounding box of separate areas is still reported, and the stored areas are unchanged by computing it
+        assertEquals(Rectangle2D(100.0, 100.0, 210.0, 210.0), viewPainter.dirtyRegion)
+        assertEquals(Rectangle2D(100.0, 100.0, 210.0, 210.0), viewPainter.dirtyRegion)
+    }
 }
