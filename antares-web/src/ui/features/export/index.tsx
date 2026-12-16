@@ -67,16 +67,23 @@ async function importCircuitFile(file: File) {
 		engine.message('error', 'Import circuit', `The file “${file.name}” is not an exported Antares circuit.`)
 		return
 	}
-	let result = exportApi.importCircuitBundle(xml, name, false)
-	if (result?.result === 'conflict') {
-		const replace = await dialogs.confirm({
-			title: 'Replace circuits?',
+	// Like the desktop: each confirmed conflict sets its flag and the import runs again
+	let replace = false
+	let copySystem = false
+	let result = exportApi.importCircuitBundle(xml, name, replace, copySystem)
+	while (result?.result === 'conflict' || result?.result === 'systemConflict') {
+		const system = result.result === 'systemConflict'
+		if (system ? copySystem : replace) break // already confirmed; avoid asking forever
+		const ok = await dialogs.confirm({
+			title: system ? 'Import copies?' : 'Replace circuits?',
 			message: <div className="export-message">{result.message}</div>,
-			confirmLabel: 'Replace',
-			danger: true,
+			confirmLabel: system ? 'Import copies' : 'Replace',
+			danger: !system,
 		})
-		if (!replace) return
-		result = exportApi.importCircuitBundle(xml, name, true)
+		if (!ok) return
+		if (system) copySystem = true
+		else replace = true
+		result = exportApi.importCircuitBundle(xml, name, replace, copySystem)
 	}
 	if (!result) return
 	if (result.result === 'success') engine.message('success', '', `Imported “${name}” into the folder “Import '${name}'”`)

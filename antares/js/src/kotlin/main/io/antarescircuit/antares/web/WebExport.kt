@@ -192,15 +192,19 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 	/**
 	 * Imports a circuit bundle ([xml] unpacked from the ZIP file) into a new folder of the open project,
 	 * like the desktop's `ImportMetaGraphAction`. Returns JSON `{result, message}` with result `success`,
-	 * `conflict` (circuits already exist; call again with [replace] to replace them) or `error`.
+	 * `conflict` (circuits already exist; call again with [replace] to replace them), `systemConflict`
+	 * (circuits exist in a built-in library; call again with [copySystem] to import copies) or `error`.
 	 */
-	fun importCircuitBundle(xml: String, bundleName: String, replace: Boolean): String = ctx.guarded("null") {
+	fun importCircuitBundle(xml: String, bundleName: String, replace: Boolean, copySystem: Boolean): String = ctx.guarded("null") {
 		val project = ctx.project ?: return@guarded "null"
 		ctx.saveNow()
-		val result = project.libraryService.importMetaGraphBundle(xml, bundleName, project, replace, LibraryModule.libraryHolder)
+		val result = project.libraryService.importMetaGraphBundle(
+			xml, bundleName, project, replace, LibraryModule.libraryHolder, copySystem
+		)
 		val type = when (result.type) {
 			MetaGraphBundleImportResultType.Success -> "success"
 			MetaGraphBundleImportResultType.UuidAlreadyExists -> "conflict"
+			MetaGraphBundleImportResultType.SystemUuidAlreadyExists -> "systemConflict"
 			else -> "error"
 		}
 		val message = when (result.type) {
@@ -208,6 +212,7 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 			MetaGraphBundleImportResultType.Invalid -> Translations.getString("library.action.importMetaGraph.invalid.msg", bundleName)
 			MetaGraphBundleImportResultType.StaleLibraryReference -> Translations.getString("library.action.importMetaGraph.staleLibraryReference.msg", bundleName)
 			MetaGraphBundleImportResultType.UuidAlreadyExists -> Translations.getString("library.action.importMetaGraph.uuidAlreadyExists.msg")
+			MetaGraphBundleImportResultType.SystemUuidAlreadyExists -> Translations.getString("library.action.importMetaGraph.systemUuidAlreadyExists.msg")
 			MetaGraphBundleImportResultType.ApplicationTooOld -> result.param ?: ""
 		}
 		ctx.notifyChanged()

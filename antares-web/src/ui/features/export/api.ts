@@ -6,7 +6,7 @@ export interface ThemeInfo {
 	dark: boolean
 }
 
-export type ImportResult = { result: 'success' | 'conflict' | 'error'; message: string }
+export type ImportResult = { result: 'success' | 'conflict' | 'systemConflict' | 'error'; message: string }
 
 const api = () => engine.api.exporter
 
@@ -36,7 +36,7 @@ export const exportApi = {
 		return JSON.parse(api().circuitBundle(uuid)) as { xml: string; name: string } | { error: string } | null
 	},
 
-	importCircuitBundle(xml: string, name: string, replace: boolean): ImportResult | null {
-		return JSON.parse(api().importCircuitBundle(xml, name, replace)) as ImportResult | null
+	importCircuitBundle(xml: string, name: string, replace: boolean, copySystem: boolean): ImportResult | null {
+		return JSON.parse(api().importCircuitBundle(xml, name, replace, copySystem)) as ImportResult | null
 	},
 }
