@@ -254,6 +254,7 @@ subprojects {
 					create("webMain") {
 						dependsOn(commonMain)
 						kotlin.srcDir("web/src/main")
+						languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop")
 						dependencies {
 							implementation("org.jetbrains.kotlinx:kotlinx-browser:0.5.0")
 						}
@@ -262,6 +263,7 @@ subprojects {
 
 				jsMain {
 					if (webMain != null) dependsOn(webMain)
+					languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop")
 					kotlin.srcDir("js/src/kotlin/main")
 					resources.srcDir("js/rsc")
 				}
@@ -274,6 +276,7 @@ subprojects {
 				if (enableWasm) {
 					val wasmJsMain by getting {
 						dependsOn(webMain!!)
+						languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop")
 						kotlin.srcDir("wasmJs/src/main")
 					}
 					val wasmJsTest by getting {

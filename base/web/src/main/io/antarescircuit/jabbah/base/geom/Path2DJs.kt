@@ -2,8 +2,15 @@ package io.antarescircuit.jabbah.base.geom
 
 import org.w3c.dom.CanvasRenderingContext2D
 
+interface PathSink {
+	fun moveTo(x: Double, y: Double)
+	fun lineTo(x: Double, y: Double)
+	fun quadraticCurveTo(xc: Double, yc: Double, x1: Double, y1: Double)
+	fun bezierCurveTo(xc1: Double, yc1: Double, xc2: Double, yc2: Double, x1: Double, y1: Double)
+}
+
 /**
- * A simple implementation of a [Path2 to be rendered on a HTML canvas.
+ * A simple implementation of a [Path] to be rendered on a HTML canvas.
  */
 class Path2DJs(
     boundingBox: Rectangle2D = Rectangle2D()
@@ -107,12 +114,19 @@ class Path2DJs(
         }
     }
 
+    fun play(sink: PathSink) {
+        for (entry in entries) {
+            entry.play(this, sink)
+        }
+    }
+
     private fun lastMoveToEntry(): Entry? =
         entries.lastOrNull { it.command is MoveTo }
 
     private interface Command {
 	    fun clone(): Command
         fun play(path: Path2DJs, ctx: CanvasRenderingContext2D)
+        fun play(path: Path2DJs, sink: PathSink)
         fun transform(transform: AffineTransform)
     }
 
@@ -120,6 +134,9 @@ class Path2DJs(
 	    override fun clone(): Command = MoveTo(p)
         override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             ctx.moveTo(p.x, p.y)
+        }
+        override fun play(path: Path2DJs, sink: PathSink) {
+            sink.moveTo(p.x, p.y)
         }
         override fun transform(transform: AffineTransform) {
             p = transform.transform(p)
@@ -131,6 +148,9 @@ class Path2DJs(
         override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             ctx.lineTo(p.x, p.y)
         }
+        override fun play(path: Path2DJs, sink: PathSink) {
+            sink.lineTo(p.x, p.y)
+        }
         override fun transform(transform: AffineTransform) {
             p = transform.transform(p)
         }
@@ -140,6 +160,9 @@ class Path2DJs(
 	    override fun clone(): Command = QuadTo(controlPoint, endPoint)
         override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             ctx.quadraticCurveTo(controlPoint.x, controlPoint.y, endPoint.x, endPoint.y)
+        }
+        override fun play(path: Path2DJs, sink: PathSink) {
+            sink.quadraticCurveTo(controlPoint.x, controlPoint.y, endPoint.x, endPoint.y)
         }
         override fun transform(transform: AffineTransform) {
             controlPoint = transform.transform(controlPoint)
@@ -151,6 +174,9 @@ class Path2DJs(
 	    override fun clone(): Command = CurveTo(cp1, cp2, endPoint)
         override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, endPoint.x, endPoint.y)
+        }
+        override fun play(path: Path2DJs, sink: PathSink) {
+            sink.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, endPoint.x, endPoint.y)
         }
 
         override fun transform(transform: AffineTransform) {
@@ -167,6 +193,11 @@ class Path2DJs(
                 ctx.lineTo((it.command as MoveTo).p.x, it.command.p.y)
             }
         }
+        override fun play(path: Path2DJs, sink: PathSink) {
+            path.lastMoveToEntry()?.let {
+                sink.lineTo((it.command as MoveTo).p.x, it.command.p.y)
+            }
+        }
 
         override fun transform(transform: AffineTransform) {
             // empty
@@ -177,6 +208,10 @@ class Path2DJs(
 
         fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             command.play(path, ctx)
+        }
+
+        fun play(path: Path2DJs, sink: PathSink) {
+            command.play(path, sink)
         }
 
         fun transform(transform: AffineTransform) {
