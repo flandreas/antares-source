@@ -3,6 +3,7 @@ package io.antarescircuit.antares.hdl
 import io.antarescircuit.antares.hdl.vhdl.HDLException
 import io.antarescircuit.antares.model.addressable.AbstractAddressable
 import io.antarescircuit.antares.model.addressable.RAM
+import io.antarescircuit.antares.model.addressable.SynchronousRAM
 import io.antarescircuit.antares.model.gate.TriStateBufferGate
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.jabbah.graph.model.Vertice
@@ -82,7 +83,11 @@ class HDLTemplateVertice(val vertice: Vertice) : DynamicType<HDLTemplateVertice>
 	val dataWidth: HDLTemplateBitWidth get() = HDLTemplateBitWidth(addressable.dataWidth)
 	val memory: HDLTemplateMemory get() = HDLTemplateMemory(addressable)
 	val hasClock: Boolean get() = (vertice as RAM).hasClock
-	val separateDataPorts: Boolean get() = (vertice as RAM).separateDataPorts
+	val separateDataPorts: Boolean get() = when (vertice) {
+		is RAM -> vertice.separateDataPorts
+		is SynchronousRAM -> vertice.separateDataPorts
+		else -> false
+	}
 	val bitWidth: HDLTemplateBitWidth get() = HDLTemplateBitWidth((vertice as TriStateBufferGate).bitWidth)
 	val isNegative: Boolean get() = (vertice as TriStateBufferGate).isNegative
 }
