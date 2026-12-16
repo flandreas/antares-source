@@ -63,6 +63,10 @@ class WebPropertyRegistryTest {
 			"GraphViewImpl" to setOf("-graph.parameterDefinitions"),
 			// The stored location of a transition is unused: its geometry follows the connected states
 			"FSMTransition" to setOf("-location"),
+			// A RAM's data file is a path on the local disk, which a browser can't read at simulation start
+			"RAMView" to setOf("-loadDataSource", "-dataSource"),
+			"SynchronousRAMView" to setOf("-loadDataSource", "-dataSource"),
+			"AsynchronousRAMView" to setOf("-loadDataSource", "-dataSource"),
 		)
 	}
 

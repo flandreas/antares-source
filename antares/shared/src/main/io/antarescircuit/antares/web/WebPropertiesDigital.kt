@@ -20,6 +20,20 @@ import io.antarescircuit.antares.view.Handedness
 import io.antarescircuit.antares.view.PortViewSpacing
 import io.antarescircuit.antares.view.addressable.AbstractAddressableView
 import io.antarescircuit.antares.view.addressable.LookupTableView
+import io.antarescircuit.antares.model.arithmetic.Counter
+import io.antarescircuit.antares.model.flipflop.AbstractFlipFlop
+import io.antarescircuit.antares.model.flipflop.DFlipFlop
+import io.antarescircuit.antares.model.flipflop.JKFlipFlop
+import io.antarescircuit.antares.model.flipflop.SRFlipFlop
+import io.antarescircuit.antares.model.flipflop.TFlipFlop
+import io.antarescircuit.antares.view.addressable.AbstractRAMView
+import io.antarescircuit.antares.view.addressable.SynchronousRAMView
+import io.antarescircuit.antares.view.arithmetic.CounterView
+import io.antarescircuit.antares.view.flipflop.AbstractFlipFlopView
+import io.antarescircuit.antares.view.flipflop.DFlipFlopView
+import io.antarescircuit.antares.view.flipflop.JKFlipFlopView
+import io.antarescircuit.antares.view.flipflop.SRFlipFlopView
+import io.antarescircuit.antares.view.flipflop.TFlipFlopView
 import io.antarescircuit.antares.view.addressable.RAMView
 import io.antarescircuit.antares.view.addressable.ROMView
 import io.antarescircuit.antares.view.app.AntaresGraphViewService
@@ -136,6 +150,7 @@ internal fun WebPropertyRegistry.registerDigitalProperties() {
 	registerNets()
 	registerOutputs()
 	registerMemories()
+	registerFlipFlops()
 	registerInOut()
 }
 
@@ -570,19 +585,23 @@ private fun WebPropertyRegistry.registerOutputs() {
 
 private fun WebPropertyRegistry.registerMemories() {
 	// RAMViewBeanInfo, ROMViewBeanInfo (the contents are edited in the memory contents dialog, see WebMemory)
-	define<AbstractAddressableView<*>>({ it is RAMView || it is ROMView }) {
+	define<AbstractAddressableView<*>>({ it is AbstractRAMView<*> || it is ROMView }) {
 		bitWidth("addressWidth", "element.property.addressBitWidth", { it.addressWidth }, { b, v -> b.addressWidth = v })
 		bitWidth("dataWidth", "element.property.dataBitWidth", { it.dataWidth }, { b, v -> b.dataWidth = v })
 	}
+	// RAMViewBeanInfo, SynchronousRAMViewBeanInfo: port properties, editable only while unconnected
 	define<RAMView> { ram ->
 		val connected = ram.model.isConnected
 		bool("separateDataPorts", "element.property.RAM.separateDataPorts", { it.separateDataPorts }, { b, v -> b.separateDataPorts = v }, editable = !connected, group = WebGroups.PORTS)
 		bool("hasClock", "element.property.RAM.clock", { it.hasClock }, { b, v -> b.hasClock = v }, editable = !connected, group = WebGroups.PORTS)
 	}
-	define<AbstractAddressableView<*>>({ it is RAMView || it is ROMView }) {
+	define<SynchronousRAMView> { ram ->
+		bool("separateDataPorts", "element.property.RAM.separateDataPorts", { it.separateDataPorts }, { b, v -> b.separateDataPorts = v }, editable = !ram.model.isConnected, group = WebGroups.PORTS)
+	}
+	define<AbstractAddressableView<*>>({ it is AbstractRAMView<*> || it is ROMView }) {
 		translatable("text", "graph.property.label", { it.text }, { b, v -> b.text = v })
 	}
-	define<RAMView> {
+	define<AbstractRAMView<*>> {
 		bool("nonVolatile", "graph.property.nonVolatile", { it.nonVolatile }, { b, v -> b.nonVolatile = v }, group = WebGroups.SIMULATION)
 	}
 	define<ROMView> {
@@ -594,7 +613,7 @@ private fun WebPropertyRegistry.registerMemories() {
 			id = { it.uuid.id }, label = { RichText.stripToPlainText(it.name.value) }, nullLabel = "None",
 		)
 	}
-	define<AbstractAddressableView<*>>({ it is RAMView || it is ROMView }) { mem ->
+	define<AbstractAddressableView<*>>({ it is AbstractRAMView<*> || it is ROMView }) { mem ->
 		bool("showContents", "element.property.Addressable.showContents", { it.showContents }, { b, v -> b.showContents = v }, group = WebGroups.APPEARANCE)
 		if (mem.showContents) {
 			int("contentRowsCount", "element.property.Addressable.rowsCount", { it.contentRowsCount }, { b, v -> b.contentRowsCount = v }, min = 1, group = WebGroups.APPEARANCE)
@@ -616,6 +635,78 @@ private fun WebPropertyRegistry.registerMemories() {
 	define<LookupTableView> {
 		bitWidth("addressWidth", "element.property.addressBitWidth", { it.addressWidth }, { b, v -> b.addressWidth = v })
 		bitWidth("dataWidth", "element.property.dataBitWidth", { it.dataWidth }, { b, v -> b.dataWidth = v })
+	}
+}
+
+private fun WebPropertyRegistry.registerFlipFlops() {
+	// AbstractFlipFlopViewBeanInfo
+	define<AbstractFlipFlopView<*>> { ff ->
+		val model = ff.model
+		if (model.supportTriggerSelection) {
+			// No trigger hides the clock and preset/clear ports, so it can only be chosen while they are unconnected
+			val editable = model.arePresetAndClearUnconnected && !model.triggerInput.isConnected
+			if (ff is SRFlipFlopView) {
+				optionalEnum(
+					"trigger", AbstractFlipFlop.TRIGGER_BASE_KEY, Trigger.entries, { it.trigger }, { b, v -> b.trigger = v },
+					nullLabel = "None", editable = editable,
+				)
+			} else {
+				enum("trigger", AbstractFlipFlop.TRIGGER_BASE_KEY, Trigger.entries, { it.trigger ?: Trigger.EDGE }, { b, v -> b.trigger = v }, editable = editable)
+			}
+		}
+		if (model.trigger != null) {
+			enum("triggerLogic", AbstractFlipFlop.TRIGGER_LOGIC_BASE_KEY, Logic.entries, { it.triggerLogic }, { b, v -> b.triggerLogic = v })
+		}
+		if (model.arePresetAndClearUnconnected) {
+			bool("usePresetClear", AbstractFlipFlop.USE_PRESET_CLEAR_BASE_KEY, { it.usePresetClear }, { b, v -> b.usePresetClear = v }, editable = model.trigger != null, group = WebGroups.PORTS)
+		}
+		if (model.usePresetClear) {
+			enum("presetLogic", AbstractFlipFlop.PRESET_LOGIC_BASE_KEY, Logic.entries, { it.presetLogic }, { b, v -> b.presetLogic = v })
+			enum("clearLogic", AbstractFlipFlop.CLEAR_LOGIC_BASE_KEY, Logic.entries, { it.clearLogic }, { b, v -> b.clearLogic = v })
+		}
+		if (model.trigger == Trigger.EDGE) {
+			bool("masterSlave", AbstractFlipFlop.MASTER_SLAVE_BASE_KEY, { it.masterSlave }, { b, v -> b.masterSlave = v })
+		}
+	}
+	// SRFlipFlopViewBeanInfo, DFlipFlopViewBeanInfo, JKFlipFlopViewBeanInfo, TFlipFlopViewBeanInfo
+	// (keys follow the JavaBeans names, which keep the capitals of getJLogic etc.)
+	define<SRFlipFlopView> {
+		enum("setLogic", SRFlipFlop.SET_LOGIC_BASE_KEY, Logic.entries, { it.setLogic }, { b, v -> b.setLogic = v })
+		enum("resetLogic", SRFlipFlop.RESET_LOGIC_BASE_KEY, Logic.entries, { it.resetLogic }, { b, v -> b.resetLogic = v })
+	}
+	define<DFlipFlopView> {
+		enum("dataLogic", DFlipFlop.DATA_LOGIC_BASE_KEY, Logic.entries, { it.dataLogic }, { b, v -> b.dataLogic = v })
+	}
+	define<JKFlipFlopView> {
+		enum("JLogic", JKFlipFlop.J_LOGIC_BASE_KEY, Logic.entries, { it.jLogic }, { b, v -> b.jLogic = v })
+		enum("KLogic", JKFlipFlop.K_LOGIC_BASE_KEY, Logic.entries, { it.kLogic }, { b, v -> b.kLogic = v })
+	}
+	define<TFlipFlopView> {
+		enum("TLogic", TFlipFlop.T_LOGIC_BASE_KEY, Logic.entries, { it.tLogic }, { b, v -> b.tLogic = v })
+	}
+
+	// CounterViewBeanInfo
+	define<CounterView> { counter ->
+		val dataConnected = (0 until counter.branchCount.count).any {
+			counter.model.getDataInput(it).isConnected || counter.model.getDataOutput(it).isConnected
+		}
+		bitWidth(get = { it.bitWidth }, set = { b, v -> b.bitWidth = v }, editable = !dataConnected)
+		choice(
+			"branchCount", "element.property.branchCount", counter.model.supportedBranchCounts,
+			{ it.branchCount }, { b, v -> b.branchCount = v!! }, id = { it.count.toString() }, editable = !dataConnected,
+		)
+		enum(
+			"signalRepresentation", SIGNAL_REPRESENTATION,
+			DigitalSignalRepresentation.entries.filter { it != DigitalSignalRepresentation.FIXED_POINT && it != DigitalSignalRepresentation.BINARY },
+			{ it.signalRepresentation }, { b, v -> b.signalRepresentation = v },
+		)
+		text("maximumValue", Counter.MAXIMUM_VALUE_BASE_KEY, { it.maximumValue }, { b, v -> b.maximumValue = v })
+		enum("loadCountLogic", Counter.LOAD_COUNT_BASE_KEY, Logic.entries, { it.loadCountLogic }, { b, v -> b.loadCountLogic = v })
+		enum("upDownLogic", Counter.UP_DOWN_BASE_KEY, Logic.entries, { it.upDownLogic }, { b, v -> b.upDownLogic = v })
+		enum("enableInputLogic", Counter.ENABLE_INPUT_BASE_KEY, Logic.entries, { it.enableInputLogic }, { b, v -> b.enableInputLogic = v })
+		enum("enableOutputLogic", Counter.ENABLE_OUTPUT_BASE_KEY, Logic.entries, { it.enableOutputLogic }, { b, v -> b.enableOutputLogic = v })
+		enum("clockLogic", Counter.CLOCK_BASE_KEY, Logic.entries, { it.clockLogic }, { b, v -> b.clockLogic = v })
+		bool("masterSlave", Counter.MASTER_SLAVE_BASE_KEY, { it.masterSlave }, { b, v -> b.masterSlave = v })
 	}
 }
 
