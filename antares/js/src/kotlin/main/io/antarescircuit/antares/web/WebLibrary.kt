@@ -22,7 +22,7 @@ import io.antarescircuit.jabbah.graph.project.ProjectModule
 import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
-import io.antarescircuit.jabbah.io.DomXmlReader
+import io.antarescircuit.jabbah.io.TreeXmlReader
 import io.antarescircuit.jabbah.io.StorableCloner
 import io.antarescircuit.jabbah.io.StoreXmlReader
 import org.w3c.dom.DragEvent
@@ -250,7 +250,7 @@ internal class WebLibrary(
 	/** Lists the paths of all known files below [prefix], based on the library's circuits and images. */
 	internal fun filesOf(prefix: String): List<String> {
 		val xml = store.read("${prefix}library.xml") ?: return emptyList()
-		val library = StoreXmlReader(DomXmlReader(xml)).readStorable() as Library
+		val library = StoreXmlReader(TreeXmlReader(xml)).readStorable() as Library
 		return fileNamesOf(library).map { "$prefix$it" } + "${prefix}library.xml"
 	}
 
@@ -300,7 +300,7 @@ internal class WebLibrary(
 	private fun addProject(uuid: UUID, read: (name: String) -> String?): String {
 		val prefix = "${WebPersistence.PROJECTS}/${uuid.id}/"
 		val libraryXml = read("library.xml") ?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
-		val library = StoreXmlReader(DomXmlReader(libraryXml)).readStorable() as? Project
+		val library = StoreXmlReader(TreeXmlReader(libraryXml)).readStorable() as? Project
 			?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
 		library.uuid = uuid
 		library.author = localUser

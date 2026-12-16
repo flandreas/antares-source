@@ -18,7 +18,7 @@ class StoreXmlReaderJsTest {
 
     @Test
     fun shouldReadMap() {
-        val reader = DomXmlReader("""
+        val reader = TreeXmlReader("""
             <data>
                 <content>
                     <antares.model.gate.defaultPropagationDelay>

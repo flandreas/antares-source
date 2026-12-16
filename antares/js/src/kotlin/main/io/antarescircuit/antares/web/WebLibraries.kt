@@ -18,7 +18,7 @@ import io.antarescircuit.jabbah.graph.library.dictionary.LibraryDictionaryEntry
 import io.antarescircuit.jabbah.graph.model.port.InconsistentNetError
 import io.antarescircuit.jabbah.graph.project.Project
 import io.antarescircuit.jabbah.graph.project.ProjectModule
-import io.antarescircuit.jabbah.io.DomXmlReader
+import io.antarescircuit.jabbah.io.TreeXmlReader
 import io.antarescircuit.jabbah.io.StorableCloner
 import io.antarescircuit.jabbah.io.StoreXmlReader
 
@@ -464,7 +464,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		val read = { name: String -> if (names.contains(name)) files[name] as String else null }
 		val library = read("library.xml")?.let {
 			try {
-				StoreXmlReader(DomXmlReader(it)).readStorable() as? Library
+				StoreXmlReader(TreeXmlReader(it)).readStorable() as? Library
 			} catch (_: Throwable) {
 				null
 			}

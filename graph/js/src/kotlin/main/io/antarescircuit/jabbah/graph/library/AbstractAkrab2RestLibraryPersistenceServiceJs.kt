@@ -5,7 +5,7 @@ import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.project.AkrabApiError
 import io.antarescircuit.jabbah.graph.project.AkrabApiException
-import io.antarescircuit.jabbah.io.DomXmlReader
+import io.antarescircuit.jabbah.io.TreeXmlReader
 import io.antarescircuit.jabbah.io.StoreXmlReader
 import kotlinx.browser.window
 import org.w3c.fetch.Headers
@@ -36,7 +36,7 @@ abstract class AbstractAkrab2RestLibraryPersistenceServiceJs(
                 throw AkrabApiException(AkrabApiError(AkrabApiError.TYPE_ERROR, "Could not load $logQualifier: ${request.status}"))
             }
 
-            return StoreXmlReader(DomXmlReader(request.responseXML!!)).readStorable() as Library
+            return StoreXmlReader(TreeXmlReader(request.responseText)).readStorable() as Library
         } catch (e: Throwable) {
             LOG.error("Error in loadLibrary: ${e.message}")
             throw AkrabApiException(AkrabApiError(AkrabApiError.TYPE_ERROR, "Could not load $logQualifier: ${e.message}"))
@@ -66,7 +66,7 @@ abstract class AbstractAkrab2RestLibraryPersistenceServiceJs(
 
     override fun loadMetaGraph(library: Library, uuid: UUID): MetaGraph {
         try {
-            return StoreXmlReader(DomXmlReader(loadMetaGraphXML(library, uuid))).readStorable() as MetaGraph
+            return StoreXmlReader(TreeXmlReader(loadMetaGraphXML(library, uuid))).readStorable() as MetaGraph
         } catch (e: Throwable) {
             throw AkrabApiException(AkrabApiError(AkrabApiError.TYPE_ERROR, "Could not load $logQualifier MetaGraph: ${e.message}"))
         }
@@ -88,7 +88,7 @@ abstract class AbstractAkrab2RestLibraryPersistenceServiceJs(
                     throw Error(it)
                 }
                 try {
-                    StoreXmlReader(DomXmlReader(it)).readStorable() as MetaGraph
+                    StoreXmlReader(TreeXmlReader(it)).readStorable() as MetaGraph
                 } catch (e: Throwable) {
                     println("Hallo Sepp")
                     LOG.error("Error in loadMetaGraphAsync: ${e.message}")

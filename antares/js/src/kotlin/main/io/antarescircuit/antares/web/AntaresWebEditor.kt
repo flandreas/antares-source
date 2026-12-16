@@ -55,7 +55,6 @@ import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.graph.view.graph.GraphViewCopyPasteService
 import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
-import io.antarescircuit.jabbah.io.DomXmlReader
 import io.antarescircuit.jabbah.io.Storable
 import io.antarescircuit.jabbah.io.StorableCloner
 import io.antarescircuit.jabbah.io.StoreXmlReader

@@ -13,7 +13,7 @@ import io.antarescircuit.jabbah.graph.library.LibraryIdentification
 import io.antarescircuit.jabbah.graph.library.LibraryPersistenceService
 import io.antarescircuit.jabbah.graph.library.dictionary.LibraryDictionary
 import io.antarescircuit.jabbah.graph.library.dictionary.LibraryDictionaryPersistenceService
-import io.antarescircuit.jabbah.io.DomXmlReader
+import io.antarescircuit.jabbah.io.TreeXmlReader
 import io.antarescircuit.jabbah.io.StorableCloner
 import io.antarescircuit.jabbah.io.StoreXmlReader
 
@@ -47,7 +47,7 @@ class WebLibraryPersistenceService(
 			?: throw IllegalArgumentException("Circuit ${uuid.id} not found in library ${library.uuid.id}")
 
 	override fun loadMetaGraph(library: Library, uuid: UUID): MetaGraph =
-		StoreXmlReader(DomXmlReader(loadMetaGraphXML(library, uuid))).readStorable() as MetaGraph
+		StoreXmlReader(TreeXmlReader(loadMetaGraphXML(library, uuid))).readStorable() as MetaGraph
 
 	override fun storeMetaGraph(library: Library, metaGraph: MetaGraph) =
 		store.write(metaGraphPath(library, metaGraph.uuid), StorableCloner.serialize(metaGraph))
@@ -58,7 +58,7 @@ class WebLibraryPersistenceService(
 	override fun loadLibrary(libraryId: LibraryIdentification): Library {
 		val xml = store.read(libraryPath(libraryId.uuid))
 			?: throw IllegalArgumentException("Library ${libraryId.uuid.id} not found")
-		return StoreXmlReader(DomXmlReader(xml)).readStorable() as Library
+		return StoreXmlReader(TreeXmlReader(xml)).readStorable() as Library
 	}
 
 	override fun storeLibrary(library: Library) =
@@ -84,7 +84,7 @@ class WebLibraryPersistenceService(
 
 	/** In the web editor, [inputPath] is the XML of the bundle file unpacked from the ZIP file (see `WebExport`). */
 	override fun importMetaGraphBundle(inputPath: String): MetaGraphBundle =
-		StoreXmlReader(DomXmlReader(inputPath)).readStorable() as MetaGraphBundle
+		StoreXmlReader(TreeXmlReader(inputPath)).readStorable() as MetaGraphBundle
 
 	/** Images are stored as `data:` URLs, in files named like the desktop's image files (`<uuid>.<extension>`). */
 	private fun imagePath(libraryUuid: UUID, imageUuid: UUID, imageType: ImageType) =
@@ -125,7 +125,7 @@ class WebLibraryDictionaryPersistenceService(
 	override fun ensureLibraryDirectory() {}
 
 	override fun load(): LibraryDictionary =
-		store.read(path)?.let { StoreXmlReader(DomXmlReader(it)).readStorable() as LibraryDictionary }
+		store.read(path)?.let { StoreXmlReader(TreeXmlReader(it)).readStorable() as LibraryDictionary }
 			?: LibraryDictionary()
 
 	override fun store(dictionary: LibraryDictionary) =

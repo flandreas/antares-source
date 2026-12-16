@@ -18,7 +18,7 @@ import io.antarescircuit.jabbah.graph.library.AbstractAkrab2RestLibraryPersisten
 import io.antarescircuit.jabbah.graph.library.Library
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.project.ProjectModule
-import io.antarescircuit.jabbah.io.DomXmlReader
+import io.antarescircuit.jabbah.io.TreeXmlReader
 import io.antarescircuit.jabbah.io.StoreXmlReader
 import kotlinx.browser.window
 import org.w3c.fetch.Headers
@@ -114,7 +114,7 @@ abstract class AbstractAntaresAppJs(
                 if (status != 200) {
                     throw Error(it)
                 }
-                val library = StoreXmlReader(DomXmlReader(it)
+                val library = StoreXmlReader(TreeXmlReader(it)
                 ).readStorable() as Library
                 library.bindLibraryItems()
                 LibraryModule.libraryHolder.l = library

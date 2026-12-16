@@ -1,35 +1,72 @@
 package io.antarescircuit.jabbah.io
 
-import io.antarescircuit.jabbah.io.module.DomXmlWriter
+import io.antarescircuit.jabbah.base.logger
 
 /**
- * A [StorableCloner] implementation for the JavaScript platform.
+ * A DOM-free [StorableCloner] implementation for the JavaScript platform.
+ *
+ * Cloning writes directly to an in-memory [XmlElement] tree and reads back from it without
+ * string serialization, UTF-8 encoding/decoding, or XML parsing.
  */
-actual object StorableCloner : AbstractStorableCloner() {
+actual object StorableCloner {
 
-	actual fun serialize(storable: Storable): String =
-		serializeImpl(storable, GlobalIdentityCreator()).data.decodeToString()
+    private val LOG by logger(StorableCloner::class)
 
-	actual fun deserialize(s: String): Storable {
-		val byteArray = s.encodeToByteArray()
-		return deserializeImpl(Buffer(byteArray, byteArray.size), ReferenceResolverImpl())
-	}
+    actual fun serialize(storable: Storable): String {
+        val tree = writeToTree(storable, GlobalIdentityCreator())
+        return XmlTreeSerializer.serialize(tree)
+    }
 
-	override fun <T : Storable> serializeImpl(storable: T, identityProvider: GlobalIdentityProvider): Buffer {
-		var s = ""
-		val xmlWriter = DomXmlWriter { s = it }
-		val writer = StoreXmlWriter(xmlWriter, IOModule.typeMap, identityProvider)
-		writer.writeStorable(storable)
-		val byteArray = s.encodeToByteArray()
-		return Buffer(byteArray, byteArray.size)
-	}
+    actual fun deserialize(s: String): Storable {
+        val xmlReader = TreeXmlReader(s)
+        val reader = StoreXmlReader(xmlReader, IOModule.typeMap, ReferenceResolverImpl())
+        return reader.readStorable()
+    }
 
-	override fun <T : Storable> deserializeImpl(
-		s: Buffer,
-		referenceResolver: ReferenceResolver
-	): T {
-		val xmlReader = DomXmlReader(s.data.decodeToString())
-		val reader = StoreXmlReader(xmlReader, IOModule.typeMap, referenceResolver)
-		return reader.readStorable() as T
-	}
+    actual fun <T : Storable> clone(storable: T): T =
+        newClone(storable, GlobalIdentityCreator())
+
+    actual fun <T : Storable> clonePreservingIdentities(storable: T): T =
+        newClone(storable, GlobalIdentityCreator())
+
+    actual fun <T : Storable> clone(
+        storable: T,
+        identityProvider: GlobalIdentityProvider,
+        referenceResolver: ReferenceResolver
+    ): T {
+        try {
+            val tree = writeToTree(storable, identityProvider)
+            return readFromTree(tree, referenceResolver)
+        } catch (x: Throwable) {
+            LOG.error("Error while cloning Storable: ${x.message}")
+            throw x
+        }
+    }
+
+    actual fun <T : Storable> newClone(
+        storable: T,
+        identityProvider: GlobalIdentityProvider
+    ): T {
+        try {
+            val tree = writeToTree(storable, identityProvider)
+            return readFromTree(tree, ReferenceResolverImpl(identityProvider))
+        } catch (x: Throwable) {
+            LOG.error("Error while cloning Storable: ${x.message}")
+            throw x
+        }
+    }
+
+    private fun writeToTree(storable: Storable, identityProvider: GlobalIdentityProvider): XmlElement {
+        val xmlWriter = TreeXmlWriter()
+        val writer = StoreXmlWriter(xmlWriter, IOModule.typeMap, identityProvider)
+        writer.writeStorable(storable)
+        return xmlWriter.root
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Storable> readFromTree(tree: XmlElement, referenceResolver: ReferenceResolver): T {
+        val xmlReader = TreeXmlReader(tree)
+        val reader = StoreXmlReader(xmlReader, IOModule.typeMap, referenceResolver)
+        return reader.readStorable() as T
+    }
 }
