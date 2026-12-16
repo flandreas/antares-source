@@ -3,7 +3,7 @@ package io.antarescircuit.antares.web
 import io.antarescircuit.antares.module.AntaresModuleJs
 import io.antarescircuit.antares.view.theme.AntaresThemes
 import io.antarescircuit.antares.model.AntaresGraphTypes
-import io.antarescircuit.jabbah.app.ApplicationVersion
+import io.antarescircuit.antares.AbstractAntaresAppJs
 import io.antarescircuit.jabbah.app.BeforeSaveEvent
 import io.antarescircuit.jabbah.app.CurrentApplicationVersion
 import io.antarescircuit.jabbah.base.Action
@@ -96,8 +96,6 @@ class AntaresWebEditor(
 	companion object {
 		private val LOG by logger(AntaresWebEditor::class)
 
-		private val CODE_VERSION = ApplicationVersion("2.5.0")
-		private val DATA_VERSION = ApplicationVersion("2.4.0")
 
 		/** Command events that change the open document. */
 		private val DOCUMENT_CHANGES = setOf(CommandEventType.COMMIT_TRANSACTION, CommandEventType.UNDO, CommandEventType.REDO)
@@ -280,8 +278,8 @@ class AntaresWebEditor(
 			io.antarescircuit.jabbah.graph.container.ContainerDrawingLayouter.Narrow.customName
 		)
 
-		CurrentApplicationVersion.codeVersion = CODE_VERSION
-		CurrentApplicationVersion.dataVersion = DATA_VERSION
+		CurrentApplicationVersion.codeVersion = AbstractAntaresAppJs.CODE_VERSION
+		CurrentApplicationVersion.dataVersion = AbstractAntaresAppJs.DATA_VERSION
 		LogSystem.level = LogLevel.Info
 
 		AntaresThemes.install(if (dark) DARK_THEME else LIGHT_THEME)
