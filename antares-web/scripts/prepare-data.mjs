@@ -59,3 +59,19 @@ for (const lib of index.system) {
 writeFileSync(join(out, 'system.json'), JSON.stringify(system))
 rmSync(join(out, 'libraries'), { recursive: true })
 console.log(`prepared data: ${index.system.length} system libraries, ${index.samples.length} samples`)
+
+// Copy the Kotlin/Wasm engine distribution into `public/wasm` so both dev and production builds serve it.
+const kotlinDev = process.env.ANTARES_KOTLIN_DEV === '1'
+const wasmSrc = resolve(root, `build/antares/dist/wasmJs/${kotlinDev ? 'development' : 'production'}Library`)
+const wasmOut = resolve(root, 'antares-web/public/wasm')
+rmSync(wasmOut, { recursive: true, force: true })
+if (existsSync(wasmSrc)) {
+	mkdirSync(wasmOut, { recursive: true })
+	const wasmFiles = readdirSync(wasmSrc).filter((f) => f.endsWith('.mjs') || f.endsWith('.wasm'))
+	for (const f of wasmFiles) {
+		cpSync(join(wasmSrc, f), join(wasmOut, f))
+	}
+	console.log(`prepared wasm: ${wasmFiles.join(', ')}`)
+} else {
+	console.warn(`wasm library not found at ${wasmSrc} (will fall back to JS engine)`)
+}

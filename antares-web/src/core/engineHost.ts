@@ -1,10 +1,7 @@
-// Runs the Kotlin editor in the engine worker and serves the page's requests (see protocol.ts).
-import * as lib from 'jabbah-antares'
+// Runs the Kotlin editor (WasmJs by default, with automatic JS fallback) in the engine worker
+// and serves the page's requests (see protocol.ts).
 import { FileStore } from './fileStore'
-import type { CanvasMetrics, FromWorker, InputEvent, ToWorker } from './protocol'
-
-const web = lib.io.antarescircuit.antares.web
-type KotlinEditor = InstanceType<typeof web.AntaresWebEditor>
+import type { CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
 
 interface DataIndex {
 	system: Array<{ uuid: string; circuits: string[] }>
@@ -12,7 +9,7 @@ interface DataIndex {
 }
 
 /** The `CanvasSurface` the Kotlin `CanvasJs` draws on: an OffscreenCanvas fed with input from the page. */
-interface Surface extends CanvasMetrics {
+export interface Surface extends CanvasMetrics {
 	canvas: OffscreenCanvas
 	events: EventTarget
 	hasFocus: boolean
@@ -22,18 +19,116 @@ interface Surface extends CanvasMetrics {
 	focus(): void
 }
 
+/** Uniform dispatcher interface exported by both the Kotlin/WasmJs and Kotlin/JS builds. */
+export interface EngineBackend {
+	readonly kind: EngineKind
+	createAntaresEditor(
+		readFile: (path: string) => string | null,
+		writeFile: (path: string, content: string) => void,
+		removeFile: (path: string) => void,
+		dataUrl: string,
+		onChange: () => void,
+		onMessage: (type: string, title: string, text: string) => void,
+		onConfirm: (question: string, answer: (yes: boolean) => void) => void,
+	): void
+	startAntaresEditor(dark: boolean, onDone: () => void, onError: (error: string) => void): void
+	callAntares(path: string, argsJson: string): string
+	callAntaresAsync(
+		path: string,
+		argsJson: string,
+		onSuccess: (result: string) => void,
+		onError: (error: string) => void,
+	): void
+	bindAntaresCanvas(path: string, argsJson: string, surface: Surface): void
+}
+
 interface Watch {
-	path: string[]
-	args: unknown[]
+	pathStr: string
+	argsJson: string
 	/** The last value sent to the page */
 	last?: string
 }
 
 type Post = (message: FromWorker, transfer?: Transferable[]) => void
 
+// Minimal Wasm feature probes for Kotlin/Wasm (WasmGC + Exception Handling).
+// `(module (type (struct)))`
+const WASM_GC_PROBE = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x03, 0x01, 0x5f, 0x00])
+// `(module (type (func)) (tag (type 0)) (func (type 0) try_table end))`
+const WASM_EH_PROBE = new Uint8Array([
+	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+	0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
+	0x03, 0x02, 0x01, 0x00,
+	0x0d, 0x03, 0x01, 0x00, 0x00,
+	0x0a, 0x08, 0x01, 0x06, 0x00, 0x1f, 0x40, 0x00, 0x0b, 0x0b,
+])
+// Legacy EH fallback probe (`try` / `end`)
+const WASM_EH_LEGACY_PROBE = new Uint8Array([
+	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+	0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
+	0x03, 0x02, 0x01, 0x00,
+	0x0d, 0x03, 0x01, 0x00, 0x00,
+	0x0a, 0x07, 0x01, 0x05, 0x00, 0x06, 0x40, 0x0b, 0x0b,
+])
+
+function supportsKotlinWasm(): boolean {
+	if (typeof WebAssembly !== 'object' || typeof WebAssembly.validate !== 'function') return false
+	try {
+		return (
+			WebAssembly.validate(WASM_GC_PROBE) &&
+			(WebAssembly.validate(WASM_EH_PROBE) || WebAssembly.validate(WASM_EH_LEGACY_PROBE))
+		)
+	} catch {
+		return false
+	}
+}
+
+async function loadWasmBackend(wasmUrl: string): Promise<EngineBackend> {
+	const mod = (await import(/* @vite-ignore */ wasmUrl)) as Omit<EngineBackend, 'kind'>
+	return {
+		kind: 'wasm',
+		createAntaresEditor: mod.createAntaresEditor,
+		startAntaresEditor: mod.startAntaresEditor,
+		callAntares: mod.callAntares,
+		callAntaresAsync: mod.callAntaresAsync,
+		bindAntaresCanvas: mod.bindAntaresCanvas,
+	}
+}
+
+async function loadJsBackend(): Promise<EngineBackend> {
+	const { createJsBackend } = await import('./jsBackend')
+	return createJsBackend()
+}
+
+async function loadBackend(choice: EngineChoice, wasmUrl: string): Promise<EngineBackend> {
+	if (choice === 'js') return loadJsBackend()
+	if (choice === 'wasm') return loadWasmBackend(wasmUrl)
+	if (supportsKotlinWasm()) {
+		try {
+			return await loadWasmBackend(wasmUrl)
+		} catch (e) {
+			console.warn('Kotlin/Wasm engine unavailable, falling back to Kotlin/JS:', e)
+		}
+	}
+	return loadJsBackend()
+}
+
+function decodeWire(raw: string): unknown {
+	if (raw === 'U') return undefined
+	if (raw.startsWith('S')) return raw.slice(1)
+	if (raw.startsWith('J')) return JSON.parse(raw.slice(1))
+	return raw
+}
+
+function decodeWatchWire(raw: string): string {
+	if (raw === 'U') return 'null'
+	if (raw.startsWith('S') || raw.startsWith('J')) return raw.slice(1)
+	return raw
+}
+
 export class EngineHost {
 	private readonly files = new FileStore()
-	private kotlin!: KotlinEditor
+	private backend: EngineBackend | null = null
 	private index!: DataIndex
 	private dataUrl = ''
 	private readonly watches = new Map<string, Watch>()
@@ -51,8 +146,8 @@ export class EngineHost {
 	handle = (message: ToWorker) => {
 		switch (message.t) {
 			case 'start':
-				this.start(message.dark, message.dataUrl).then(
-					() => this.post({ t: 'started' }),
+				this.start(message.dark, message.dataUrl, message.wasmUrl, message.engine).then(
+					(engine) => this.post({ t: 'started', engine }),
 					(e: unknown) => this.post({ t: 'started', error: errorText(e) }),
 				)
 				break
@@ -60,7 +155,10 @@ export class EngineHost {
 				void this.call(message.id, message.path, message.args)
 				break
 			case 'watch':
-				this.watches.set(message.key, { path: message.path, args: message.args })
+				this.watches.set(message.key, {
+					pathStr: message.path.join('.'),
+					argsJson: message.args.length ? JSON.stringify(message.args) : '[]',
+				})
 				this.scheduleUpdate()
 				break
 			case 'unwatch':
@@ -96,7 +194,7 @@ export class EngineHost {
 				this.resolve(message.id, message)
 				break
 			case 'flush':
-				this.guard(() => this.kotlin.saveNow())
+				this.guard(() => this.backend?.callAntares('saveNow', '[]'))
 				void this.files.flush().then(() => this.post({ t: 'result', id: message.id }))
 				break
 			case 'suspendFiles':
@@ -105,12 +203,13 @@ export class EngineHost {
 		}
 	}
 
-	private async start(dark: boolean, dataUrl: string) {
+	private async start(dark: boolean, dataUrl: string, wasmUrl: string, choice: EngineChoice): Promise<EngineKind> {
 		this.dataUrl = dataUrl
 		const json = async <T,>(name: string) => (await (await fetch(`${dataUrl}/${name}`)).json()) as T
-		const [index, system] = await Promise.all([
+		const [index, system, backend] = await Promise.all([
 			json<DataIndex>('index.json'),
 			json<Record<string, string>>('system.json'),
+			loadBackend(choice, wasmUrl),
 			this.files.open(),
 		])
 		this.index = index
@@ -121,9 +220,11 @@ export class EngineHost {
 		g.antaresImageDecoder = (url: string) => this.decodeImage(url)
 		g.antaresWriteClipboard = (text: string) => this.post({ t: 'clipboard', text })
 
-		const store = new web.WebFileStore(this.files.read, this.files.write, this.files.remove)
-		this.kotlin = new web.AntaresWebEditor(
-			store,
+		this.backend = backend
+		backend.createAntaresEditor(
+			this.files.read,
+			this.files.write,
+			this.files.remove,
 			dataUrl,
 			() => this.scheduleUpdate(),
 			(type, title, text) => this.post({ t: 'message', type: type as 'info', title, text }),
@@ -133,8 +234,15 @@ export class EngineHost {
 				this.post({ t: 'confirm', id, question })
 			},
 		)
-		await this.kotlin.start(dark)
+		await new Promise<void>((resolve, reject) => {
+			backend.startAntaresEditor(
+				dark,
+				() => resolve(),
+				(err) => reject(new Error(err)),
+			)
+		})
 		this.files.onStatusChange(() => this.scheduleUpdate())
+		return backend.kind
 	}
 
 	/** ---- Requests */
@@ -163,7 +271,7 @@ export class EngineHost {
 				[`samples/${uuid}/library.xml`, `${base}/library.xml`],
 				...sample.circuits.map((c): [string, string] => [`samples/${uuid}/${c}.cir`, `${base}/${c}.cir`]),
 			])
-			return this.kotlin.importSample(uuid)
+			return decodeWire(this.backend!.callAntares('importSample', JSON.stringify([uuid])))
 		},
 	}
 
@@ -174,7 +282,7 @@ export class EngineHost {
 				const method = this.hostMethods[path[1]] as (...a: unknown[]) => unknown
 				value = await method(...args)
 			} else {
-				value = await this.invoke(path, args)
+				value = await this.invokeAsync(path, args)
 			}
 			this.post({ t: 'result', id, value, after: this.nextUpdate() })
 		} catch (e) {
@@ -192,18 +300,30 @@ export class EngineHost {
 		return this.updateSeq + 1
 	}
 
-	/** Calls the Kotlin method at [path] (e.g. `['simulation', 'toggle']`) with [args]. */
-	private invoke(path: string[], args: unknown[]): unknown {
-		let target: unknown = this.kotlin
-		for (let i = 0; i < path.length - 1; i++) target = (target as Record<string, unknown>)[path[i]]
-		const method = (target as Record<string, unknown>)[path[path.length - 1]]
-		if (typeof method !== 'function') throw new Error(`No method ${path.join('.')}`)
-		return (method as (...a: unknown[]) => unknown).apply(target, args)
+	private invokeAsync(path: string[], args: unknown[]): Promise<unknown> {
+		const backend = this.backend
+		if (!backend) return Promise.reject(new Error('Engine not started'))
+		const pathStr = path.join('.')
+		const argsJson = args.length ? JSON.stringify(args) : '[]'
+		return new Promise((resolve, reject) => {
+			backend.callAntaresAsync(
+				pathStr,
+				argsJson,
+				(raw) => {
+					try {
+						resolve(decodeWire(raw))
+					} catch (e) {
+						reject(e)
+					}
+				},
+				(err) => reject(new Error(err)),
+			)
+		})
 	}
 
 	/** Coalesces change notifications and calls into one evaluation of the watched queries. */
 	private scheduleUpdate() {
-		if (this.updateScheduled || !this.kotlin) return
+		if (this.updateScheduled || !this.backend) return
 		this.updateScheduled = true
 		setTimeout(() => {
 			this.updateScheduled = false
@@ -212,6 +332,8 @@ export class EngineHost {
 	}
 
 	private sendUpdate() {
+		const backend = this.backend
+		if (!backend) return
 		const force = this.callsPending
 		this.callsPending = false
 		const values: Record<string, string> = {}
@@ -219,8 +341,7 @@ export class EngineHost {
 		for (const [key, watch] of this.watches) {
 			let value: string
 			try {
-				const result = this.invoke(watch.path, watch.args)
-				value = typeof result === 'string' ? result : JSON.stringify(result ?? null)
+				value = decodeWatchWire(backend.callAntares(watch.pathStr, watch.argsJson))
 			} catch (e) {
 				console.error(`Query ${key} failed`, e)
 				continue
@@ -258,7 +379,9 @@ export class EngineHost {
 			focus: () => post({ t: 'focusCanvas', id }),
 		}
 		this.surfaces.set(id, surface)
-		this.guard(() => this.invoke(binding.path, [...binding.args, surface]))
+		const pathStr = binding.path.join('.')
+		const argsJson = binding.args.length ? JSON.stringify(binding.args) : '[]'
+		this.guard(() => this.backend?.bindAntaresCanvas(pathStr, argsJson, surface))
 		this.scheduleUpdate()
 	}
 

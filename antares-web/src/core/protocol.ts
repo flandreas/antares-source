@@ -41,8 +41,11 @@ export interface CanvasMetrics {
 	dpr: number
 }
 
+export type EngineChoice = 'auto' | 'wasm' | 'js'
+export type EngineKind = 'wasm' | 'js'
+
 export type ToWorker =
-	| { t: 'start'; dark: boolean; dataUrl: string }
+	| { t: 'start'; dark: boolean; dataUrl: string; wasmUrl: string; engine: EngineChoice }
 	| { t: 'call'; id: number; path: string[]; args: unknown[] }
 	| { t: 'watch'; key: string; path: string[]; args: unknown[] }
 	| { t: 'unwatch'; key: string }
@@ -57,7 +60,7 @@ export type ToWorker =
 	| { t: 'suspendFiles' }
 
 export type FromWorker =
-	| { t: 'started'; error?: string }
+	| { t: 'started'; engine?: EngineKind; error?: string }
 	/** [after]: the number of the update that carries the call's effects; the page resolves the call once it applied it */
 	| { t: 'result'; id: number; value?: unknown; error?: string; after?: number }
 	/** Changed results of watched queries (JSON strings as returned by Kotlin), and the save status; numbered */

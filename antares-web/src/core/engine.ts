@@ -3,7 +3,7 @@
 import type * as lib from 'jabbah-antares'
 import { attachCanvas, type AttachOptions, type CanvasPort } from './canvasHost'
 import type { SaveStatus } from './fileStore'
-import type { CanvasBinding, FromWorker, InputEvent, ToWorker } from './protocol'
+import type { CanvasBinding, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
 import { TabLock } from './tabLock'
 import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet } from './types'
 
@@ -19,6 +19,12 @@ export type Remote<T> = {
 }
 
 const DATA_URL = new URL(`${import.meta.env.BASE_URL}data`, location.href).href
+const WASM_URL = new URL(`${import.meta.env.BASE_URL}wasm/jabbah-antares.mjs`, location.href).href
+
+function selectedEngine(): EngineChoice {
+	const param = new URLSearchParams(location.search).get('engine')
+	return param === 'js' || param === 'wasm' ? param : 'auto'
+}
 
 interface DataIndex {
 	system: Array<{ uuid: string; circuits: string[] }>
@@ -100,6 +106,9 @@ export class Engine implements CanvasPort {
 	/** Increments with every change, so React can subscribe via useSyncExternalStore. */
 	version = 0
 
+	/** Which engine backend is active in the worker ('wasm' or 'js'), once started. */
+	engineKind: EngineKind | null = null
+
 	private starting: Promise<void> | null = null
 
 	/** Whether the engine started (a later failure is a crash, not a start problem). */
@@ -121,7 +130,7 @@ export class Engine implements CanvasPort {
 			this.worker.onerror = (e) => reject(new Error(e.message || 'The engine could not be started'))
 		})
 		this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
-		this.send({ t: 'start', dark, dataUrl: DATA_URL })
+		this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmUrl: WASM_URL, engine: selectedEngine() })
 		await started
 		this.started = true
 		this.worker.onerror = (e) => this.fail(e.message || 'The editor engine stopped unexpectedly')
@@ -146,6 +155,10 @@ export class Engine implements CanvasPort {
 	private receive(m: FromWorker) {
 		switch (m.t) {
 			case 'started':
+				if (m.engine) {
+					this.engineKind = m.engine
+					document.documentElement.dataset.engine = m.engine
+				}
 				this.onStarted?.(m.error)
 				break
 			case 'result': {

@@ -17,6 +17,9 @@ const KOTLIN_JS = /dist[\\/]js[\\/].*\.js$/
 const KOTLIN_LIBRARY = fileURLToPath(
 	new URL(`../build/antares/dist/js/${kotlinDev ? 'development' : 'production'}Library/jabbah-antares.js`, import.meta.url),
 )
+const WASM_LIBRARY = fileURLToPath(
+	new URL(`../build/antares/dist/wasmJs/${kotlinDev ? 'development' : 'production'}Library/jabbah-antares.wasm`, import.meta.url),
+)
 const kotlinBuild = (() => {
 	try {
 		return String(statSync(KOTLIN_LIBRARY).mtimeMs)
@@ -32,9 +35,10 @@ function reloadOnKotlinBuild(): Plugin {
 		apply: 'serve',
 		configureServer(server) {
 			server.watcher.add(KOTLIN_LIBRARY)
+			server.watcher.add(WASM_LIBRARY)
 			let timer: ReturnType<typeof setTimeout> | undefined
 			server.watcher.on('change', (path) => {
-				if (path !== KOTLIN_LIBRARY) return
+				if (path !== KOTLIN_LIBRARY && path !== WASM_LIBRARY) return
 				// Gradle writes the files one after another; wait until it's done
 				clearTimeout(timer)
 				timer = setTimeout(() => void server.restart(), 1500)
@@ -83,7 +87,7 @@ function kotlinOptimizations(): Plugin {
 // image exports fetch data: and blob: URLs.
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
-	"script-src 'self'",
+	"script-src 'self' 'wasm-unsafe-eval'",
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' data: blob: https:",
 	"font-src 'self' data:",

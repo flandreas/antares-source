@@ -4,12 +4,15 @@
   "version": "2.6.0",
   "type": "module",
   "scripts": {
-    "kotlin": "cd .. && ./gradlew :antares:jsBrowserProductionLibraryDistribution --console=plain -q",
+    "kotlin": "cd .. && ./gradlew :antares:wasmJsBrowserProductionLibraryDistribution :antares:jsBrowserProductionLibraryDistribution --console=plain -q",
+    "kotlin:wasm": "cd .. && ./gradlew :antares:wasmJsBrowserProductionLibraryDistribution --console=plain -q",
+    "kotlin:js": "cd .. && ./gradlew :antares:jsBrowserProductionLibraryDistribution --console=plain -q",
     "data": "node scripts/prepare-data.mjs",
     "dev": "pnpm data && vite",
     "build": "pnpm data && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "dompurify": "3.4.17",
