@@ -981,12 +981,12 @@ object AntaresViewModule : AbstractModule() {
 
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/bit-extender"))
-			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/counter"))
+			register(HelpId(CounterView::class.simpleName!!), HelpSource("$base/counter"))
 
 			register(HelpId(SRFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
 			register(HelpId(DFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
 			register(HelpId(JKFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
-			register(HelpId(DFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
+			register(HelpId(TFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
 
 
 			// Other
