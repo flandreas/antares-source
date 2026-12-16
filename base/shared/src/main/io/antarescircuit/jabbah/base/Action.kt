@@ -3,11 +3,11 @@ package io.antarescircuit.jabbah.base
 import io.antarescircuit.jabbah.base.event.ActionEvent
 import io.antarescircuit.jabbah.base.event.PropertyChangeListener
 import io.antarescircuit.jabbah.base.event.PropertyChangeSupport
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 import kotlin.properties.Delegates
 
 /** Cannot be inside [Action] companion object due to [JsExport] limitations.*/
-@JsExport
+@JsExportable
 object ActionProperty {
 	const val PROP_NAME = "name"
 	const val PROP_DESCRIPTION = "description"
@@ -17,7 +17,7 @@ object ActionProperty {
 	const val PROP_IMAGE_PATH = "imagePath"
 }
 
-@JsExport
+@JsExportable
 interface Action {
 
 	var name: String

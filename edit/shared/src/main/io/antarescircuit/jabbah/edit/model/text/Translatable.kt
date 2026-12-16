@@ -28,6 +28,7 @@ class Translation(
 	/** ---- [Storable] interface */
 
 	override var isReading: Boolean = false
+	override var cachedIdentityHash: Int = 0
 
 	override val isReferencable: Boolean get() = false
 

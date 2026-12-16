@@ -2,6 +2,7 @@ package io.antarescircuit.jabbah.base
 
 import io.antarescircuit.jabbah.base.text.PropertiesFileParser
 import kotlinx.browser.window
+import org.w3c.fetch.RequestInit
 import kotlin.js.Promise
 
 interface TranslationServiceJs {
@@ -25,7 +26,7 @@ class TranslationServiceJsImpl(
 		val url = "$baseUrl/translation/$name/$lang"
 
 		return window
-			.fetch(url)
+			.fetch(url, RequestInit())
 			.then { it.text() }
 			.then { PropertiesFileParser.parse(it) }
 			.catch {

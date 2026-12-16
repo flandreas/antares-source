@@ -38,6 +38,16 @@ class BaseLibraryElementRepository {
 		id: String,
 		translationKey: String,
 		iconPath: () -> String?,
+		clazz: KClass<out GraphElementView<*>>,
+		supplier: () -> GraphElementView<out GraphElement>
+	) {
+		register(Entry(id, translationKey, iconPath, HelpId(clazz.simpleName!!), clazz, supplier))
+	}
+
+	fun register(
+		id: String,
+		translationKey: String,
+		iconPath: () -> String?,
 		helpId: HelpId?,
 		supplier: () -> GraphElementView<out GraphElement>
 	) {

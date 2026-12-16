@@ -7,10 +7,10 @@ import io.antarescircuit.antares.model.addressable.SynchronousRAM
 import io.antarescircuit.antares.model.gate.TriStateBufferGate
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.jabbah.graph.model.Vertice
-import korlibs.template.AutoEscapeMode
-import korlibs.template.Template
-import korlibs.template.TemplateConfig
-import korlibs.template.dynamic.DynamicType
+import korlibs.template.KorteAutoEscapeMode as AutoEscapeMode
+import korlibs.template.KorteTemplate as Template
+import korlibs.template.KorteTemplateConfig as TemplateConfig
+import korlibs.template.dynamic.KorteDynamicType as DynamicType
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine

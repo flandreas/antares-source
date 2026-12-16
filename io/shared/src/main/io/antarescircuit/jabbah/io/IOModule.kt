@@ -20,6 +20,6 @@ object IOModule : AbstractModule() {
     }
 
     private fun configureTypeMap(typeMap: TypeMap) {
-        typeMap.register("string", StringStorable::class)
+        typeMap.register("string", StringStorable::class) { StringStorable() }
     }
 }

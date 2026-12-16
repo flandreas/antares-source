@@ -1,13 +1,13 @@
 package io.antarescircuit.jabbah.base.event
 
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 /**
  * These masks are the same as in the corresponding JDK class. Note that [mask] is writable
  * in order to adjust for the current platform, particularly "meta", which is "CMD" on macOS
  * and "CTRL" on Windows, both with different masks.
  */
-@JsExport
+@JsExportable
 enum class Modifier(val label: String, var mask: Int) {
 	Shift("Shift", 1.shl(6)),
 	Ctrl("Ctrl", 1.shl(7)),
@@ -19,7 +19,7 @@ enum class Modifier(val label: String, var mask: Int) {
 /**
  * Abstract cross-platform base class of events that indicate a user input.
  */
-@JsExport
+@JsExportable
 interface InputEvent  {
 
     /** The platform event wrapped by this [InputEvent].*/

@@ -20,6 +20,9 @@ interface TypeMap {
     /** Associates the specified [type] name with its corresponding class.*/
     fun <T: Any> register(type: String, clazz: KClass<T>)
 
+    /** Associates the specified [type] name with its class and explicit [factory] (no reflection required). */
+    fun <T: Any> register(type: String, clazz: KClass<T>, factory: () -> T)
+
 	/**
 	 * Associates the specified [type] name (given [condition] is `true` with the [factory]
 	 * that instantiates an object of that type.

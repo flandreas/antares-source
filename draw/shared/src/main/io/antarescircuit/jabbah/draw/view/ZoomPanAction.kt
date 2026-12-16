@@ -8,7 +8,7 @@ import io.antarescircuit.jabbah.base.event.PropertyChangeEvent
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.draw.View
 import io.antarescircuit.jabbah.draw.ZoomStrategy
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 val zoomInAction: Action by lazy { ZoomInAction() }
 val zoomNormalAction: Action by lazy { ZoomNormalAction() }
@@ -17,7 +17,7 @@ val zoomFitAction: Action by lazy { ZoomFitAction() }
 val zoomFitMaxNormalAction: Action by lazy { ZoomFitMaxNormalAction() }
 val zoomCenterAction: Action by lazy { ZoomCenterAction() }
 
-@JsExport
+@JsExportable
 object ZoomPanActions {
 	val zoomNormalAction: Action get() = io.antarescircuit.jabbah.draw.view.zoomNormalAction
 	val zoomInAction: Action get() = io.antarescircuit.jabbah.draw.view.zoomInAction

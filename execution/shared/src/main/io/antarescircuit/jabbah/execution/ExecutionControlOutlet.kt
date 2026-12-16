@@ -4,14 +4,14 @@ import io.antarescircuit.jabbah.base.Action
 import io.antarescircuit.jabbah.base.time.SystemSpeed
 import io.antarescircuit.jabbah.execution.speed.SystemSpeedCategory
 import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 /**
  * Simple interface that encapsulates [SystemSpeedCategory] and [SystemSpeed] functionality,
  * and provides access to execution control [Actions][Action].
  * Primarily used on the JS platform to avoid exporting the complex inner classes.
  */
-@JsExport
+@JsExportable
 interface ExecutionControlOutlet {
 
     /** Returns the name of the current [SystemSpeedCategory].*/

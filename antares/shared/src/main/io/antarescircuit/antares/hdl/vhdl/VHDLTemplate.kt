@@ -11,8 +11,8 @@ import io.antarescircuit.antares.hdl.loadHDLTemplate
 import io.antarescircuit.antares.hdl.runTemplateSync
 import io.antarescircuit.antares.hdl.templateBitWidth
 import io.antarescircuit.antares.hdl.templateInt
-import korlibs.template.Template
-import korlibs.template.dynamic.DynamicType
+import korlibs.template.KorteTemplate as Template
+import korlibs.template.dynamic.KorteDynamicType as DynamicType
 
 /** Reads a file containing VHDL code to create an [VHDLTemplate] */
 class VHDLTemplate(name: String) {

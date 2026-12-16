@@ -131,19 +131,19 @@ object EditModule : AbstractModule() {
     }
 
     private fun configureTypeMap(typeMap: TypeMap) {
-        typeMap.register("drawing", DrawingImpl::class)
-        typeMap.register("rectangle", RectangleComponent::class)
-        typeMap.register("ellipse", EllipseComponent::class)
-        typeMap.register("roundrect", RoundRectangleComponent::class)
-        typeMap.register("polyline", PolylineComponent::class)
+        typeMap.register("drawing", DrawingImpl::class) { DrawingImpl<Component>() }
+        typeMap.register("rectangle", RectangleComponent::class) { RectangleComponent() }
+        typeMap.register("ellipse", EllipseComponent::class) { EllipseComponent() }
+        typeMap.register("roundrect", RoundRectangleComponent::class) { RoundRectangleComponent() }
+        typeMap.register("polyline", PolylineComponent::class) { PolylineComponent() }
         //typeMap.register("polylineShape", PolylineShapeImpl::class)
-        typeMap.register("label", LabelComponent::class)
-        typeMap.register("text", SimpleTextComponent::class)
-        typeMap.register("group", GroupComponent::class)
-        typeMap.register("quadCurve", QuadCurveComponent::class)
-        typeMap.register("cubicCurve", CubicCurveComponent::class)
-	    typeMap.register("translation", Translation::class)
-        typeMap.register("image", ImageComponent::class)
+        typeMap.register("label", LabelComponent::class) { LabelComponent() }
+        typeMap.register("text", SimpleTextComponent::class) { SimpleTextComponent() }
+        typeMap.register("group", GroupComponent::class) { GroupComponent() }
+        typeMap.register("quadCurve", QuadCurveComponent::class) { QuadCurveComponent() }
+        typeMap.register("cubicCurve", CubicCurveComponent::class) { CubicCurveComponent() }
+	    typeMap.register("translation", Translation::class) { Translation() }
+        typeMap.register("image", ImageComponent::class) { ImageComponent() }
     }
 
 	private fun fillProperties(properties: Properties) {

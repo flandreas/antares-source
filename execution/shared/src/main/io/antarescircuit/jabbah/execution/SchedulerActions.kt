@@ -7,9 +7,9 @@ import io.antarescircuit.jabbah.base.event.EventBus
 import io.antarescircuit.jabbah.base.event.EventHandler
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.execution.scheduler.*
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
-@JsExport
+@JsExportable
 interface SchedulerActions {
 	val executionDepthAction: Action
 }

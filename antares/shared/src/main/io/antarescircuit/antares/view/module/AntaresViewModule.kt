@@ -366,12 +366,12 @@ object AntaresViewModule : AbstractModule() {
 	}
 
 	private fun configureTypeMap(typeMap: TypeMap) {
-		typeMap.register("circuitInOutView", DigitalCircuitInOutView::class)
-		typeMap.register("digitalEdgeView", DigitalEdgeView::class)
-		typeMap.register("digitalNodeView", DigitalNodeView::class)
-		typeMap.register("digitalPortView", DigitalPortView::class)
-		typeMap.register("digitalPortViewComp", DigitalPortViewComponent::class)
-		typeMap.register("digitalSignalSourceCV", DigitalSignalSourceControlView::class)
+		typeMap.register("circuitInOutView", DigitalCircuitInOutView::class) { DigitalCircuitInOutView() }
+		typeMap.register("digitalEdgeView", DigitalEdgeView::class) { DigitalEdgeView() }
+		typeMap.register("digitalNodeView", DigitalNodeView::class) { DigitalNodeView() }
+		typeMap.register("digitalPortView", DigitalPortView::class) { DigitalPortView() }
+		typeMap.register("digitalPortViewComp", DigitalPortViewComponent::class) { DigitalPortViewComponent() }
+		typeMap.register("digitalSignalSourceCV", DigitalSignalSourceControlView::class) { DigitalSignalSourceControlView<io.antarescircuit.antares.model.signal.DigitalSignalSource>() }
 
 		typeMap.register("andGateView", { it is LogicGateView && it.model.gateType == And }) { LogicGateView.andGateView() }
 		typeMap.register("nandGateView", { it is LogicGateView && it.model.gateType == Nand }) { LogicGateView.nandGateView() }
@@ -382,86 +382,86 @@ object AntaresViewModule : AbstractModule() {
 		typeMap.register("notGateView", { it is LogicGateView && it.model.gateType == Not }) { LogicGateView.notGateView() }
 		typeMap.register("bufferGateView", { it is LogicGateView && it.model.gateType == Buffer }) { LogicGateView.bufferGateView() }
 
-		typeMap.register("triStateBufferGateView", TriStateBufferGateView::class)
+		typeMap.register("triStateBufferGateView", TriStateBufferGateView::class) { TriStateBufferGateView() }
 
-		typeMap.register("switchView", SwitchView::class)
-		typeMap.register("imageSwitchView", ImageSwitchView::class)
-		typeMap.register("dipSwitchView", DipSwitchView::class)
-		typeMap.register("clockView", ClockView::class)
-		typeMap.register("clockControlView", ClockControlView::class)
-		typeMap.register("ledView", LEDView::class)
-		typeMap.register("RgbLedView", RgbLEDView::class)
-		typeMap.register("sevenSegmentDisplayView", SevenSegmentDisplayView::class)
-		typeMap.register("sixteenSegmentDisplayView", SixteenSegmentDisplayView::class)
-		typeMap.register("bidirectionalSplitterView", BidirectionalSplitterView::class)
-		typeMap.register("splitterView", SplitterView::class)
-		typeMap.register("concentratorView", ConcentratorView::class)
-		typeMap.register("constantView", ConstantView::class)
-		typeMap.register("probeView", ProbeView::class)
-		typeMap.register("ramView", RAMView::class)
-        typeMap.register("synchronousRamView", SynchronousRAMView::class)
-        typeMap.register("asynchronousRamView", AsynchronousRAMView::class)
-		typeMap.register("romView", ROMView::class)
-		typeMap.register("delayView", DelayGateView::class)
-		typeMap.register("tunnelView", TunnelView::class)
-		typeMap.register("ledMatrixView", LEDMatrixView::class)
-		typeMap.register("randomView", RandomView::class)
-		typeMap.register("keyboardView", KeyboardView::class)
-		typeMap.register("terminalView", TerminalView::class)
-		typeMap.register("breakView", BreakView::class)
-		typeMap.register("pullResistorView", PullResistorView::class)
-		typeMap.register("transistorView", TransistorView::class)
-		typeMap.register("groundView", GroundView::class)
-		typeMap.register("powerView", PowerView::class)
-		typeMap.register("joystickView", JoystickView::class)
-		typeMap.register("realSwitchView", RealSwitchView::class)
-		typeMap.register("bitExtenderView", BitExtenderView::class)
-		typeMap.register("buzzerView", BuzzerView::class)
-		typeMap.register("videoRamView", VideoRamView::class)
-		typeMap.register("doubleThrowSwitchView", DoubleThrowSwitchView::class)
-		typeMap.register("lookupTableView", LookupTableView::class)
-		typeMap.register("wireTapView", WireTapView::class)
-		typeMap.register("powerOnResetView", PowerOnResetView::class)
-		typeMap.register("counterView", CounterView::class)
+		typeMap.register("switchView", SwitchView::class) { SwitchView() }
+		typeMap.register("imageSwitchView", ImageSwitchView::class) { ImageSwitchView() }
+		typeMap.register("dipSwitchView", DipSwitchView::class) { DipSwitchView() }
+		typeMap.register("clockView", ClockView::class) { ClockView() }
+		typeMap.register("clockControlView", ClockControlView::class) { ClockControlView() }
+		typeMap.register("ledView", LEDView::class) { LEDView() }
+		typeMap.register("RgbLedView", RgbLEDView::class) { RgbLEDView() }
+		typeMap.register("sevenSegmentDisplayView", SevenSegmentDisplayView::class) { SevenSegmentDisplayView() }
+		typeMap.register("sixteenSegmentDisplayView", SixteenSegmentDisplayView::class) { SixteenSegmentDisplayView() }
+		typeMap.register("bidirectionalSplitterView", BidirectionalSplitterView::class) { BidirectionalSplitterView() }
+		typeMap.register("splitterView", SplitterView::class) { SplitterView() }
+		typeMap.register("concentratorView", ConcentratorView::class) { ConcentratorView() }
+		typeMap.register("constantView", ConstantView::class) { ConstantView() }
+		typeMap.register("probeView", ProbeView::class) { ProbeView() }
+		typeMap.register("ramView", RAMView::class) { RAMView() }
+        typeMap.register("synchronousRamView", SynchronousRAMView::class) { SynchronousRAMView() }
+        typeMap.register("asynchronousRamView", AsynchronousRAMView::class) { AsynchronousRAMView() }
+		typeMap.register("romView", ROMView::class) { ROMView() }
+		typeMap.register("delayView", DelayGateView::class) { DelayGateView() }
+		typeMap.register("tunnelView", TunnelView::class) { TunnelView() }
+		typeMap.register("ledMatrixView", LEDMatrixView::class) { LEDMatrixView() }
+		typeMap.register("randomView", RandomView::class) { RandomView() }
+		typeMap.register("keyboardView", KeyboardView::class) { KeyboardView() }
+		typeMap.register("terminalView", TerminalView::class) { TerminalView() }
+		typeMap.register("breakView", BreakView::class) { BreakView() }
+		typeMap.register("pullResistorView", PullResistorView::class) { PullResistorView() }
+		typeMap.register("transistorView", TransistorView::class) { TransistorView() }
+		typeMap.register("groundView", GroundView::class) { GroundView() }
+		typeMap.register("powerView", PowerView::class) { PowerView() }
+		typeMap.register("joystickView", JoystickView::class) { JoystickView() }
+		typeMap.register("realSwitchView", RealSwitchView::class) { RealSwitchView() }
+		typeMap.register("bitExtenderView", BitExtenderView::class) { BitExtenderView() }
+		typeMap.register("buzzerView", BuzzerView::class) { BuzzerView() }
+		typeMap.register("videoRamView", VideoRamView::class) { VideoRamView() }
+		typeMap.register("doubleThrowSwitchView", DoubleThrowSwitchView::class) { DoubleThrowSwitchView() }
+		typeMap.register("lookupTableView", LookupTableView::class) { LookupTableView() }
+		typeMap.register("wireTapView", WireTapView::class) { WireTapView() }
+		typeMap.register("powerOnResetView", PowerOnResetView::class) { PowerOnResetView() }
+		typeMap.register("counterView", CounterView::class) { CounterView() }
 
-		typeMap.register("srFlipFlopView", SRFlipFlopView::class)
-		typeMap.register("dFlipFlopView", DFlipFlopView::class)
-		typeMap.register("jkFlipFlopView", JKFlipFlopView::class)
-		typeMap.register("tFlipFlopView", TFlipFlopView::class)
+		typeMap.register("srFlipFlopView", SRFlipFlopView::class) { SRFlipFlopView() }
+		typeMap.register("dFlipFlopView", DFlipFlopView::class) { DFlipFlopView() }
+		typeMap.register("jkFlipFlopView", JKFlipFlopView::class) { JKFlipFlopView() }
+		typeMap.register("tFlipFlopView", TFlipFlopView::class) { TFlipFlopView() }
 
-		typeMap.register("graphView", DigitalGraphView::class)
-		typeMap.register("dilCase", DilCase::class)
+		typeMap.register("graphView", DigitalGraphView::class) { DigitalGraphView() }
+		typeMap.register("dilCase", DilCase::class) { DilCase() }
 
-		typeMap.register("andGateShape", AndGateFigure::class)
-		typeMap.register("orGateShape", OrGateFigure::class)
-		typeMap.register("xorGateShape", XorGateFigure::class)
-		typeMap.register("notGateShape", NotGateFigure::class)
+		typeMap.register("andGateShape", AndGateFigure::class) { AndGateFigure() }
+		typeMap.register("orGateShape", OrGateFigure::class) { OrGateFigure() }
+		typeMap.register("xorGateShape", XorGateFigure::class) { XorGateFigure() }
+		typeMap.register("notGateShape", NotGateFigure::class) { NotGateFigure() }
 
 		// Analog
 
-		typeMap.register("analogGraphView", AnalogGraphView::class)
-		typeMap.register("analogEdgeView", AnalogEdgeView::class)
-		typeMap.register("analogOscilloscopeProbeView", AnalogOscilloscopeProbeVerticeView::class)
-		typeMap.register("lightBulbView", LightBulbView::class)
-		typeMap.register("batteryView", BatteryView::class)
-		typeMap.register("capacitorView", CapacitorView::class)
-		typeMap.register("currentSourceView", CurrentSourceView::class)
-		typeMap.register("resistorView", ResistorView::class)
-		typeMap.register("analogSwitchView", AnalogSwitchView::class)
-		typeMap.register("analogDoubleThrowSwitchView", AnalogDoubleThrowSwitchView::class)
-		typeMap.register("analogNodeView", AnalogNodeView::class)
-		typeMap.register("analogGroundView", AnalogGroundView::class)
-		typeMap.register("analogTransistorView", AnalogTransistorView::class)
-		typeMap.register("analogCircuitInOutView", AnalogCircuitInOutView::class)
-		typeMap.register("analogPowerView", AnalogPowerView::class)
-		typeMap.register("inductorView", InductorView::class)
-		typeMap.register("analogRelayView", AnalogRelayView::class)
-		typeMap.register("diodeView", DiodeView::class)
-		typeMap.register("analogLEDView", AnalogLEDView::class)
-		typeMap.register("analogLEDControlView", AnalogLEDControlView::class)
-		typeMap.register("analogPushButtonSwitchView", AnalogPushButtonSwitchView::class)
-		typeMap.register("acVoltageSourceView", ACVoltageSourceView::class)
-		typeMap.register("opAmpView", OpAmpView::class)
+		typeMap.register("analogGraphView", AnalogGraphView::class) { AnalogGraphView() }
+		typeMap.register("analogEdgeView", AnalogEdgeView::class) { AnalogEdgeView() }
+		typeMap.register("analogOscilloscopeProbeView", AnalogOscilloscopeProbeVerticeView::class) { AnalogOscilloscopeProbeVerticeView() }
+		typeMap.register("lightBulbView", LightBulbView::class) { LightBulbView() }
+		typeMap.register("batteryView", BatteryView::class) { BatteryView() }
+		typeMap.register("capacitorView", CapacitorView::class) { CapacitorView() }
+		typeMap.register("currentSourceView", CurrentSourceView::class) { CurrentSourceView() }
+		typeMap.register("resistorView", ResistorView::class) { ResistorView() }
+		typeMap.register("analogSwitchView", AnalogSwitchView::class) { AnalogSwitchView() }
+		typeMap.register("analogDoubleThrowSwitchView", AnalogDoubleThrowSwitchView::class) { AnalogDoubleThrowSwitchView() }
+		typeMap.register("analogNodeView", AnalogNodeView::class) { AnalogNodeView() }
+		typeMap.register("analogGroundView", AnalogGroundView::class) { AnalogGroundView() }
+		typeMap.register("analogTransistorView", AnalogTransistorView::class) { AnalogTransistorView() }
+		typeMap.register("analogCircuitInOutView", AnalogCircuitInOutView::class) { AnalogCircuitInOutView() }
+		typeMap.register("analogPowerView", AnalogPowerView::class) { AnalogPowerView() }
+		typeMap.register("inductorView", InductorView::class) { InductorView() }
+		typeMap.register("analogRelayView", AnalogRelayView::class) { AnalogRelayView() }
+		typeMap.register("diodeView", DiodeView::class) { DiodeView() }
+		typeMap.register("analogLEDView", AnalogLEDView::class) { AnalogLEDView() }
+		typeMap.register("analogLEDControlView", AnalogLEDControlView::class) { AnalogLEDControlView() }
+		typeMap.register("analogPushButtonSwitchView", AnalogPushButtonSwitchView::class) { AnalogPushButtonSwitchView() }
+		typeMap.register("acVoltageSourceView", ACVoltageSourceView::class) { ACVoltageSourceView() }
+		typeMap.register("opAmpView", OpAmpView::class) { OpAmpView() }
 
 	}
 
@@ -592,26 +592,26 @@ object AntaresViewModule : AbstractModule() {
 	}
 
 	private fun registerBaseLibraryElements(repository: BaseLibraryElementRepository) {
-		repository.register(CONSTANT, "library.element.Constant", { "/img/constant.png" }, ConstantView::class)
-		repository.register(SPLITTER, "library.element.Splitter", { "/img/splitter.png" }, SplitterView::class)
-		repository.register(CONCENTRATOR, "library.element.Concentrator", { "/img/concentrator.png" }, ConcentratorView::class)
-		repository.register(PROBE, "library.element.Probe", { "/img/probe.png" }, ProbeView::class)
-		repository.register(TUNNEL, "library.element.Tunnel", { "/img/tunnel.png" }, TunnelView::class)
-		repository.register(BREAK, "library.element.Break", { "/img/break.png" }, BreakView::class)
-		repository.register(PULL_RESISTOR, "library.element.PullResistor", { "/img/pull-resistor.png" }, PullResistorView::class)
+		repository.register(CONSTANT, "library.element.Constant", { "/img/constant.png" }, ConstantView::class) { ConstantView() }
+		repository.register(SPLITTER, "library.element.Splitter", { "/img/splitter.png" }, SplitterView::class) { SplitterView() }
+		repository.register(CONCENTRATOR, "library.element.Concentrator", { "/img/concentrator.png" }, ConcentratorView::class) { ConcentratorView() }
+		repository.register(PROBE, "library.element.Probe", { "/img/probe.png" }, ProbeView::class) { ProbeView() }
+		repository.register(TUNNEL, "library.element.Tunnel", { "/img/tunnel.png" }, TunnelView::class) { TunnelView() }
+		repository.register(BREAK, "library.element.Break", { "/img/break.png" }, BreakView::class) { BreakView() }
+		repository.register(PULL_RESISTOR, "library.element.PullResistor", { "/img/pull-resistor.png" }, PullResistorView::class) { PullResistorView() }
 		// Backward compatibility
-		repository.register(TRANSISTOR, "library.element.Transistor", { "/img/transistor.png" }, TransistorView::class)
+		repository.register(TRANSISTOR, "library.element.Transistor", { "/img/transistor.png" }, TransistorView::class) { TransistorView() }
 		repository.register(TRANSISTOR_N, "library.element.Transistor.nType", { "/img/transistor.png" }, HelpId(TransistorView::class.simpleName!!)) {
 			TransistorView(TransistorType.N)
 		}
 		repository.register(TRANSISTOR_P, "library.element.Transistor.pType", { "/img/transistor.png" }, null) {
 			TransistorView(TransistorType.P)
 		}
-		repository.register(GROUND, "library.element.Ground", { "/img/ground.png" }, GroundView::class)
-		repository.register(POWER, "library.element.Power", { "/img/power.png" }, PowerView::class)
-		repository.register(BIDIRECTIONAL_SPLITTER, "library.element.BidirectionalSplitter", { "/img/splitter.png" }, BidirectionalSplitterView::class)
-		repository.register(WIRE_TAP, "library.element.WireTap", { "/img/wire-tap.png" }, WireTapView::class)
-		repository.register(POWER_ON_RESET, "library.element.PowerOnReset", { "/img/power-on-reset.png" }, PowerOnResetView::class)
+		repository.register(GROUND, "library.element.Ground", { "/img/ground.png" }, GroundView::class) { GroundView() }
+		repository.register(POWER, "library.element.Power", { "/img/power.png" }, PowerView::class) { PowerView() }
+		repository.register(BIDIRECTIONAL_SPLITTER, "library.element.BidirectionalSplitter", { "/img/splitter.png" }, BidirectionalSplitterView::class) { BidirectionalSplitterView() }
+		repository.register(WIRE_TAP, "library.element.WireTap", { "/img/wire-tap.png" }, WireTapView::class) { WireTapView() }
+		repository.register(POWER_ON_RESET, "library.element.PowerOnReset", { "/img/power-on-reset.png" }, PowerOnResetView::class) { PowerOnResetView() }
 
 		repository.register(AND,
 			"library.element.AndGate",
@@ -677,8 +677,8 @@ object AntaresViewModule : AbstractModule() {
 				SymbolStyle.VERBOSE to "/img/buffer-iec.png"
 			))::evaluate,
 			Buffer.helpId) { LogicGateView.bufferGateView() }
-		repository.register(TRISTATE_BUFFER, "library.element.TriStateBuffer", { "/img/tristate-buffer.png" }, TriStateBufferGateView::class)
-		repository.register(DELAY, "library.element.Delay", { "/img/delay.png" }, DelayGateView::class)
+		repository.register(TRISTATE_BUFFER, "library.element.TriStateBuffer", { "/img/tristate-buffer.png" }, TriStateBufferGateView::class) { TriStateBufferGateView() }
+		repository.register(DELAY, "library.element.Delay", { "/img/delay.png" }, DelayGateView::class) { DelayGateView() }
 		repository.register(INPUT, "library.element.GraphInput", { "/img/input.png" }, HelpId(DigitalCircuitInOutView::class.simpleName!!)) {
 			DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(name = "I", portType = PortType.INPUT))
 		}
@@ -688,13 +688,13 @@ object AntaresViewModule : AbstractModule() {
 			inoutView
 		}
 
-		repository.register(SWITCH, "library.element.Toggle", { "/img/switch.png" }, SwitchView::class)
-		repository.register(IMAGE_SWITCH, "library.element.ImageToggle", { "/img/switch.png" }, ImageSwitchView::class)
-		repository.register(DIP_SWITCH, "library.element.DipSwitch", { "/img/dip-switch.png" }, DipSwitchView::class)
-		repository.register(CLOCK, "library.element.Clock", { "/img/clock.png" }, ClockView::class)
-		repository.register(KEYBOARD, "library.element.Keyboard", { "/img/keyboard.png" }, KeyboardView::class)
-		repository.register(TERMINAL, "library.element.Terminal", { "/img/terminal.png" }, TerminalView::class)
-		repository.register(VIDEO_RAM, "library.element.VideoRam", { "/img/videoram.png" }, VideoRamView::class)
+		repository.register(SWITCH, "library.element.Toggle", { "/img/switch.png" }, SwitchView::class) { SwitchView() }
+		repository.register(IMAGE_SWITCH, "library.element.ImageToggle", { "/img/switch.png" }, ImageSwitchView::class) { ImageSwitchView() }
+		repository.register(DIP_SWITCH, "library.element.DipSwitch", { "/img/dip-switch.png" }, DipSwitchView::class) { DipSwitchView() }
+		repository.register(CLOCK, "library.element.Clock", { "/img/clock.png" }, ClockView::class) { ClockView() }
+		repository.register(KEYBOARD, "library.element.Keyboard", { "/img/keyboard.png" }, KeyboardView::class) { KeyboardView() }
+		repository.register(TERMINAL, "library.element.Terminal", { "/img/terminal.png" }, TerminalView::class) { TerminalView() }
+		repository.register(VIDEO_RAM, "library.element.VideoRam", { "/img/videoram.png" }, VideoRamView::class) { VideoRamView() }
 		repository.register(OUTPUT, "library.element.GraphOutput", { "/img/output.png" }, HelpId(DigitalCircuitInOutView::class.simpleName!!)) {
 			DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(name = "O", portType = PortType.OUTPUT))
 		}
@@ -703,37 +703,37 @@ object AntaresViewModule : AbstractModule() {
 			inoutView.orientation = Direction.EAST
 			inoutView
 		}
-		repository.register(JOYSTICK, "library.element.Joystick", { "/img/joystick.png" }, JoystickView::class)
-		repository.register(REAL_SWITCH, "library.element.RealSwitch", { "/img/real-switch.png" }, RealSwitchView::class)
-		repository.register(DOUBLE_THROW_SWITCH, "library.element.DoubleThrowSwitch", { "/img/double-throw-switch.png" }, DoubleThrowSwitchView::class)
+		repository.register(JOYSTICK, "library.element.Joystick", { "/img/joystick.png" }, JoystickView::class) { JoystickView() }
+		repository.register(REAL_SWITCH, "library.element.RealSwitch", { "/img/real-switch.png" }, RealSwitchView::class) { RealSwitchView() }
+		repository.register(DOUBLE_THROW_SWITCH, "library.element.DoubleThrowSwitch", { "/img/double-throw-switch.png" }, DoubleThrowSwitchView::class) { DoubleThrowSwitchView() }
 
-		repository.register(LED, "library.element.LED", { "/img/led.png" }, LEDView::class)
-		repository.register(RGB_LED, "library.element.RgbLED", { "/img/rgb-led.png" }, RgbLEDView::class)
-		repository.register(SEVEN_SEGMENT_DISPLAY, "library.element.SevenSegmentDisplay", { "/img/7segment.png" }, SevenSegmentDisplayView::class)
-		repository.register(SIXTEEN_SEGMENT_DISPLAY, "library.element.SixteenSegmentDisplay", { "/img/16segment.png" }, SixteenSegmentDisplayView::class)
-		repository.register(LED_MATRIX, "library.element.LEDMatrix", { "/img/led-matrix.png" }, LEDMatrixView::class)
-		repository.register(BUZZER, "library.element.Buzzer", { "/img/buzzer.png" }, BuzzerView::class)
+		repository.register(LED, "library.element.LED", { "/img/led.png" }, LEDView::class) { LEDView() }
+		repository.register(RGB_LED, "library.element.RgbLED", { "/img/rgb-led.png" }, RgbLEDView::class) { RgbLEDView() }
+		repository.register(SEVEN_SEGMENT_DISPLAY, "library.element.SevenSegmentDisplay", { "/img/7segment.png" }, SevenSegmentDisplayView::class) { SevenSegmentDisplayView() }
+		repository.register(SIXTEEN_SEGMENT_DISPLAY, "library.element.SixteenSegmentDisplay", { "/img/16segment.png" }, SixteenSegmentDisplayView::class) { SixteenSegmentDisplayView() }
+		repository.register(LED_MATRIX, "library.element.LEDMatrix", { "/img/led-matrix.png" }, LEDMatrixView::class) { LEDMatrixView() }
+		repository.register(BUZZER, "library.element.Buzzer", { "/img/buzzer.png" }, BuzzerView::class) { BuzzerView() }
 
-		repository.register(ROM, "library.element.ROM", { BaseModule.properties.getString(ROMView.PROP_ICON_PATH) }, ROMView::class)
-		repository.register(RAM, "library.element.RAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, RAMView::class)
-        repository.register(SYNCHRONOUS_RAM, "library.element.SynchronousRAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, SynchronousRAMView::class)
-        repository.register(ASYNCHRONOUS_RAM, "library.element.AsynchronousRAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, AsynchronousRAMView::class)
-		repository.register(LUT, "library.element.LookupTable", { "/img/lut.png" }, LookupTableView::class)
+		repository.register(ROM, "library.element.ROM", { BaseModule.properties.getString(ROMView.PROP_ICON_PATH) }, ROMView::class) { ROMView() }
+		repository.register(RAM, "library.element.RAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, RAMView::class) { RAMView() }
+        repository.register(SYNCHRONOUS_RAM, "library.element.SynchronousRAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, SynchronousRAMView::class) { SynchronousRAMView() }
+        repository.register(ASYNCHRONOUS_RAM, "library.element.AsynchronousRAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, AsynchronousRAMView::class) { AsynchronousRAMView() }
+		repository.register(LUT, "library.element.LookupTable", { "/img/lut.png" }, LookupTableView::class) { LookupTableView() }
 
-		repository.register(RANDOM, "library.element.Random", { "/img/random.png" }, RandomView::class)
-		repository.register(BIT_EXTENDER, "library.element.BitExtender", { "/img/bitextender.png" }, BitExtenderView::class)
-		repository.register(COUNTER, "library.element.Counter", { "/img/counter.png" }, CounterView::class)
+		repository.register(RANDOM, "library.element.Random", { "/img/random.png" }, RandomView::class) { RandomView() }
+		repository.register(BIT_EXTENDER, "library.element.BitExtender", { "/img/bitextender.png" }, BitExtenderView::class) { BitExtenderView() }
+		repository.register(COUNTER, "library.element.Counter", { "/img/counter.png" }, CounterView::class) { CounterView() }
 
-		repository.register(SR_FLIP_FLOP, SRFlipFlop.BASE_KEY, { "/img/sr-flipflop.png" }, SRFlipFlopView::class)
-		repository.register(D_FLIP_FLOP, DFlipFlop.BASE_KEY, { "/img/d-flipflop.png" }, DFlipFlopView::class)
-		repository.register(JK_FLIP_FLOP, JKFlipFlop.BASE_KEY, { "/img/jk-flipflop.png" }, JKFlipFlopView::class)
-		repository.register(T_FLIP_FLOP, TFlipFlop.BASE_KEY, { "/img/t-flipflop.png" }, TFlipFlopView::class)
+		repository.register(SR_FLIP_FLOP, SRFlipFlop.BASE_KEY, { "/img/sr-flipflop.png" }, SRFlipFlopView::class) { SRFlipFlopView() }
+		repository.register(D_FLIP_FLOP, DFlipFlop.BASE_KEY, { "/img/d-flipflop.png" }, DFlipFlopView::class) { DFlipFlopView() }
+		repository.register(JK_FLIP_FLOP, JKFlipFlop.BASE_KEY, { "/img/jk-flipflop.png" }, JKFlipFlopView::class) { JKFlipFlopView() }
+		repository.register(T_FLIP_FLOP, TFlipFlop.BASE_KEY, { "/img/t-flipflop.png" }, TFlipFlopView::class) { TFlipFlopView() }
 
 		// Analog
 
-		repository.register(LIGHT_BULB, "library.element.LightBulb", { BaseModule.properties.getString(LightBulbView.PROP_ICON_PATH) }, LightBulbView::class)
-		repository.register(BATTERY, "library.element.Battery", { "/img/battery.png" }, BatteryView::class)
-		repository.register(CAPACITOR, "library.element.Capacitor", { "/img/capacitor.png" }, CapacitorView::class)
+		repository.register(LIGHT_BULB, "library.element.LightBulb", { BaseModule.properties.getString(LightBulbView.PROP_ICON_PATH) }, LightBulbView::class) { LightBulbView() }
+		repository.register(BATTERY, "library.element.Battery", { "/img/battery.png" }, BatteryView::class) { BatteryView() }
+		repository.register(CAPACITOR, "library.element.Capacitor", { "/img/capacitor.png" }, CapacitorView::class) { CapacitorView() }
 		repository.register(
 			INDUCTOR,
 			"library.element.Inductor",
@@ -742,9 +742,9 @@ object AntaresViewModule : AbstractModule() {
 				SymbolStyle.EUROPEAN to "/img/inductor-iec.png",
 				SymbolStyle.VERBOSE to "/img/inductor-iec.png"
 			))::evaluate,
-			InductorView::class)
-		repository.register(CURRENT_SOURCE, "library.element.CurrentSource", { "/img/current-source.png" }, CurrentSourceView::class)
-		repository.register(AC_VOLTAGE_SOURCE, "library.element.ACVoltageSource", { "/img/ac-voltage-source.png" }, ACVoltageSourceView::class)
+			InductorView::class) { InductorView() }
+		repository.register(CURRENT_SOURCE, "library.element.CurrentSource", { "/img/current-source.png" }, CurrentSourceView::class) { CurrentSourceView() }
+		repository.register(AC_VOLTAGE_SOURCE, "library.element.ACVoltageSource", { "/img/ac-voltage-source.png" }, ACVoltageSourceView::class) { ACVoltageSourceView() }
 		repository.register(RESISTOR,
 			"library.element.Resistor",
 			CurrentSymbolStyleToString(mapOf(
@@ -752,18 +752,18 @@ object AntaresViewModule : AbstractModule() {
 				SymbolStyle.EUROPEAN to "/img/resistor-iec.png",
 				SymbolStyle.VERBOSE to "/img/and-iec.png"
 			))::evaluate,
-			ResistorView::class)
+			ResistorView::class) { ResistorView() }
 		repository.register(
 			ANALOG_SWITCH,
 			"library.element.AnalogSwitch",
 			{ BaseModule.properties.getString(AnalogSwitchView.PROP_ICON_PATH) },
-			AnalogSwitchView::class)
+			AnalogSwitchView::class) { AnalogSwitchView() }
 		repository.register(
 			ANALOG_DOUBLE_THROW_SWITCH,
 			"library.element.AnalogDoubleThrowSwitch",
 			{ BaseModule.properties.getString(AnalogDoubleThrowSwitchView.PROP_ICON_PATH) },
-			AnalogDoubleThrowSwitchView::class)
-		repository.register(ANALOG_GROUND, "library.element.AnalogGround", { "/img/signal-ground.png" }, AnalogGroundView::class)
+			AnalogDoubleThrowSwitchView::class) { AnalogDoubleThrowSwitchView() }
+		repository.register(ANALOG_GROUND, "library.element.AnalogGround", { "/img/signal-ground.png" }, AnalogGroundView::class) { AnalogGroundView() }
 		repository.register(ANALOG_TRANSISTOR_N, "library.element.AnalogTransistor.nType", { "/img/transistor.png" }, HelpId(AbstractTransistorView::class.simpleName!!)) {
 			AnalogTransistorView(TransistorType.N)
 		}
@@ -776,7 +776,7 @@ object AntaresViewModule : AbstractModule() {
 		repository.register(ANALOG_OUTPUT, "library.element.GraphOutput", { "/img/output.png" }, HelpId(AnalogCircuitInOutView::class.simpleName!!)) {
 			AnalogCircuitInOutView(model = AnalogCircuitInOut(portType = PortType.OUTPUT))
 		}
-		repository.register(ANALOG_POWER, "library.element.AnalogPower", { "/img/power.png" }, AnalogPowerView::class)
+		repository.register(ANALOG_POWER, "library.element.AnalogPower", { "/img/power.png" }, AnalogPowerView::class) { AnalogPowerView() }
 		repository.register(
 			ANALOG_RELAY,
 			"library.element.AnalogRelay",
@@ -785,7 +785,7 @@ object AntaresViewModule : AbstractModule() {
 				SymbolStyle.EUROPEAN to "/img/relay-iec.png",
 				SymbolStyle.VERBOSE to "/img/and-iec.png"
 			))::evaluate,
-			AnalogRelayView::class)
+			AnalogRelayView::class) { AnalogRelayView() }
 		repository.register(
 			ANALOG_DIODE,
 			"library.element.AnalogDiode",
@@ -794,7 +794,7 @@ object AntaresViewModule : AbstractModule() {
 				SymbolStyle.EUROPEAN to "/img/diode-iec.png",
 				SymbolStyle.VERBOSE to "/img/diode-iec.png"
 			))::evaluate,
-			DiodeView::class)
+			DiodeView::class) { DiodeView() }
 		repository.register(
 			ANALOG_LED,
 			"library.element.AnalogLED",
@@ -803,8 +803,8 @@ object AntaresViewModule : AbstractModule() {
 				SymbolStyle.EUROPEAN to "/img/analog-led-iec.png",
 				SymbolStyle.VERBOSE to "/img/analog-led-iec.png"
 			))::evaluate,
-			AnalogLEDView::class)
-		repository.register(OP_AMP, "library.element.OpAmp", { "/img/op-amp.png" }, OpAmpView::class)
+			AnalogLEDView::class) { AnalogLEDView() }
+		repository.register(OP_AMP, "library.element.OpAmp", { "/img/op-amp.png" }, OpAmpView::class) { OpAmpView() }
 	}
 
 	fun fillBaseElementLibrary(library: Library) {

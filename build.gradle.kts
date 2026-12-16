@@ -27,7 +27,7 @@ val kotlinVersion: String by extra
 
 plugins {
 	kotlin("multiplatform") version "2.3.20" apply false
-	kotlin("plugin.serialization") version "1.9.23" apply false
+	kotlin("plugin.serialization") version "2.3.20" apply false
 	id("maven-publish")
 	id("dev.mokkery") version "3.3.0" apply false
 }
@@ -71,9 +71,22 @@ val korteVersion: String by extra
 val batikVersion: String by extra
 val jsvgVersion: String by extra
 
+val wasmCoreProjectNames = setOf(
+	"base",
+	"io",
+	"animation",
+	"draw",
+	"edit",
+	"execution",
+	"app",
+	"graph",
+	"antares",
+)
+
 subprojects {
 
 	val projectName = this.name
+	val enableWasm = projectName in wasmCoreProjectNames
 
 	apply(plugin = "org.jetbrains.kotlin.multiplatform")
 	apply(plugin = "kotlinx-serialization")
@@ -120,6 +133,15 @@ subprojects {
 				generateTypeScriptDefinitions()
 				binaries.library()
 			}
+
+			if (enableWasm) {
+				@OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+				wasmJs {
+					browser()
+					nodejs()
+					binaries.library()
+				}
+			}
 		}
 
 		sourceSets {
@@ -133,10 +155,11 @@ subprojects {
 				kotlin.srcDir("shared/src/main")
 				resources.srcDir("shared/rsc")
 				dependencies {
-					// Keep the serialization version previously supplied transitively by Ktor.
-					implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.1")
+					// Upgraded from 1.5.1 for wasmJs support.
+					implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 					implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$kotlinCoroutinesVersion")
-					implementation("com.soywiz.korlibs.korte:korte:$korteVersion")
+					// Replaced com.soywiz.korlibs.korte:korte:4.0.2 (no wasmJs artifact) with korlibs-template 6.0.0.
+					implementation("com.soywiz:korlibs-template:6.0.0")
 				}
 			}
 
@@ -227,7 +250,18 @@ subprojects {
 			}
 
 			if (OperatingSystem.current().isMacOsX) {
+				val webMain = if (enableWasm) {
+					create("webMain") {
+						dependsOn(commonMain)
+						kotlin.srcDir("web/src/main")
+						dependencies {
+							implementation("org.jetbrains.kotlinx:kotlinx-browser:0.5.0")
+						}
+					}
+				} else null
+
 				jsMain {
+					if (webMain != null) dependsOn(webMain)
 					kotlin.srcDir("js/src/kotlin/main")
 					resources.srcDir("js/rsc")
 				}
@@ -235,6 +269,18 @@ subprojects {
 					kotlin.srcDir("js/src/kotlin/test")
 					dependencies {
 						implementation(kotlin("test-js"))
+					}
+				}
+				if (enableWasm) {
+					val wasmJsMain by getting {
+						dependsOn(webMain!!)
+						kotlin.srcDir("wasmJs/src/main")
+					}
+					val wasmJsTest by getting {
+						kotlin.srcDir("wasmJs/src/test")
+						dependencies {
+							implementation(kotlin("test"))
+						}
 					}
 				}
 			}

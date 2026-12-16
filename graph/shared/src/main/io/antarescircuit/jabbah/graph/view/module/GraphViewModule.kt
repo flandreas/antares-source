@@ -185,21 +185,21 @@ object GraphViewModule : AbstractModule() {
 	}
 
 	private fun configureTypeMap(typeMap: TypeMap) {
-		typeMap.register("graphElement", GraphElementViewWrapper::class)
-		typeMap.register("graphElementWrapper", GraphElementWrapper::class)
-		typeMap.register("graphView", GraphViewImpl::class)
-		typeMap.register("netView", NetViewImpl::class)
-		typeMap.register("edgeView", EdgeViewImpl::class)
-		typeMap.register("nodeView", NodeViewImpl::class)
-		typeMap.register("containerDrawing", ContainerDrawing::class)
-		typeMap.register("originIndicator", OriginIndicator::class)
-		typeMap.register("subGraphVerticeViewRef", SubGraphVerticeViewImpl::class)
-		typeMap.register("controlViewComponent", ControlViewComponent::class)
-		typeMap.register("graphTextComponent", SimpleTextComponent::class)
-		typeMap.register("oscilloscopeView", OscilloscopeView::class)
-		typeMap.register("oscilloscopeProbeView", OscilloscopeProbeVerticeView::class)
-		typeMap.register("verticeViewStorable", VerticeViewStorable::class)
-		typeMap.register("portViewStorable", PortViewStorable::class)
+		typeMap.register("graphElement", GraphElementViewWrapper::class) { GraphElementViewWrapper() }
+		typeMap.register("graphElementWrapper", GraphElementWrapper::class) { GraphElementWrapper() }
+		typeMap.register("graphView", GraphViewImpl::class) { GraphViewImpl() }
+		typeMap.register("netView", NetViewImpl::class) { NetViewImpl<Any>() }
+		typeMap.register("edgeView", EdgeViewImpl::class) { EdgeViewImpl<Any>() }
+		typeMap.register("nodeView", NodeViewImpl::class) { NodeViewImpl<Any>() }
+		typeMap.register("containerDrawing", ContainerDrawing::class) { ContainerDrawing() }
+		typeMap.register("originIndicator", OriginIndicator::class) { OriginIndicator() }
+		typeMap.register("subGraphVerticeViewRef", SubGraphVerticeViewImpl::class) { SubGraphVerticeViewImpl() }
+		typeMap.register("controlViewComponent", ControlViewComponent::class) { ControlViewComponent() }
+		typeMap.register("graphTextComponent", SimpleTextComponent::class) { SimpleTextComponent() }
+		typeMap.register("oscilloscopeView", OscilloscopeView::class) { OscilloscopeView() }
+		typeMap.register("oscilloscopeProbeView", OscilloscopeProbeVerticeView::class) { OscilloscopeProbeVerticeView<Any>() }
+		typeMap.register("verticeViewStorable", VerticeViewStorable::class) { VerticeViewStorable<io.antarescircuit.jabbah.graph.model.Vertice>() }
+		typeMap.register("portViewStorable", PortViewStorable::class) { PortViewStorable<Any>() }
 	}
 
 	private fun configureStyleRepository(repository: StyleRepository) {

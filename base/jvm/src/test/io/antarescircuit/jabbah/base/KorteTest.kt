@@ -1,8 +1,8 @@
 package io.antarescircuit.jabbah.base
 
-import korlibs.template.AutoEscapeMode
-import korlibs.template.Template
-import korlibs.template.TemplateConfig
+import korlibs.template.KorteAutoEscapeMode as AutoEscapeMode
+import korlibs.template.KorteTemplate as Template
+import korlibs.template.KorteTemplateConfig as TemplateConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
