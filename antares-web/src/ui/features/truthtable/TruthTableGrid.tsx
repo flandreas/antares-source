@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { engine } from '../../../core/engine'
-import { truthTableApi, inputValue, nextValue, outputValue, type CellValue, type TableData } from './api'
+import { truthTableApi, inputValue, outputValue, type CellValue, type TableData } from './api'
 
 /** A rectangular range of output cells; columns are output indices. */
 interface Range {
@@ -63,8 +63,7 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 		}
 	}
 
-	const cycle = (row: number, col: number) =>
-		truthTableApi.setCells([[row, inputs + col, nextValue(outputValue(table, col, row))]])
+	const cycle = (row: number, col: number) => truthTableApi.cycleCell(row, inputs + col)
 
 	const selectionText = () => {
 		if (!sel) return ''

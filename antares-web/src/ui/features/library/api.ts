@@ -126,7 +126,8 @@ export const libraryApi = {
 	renameFolder: (path: string, name: Translations) => api().renameFolder(path, JSON.stringify(name)),
 	deleteFolder: (path: string) => api().deleteFolder(path),
 	canMove: (source: string, target: string): Promise<boolean> => api().canMove(source, target),
-	move: (source: string, target: string, index: number) => api().move(source, target, index),
+	/** Returns false if [source] may not be moved into [target]. */
+	move: (source: string, target: string, index: number): Promise<boolean> => api().move(source, target, index),
 	moveItem: (uuid: string, target: string) => api().moveItem(uuid, target),
 	/** Returns the UUID of the new circuit, or '' if it couldn't be created. */
 	createCircuit: (name: string, type: 'digital' | 'analog', folder: string): Promise<string> => api().createCircuit(name, type, folder),

@@ -191,13 +191,33 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	/** Sets the comment of the cell at [address]; an empty [comment] removes it. */
-	fun setComment(target: String, address: Int, comment: String) = ctx.guarded(Unit) {
+	fun setComment(target: String, address: Int, comment: String) = setComments(target, address, arrayOf(comment))
+
+	/**
+	 * Sets the comments of the cells starting at [start] to [comments] as one undoable change; empty comments
+	 * remove them, comments beyond the last address are ignored.
+	 */
+	fun setComments(target: String, start: Int, comments: Array<String>) = ctx.guarded(Unit) {
 		val t = target(target)?.takeIf { it.editable } ?: return@guarded
+		if (start < 0) return@guarded
+		val end = minOf(start.toLong() + comments.size - 1, t.addressable.maxAddress.toLong()).toInt()
+		applyComments(t, (start..end).map { it to comments[it - start] })
+	}
+
+	/** Removes the comments of the cells from [from] to [to] (inclusive) as one undoable change. */
+	fun clearComments(target: String, from: Int, to: Int) = ctx.guarded(Unit) {
+		val t = target(target)?.takeIf { it.editable } ?: return@guarded
+		applyComments(t, (maxOf(0, from)..minOf(to, t.addressable.maxAddress)).map { it to "" })
+	}
+
+	private fun applyComments(t: Target, comments: List<Pair<Int, String>>) {
 		val a = t.addressable
-		val old = a.commentAt(address)
-		val new = comment.trim().takeIf { it.isNotEmpty() }
-		if (old == new || address !in 0..a.maxAddress) return@guarded
-		run(t, AddressableCommentChangeCommand(t.view, t.link, listOf(AddressableCommentChange(address, old, new))))
+		val changes = comments.mapNotNull { (address, comment) ->
+			val old = a.commentAt(address)
+			val new = comment.trim().takeIf { it.isNotEmpty() }
+			if (old == new) null else AddressableCommentChange(address, old, new)
+		}
+		if (changes.isNotEmpty()) run(t, AddressableCommentChangeCommand(t.view, t.link, changes))
 	}
 
 	/** Clears all cells and comments. */

@@ -236,6 +236,21 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	/**
+	 * Cycles output cell ([row], [column]) 0 → 1 → X → 0 as one undo step. Done here rather than by the page, so
+	 * quick repeated clicks each advance from the current value.
+	 */
+	fun cycleCell(row: Int, column: Int) = ctx.guarded(Unit) {
+		val table = truthTable ?: return@guarded
+		if (!editable || row !in 0 until table.rowsCount || column !in table.inputColumnCount until table.columnCount) return@guarded
+		val next = when (table.getValue(row, column)) {
+			Bit.False -> Bit.True
+			Bit.True -> Bit.Error
+			else -> Bit.False
+		}
+		execute(TruthTableCellsCommand(ref(), listOf(TruthTableCellChange(row, column, next))))
+	}
+
+	/**
 	 * Pastes a block of 0/1/X values (TSV, CSV or space separated) with its top left at ([row], [column]).
 	 * Returns an error message if the block doesn't fit into the output cells, otherwise an empty string.
 	 */

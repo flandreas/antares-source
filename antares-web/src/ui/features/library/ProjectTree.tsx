@@ -206,11 +206,11 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		const cacheKey = `${source}>${folder}`
 		const ok = allowed.current.get(cacheKey)
 		if (ok === undefined) {
-			// Refuses until the engine answered; the browser repeats dragover events while hovering
+			// Accepts until the engine answered, so quick drops work; the engine checks again when dropped
 			allowed.current.set(cacheKey, null)
 			void libraryApi.canMove(source, folder).then((yes) => dragged.current === source && allowed.current.set(cacheKey, yes))
 		}
-		return ok ?? false
+		return ok ?? true
 	}
 
 	const startDrag = (e: DragEvent, path: string, key: string | null) => {
@@ -268,7 +268,7 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		e.preventDefault()
 		e.stopPropagation()
 		const { folder, index } = destination(target)
-		void libraryApi.move(source, folder, index)
+		void libraryApi.move(source, folder, index).then((moved) => moved || engine.message('error', '', "This can't be moved there."))
 	}
 
 	const rootDragOver = (e: DragEvent) => {

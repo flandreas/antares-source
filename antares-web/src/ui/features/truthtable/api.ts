@@ -1,5 +1,5 @@
 // Typed access to the Kotlin `WebTruthTables` feature module.
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { engine } from '../../../core/engine'
 import { useQuery } from '../../hooks'
 
@@ -133,10 +133,39 @@ export function useExpression(): ExpressionData | null | undefined {
 	return useQuery<ExpressionData | null>('truthTables.expression')
 }
 
-/** Checks [text] while typing; keeps the previous result until the new one arrived. */
+/** Pause in typing before expressions are checked. */
+const CHECK_DELAY = 200
+
+/**
+ * Checks [text] while typing, after a short pause, and again when the notation changes. Keeps the previous result
+ * until the new one arrived; only the latest check is applied.
+ */
 export function useExpressionCheck(text: string, singleChar: boolean): ExpressionCheck | null | undefined {
 	restoreNotation()
-	return useStableQuery<ExpressionCheck | null>('truthTables.checkExpression', text, singleChar)
+	const notation = useNotation()
+	const notationKey = notation && `${notation.notation}:${notation.omitAnd}:${notation.andParenthesis}`
+	const [result, setResult] = useState<ExpressionCheck | null>()
+	const checked = useRef(false)
+	useEffect(() => {
+		let current = true
+		// The first check runs right away, so the editor appears without delay
+		const timer = window.setTimeout(
+			() =>
+				void kotlin()
+					.checkExpression(text, singleChar)
+					.then((json) => {
+						if (!current) return
+						checked.current = true
+						setResult(parse<ExpressionCheck | null>(json))
+					}),
+			checked.current ? CHECK_DELAY : 0,
+		)
+		return () => {
+			current = false
+			window.clearTimeout(timer)
+		}
+	}, [text, singleChar, notationKey])
+	return result
 }
 
 export function useNotation(): NotationSettings | undefined {
@@ -177,6 +206,11 @@ export const truthTableApi = {
 	setCells(cells: Array<[row: number, column: number, value: CellValue]>) {
 		if (cells.length === 0) return
 		void kotlin().setCells(JSON.stringify(cells))
+	},
+
+	/** Cycles an output cell 0 → 1 → X → 0; [column] counts inputs and outputs. */
+	cycleCell(row: number, column: number) {
+		void kotlin().cycleCell(row, column)
 	},
 
 	paste(row: number, column: number, text: string): Promise<string> {
@@ -237,6 +271,3 @@ export const outputValue = (table: TableData, output: number, row: number): stri
 /** The value of input [input] in [row]: input 0 is the most significant bit of the row index. */
 export const inputValue = (table: TableData, input: number, row: number): string =>
 	String((row >> (table.inputs.length - 1 - input)) & 1)
-
-/** 0 → 1 → X → 0, as the desktop's Karnaugh map. */
-export const nextValue = (value: string): CellValue => (value === '0' ? '1' : value === '1' ? 'X' : '0')

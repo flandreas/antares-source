@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useThemeName } from '../../hooks'
-import { truthTableApi, useKarnaugh, inputValue, nextValue, outputValue, type TableData } from './api'
+import { truthTableApi, useKarnaugh, inputValue, outputValue, type TableData } from './api'
 
 const CELL = 48
 const MARGIN = 12
@@ -42,7 +42,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 
 	const cycle = (row: number) => {
 		if (!editable) return
-		truthTableApi.setCells([[row, table.inputs.length + column, nextValue(outputValue(table, column, row))]])
+		truthTableApi.cycleCell(row, table.inputs.length + column)
 	}
 
 	const assignment = (row: number) => table.inputs.map((name, i) => `${name}=${inputValue(table, i, row)}`).join(', ')

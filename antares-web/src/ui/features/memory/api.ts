@@ -57,6 +57,10 @@ export const memoryApi = {
 	fill: (target: MemoryTarget, from: number, to: number, text: string, format: ValueFormat): Promise<string> =>
 		api().fill(target, from, to, text, format),
 	setComment: (target: MemoryTarget, address: number, comment: string) => api().setComment(target, address, comment),
+	/** Sets the comments from [start] on as one undoable change. */
+	setComments: (target: MemoryTarget, start: number, comments: string[]) => api().setComments(target, start, comments),
+	/** Removes the comments from [from] to [to] (inclusive) as one undoable change. */
+	clearComments: (target: MemoryTarget, from: number, to: number) => api().clearComments(target, from, to),
 	undo: (target: MemoryTarget, redo = false) => api().undo(target, redo),
 	clear: (target: MemoryTarget) => api().clear(target),
 	/** Returns an error message, or '' on success. */

@@ -199,11 +199,12 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 
 	/**
 	 * Moves item or folder [source] into folder [target] at [index] (counted with the item still at its old
-	 * position; -1 appends), like dropping it in the desktop's library tree.
+	 * position; -1 appends), like dropping it in the desktop's library tree. Returns false if it may not be moved there.
 	 */
-	fun move(source: String, target: String, index: Int) = ctx.guarded(Unit) {
-		if (!canMove(source, target)) return@guarded
+	fun move(source: String, target: String, index: Int): Boolean = ctx.guarded(false) {
+		if (!canMove(source, target)) return@guarded false
 		moveImpl(itemAt(source), directoryAt(target), index)
+		true
 	}
 
 	/** Moves the item with [uuid] (e.g. one that was just created) to the end of folder [target]. */

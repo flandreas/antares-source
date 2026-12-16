@@ -43,6 +43,8 @@ interface Editing {
 	address: number
 	field: Field
 	text: string
+	/** The number format [text] is written in */
+	format: ValueFormat
 }
 
 /** Shows the memory of [target], or [empty] if there is none. */
@@ -63,6 +65,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	const [sel, setSel] = useState<Selection>({ anchor: 0, focus: 0, field: 'value' })
 	const [editing, setEditing] = useState<Editing | null>(null)
+	/** Edits being committed, shown in their cells until the engine has applied them */
+	const [pending, setPending] = useState<Editing[]>([])
 	const [page, setPage] = useState(0)
 	const [scrollTop, setScrollTop] = useState(0)
 	const [height, setHeight] = useState(400)
@@ -74,8 +78,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	const goToInput = useRef<HTMLInputElement>(null)
 	const reveal = useRef<number | null>(null)
 	const dragging = useRef(false)
-	/** Set while Enter/Tab commits a cell, so the blur that follows doesn't commit it again */
-	const finishing = useRef(false)
+	/** Set while the editor is closed by a key, so the blur that follows doesn't commit it (again) */
+	const closing = useRef(false)
+	/** The latest selection and editor, for checks after asynchronous calls */
+	const latest = useRef({ sel, editing })
+	latest.current = { sel, editing }
 
 	const totalRows = Math.floor(maxAddress / cols) + 1
 	const pages = Math.ceil(totalRows / PAGE_ROWS)
@@ -129,11 +136,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	const lastRow = Math.min(pageRows - 1, Math.ceil((scrollTop + bodyH) / ROW_H) + OVERSCAN)
 	const fetchStart = (pageStart + firstRow) * cols
 	const fetchCount = (lastRow - firstRow + 1) * cols
-	// Shows the previous cells while the rows scrolled into view are loading
+	// Shows the previous cells while the rows scrolled into view (or another format) are loading
 	const fetched = useMemoryCells(target, fetchStart, fetchCount, format)
-	const loaded = useRef<{ start: number; cells: MemoryCells | null }>({ start: 0, cells: null })
-	if (fetched !== undefined) loaded.current = { start: fetchStart, cells: fetched }
-	const { start: cellsStart, cells } = loaded.current
+	const loaded = useRef<{ start: number; format: ValueFormat; cells: MemoryCells | null }>({ start: 0, format, cells: null })
+	if (fetched !== undefined) loaded.current = { start: fetchStart, format, cells: fetched }
+	const { start: cellsStart, format: cellsFormat, cells } = loaded.current
 
 	const selFrom = Math.min(sel.anchor, sel.focus)
 	const selTo = Math.max(sel.anchor, sel.focus)
@@ -143,10 +150,10 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	/** ---- Editing */
 
-	/** The loaded cells [start] to [start] + [count] - 1, or null if they aren't all loaded. */
+	/** The loaded cells [start] to [start] + [count] - 1, or null if they aren't all loaded in the current format. */
 	const loadedAt = (start: number, count: number): MemoryCells | null => {
 		const i = start - cellsStart
-		if (!cells || i < 0 || i + count > cells.values.length) return null
+		if (!cells || cellsFormat !== format || i < 0 || i + count > cells.values.length) return null
 		return {
 			values: cells.values.slice(i, i + count),
 			comments: cells.comments.slice(i, i + count),
@@ -154,43 +161,61 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		}
 	}
 
-	const valuesAt = async (start: number, count: number) => loadedAt(start, count) ?? memoryApi.cells(target, start, count, format)
+	/** The text of a cell edit still being committed, if it can be shown in [inFormat]. */
+	const pendingText = (address: number, field: Field, inFormat: ValueFormat) =>
+		pending.filter((p) => p.address === address && p.field === field && (field === 'comment' || p.format === inFormat)).at(-1)?.text
 
 	const startEdit = async (address: number, field: Field, text?: string) => {
 		if (!editable) return
 		reveal.current = address
-		const current = text ?? ((await valuesAt(address, 1))?.[field === 'comment' ? 'comments' : 'values'][0] ?? '')
-		setEditing({ address, field, text: current })
+		const fmt = format
+		const current =
+			text ??
+			pendingText(address, field, fmt) ??
+			((loadedAt(address, 1) ?? (await memoryApi.cells(target, address, 1, fmt)))?.[field === 'comment' ? 'comments' : 'values'][0] ?? '')
+		setEditing({ address, field, text: current, format: fmt })
 	}
 
-	/** Commits the edited text; returns false if the value is invalid. */
+	/** Commits the edited text, showing it until the engine applied it; returns false if the value is invalid. */
 	const commit = async (e: Editing): Promise<boolean> => {
-		if (e.field === 'comment') {
-			void memoryApi.setComment(target, e.address, e.text)
-			return true
+		if (e.field === 'value' && e.text.trim() === '') return true
+		setPending((p) => [...p, e])
+		try {
+			if (e.field === 'comment') {
+				await memoryApi.setComment(target, e.address, e.text)
+				return true
+			}
+			const error = await memoryApi.setValues(target, e.address, [e.text], e.format)
+			if (error) engine.message('error', 'Invalid value', error)
+			return !error
+		} finally {
+			setPending((p) => p.filter((x) => x !== e))
 		}
-		if (e.text.trim() === '') return true
-		const error = await memoryApi.setValues(target, e.address, [e.text], format)
-		if (error) {
-			engine.message('error', 'Invalid value', error)
-			return false
-		}
-		return true
 	}
 
-	const finishEdit = async (move: number) => {
-		if (!editing || finishing.current) return
-		finishing.current = true
-		try {
-			if (!(await commit(editing))) return
-			setEditing(null)
-			const next = clampAddress(editing.address + move)
-			setSel({ anchor: next, focus: next, field: editing.field })
-			reveal.current = next
-			focusGrid()
-		} finally {
-			finishing.current = false
-		}
+	/** Closes the editor and focuses the grid, without committing on the blur this causes. */
+	const closeEditor = () => {
+		closing.current = true
+		setEditing(null)
+		focusGrid()
+		closing.current = false
+	}
+
+	/** Commits the edit and moves on right away; an invalid value is reopened unless the user has moved on since. */
+	const finishEdit = (move: number) => {
+		if (!editing) return
+		const e = editing
+		const next = clampAddress(e.address + move)
+		closeEditor()
+		setSel({ anchor: next, focus: next, field: e.field })
+		reveal.current = next
+		void commit(e).then((ok) => {
+			const { sel, editing } = latest.current
+			if (ok || editing || sel.anchor !== next || sel.focus !== next) return
+			setSel({ anchor: e.address, focus: e.address, field: e.field })
+			reveal.current = e.address
+			setEditing(e)
+		})
 	}
 
 	const setRange = async (from: number, texts: string[]) => {
@@ -266,7 +291,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 				handled()
 				if (!editable) return
 				if (sel.field === 'comment') {
-					for (let a = selFrom; a <= Math.min(selTo, selFrom + 4095); a++) void memoryApi.setComment(target, a, '')
+					void memoryApi.clearComments(target, selFrom, selTo)
 				} else if (selCount > MAX_COPY) {
 					void memoryApi.fill(target, selFrom, selTo, '0', format)
 				} else {
@@ -308,7 +333,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		if (!editable) return
 		const text = e.clipboardData.getData('text/plain')
 		if (sel.field === 'comment') {
-			text.split(/\r?\n/).forEach((line, i) => selFrom + i <= maxAddress && void memoryApi.setComment(target, selFrom + i, line))
+			void memoryApi.setComments(target, selFrom, text.split(/\r?\n/))
 			return
 		}
 		const tokens = text.split(/[\s,;]+/).filter(Boolean)
@@ -431,9 +456,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					items.push(<div key={c} className="mem-cell void" />)
 					continue
 				}
-				items.push(
-					renderCell(address, 'value', cells.values[address - cellsStart] ?? '', c),
-				)
+				items.push(renderCell(address, 'value', cells.values[address - cellsStart] ?? '', c))
 			}
 			if (single) {
 				const i = rowAddress - cellsStart
@@ -451,7 +474,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		}
 	}
 
-	function renderCell(address: number, field: Field, text: string, key: string | number) {
+	function renderCell(address: number, field: Field, loadedText: string, key: string | number) {
+		const text = pendingText(address, field, cellsFormat) ?? loadedText
 		const isEditing = editing?.address === address && editing.field === field
 		const selected = field === sel.field && address >= selFrom && address <= selTo
 		const className = [
@@ -473,21 +497,18 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 						onFocus={(e) => (editing.text.length > 1 ? e.target.select() : undefined)}
 						onChange={(e) => setEditing({ ...editing, text: e.target.value })}
 						onBlur={() => {
-							if (!finishing.current) void commit(editing)
+							if (closing.current) return
+							void commit(editing)
 							setEditing(null)
 						}}
 						onKeyDown={(e) => {
 							e.stopPropagation()
-							if (e.key === 'Enter') {
+							if (e.key === 'Enter' || e.key === 'Tab') {
 								e.preventDefault()
-								void finishEdit(e.shiftKey ? -1 : 1)
-							} else if (e.key === 'Tab') {
-								e.preventDefault()
-								void finishEdit(e.shiftKey ? -1 : 1)
+								finishEdit(e.shiftKey ? -1 : 1)
 							} else if (e.key === 'Escape') {
 								e.preventDefault()
-								setEditing(null)
-								focusGrid()
+								closeEditor()
 							}
 						}}
 					/>
