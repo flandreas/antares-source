@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink, MemoryStick, X } from 'lucide-react'
 import { engine } from '../../../core/engine'
-import { DialogFrame, dialogs } from '../../Dialogs'
+import { DialogFrame, dialogs, useModal } from '../../Dialogs'
 import { itemNames } from '../../projectActions'
 import { useEngineVersion } from '../../hooks'
 import { dialogViews, documentEditors, documentInspectors, newItemActions, type DialogViewProps, register } from '../registry'
@@ -218,23 +218,21 @@ function MemoryContentsDialog({ onClose }: DialogViewProps) {
 	useEffect(() => {
 		if (info === null) onClose()
 	}, [info === null])
-	// Escape closes the dialog unless a field inside handled it (e.g. cancelling a cell edit)
-	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape' && !e.defaultPrevented) onClose()
-		}
-		window.addEventListener('keydown', onKey)
-		return () => window.removeEventListener('keydown', onKey)
-	}, [onClose])
-	if (!info) return null
+	return info ? <MemoryContentsFrame info={info} onClose={onClose} /> : null
+}
+
+/** Modal like the other dialogs; Escape closes it unless a field inside handled it (e.g. cancelling a cell edit). */
+function MemoryContentsFrame({ info, onClose }: { info: MemoryInfo; onClose: () => void }) {
+	const ref = useModal<HTMLDivElement>(onClose)
 	const kind = typeLabels[info.type]
 	return (
-		<div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+		<div ref={ref} className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
 			<div
 				className="dialog memory-dialog"
 				role="dialog"
 				aria-modal="true"
 				aria-label={info.title}
+				tabIndex={-1}
 			>
 				<div className="dialog-header">
 					<h2 className="truncate">

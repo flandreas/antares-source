@@ -143,22 +143,27 @@ function trapTab(e: KeyboardEvent, root: HTMLElement) {
 	}
 }
 
-function onModalKey(e: KeyboardEvent) {
+function onModalTab(e: KeyboardEvent) {
 	const top = modals.at(-1)
-	if (!top) return
-	if (e.key === 'Escape') {
-		// Menus opened from the dialog live outside it and close themselves
-		if (e.target !== document.body && !top.el.contains(e.target as Node)) return
-		e.stopPropagation()
-		e.preventDefault()
-		top.cancel()
-	} else if (e.key === 'Tab') {
-		trapTab(e, top.el)
-	}
+	if (top && e.key === 'Tab') trapTab(e, top.el)
 }
 
-window.addEventListener('keydown', onModalKey, true)
-import.meta.hot?.dispose(() => window.removeEventListener('keydown', onModalKey, true))
+/** Escape closes the topmost modal, after controls inside it had the chance to handle it (e.g. cancelling an edit). */
+function onModalEscape(e: KeyboardEvent) {
+	const top = modals.at(-1)
+	if (!top || e.key !== 'Escape' || e.defaultPrevented) return
+	// Menus opened from the dialog live outside it and close themselves
+	if (e.target !== document.body && !top.el.contains(e.target as Node)) return
+	e.preventDefault()
+	top.cancel()
+}
+
+window.addEventListener('keydown', onModalTab, true)
+window.addEventListener('keydown', onModalEscape)
+import.meta.hot?.dispose(() => {
+	window.removeEventListener('keydown', onModalTab, true)
+	window.removeEventListener('keydown', onModalEscape)
+})
 
 /**
  * Makes the element of the returned ref a modal: it receives focus, traps Tab, gets Escape (calling [onCancel])

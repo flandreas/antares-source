@@ -166,7 +166,8 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 						spellCheck={false}
 						onChange={(e) => setQuery(e.target.value)}
 						onKeyDown={(e) => {
-							e.stopPropagation()
+							// Keep typing away from editor shortcuts; Escape still reaches the dialog
+							if (e.key !== 'Escape') e.stopPropagation()
 							if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 								e.preventDefault()
 								if (matches.length === 0) return
