@@ -253,25 +253,13 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 
 	/**
 	 * Describes the open project or library as JSON, like the desktop's `LibraryPropertiesPanel`: kind, name and
-	 * description (translations by language code), visibility with the possible visibilities, the library
-	 * preferences (settings stored with the project, which override the user's preferences) and statistics.
+	 * description (translations by language code), the library preferences (settings stored with the project, which override the user's preferences) and statistics.
 	 */
 	fun properties(): String = ctx.guarded("null") {
 		val library = holder.l ?: return@guarded "null"
 		val kind = if (library is Project) "project" else "library"
 		val name = translations(library.name.translation)
 		val description = translations(library.description.translation)
-		val visibility = library.visibility.customName
-		val visibilities = jArr(LibraryVisibility.entries.map { v ->
-			val id = v.customName
-			val label = v.toString()
-			val text = v.description()
-			jObj {
-				"id" to id
-				"label" to label
-				"description" to text
-			}
-		})
 		val preferences = jArr(PREFERENCES.map { p -> p.describe(library.preferences) })
 		val (circuits, items, folders) = countContents(library)
 		val imports = jArrStr(library.expandedImports.libraries.filter { it.uuid != library.uuid }.map { plain(it.name.value) })
@@ -280,8 +268,6 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			"uuid" to library.uuid.id
 			"name" to name
 			"description" to description
-			"visibility" to visibility
-			"visibilities" to visibilities
 			"preferences" to preferences
 			"circuits" to circuits
 			"items" to items
@@ -291,8 +277,8 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	/**
-	 * Updates the open project or library from JSON: name and description (translations by language code),
-	 * visibility, and preferences (by key).
+	 * Updates the open project or library from JSON: name and description (translations by language code)
+	 * and preferences (by key).
 	 */
 	fun setProperties(json: String) = ctx.guarded(Unit) {
 		checkEditing()
@@ -301,8 +287,8 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		val name = translatable(data["name"])
 		require(!name.isEmpty) { Translations.getString("library.emptyName.msg") }
 		val description = translatable(data["description"])
-		val visibility = LibraryVisibility.withName(data["visibility"]!!.jsonPrimitive.content)
-		val properties = LibraryProperties(name, description, visibility, library.author)
+		// The visibility only matters to the desktop's cloud libraries, so it is kept
+		val properties = LibraryProperties(name, description, library.visibility, library.author)
 		ctx.saveNow()
 		if (library is Project) {
 			val service = ProjectModule.projectManagementService

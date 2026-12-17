@@ -60,8 +60,6 @@ export interface LibraryProperties {
 	uuid: string
 	name: Translations
 	description: Translations
-	visibility: string
-	visibilities: { id: string; label: string; description: string }[]
 	preferences: Preference[]
 	circuits: number
 	items: number
@@ -73,7 +71,6 @@ export interface LibraryProperties {
 export interface PropertiesUpdate {
 	name: Translations
 	description: Translations
-	visibility: string
 	preferences: Record<string, string | number>
 }
 

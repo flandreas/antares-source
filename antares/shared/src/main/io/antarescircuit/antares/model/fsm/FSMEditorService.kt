@@ -40,8 +40,14 @@ interface FSMEditorService {
 
 class FSMEditorServiceImpl : FSMEditorService {
 
+    /** Creates a state with a free number; state 0 of a machine without initial state becomes the initial one. */
     override fun createState(drawing: FSMDrawing): FSMState =
-        FSMState().also { it.stateNumber = freeStateNumber(drawing) }
+        FSMState().also {
+            it.stateNumber = freeStateNumber(drawing)
+            if (it.stateNumber == 0 && drawing.states.none { s -> s.stateType == FSMStateType.Initial }) {
+                it.stateType = FSMStateType.Initial
+            }
+        }
 
     override fun getTransitions(fsmState: FSMState, drawing: FSMDrawing): List<FSMTransition> =
         drawing

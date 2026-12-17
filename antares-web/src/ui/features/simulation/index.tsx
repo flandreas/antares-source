@@ -68,7 +68,10 @@ register(appMenuContributions.view, (c) => c.id, {
 		const sim = circuitOpen(state) ? simulationApi.current() : null
 		if (!sim) return []
 		return [
-			option(sim, 'oscilloscope', 'Oscilloscope', () => void toggleOscilloscope(sim)),
+			// The oscilloscope is part of the circuit, so it can only be added or removed while editing
+			option(sim, 'oscilloscope', state.mode === 'edit' ? 'Show oscilloscope' : 'Show oscilloscope (while editing)', () =>
+				void toggleOscilloscope(sim),
+			),
 			option(sim, 'animation', 'Animate signal changes'),
 			{ label: 'Show component IDs…', icon: <Hash size={15} />, disabled: !sim.selectedIds, onSelect: () => void showIds() },
 		]

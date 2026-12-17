@@ -42,9 +42,7 @@ const val HDL_TEST_BENCH_SUFFIX = "_tb"
 /** Returns the test bench name for [baseName] and [testcase], e.g. "adder_full_tb". */
 fun createHDLTestBenchName(baseName: String, testcase: Testcase, renaming: HDLRenaming): String {
 	val testName = StringUtils.simplify(RichText.stripToPlainText(testcase.name.value))
-	return if (StringUtils.isNotBlank(testName)) {
-		"${baseName}_${renaming.checkName(testName)}$HDL_TEST_BENCH_SUFFIX"
-	} else {
-		"$baseName$HDL_TEST_BENCH_SUFFIX"
-	}
+	val checked = if (StringUtils.isNotBlank(testName)) renaming.checkName(testName) else baseName
+	// A testcase named like its circuit would otherwise yield "<name>_<name>_tb"
+	return if (checked != baseName) "${baseName}_$checked$HDL_TEST_BENCH_SUFFIX" else "$baseName$HDL_TEST_BENCH_SUFFIX"
 }

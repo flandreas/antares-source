@@ -20,14 +20,17 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 		groups.get(p.group)!.push(p)
 	}
 	const beanKey = `${sheet.title}|${sheet.subtitle}`
-	const kind = sheet.isCircuit ? 'State machine' : fsm.selectionCount > 1 ? 'Selection' : sheet.title
+	const kind = fsm.selectionCount > 1 ? 'Selection' : sheet.title
 
 	return (
 		<>
-			<div className="fsm-inspector-title">
-				<span>{kind}</span>
-				{sheet.subtitle && <span className="inspector-sub">{sheet.subtitle}</span>}
-			</div>
+			{/* Without a selection, the inspector header already names the state machine */}
+			{!sheet.isCircuit && (
+				<div className="fsm-inspector-title">
+					<span>{kind}</span>
+					{sheet.subtitle && <span className="inspector-sub">{sheet.subtitle}</span>}
+				</div>
+			)}
 			{ordered.length === 0 && <div className="empty-small">No common properties.</div>}
 			{[...groups].map(([group, props]) => (
 				<section key={group} className="prop-group">

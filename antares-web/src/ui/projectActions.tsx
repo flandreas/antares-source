@@ -40,6 +40,21 @@ export async function renameProject(): Promise<void> {
 	if (name && name !== project.name) engine.renameProject(project.uuid, name)
 }
 
+/** Copies project [uuid] under a new name and opens the copy, e.g. to experiment with a sample. */
+export async function duplicateProject(uuid: string, currentName: string): Promise<void> {
+	const names = engine.projects.map((p) => p.name)
+	const name = await dialogs.prompt({
+		title: 'Duplicate project',
+		label: 'Name of the copy',
+		initial: uniqueName(`${currentName} copy`, names),
+		confirmLabel: 'Duplicate',
+		validate: (v) => (names.includes(v) ? 'A project with this name already exists.' : null),
+	})
+	if (!name) return
+	const copy = await engine.duplicateProject(uuid, name)
+	if (copy) await engine.openProject(copy)
+}
+
 export async function deleteProject(uuid: string, name: string): Promise<boolean> {
 	const ok = await dialogs.confirm({
 		title: 'Delete project',

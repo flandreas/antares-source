@@ -19,7 +19,7 @@ export async function showProperties(): Promise<void> {
 
 type Tab = 'properties' | 'preferences'
 
-/** Like the desktop's `LibraryPropertiesPanel`: translated name and description, visibility, and preferences. */
+/** Like the desktop's `LibraryPropertiesPanel`: translated name and description, and preferences. */
 function PropertiesDialog({
 	properties,
 	editable,
@@ -34,7 +34,6 @@ function PropertiesDialog({
 	const [language, setLanguage] = useState<LanguageCode>('en')
 	const [name, setName] = useState<Translations>(properties.name)
 	const [description, setDescription] = useState<Translations>(properties.description)
-	const [visibility, setVisibility] = useState(properties.visibility)
 	const [preferences, setPreferences] = useState<Record<string, string | number>>(() =>
 		Object.fromEntries(properties.preferences.filter((p) => p.value !== null).map((p) => [p.key, p.value as string | number])),
 	)
@@ -45,10 +44,9 @@ function PropertiesDialog({
 		return p.type === 'integer' && (typeof v !== 'number' || Number.isNaN(v) || (p.min !== null && v < p.min) || (p.max !== null && v > p.max))
 	})
 	const invalid = nameMissing || !!rangeError
-	const selectedVisibility = properties.visibilities.find((v) => v.id === visibility)
 
 	const submit = () => {
-		if (!invalid) done({ name, description, visibility, preferences })
+		if (!invalid) done({ name, description, preferences })
 	}
 
 	return (
@@ -75,21 +73,21 @@ function PropertiesDialog({
 				</div>
 				{tab === 'properties' ? (
 					<div className="dialog-body library-form">
-						<div className="library-language-row">
-							<span className="subtle">Texts are stored in English and German.</span>
-							<LanguageSwitch value={language} onChange={setLanguage} />
-						</div>
-						<label className="field">
-							<span className="field-label">Name</span>
+						<div className="field">
+							<div className="field-label-row">
+								<span className="field-label">Name</span>
+								<LanguageSwitch value={language} onChange={setLanguage} filled={name} />
+							</div>
 							<input
 								className="input"
 								value={name[language] ?? ''}
 								readOnly={!editable}
 								autoFocus
+								aria-label={`Name (${language})`}
 								onChange={(e) => setName({ ...name, [language]: e.target.value })}
 							/>
 							{nameMissing && <span className="field-error">Please enter a name.</span>}
-						</label>
+						</div>
 						<label className="field">
 							<span className="field-label">Description</span>
 							<textarea
@@ -100,22 +98,6 @@ function PropertiesDialog({
 								placeholder={`What is this ${noun.toLowerCase()} about?`}
 								onChange={(e) => setDescription({ ...description, [language]: e.target.value })}
 							/>
-						</label>
-						<label className="field">
-							<span className="field-label">Visibility</span>
-							<select
-								className="input select"
-								value={visibility}
-								disabled={!editable}
-								onChange={(e) => setVisibility(e.target.value)}
-							>
-								{properties.visibilities.map((v) => (
-									<option key={v.id} value={v.id}>
-										{v.label}
-									</option>
-								))}
-							</select>
-							{selectedVisibility && <span className="field-hint">{selectedVisibility.description}</span>}
 						</label>
 						<dl className="library-facts">
 							<dt>Contents</dt>

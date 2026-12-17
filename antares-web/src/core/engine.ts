@@ -587,6 +587,11 @@ export class Engine implements CanvasPort {
 		await this.api.deleteProject(uuid)
 	}
 
+	/** Copies a project as new project [name]; returns the copy's UUID. */
+	duplicateProject(uuid: string, name: string): Promise<string> {
+		return this.api.duplicateProject(uuid, name)
+	}
+
 	exportProject(): Promise<string> {
 		return this.api.exportProject()
 	}

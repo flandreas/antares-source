@@ -24,7 +24,7 @@ async function exportVcd() {
 		engine.message(
 			'info',
 			'No waveforms recorded',
-			`${shown ? '' : 'Show the oscilloscope (View → Oscilloscope). '}Drag a numbered marker from the left of the oscilloscope until its tip snaps onto a wire, then simulate and pause before exporting. Stopping the simulation clears the recording.`,
+			`${shown ? '' : 'Show the oscilloscope (View → Show oscilloscope, while editing). '}Drag a numbered marker from the left of the oscilloscope until its tip snaps onto a wire, then simulate and pause before exporting. Stopping the simulation clears the recording.`,
 		)
 		return
 	}

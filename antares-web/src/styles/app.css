@@ -2001,8 +2001,15 @@ textarea.input {
 }
 
 .project-list li:hover .icon-btn,
-.project-list .icon-btn:focus-visible {
+.project-list li:focus-within .icon-btn {
 	opacity: 1;
+}
+
+/* Touch screens can't hover, so the row actions stay visible */
+@media (hover: none) {
+	.project-list .icon-btn {
+		opacity: 1;
+	}
 }
 
 .project-open {

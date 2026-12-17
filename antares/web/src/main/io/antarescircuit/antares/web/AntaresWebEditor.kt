@@ -931,6 +931,12 @@ class AntaresWebEditor(
 		library.deleteProject(UUID(uuid))
 	}
 
+	/** Copies project [uuid] (saving it first if it is open) as new project [name]; returns the copy's UUID. */
+	fun duplicateProject(uuid: String, name: String): String = guarded("") {
+		saveNow()
+		library.duplicateProject(UUID(uuid), name)
+	}
+
 	/** Imports a project from exported JSON (see [exportProject]) and returns its new UUID. */
 	fun importProject(json: String): String = guarded("") {
 		// Replacing the open project: close it, so that opening it again loads the imported version

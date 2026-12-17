@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, FilePlus2, FolderOpen, Moon, Sun, Trash2, Upload } from 'lucide-react'
+import { BookOpen, Copy, FilePlus2, FolderOpen, Moon, Sun, Trash2, Upload } from 'lucide-react'
 import { engine, type SampleInfo } from '../core/engine'
 import { AntaresMark } from './TopBar'
 import { DialogFrame } from './Dialogs'
-import { deleteProject, importProject, newProject, openSample } from './projectActions'
+import { deleteProject, duplicateProject, importProject, newProject, openSample } from './projectActions'
 import { useEngineVersion } from './hooks'
 
 /** Lists the user's projects and the bundled examples. Shown full-page on first start and as a dialog via "All projects". */
@@ -76,6 +76,15 @@ export function ProjectsScreen({
 										<FolderOpen size={16} />
 										<span className="truncate">{p.name}</span>
 										{p.uuid === current && <span className="pill">Open</span>}
+									</button>
+									<button
+										type="button"
+										className="icon-btn small"
+										title={`Duplicate “${p.name}”`}
+										aria-label={`Duplicate ${p.name}`}
+										onClick={() => void run(`copy:${p.uuid}`, () => duplicateProject(p.uuid, p.name))}
+									>
+										<Copy size={14} />
 									</button>
 									<button
 										type="button"

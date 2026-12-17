@@ -302,13 +302,20 @@ internal class WebLibrary(
 		return addProject(uuid) { name -> store.read("samples/${uuid.id}/$name") }
 	}
 
-	private fun addProject(uuid: UUID, read: (name: String) -> String?): String {
+	/** Copies the stored project [uuid] with all its files as new project [name]; returns the copy's UUID. */
+	fun duplicateProject(uuid: UUID, name: String): String {
+		val prefix = "${WebPersistence.PROJECTS}/${uuid.id}/"
+		return addProject(io.antarescircuit.jabbah.base.System.createUUID(), name.trim()) { file -> store.read("$prefix$file") }
+	}
+
+	private fun addProject(uuid: UUID, name: String? = null, read: (name: String) -> String?): String {
 		val prefix = "${WebPersistence.PROJECTS}/${uuid.id}/"
 		val libraryXml = read("library.xml") ?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
 		val library = StoreXmlReader(TreeXmlReader(libraryXml)).readStorable() as? Project
 			?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
 		library.uuid = uuid
 		library.author = localUser
+		if (name != null) library.name = io.antarescircuit.jabbah.edit.model.text.description.Name(TranslatableText(name))
 
 		if (ProjectModule.projectDictionaryService.contains(uuid)) {
 			ProjectModule.projectDictionaryService.remove(uuid)

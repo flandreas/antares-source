@@ -35,6 +35,10 @@ export async function showImageExport() {
 	await dialogs.custom<null>((done) => <ImageExportDialog size={size} themes={themes} onClose={() => done(null)} />)
 }
 
+/** The app's names for the engine's light and dark themes; other themes keep their name. */
+const themeLabels: Record<string, string> = { Winter: 'Light', Darcula: 'Dark' }
+const themeLabel = (t: ThemeInfo) => themeLabels[t.id] ?? `${t.id}${t.dark ? ' (dark)' : ''}`
+
 function ImageExportDialog({
 	size,
 	themes,
@@ -140,11 +144,10 @@ function ImageExportDialog({
 					<label className="export-row">
 						<span className="field-label">Colors</span>
 						<select className="input select" value={theme} onChange={(e) => setTheme(e.target.value)}>
-							<option value="">Current theme ({themes[0]?.id})</option>
+							<option value="">Current theme ({themes[0] ? themeLabel(themes[0]) : ''})</option>
 							{themes.slice(1).map((t) => (
 								<option key={t.id} value={t.id}>
-									{t.id}
-									{t.dark ? ' (dark)' : ''}
+									{themeLabel(t)}
 								</option>
 							))}
 						</select>

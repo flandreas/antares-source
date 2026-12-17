@@ -27,10 +27,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 /** Why a test case failed, e.g. "1 test vector · 1 timing error"; failed vectors and other checks are counted apart. */
 export function failureText(r: TestResult): string {
 	if (r.error) return r.error
-	const vectors = r.runs.reduce((n, run) => n + (run.error ? 0 : run.failedCount), 0)
+	// Circuit and script run the same vectors, so their failures are named per run instead of added up
+	const vectors = r.runs
+		.filter((run) => !run.error && run.failedCount > 0)
+		.map((run) => (r.runs.length > 1 ? `${plural(run.failedCount, 'test vector')} in ${run.label.toLowerCase()}` : plural(run.failedCount, 'test vector')))
 	// The only general check compares the measured propagation delay with the configured one
 	const timing = r.general.filter((g) => g.error).length
-	const parts = [vectors && plural(vectors, 'test vector'), timing && plural(timing, 'timing error'), ...r.runs.filter((run) => run.error).map((run) => `${run.label} error`)]
+	const parts = [...vectors, timing && plural(timing, 'timing error'), ...r.runs.filter((run) => run.error).map((run) => `${run.label} error`)]
 	return parts.filter(Boolean).join(' · ')
 }
 

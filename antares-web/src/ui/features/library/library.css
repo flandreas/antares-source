@@ -251,13 +251,6 @@
 	font-size: var(--text-sm);
 }
 
-.library-language-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-3);
-	font-size: var(--text-sm);
-}
 
 .language-switch button {
 	position: relative;

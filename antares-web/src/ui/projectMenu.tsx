@@ -1,11 +1,11 @@
 // The project menu of the top bar, also listed by the command search.
-import { Download, FilePlus2, FolderOpen, Image, Pencil, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, FilePlus2, FolderOpen, Image, Pencil, Trash2, Upload } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import type { MenuEntry } from './Menu'
 import { projectMenuActions } from './features/registry'
 import { closeLibrary, exportLibrary, renameLibrary } from './features/library/actions'
-import { deleteProject, exportCircuitImage, exportProject, importProject, newProject, renameProject } from './projectActions'
+import { deleteProject, duplicateProject, exportCircuitImage, exportProject, importProject, newProject, renameProject } from './projectActions'
 
 /** Exports the open project, or the open library, as file. */
 export function exportOpen() {
@@ -34,6 +34,12 @@ export function projectMenuEntries(state: EditorState, showProjects: () => void)
 				] as MenuEntry[])
 			: ([
 					{ label: 'Rename project…', icon: <Pencil size={15} />, disabled: !project, onSelect: () => void renameProject() },
+					{
+						label: 'Duplicate project…',
+						icon: <Copy size={15} />,
+						disabled: !project,
+						onSelect: () => project && void duplicateProject(project.uuid, project.name),
+					},
 					{ label: 'Export project (.acp)', icon: <Download size={15} />, disabled: !project, onSelect: exportOpen },
 				] as MenuEntry[])),
 		{ label: 'Import project (.acp)…', icon: <Upload size={15} />, onSelect: () => void importProject() },

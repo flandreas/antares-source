@@ -17,16 +17,17 @@ export async function showHdlExport(language: HdlLanguage) {
 }
 
 /** Downloads a single file directly, or a test bench and its circuit together as zip archive; reports the download. */
-function downloadFiles(files: HdlFile[], baseName: string) {
+function downloadFiles(files: HdlFile[], baseName: string, language: HdlLanguage) {
 	if (files.length === 1) {
 		download(files[0].name, files[0].content, 'text/plain')
 		engine.message('success', '', `Exported ${files[0].name}`)
 		return
 	}
 	const entries = Object.fromEntries(files.map((f) => [f.name, strToU8(f.content)]))
-	download(`${baseName}.zip`, zipSync(entries, { level: 6 }), 'application/zip')
+	const zipName = `${baseName}_${language}.zip`
+	download(zipName, zipSync(entries, { level: 6 }), 'application/zip')
 	const names = files.map((f) => f.name)
-	engine.message('success', `Exported ${baseName}.zip`, `Contains ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+	engine.message('success', `Exported ${zipName}`, `Contains ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 }
 
 function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; info: HdlExportInfo; onClose: () => void }) {
@@ -52,7 +53,7 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 			setError(result.error)
 			return
 		}
-		downloadFiles(result.files, baseName)
+		downloadFiles(result.files, baseName, language)
 		onClose()
 	}
 
