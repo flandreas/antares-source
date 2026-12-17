@@ -721,8 +721,11 @@ class AntaresWebEditor(
 		val drawing = c.containerDrawing ?: return@guarded
 		val graph = c.graphView?.graph ?: return@guarded
 		if (!isSymbolView || !c.editable) return@guarded
-		val missing = portsWithoutPins()
+		// Ports the symbol's model already has (an inconsistent imported symbol) can't get a second pin
+		val modelPorts = drawing.model.getPorts().mapNotNull { it.name }.toSet()
+		val missing = portsWithoutPins().filter { it.model.name !in modelPorts }
 		if (missing.isEmpty()) return@guarded
+		val usedIds = drawing.model.getPorts().map { it.portId }.toMutableSet()
 		val grid = io.antarescircuit.jabbah.graph.container.AbstractContainerDrawingFiller.GRID.toDouble()
 		val dist = io.antarescircuit.jabbah.graph.container.AbstractContainerDrawingFiller.PIN_DIST.toDouble()
 		val snap = { v: Double -> kotlin.math.round(v / grid) * grid }
@@ -748,8 +751,10 @@ class AntaresWebEditor(
 					val pin = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortViewComponent(view)
 					pin.location = Point2D(x, y)
 					// Parent circuits connect sub-circuit pins by id. A fresh random id (kept by the command, so replays
-					// reuse it) never takes over the id of a removed pin, which would silently move a parent's wire to it.
-					val stableId = kotlin.random.Random.nextInt(STABLE_PORT_ID_BASE, Int.MAX_VALUE)
+					// reuse it) is never a live pin's id and practically never that of a removed pin, which would silently
+					// move a parent's wire to the new pin (the generated layouts' "highest + 1" can do that).
+					var stableId: Int
+					do stableId = kotlin.random.Random.nextInt(STABLE_PORT_ID_BASE, Int.MAX_VALUE) while (!usedIds.add(stableId))
 					val customizer = object : io.antarescircuit.jabbah.edit.app.ComponentCustomizer {
 						override fun customizeAddedComponent(component: io.antarescircuit.jabbah.edit.Component, drawing: io.antarescircuit.jabbah.edit.Drawing<*>) {
 							(component as? io.antarescircuit.jabbah.graph.container.PortViewComponent)?.port?.portId = stableId
