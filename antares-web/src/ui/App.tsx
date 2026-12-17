@@ -354,7 +354,14 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 				onToggleSidebar={toggleSidebar}
 				onToggleInspector={toggleInspector}
 			/>
-			{(showProjects || noProject) && <ProjectsScreen closable={!noProject} onClose={() => setShowProjects(false)} />}
+			{(showProjects || noProject) && (
+				<ProjectsScreen
+					closable={!noProject}
+					dark={dark}
+					onToggleTheme={onToggleTheme}
+					onClose={() => setShowProjects(false)}
+				/>
+			)}
 			{showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
 			{showPreferences && (
 				<PreferencesDialog

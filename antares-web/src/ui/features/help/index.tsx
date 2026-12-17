@@ -87,7 +87,7 @@ register(appMenuContributions.help, (c) => c.id, {
 
 // F1 opens the help of the selected component, or the user manual
 const onKey = (e: KeyboardEvent) => {
-	if (e.key !== 'F1' || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.dialog-backdrop')) return
+	if (e.key !== 'F1' || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.dialog-backdrop, .projects-home')) return
 	e.preventDefault()
 	const url = selectionUrl()
 	if (url) openPage(url)

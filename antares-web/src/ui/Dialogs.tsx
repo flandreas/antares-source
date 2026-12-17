@@ -105,8 +105,8 @@ export function useModalCount(): number {
 
 export const modalCount = () => modals.length
 
-/** Whether a modal dialog is open, so that editor shortcuts and clipboard actions must not apply. */
-export const isModalOpen = () => document.querySelector('.dialog-backdrop') !== null
+/** Whether a modal dialog or the full-page Projects home is open, so editor shortcuts must not apply. */
+export const isModalOpen = () => document.querySelector('.dialog-backdrop, .projects-home') !== null
 
 /** Makes everything outside the topmost modal inert, except toasts. */
 function updateInert() {

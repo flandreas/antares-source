@@ -355,7 +355,7 @@ export async function analyseCircuit() {
 	if (result.error !== null) {
 		const message = result.error
 		void dialogs.custom<boolean>((done) => (
-			<DialogFrame title="Analyse circuit" onCancel={() => done(null)}>
+			<DialogFrame title="Analyze circuit" onCancel={() => done(null)}>
 				<div className="dialog-body tt-prewrap">{message}</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn btn-primary" autoFocus onClick={() => done(null)}>
