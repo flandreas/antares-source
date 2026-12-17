@@ -83,7 +83,8 @@ open class NodeViewImpl<T : Any>(
 	/** ---- [NetViewElement] interface */
 
 	override fun traverse(traversal: NetViewTraversal<T>) {
-		getEdgeViews().forEach { it.traverse(traversal) }
+		val graphView = parent as? GraphView ?: return
+		traversal.edgeViewsOf(this, graphView).forEach { it.traverse(traversal) }
 	}
 
 	override fun isConnectedWithAnyPort(ports: Set<Port<T>>): Boolean =

@@ -250,25 +250,29 @@ class GraphViewCopyPasteService(
 	 * Unconnects the [Port]s of all [VerticeView]s not contained in the [GraphView] from
 	 * the [Net]s they are connected with.
 	 */
+	/** The models shown by [graphView]; a set instead of [GraphView.getElementViews] per model, which scans all views. */
+	private fun viewedModels(graphView: GraphView): Set<Any?> = graphView.drawables.mapTo(HashSet()) { it.model }
+
 	private fun cleanupNets(graphView: GraphView) {
+		val viewed = viewedModels(graphView)
 		graphView.drawables
 			.filterIsInstance<NetViewElement<*>>()
-			.forEach { netViewElem ->
-				val ports = (netViewElem.net!!.ports).toList()
-				ports.forEach { port ->
-					if (port.owner != null && graphView.getElementViews(port.owner!!).isEmpty()) {
-						netViewElem.net!!.unconnect(port)
+			.mapNotNullTo(LinkedHashSet()) { it.net }
+			.forEach { net ->
+				net.ports.toList().forEach { port ->
+					if (port.owner != null && port.owner !in viewed) {
+						net.unconnect(port)
 					}
 				}
 			}
 	}
 
 	private fun disconnectVerticesFromNetsWithoutEdgeView(graphView: GraphView) {
+		val viewed = viewedModels(graphView)
 		graphView.getVerticeViews().forEach { vv ->
 			vv.getPortViews().forEach { pv ->
 				if (pv.port.net != null) {
-					val edgeViews = graphView.getElementViews(pv.port.net!!)
-					if (edgeViews.isEmpty()) {
+					if (pv.port.net !in viewed) {
 						pv.port.disconnect()
 						pv.handleUnconnect(null)
 					}
