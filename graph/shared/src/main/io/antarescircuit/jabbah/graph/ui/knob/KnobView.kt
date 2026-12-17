@@ -177,12 +177,7 @@ class KnobView(
             return this
         }
 
-        override fun mousePressed(context: ActorInteractionContext): ActorInteractionHandler? {
-            // A press elsewhere closes the dial, also without a mouse moving away first (e.g. a tap on a touch screen)
-            if (!this@KnobView.contains(context.x, context.y)) {
-                KnobLauncherImpl.hide()
-                return null
-            }
+        override fun mousePressed(context: ActorInteractionContext): ActorInteractionHandler {
             if (context.mouseEvent?.button != Button.BUTTON1) {
                 return this
             }
@@ -230,14 +225,6 @@ class KnobView(
 				// North belongs to the higher decade; decrease only when leaving it.
 				oldAngle <= PI_2 && newAngle > PI_2
             }
-        }
-
-        override fun keyPressed(context: ActorInteractionContext): ActorInteractionHandler? {
-            if (context.keyEvent?.key == io.antarescircuit.jabbah.base.event.KeyEvent.VK_ESCAPE) {
-                KnobLauncherImpl.hide()
-                return null
-            }
-            return this
         }
 
         override fun mouseReleased(context: ActorInteractionContext): ActorInteractionHandler? {

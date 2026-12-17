@@ -172,6 +172,15 @@ object KnobLauncherImpl : KnobLauncher {
 		Status.set(StatusType.Tool, oldStatus)
 	}
 
+	/**
+	 * Closes the dial if it is shown and the model point ([x], [y]) is outside it, e.g. for a press elsewhere. With a
+	 * mouse the dial closes when the pointer leaves it; a tap on a touch screen doesn't move a pointer away.
+	 */
+	fun hideIfOutside(x: Double, y: Double) {
+		val view = drawingView ?: return
+		if (view.content.ghostContainer.contains(knobView) && !knobView.contains(x, y)) hide()
+	}
+
 	private class Handler : InputEventHandlerAdapter<ActorInteractionContext>() {
 		override fun mouseMoved(context: ActorInteractionContext): InputEventHandler<ActorInteractionContext>? {
 			val view = context.view as DrawingView<*,*>

@@ -648,6 +648,21 @@ class AntaresWebEditor(
 	/** Binds the canvas displaying the circuit. */
 	fun bindCanvas(surface: CanvasSurface) {
 		mainCanvas = CanvasJs(surface, editor.view)
+		// A clock's dial closes when the pointer leaves it; a press elsewhere or Escape close it too, also on touch screens
+		mainCanvas!!.addMouseListener(object : io.antarescircuit.jabbah.base.event.MouseAdapter() {
+			override fun mousePressed(e: io.antarescircuit.jabbah.base.event.MouseEvent) {
+				val p = editor.view.viewToModel(Point2D(e.x.toDouble(), e.y.toDouble()))
+				io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(p.x, p.y)
+			}
+		})
+		mainCanvas!!.addKeyListener(object : io.antarescircuit.jabbah.base.event.KeyListener {
+			override fun keyTyped(e: io.antarescircuit.jabbah.base.event.KeyEvent) {}
+			override fun keyReleased(e: io.antarescircuit.jabbah.base.event.KeyEvent) {}
+			override fun keyPressed(e: io.antarescircuit.jabbah.base.event.KeyEvent) {
+				// No point is inside the dial, so this closes it only if it is shown
+				if (e.key == io.antarescircuit.jabbah.base.event.KeyEvent.VK_ESCAPE) io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(Double.NaN, Double.NaN)
+			}
+		})
 		surface.events.addEventListener("focus", { activateMainView() })
 		surface.events.addEventListener("mousedown", { activateMainView() })
 		library.bindDropTarget(mainCanvas!!, { editor }, ::canPlace)
