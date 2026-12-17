@@ -72,7 +72,7 @@ export async function exportProject() {
 	const json = await engine.exportProject()
 	if (!json) return
 	const safe = project.name.replace(/[^\w\- ]+/g, '').trim() || 'project'
-	download(`${safe}.acp`, projectToAcp(json), 'application/zip')
+	download(`${safe}.acp`, await projectToAcp(json), 'application/zip')
 	engine.message('success', '', `Exported “${project.name}”`)
 }
 
@@ -86,7 +86,7 @@ export function importProject(): Promise<void> {
 			const file = input.files?.[0]
 			if (!file) return resolve()
 			try {
-				const { json, name, uuid: projectUuid } = acpToProject(new Uint8Array(await file.arrayBuffer()))
+				const { json, name, uuid: projectUuid } = await acpToProject(new Uint8Array(await file.arrayBuffer()))
 				if (engine.projects.some((p) => p.uuid === projectUuid)) {
 					const replace = await dialogs.confirm({
 						title: 'Replace project?',

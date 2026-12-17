@@ -164,7 +164,7 @@ const safeFileName = (name: string, fallback: string) => name.replace(/[^\w\- ]+
 export async function exportLibrary(uuid: string, name: string): Promise<void> {
 	const json = await libraryApi.exportLibrary(uuid)
 	if (!json) return
-	download(`${safeFileName(name, 'library')}.acl`, libraryToAcl(json), 'application/zip')
+	download(`${safeFileName(name, 'library')}.acl`, await libraryToAcl(json), 'application/zip')
 	engine.message('success', '', `Exported “${name}”`)
 }
 
@@ -179,7 +179,7 @@ export function importLibrary(): Promise<void> {
 			if (!file) return resolve()
 			let parsed: { json: string; name: string }
 			try {
-				parsed = aclToLibrary(new Uint8Array(await file.arrayBuffer()))
+				parsed = await aclToLibrary(new Uint8Array(await file.arrayBuffer()))
 			} catch {
 				engine.message('error', 'Import failed', 'The file is not an Antares library (.acl).')
 				return resolve()

@@ -1,7 +1,8 @@
 // Converts between exported project JSON (from the Kotlin editor) and the desktop's `.acp` project files,
 // which are zip archives of the project directory: `<uuid>/library.xml`, `<uuid>/<circuit>.cir` and
 // images as `<uuid>/<image>.<png|jpg|gif|svg>`. The editor keeps images as `data:` URLs.
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8 } from 'fflate'
+import { unzipAsync, zipAsync } from './zip'
 import { bytesToDataUrl, dataUrlToBytes, imageMimeType } from './dataUrl'
 
 interface ExportedProject {
@@ -12,14 +13,14 @@ interface ExportedProject {
 	files: Record<string, string>
 }
 
-export function projectToAcp(json: string): Uint8Array {
+export function projectToAcp(json: string): Promise<Uint8Array> {
 	const project = JSON.parse(json) as ExportedProject
 	const entries: Record<string, Uint8Array> = {}
 	for (const [name, content] of Object.entries(project.files)) {
 		const image = imageMimeType(name) && content.startsWith('data:')
 		entries[`${project.uuid}/${name}`] = image ? dataUrlToBytes(content) : strToU8(content)
 	}
-	return zipSync(entries, { level: 6 })
+	return zipAsync(entries)
 }
 
 /**
@@ -32,11 +33,11 @@ const MAX_UNPACKED_SIZE = 200 * 1024 * 1024
 const MAX_FILES = 10_000
 
 /** Unpacks [data], failing if it exceeds the limits above. */
-function unzipBounded(data: Uint8Array): Record<string, Uint8Array> {
+function unzipBounded(data: Uint8Array): Promise<Record<string, Uint8Array>> {
 	if (data.length > MAX_ARCHIVE_SIZE) throw new Error('The project file is too large')
 	let files = 0
 	let size = 0
-	return unzipSync(data, {
+	return unzipAsync(data, {
 		filter: (file) => {
 			size += file.originalSize
 			if (++files > MAX_FILES || size > MAX_UNPACKED_SIZE) throw new Error('The project file is too large when unpacked')
@@ -46,8 +47,8 @@ function unzipBounded(data: Uint8Array): Record<string, Uint8Array> {
 }
 
 /** Reads a `.acp` file and returns the project in the editor's import JSON format plus its name. */
-export function acpToProject(data: Uint8Array): { json: string; name: string; uuid: string } {
-	const entries = unzipBounded(data)
+export async function acpToProject(data: Uint8Array): Promise<{ json: string; name: string; uuid: string }> {
+	const entries = await unzipBounded(data)
 	const libraryPath = Object.keys(entries).find((p) => p === 'library.xml' || p.endsWith('/library.xml'))
 	if (!libraryPath) throw new Error('No library.xml in project file')
 	const dir = libraryPath.slice(0, libraryPath.length - 'library.xml'.length)
