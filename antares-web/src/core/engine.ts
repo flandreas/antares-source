@@ -644,5 +644,7 @@ async function decodeImage(url: string): Promise<ImageBitmap> {
 
 export const engine = new Engine()
 
-// Exposed for debugging and browser tests in development builds
-if (import.meta.env.DEV) (window as unknown as { engine: Engine }).engine = engine
+// Exposed for debugging, browser tests, and benchmarks
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
+	;(window as unknown as { engine: Engine }).engine = engine
+}

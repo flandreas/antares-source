@@ -1,0 +1,316 @@
+// End-to-end browser verification for Antares web editor on both Wasm and JS engines.
+// Usage: pnpm e2e           (runs both default Wasm and ?engine=js)
+//        pnpm e2e wasm      (runs default Wasm only)
+//        pnpm e2e js        (runs ?engine=js only)
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const DIST = path.join(ROOT, 'dist')
+const PORT = Number(process.env.E2E_PORT || 5331)
+
+const MIME = {
+	'.html': 'text/html; charset=utf-8',
+	'.js': 'text/javascript; charset=utf-8',
+	'.mjs': 'text/javascript; charset=utf-8',
+	'.css': 'text/css; charset=utf-8',
+	'.wasm': 'application/wasm',
+	'.json': 'application/json; charset=utf-8',
+	'.xml': 'application/xml; charset=utf-8',
+	'.svg': 'image/svg+xml',
+	'.png': 'image/png',
+	'.jpg': 'image/jpeg',
+	'.ico': 'image/x-icon',
+	'.properties': 'text/plain; charset=utf-8',
+	'.txt': 'text/plain; charset=utf-8',
+	'.woff2': 'font/woff2',
+}
+
+function findChromium() {
+	if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
+		return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+	}
+	const cache = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')
+	if (existsSync(cache)) {
+		const dirs = readdirSync(cache)
+			.filter((d) => d.startsWith('chromium-'))
+			.sort()
+			.reverse()
+		for (const d of dirs) {
+			const candidates = [
+				path.join(cache, d, 'chrome-mac-arm64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'),
+				path.join(cache, d, 'chrome-mac', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'),
+				path.join(cache, d, 'chrome-linux', 'chrome'),
+			]
+			for (const c of candidates) {
+				if (existsSync(c)) return c
+			}
+		}
+	}
+	return undefined
+}
+
+function startStaticServer(rootDir, port) {
+	return new Promise((resolve, reject) => {
+		const server = http.createServer(async (req, res) => {
+			try {
+				const urlPath = new URL(req.url || '/', `http://127.0.0.1:${port}`).pathname
+				let filePath = path.join(rootDir, decodeURIComponent(urlPath))
+				if (!filePath.startsWith(rootDir)) {
+					res.writeHead(403)
+					res.end('Forbidden')
+					return
+				}
+				if (existsSync(filePath) && statSync(filePath).isDirectory()) {
+					filePath = path.join(filePath, 'index.html')
+				}
+				if (!existsSync(filePath)) {
+					res.writeHead(404)
+					res.end('Not found')
+					return
+				}
+				const ext = path.extname(filePath).toLowerCase()
+				const body = await readFile(filePath)
+				res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' })
+				res.end(body)
+			} catch (err) {
+				res.writeHead(500)
+				res.end(String(err))
+			}
+		})
+		server.on('error', reject)
+		server.listen(port, '127.0.0.1', () => resolve(server))
+	})
+}
+
+function assert(cond, msg) {
+	if (!cond) throw new Error(`Assertion failed: ${msg}`)
+}
+
+async function runSuite(browser, engineMode) {
+	const label = engineMode === 'wasm' ? 'wasm (default)' : 'js (?engine=js)'
+	console.log(`\n=== E2E: ${label} ===`)
+	const context = await browser.newContext({
+		viewport: { width: 1440, height: 900 },
+		acceptDownloads: true,
+	})
+	const page = await context.newPage()
+	const errors = []
+	page.on('console', (msg) => {
+		if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`)
+	})
+	page.on('pageerror', (err) => {
+		errors.push(`pageerror: ${err.message || err}`)
+	})
+
+	const url =
+		engineMode === 'wasm'
+			? `http://127.0.0.1:${PORT}/?debug=1`
+			: `http://127.0.0.1:${PORT}/?engine=js&debug=1`
+
+	try {
+		// 1. Open app & verify engine backend
+		await page.goto(url, { waitUntil: 'domcontentloaded' })
+		await page.waitForSelector('.projects-hero', { timeout: 30_000 })
+		const activeEngine = await page.evaluate(() => document.documentElement.dataset.engine)
+		assert(activeEngine === engineMode, `expected engine='${engineMode}', got '${activeEngine}'`)
+		console.log(`  [ok] App booted on engine=${activeEngine}`)
+
+		// Wait for examples list
+		await page.waitForSelector('.sample-list .sample', { timeout: 15_000 })
+
+		// 2. Import "Ben Eater 8-bit computer" sample and run simulation
+		await page.locator('.sample-list .sample', { hasText: 'Ben Eater 8-bit computer' }).click()
+		await page.waitForSelector('.projects-hero', { state: 'detached', timeout: 30_000 })
+		const circuitCanvas = page.locator('canvas[aria-label="Circuit editor"]')
+		await circuitCanvas.waitFor({ state: 'visible', timeout: 15_000 })
+		await page.waitForFunction(async () => {
+			const e = window.engine
+			if (!e) return false
+			const s = JSON.parse(await e.api.renderStats())
+			return ((s?.full?.frames || 0) + (s?.partial?.frames || 0)) > 0
+		}, { timeout: 15_000 })
+		console.log('  [ok] Imported Ben Eater 8-bit computer and rendered canvas')
+
+		// Start simulation on Ben Eater
+		await page.locator('button[role="tab"]', { hasText: 'Simulate' }).click()
+		await page.waitForSelector('.sim-bar', { timeout: 10_000 })
+		await page.waitForTimeout(500)
+		const benSimTime = await page.evaluate(() => window.engine.api.simTimeNanos())
+		assert(benSimTime > 0, `Ben Eater simulation time did not advance (${benSimTime})`)
+		console.log(`  [ok] Simulated Ben Eater (simTime=${Math.round(benSimTime)} ns)`)
+		await page.locator('button[role="tab"]', { hasText: 'Edit' }).click()
+		await page.waitForSelector('.sim-bar', { state: 'detached', timeout: 10_000 })
+
+		// 3. Import "Microcomputer (Tanenbaum)" sample and run simulation
+		await page.locator('button.brand[title="All projects"]').click()
+		await page.waitForSelector('.projects-hero', { timeout: 10_000 })
+		await page.locator('.sample-list .sample', { hasText: 'Microcomputer (Tanenbaum)' }).click()
+		await page.waitForSelector('.projects-hero', { state: 'detached', timeout: 30_000 })
+		await page.waitForFunction(() => window.engine?.state?.project?.name?.includes('Tanenbaum'), { timeout: 15_000 })
+		await page.locator('button[role="tab"]', { hasText: 'Simulate' }).click()
+		await page.waitForSelector('.sim-bar', { timeout: 10_000 })
+		await page.waitForTimeout(500)
+		const tanSimTime = await page.evaluate(() => window.engine.api.simTimeNanos())
+		assert(tanSimTime > 0, `Tanenbaum simulation time did not advance (${tanSimTime})`)
+		console.log(`  [ok] Imported & simulated Microcomputer (Tanenbaum) (simTime=${Math.round(tanSimTime)} ns)`)
+		await page.locator('button[role="tab"]', { hasText: 'Edit' }).click()
+		await page.waitForSelector('.sim-bar', { state: 'detached', timeout: 10_000 })
+
+		// 4. Create new project, edit: place components from palette, wire, undo/redo, simulate & click switch
+		await page.locator('button.brand[title="All projects"]').click()
+		await page.waitForSelector('.projects-hero', { timeout: 10_000 })
+		await page.locator('.projects-actions button', { hasText: 'New project' }).click()
+		await page.locator('button[type="submit"]', { hasText: 'Create project' }).click()
+		await page.waitForSelector('.projects-hero', { state: 'detached', timeout: 15_000 })
+		await page.waitForFunction(() => window.engine?.state?.circuit != null, { timeout: 10_000 })
+
+		// Capture default circuit name so we can return to it later
+		const circuitName = await page.evaluate(() => window.engine.state.circuit.name)
+
+		// Search palette for a switch/input and place it via click
+		const searchInput = page.locator('input[aria-label="Search components"]')
+		await searchInput.fill('Input')
+		const inputItem = page.locator('.palette-item').first()
+		await inputItem.waitFor({ state: 'visible', timeout: 10_000 })
+		await inputItem.click()
+		await page.waitForFunction(() => window.engine.state.componentCount >= 1, { timeout: 10_000 })
+		const box = await circuitCanvas.boundingBox()
+		assert(box && box.width > 200 && box.height > 200, 'canvas has valid bounding box')
+		const cx = box.x + box.width / 2
+		const cy = box.y + box.height / 2
+
+		// Drag the placed Input body (cx + 25, cy) left by 210px (15 grid units) so it clears the
+		// non-overlapping placement margin around (cx, cy), putting its pin at (cx - 210, cy)
+		await page.mouse.move(cx + 25, cy)
+		await page.mouse.down()
+		await page.mouse.move(cx - 185, cy, { steps: 8 })
+		await page.mouse.up()
+		await page.waitForTimeout(150)
+
+		// Place an LED via palette click (placed at center, with its pin at (cx, cy))
+		await searchInput.fill('LED')
+		const ledItem = page.locator('.palette-item').first()
+		await ledItem.waitFor({ state: 'visible', timeout: 10_000 })
+		await ledItem.click()
+		await page.waitForFunction(() => window.engine.state.componentCount >= 2, { timeout: 10_000 })
+		await page.waitForTimeout(150)
+		await searchInput.fill('')
+		const countBeforeWire = await page.evaluate(() => window.engine.state.componentCount)
+		console.log(`  [ok] Placed Input and LED from palette (components=${countBeforeWire})`)
+
+		// Wire Input pin (cx - 210, cy) to LED pin (cx, cy)
+		await page.mouse.move(cx - 210, cy)
+		await page.mouse.down()
+		await page.mouse.move(cx, cy, { steps: 10 })
+		await page.mouse.up()
+		await page.waitForFunction((prev) => window.engine.state.componentCount > prev, countBeforeWire, { timeout: 10_000 })
+		const countAfterWire = await page.evaluate(() => window.engine.state.componentCount)
+
+		// Undo + Redo verification
+		const undoBtn = page.locator('button[title^="Undo"]')
+		const redoBtn = page.locator('button[title^="Redo"]')
+		assert(await undoBtn.isEnabled(), 'Undo button should be enabled after wiring')
+		const undoLabel = await page.evaluate(() => window.engine.state.undoLabel)
+		await undoBtn.click()
+		await page.waitForFunction((prev) => window.engine.state.canRedo === true && window.engine.state.componentCount < prev, countAfterWire, { timeout: 10_000 })
+		assert(await redoBtn.isEnabled(), 'Redo button should be enabled after Undo')
+		await redoBtn.click()
+		await page.waitForFunction((target) => window.engine.state.canRedo === false && window.engine.state.componentCount === target, countAfterWire, { timeout: 10_000 })
+		console.log(`  [ok] Wired Input->LED (components ${countBeforeWire}->${countAfterWire}) and verified Undo/Redo (${undoLabel})`)
+
+		// Start simulation and click the Input switch body on the canvas
+		await page.locator('button[role="tab"]', { hasText: 'Simulate' }).click()
+		await page.waitForSelector('.sim-bar', { timeout: 10_000 })
+		await page.waitForTimeout(200)
+		const beforeClickPng = await circuitCanvas.screenshot()
+		await page.mouse.click(cx - 185, cy)
+		await page.waitForTimeout(250)
+		const afterClickPng = await circuitCanvas.screenshot()
+		const pixelsChanged = !beforeClickPng.equals(afterClickPng)
+		assert(pixelsChanged, 'Clicking the Input switch on canvas should update rendered pixels')
+		console.log(`  [ok] Clicked switch on canvas during simulation (canvas changed: ${pixelsChanged})`)
+		await page.locator('button[role="tab"]', { hasText: 'Edit' }).click()
+		await page.waitForSelector('.sim-bar', { state: 'detached', timeout: 10_000 })
+
+		// 5. Open a Truth Table
+		await page.locator('aside.sidebar button[role="tab"]', { hasText: 'Project' }).click()
+		await page.locator('button.split-btn-menu').click()
+		await page.locator('.menu button', { hasText: 'Truth table…' }).click()
+		await page.locator('button[type="submit"]', { hasText: 'Create truth table' }).click()
+		await page.waitForSelector('.tt-editor', { timeout: 10_000 })
+		const firstOutCell = page.locator('[data-cell="0:0"]')
+		await firstOutCell.waitFor({ state: 'visible', timeout: 10_000 })
+		const beforeCell = (await firstOutCell.textContent())?.trim()
+		await firstOutCell.click()
+		await page.waitForFunction(
+			(prev) => document.querySelector('[data-cell="0:0"]')?.textContent?.trim() !== prev,
+			beforeCell,
+			{ timeout: 10_000 },
+		)
+		const afterCell = (await firstOutCell.textContent())?.trim()
+		console.log(`  [ok] Created & edited Truth Table (cell 0:0: ${beforeCell} -> ${afterCell})`)
+
+		// 6. Open a Memory Editor
+		await page.locator('button.split-btn-menu').click()
+		await page.locator('.menu button', { hasText: 'Memory…' }).click()
+		await page.locator('button[type="submit"]', { hasText: 'Create memory' }).click()
+		await page.waitForSelector('.mem-row .mem-value', { timeout: 10_000 })
+		const memCount = await page.locator('.mem-row .mem-value').count()
+		assert(memCount > 0, 'Memory editor should render memory cells')
+		console.log(`  [ok] Created & opened Memory editor (${memCount} visible cells)`)
+
+		// 7. Switch back to the circuit and export an image
+		await page.locator('.tree-row.circuit-item button.circuit-open', { hasText: circuitName }).first().click()
+		await circuitCanvas.waitFor({ state: 'visible', timeout: 10_000 })
+		await page.locator('button.project-btn').click()
+		await page.locator('.menu button', { hasText: 'Export circuit image…' }).click()
+		await page.waitForSelector('.export-preview img', { timeout: 15_000 })
+		const previewSrc = await page.locator('.export-preview img').getAttribute('src')
+		assert(previewSrc && previewSrc.startsWith('data:image/svg+xml'), 'SVG preview should render')
+		const [download] = await Promise.all([
+			page.waitForEvent('download', { timeout: 15_000 }),
+			page.locator('button[type="submit"]', { hasText: 'Export' }).click(),
+		])
+		const suggested = download.suggestedFilename()
+		const dlPath = await download.path()
+		const dlSize = dlPath ? statSync(dlPath).size : 0
+		assert(dlSize > 100, `Exported image should be non-empty (got ${dlSize} bytes)`)
+		console.log(`  [ok] Exported circuit image: ${suggested} (${dlSize} bytes)`)
+
+		assert(errors.length === 0, `Console/page errors detected:\n${errors.join('\n')}`)
+		console.log(`=== PASS: ${label} (0 console errors) ===`)
+	} finally {
+		await context.close()
+	}
+}
+
+async function main() {
+	if (!existsSync(path.join(DIST, 'index.html'))) {
+		throw new Error(`Missing ${DIST}/index.html. Run "pnpm build" first.`)
+	}
+	const arg = process.argv[2]
+	const engines = arg === 'wasm' ? ['wasm'] : arg === 'js' ? ['js'] : ['wasm', 'js']
+
+	const server = await startStaticServer(DIST, PORT)
+	const executablePath = findChromium()
+	const browser = await chromium.launch({ headless: true, executablePath })
+	try {
+		for (const eng of engines) {
+			await runSuite(browser, eng)
+		}
+	} finally {
+		await browser.close()
+		server.close()
+	}
+}
+
+main().catch((err) => {
+	console.error(err)
+	process.exit(1)
+})
