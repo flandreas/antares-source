@@ -138,8 +138,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	const [inspectorDocked, setInspectorDocked] = useStoredState('antares.showInspector', true)
 	const [sidebarTab, setSidebarTab] = useStoredState<SidebarTab>('antares.sidebarTab', 'components')
 	const inlineCreatingRef = useRef(false)
-	const pendingComponentsTabRef = useRef(false)
-	const lastCircuitUuidRef = useRef<string | null>(null)
+	const lastSwitchedEmptyRef = useRef<string | null>(null)
 	// On narrow screens the panels float over the canvas (see app.css): they start closed and open one at a time
 	const sidebarFloats = useMediaQuery('(max-width: 560px)')
 	const inspectorFloats = useMediaQuery('(max-width: 860px)')
@@ -178,11 +177,12 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	// Switch the sidebar to Components when an empty circuit opens (after any inline naming finishes)
 	useEffect(() => {
 		const uuid = state.circuit?.uuid ?? null
-		if (uuid === lastCircuitUuidRef.current) return
-		lastCircuitUuidRef.current = uuid
-		if (uuid && state.componentCount === 0 && state.mode === 'edit' && !state.document && state.view === 'circuit') {
-			if (inlineCreatingRef.current) pendingComponentsTabRef.current = true
-			else setSidebarTab('components')
+		if (!uuid || uuid === lastSwitchedEmptyRef.current) return
+		if (state.componentCount === 0 && state.mode === 'edit' && !state.document && state.view === 'circuit') {
+			if (!inlineCreatingRef.current) {
+				lastSwitchedEmptyRef.current = uuid
+				setSidebarTab('components')
+			}
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [state.circuit?.uuid, state.componentCount, state.mode, state.document, state.view])
@@ -192,16 +192,11 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			inlineCreatingRef.current = true
 		} else {
 			inlineCreatingRef.current = false
-			if (
-				pendingComponentsTabRef.current &&
-				engine.state.circuit &&
-				engine.state.componentCount === 0 &&
-				engine.state.mode === 'edit' &&
-				!engine.state.document
-			) {
+			const s = engine.state
+			if (s.circuit && s.componentCount === 0 && s.mode === 'edit' && !s.document && s.view === 'circuit') {
+				lastSwitchedEmptyRef.current = s.circuit.uuid
 				setSidebarTab('components')
 			}
-			pendingComponentsTabRef.current = false
 		}
 	}
 
