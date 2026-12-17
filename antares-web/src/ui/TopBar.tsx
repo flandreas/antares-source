@@ -1,11 +1,13 @@
-import { AlertTriangle, ChevronDown, FolderOpen, Keyboard, Moon, Pencil, Play, Redo2, Settings, Sun, Undo2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, ChevronDown, Cpu, FolderOpen, Image as ImageIcon, Keyboard, MemoryStick, Moon, Pencil, Play, Plus, Redo2, Search, Settings, Sigma, Sun, Table2, Undo2, Waves, Workflow } from 'lucide-react'
 import { engine } from '../core/engine'
-import type { EditorState } from '../core/types'
+import type { EditorState, ItemKind, ProjectItem, ProjectNode } from '../core/types'
 import { command } from './commands'
+import { showCommandPalette } from './features/find/CommandPalette'
 import { formatShortcut } from './hooks'
-import { MenuButton } from './Menu'
+import { focusActiveCanvas, MenuButton, type MenuEntry } from './Menu'
 import { MenuBar, type MenuBarActions } from './MenuBar'
-import { renameItem, kindTitle } from './projectActions'
+import { itemNames, kindTitle } from './projectActions'
 import { exportOpen, projectMenuEntries } from './projectMenu'
 
 interface TopBarProps {
@@ -19,6 +21,163 @@ interface TopBarProps {
 }
 
 const SAVE_LABELS = { saved: 'Saved', saving: 'Saving…', failed: 'Not saved' } as const
+
+function flattenItems(nodes: ProjectNode[] | null, folder = ''): Array<{ item: ProjectItem; folder: string }> {
+	if (!nodes) return []
+	const out: Array<{ item: ProjectItem; folder: string }> = []
+	for (const n of nodes) {
+		if (n.kind === 'folder') out.push(...flattenItems(n.children, folder ? `${folder} / ${n.name}` : n.name))
+		else out.push({ item: n, folder })
+	}
+	return out
+}
+
+function itemIcon(item: ProjectItem) {
+	if (item.kind === 'circuit' && item.type === 'Analog') return <Waves size={14} />
+	const icons: Record<ItemKind, JSX.Element> = {
+		circuit: <Cpu size={14} />,
+		truthTable: <Table2 size={14} />,
+		fsm: <Workflow size={14} />,
+		memory: <MemoryStick size={14} />,
+		expression: <Sigma size={14} />,
+		image: <ImageIcon size={14} />,
+	}
+	return icons[item.kind]
+}
+
+function uniqueCircuitName(): string {
+	const existing = itemNames('circuit')
+	if (!existing.includes('Circuit')) return 'Circuit'
+	let i = 2
+	while (existing.includes(`Circuit ${i}`)) i++
+	return `Circuit ${i}`
+}
+
+/** Header circuit/document switcher dropdown with inline renaming instead of a modal dialog. */
+function CircuitSwitcher({ state }: { state: EditorState }) {
+	const open = state.circuit
+		? { uuid: state.circuit.uuid, name: state.circuit.name, kind: 'circuit' as const }
+		: state.document
+			? { uuid: state.document.uuid, name: state.document.name, kind: state.document.kind }
+			: null
+	const simulating = state.mode === 'simulate'
+	const [editing, setEditing] = useState(false)
+	const [draft, setDraft] = useState('')
+	const inputRef = useRef<HTMLInputElement>(null)
+	const cancelled = useRef(false)
+
+	useEffect(() => {
+		setEditing(false)
+	}, [open?.uuid])
+
+	useEffect(() => {
+		if (editing) {
+			inputRef.current?.focus()
+			inputRef.current?.select()
+		}
+	}, [editing])
+
+	if (!open) return null
+
+	const startRename = () => {
+		if (simulating) return
+		cancelled.current = false
+		setDraft(open.name)
+		setEditing(true)
+	}
+
+	const commit = () => {
+		setEditing(false)
+		if (cancelled.current) {
+			cancelled.current = false
+			return
+		}
+		const trimmed = draft.trim()
+		if (!trimmed || trimmed === open.name) return
+		const others = itemNames(open.kind).filter((n) => n !== open.name)
+		if (others.includes(trimmed)) {
+			engine.message('warning', 'Rename', 'An item with this name already exists.')
+			return
+		}
+		engine.renameItem(open.uuid, trimmed)
+		focusActiveCanvas()
+	}
+
+	if (editing) {
+		return (
+			<input
+				ref={inputRef}
+				className="input header-rename-input"
+				aria-label="Circuit name"
+				value={draft}
+				onChange={(e) => setDraft(e.target.value)}
+				onBlur={commit}
+				onKeyDown={(e) => {
+					e.stopPropagation()
+					if (e.key === 'Enter') {
+						e.preventDefault()
+						e.currentTarget.blur()
+					} else if (e.key === 'Escape') {
+						e.preventDefault()
+						cancelled.current = true
+						setEditing(false)
+						focusActiveCanvas()
+					}
+				}}
+			/>
+		)
+	}
+
+	const switcherEntries = (): MenuEntry[] => {
+		const entries: MenuEntry[] = []
+		const flat = flattenItems(engine.items)
+		let lastFolder = ''
+		for (const { item, folder } of flat) {
+			if (folder !== lastFolder) {
+				if (folder) entries.push({ heading: folder })
+				else if (entries.length > 0) entries.push('separator')
+				lastFolder = folder
+			}
+			entries.push({
+				label: item.name,
+				icon: itemIcon(item),
+				checked: item.isOpen,
+				onSelect: () => {
+					if (!item.isOpen) engine.openItem(item.uuid)
+				},
+			})
+		}
+		entries.push('separator')
+		entries.push({
+			label: 'Rename',
+			icon: <Pencil size={14} />,
+			disabled: simulating,
+			onSelect: startRename,
+		})
+		entries.push({
+			label: 'New circuit',
+			icon: <Plus size={14} />,
+			disabled: simulating,
+			onSelect: () => {
+				engine.createCircuit(uniqueCircuitName(), 'digital')
+			},
+		})
+		return entries
+	}
+
+	return (
+		<MenuButton
+			entries={switcherEntries}
+			className="btn btn-ghost circuit-name"
+			title={simulating ? open.name : `${open.name} · switch circuit or rename`}
+			disabled={simulating}
+			returnFocusToCanvas
+		>
+			<span className="truncate">{open.name}</span>
+			{!simulating && <ChevronDown size={13} className="circuit-chevron" />}
+		</MenuButton>
+	)
+}
 
 export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProjects, onShowPreferences, menuActions }: TopBarProps) {
 	const simulating = state.mode === 'simulate'
@@ -40,6 +199,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 					entries={() => projectMenuEntries(state, onShowProjects)}
 					className="btn btn-ghost project-btn"
 					title={project ? `${project.kind === 'library' ? 'Library' : 'Project'}: ${project.name}` : 'Project'}
+					returnFocusToCanvas
 				>
 					<FolderOpen size={15} className="project-icon" />
 					<span className="truncate">{project?.name ?? 'No project'}</span>
@@ -48,20 +208,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 				{(state.circuit || state.document) && (
 					<>
 						<span className="crumb-sep">/</span>
-						<button
-							type="button"
-							className="btn btn-ghost circuit-name"
-							title={`${state.circuit?.name ?? state.document?.name} · click to rename`}
-							disabled={simulating}
-							onClick={() => {
-								const open = state.circuit
-									? { uuid: state.circuit.uuid, name: state.circuit.name, kind: 'circuit' as const }
-									: state.document
-								if (open) void renameItem(open)
-							}}
-						>
-							<span className="truncate">{state.circuit?.name ?? state.document?.name}</span>
-						</button>
+						<CircuitSwitcher state={state} />
 						{state.circuit?.type === 'Analog' && <span className="badge">Analog</span>}
 						{state.document && <span className="badge">{kindTitle(state.document.kind)}</span>}
 					</>
@@ -73,16 +220,19 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 					<button
 						type="button"
 						role="tab"
+						aria-label="Edit"
 						aria-selected={!simulating}
 						className={!simulating ? 'selected' : ''}
 						onClick={() => engine.setSimulating(false)}
 						disabled={!state.circuit}
+						title="Edit"
 					>
 						<Pencil size={14} /> <span className="seg-label">Edit</span>
 					</button>
 					<button
 						type="button"
 						role="tab"
+						aria-label="Simulate"
 						aria-selected={simulating}
 						className={simulating ? 'selected run' : ''}
 						onClick={() => engine.setSimulating(true)}
@@ -112,6 +262,17 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 						)}
 					</span>
 				)}
+				<button
+					type="button"
+					className="cmd-trigger"
+					onClick={showCommandPalette}
+					title={`Command palette (${formatShortcut('Mod+K')})`}
+					aria-label="Command palette"
+				>
+					<Search size={14} />
+					<span className="cmd-trigger-label">Commands</span>
+					<kbd className="cmd-trigger-kbd">{formatShortcut('Mod+K')}</kbd>
+				</button>
 				<button
 					type="button"
 					className="icon-btn"

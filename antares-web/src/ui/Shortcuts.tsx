@@ -6,7 +6,8 @@ import { useConnectMethod, wiringHints } from './Preferences'
 
 /** Canvas gestures, which depend on the wire drawing preference. */
 const canvasGestures = (wiring: ReturnType<typeof wiringHints>) => [
-	{ group: 'Canvas', label: 'Pan', keys: 'Scroll or two-finger swipe' },
+	{ group: 'View', label: 'Toggle sidebar', keys: formatShortcut('Mod+\\') },
+	{ group: 'Canvas', label: 'Pan', keys: 'Space + drag, scroll, or two-finger swipe' },
 	{ group: 'Canvas', label: 'Zoom at pointer', keys: `Pinch or ${formatShortcut('Mod')} + scroll` },
 	{ group: 'Canvas', label: 'Connect pins', keys: wiring.connectKeys },
 	{ group: 'Canvas', label: 'Branch a wire', keys: wiring.branchKeys },

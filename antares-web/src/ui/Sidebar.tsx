@@ -10,10 +10,23 @@ import { startDragPreview } from './dragPreview'
 import { paletteHelpEntries } from './features/help'
 import { ProjectTree } from './features/library/ProjectTree'
 
-type Tab = 'components' | 'circuits'
+export type SidebarTab = 'components' | 'circuits'
 
-export function Sidebar({ state }: { state: EditorState }) {
-	const [tab, setTab] = useStoredState<Tab>('antares.sidebarTab', 'components')
+export function Sidebar({
+	state,
+	tab,
+	onTabChange,
+	onClose,
+	onItemOpen,
+	onInlineCreateState,
+}: {
+	state: EditorState
+	tab: SidebarTab
+	onTabChange: (tab: SidebarTab) => void
+	onClose?: () => void
+	onItemOpen?: () => void
+	onInlineCreateState?: (state: 'start' | 'done') => void
+}) {
 	return (
 		<aside className="sidebar">
 			<div className="tabs" role="tablist">
@@ -22,7 +35,7 @@ export function Sidebar({ state }: { state: EditorState }) {
 					role="tab"
 					aria-selected={tab === 'components'}
 					className={tab === 'components' ? 'selected' : ''}
-					onClick={() => setTab('components')}
+					onClick={() => onTabChange('components')}
 				>
 					Components
 				</button>
@@ -31,12 +44,21 @@ export function Sidebar({ state }: { state: EditorState }) {
 					role="tab"
 					aria-selected={tab === 'circuits'}
 					className={tab === 'circuits' ? 'selected' : ''}
-					onClick={() => setTab('circuits')}
+					onClick={() => onTabChange('circuits')}
 				>
 					{state.project?.kind === 'library' ? 'Library' : 'Project'}
 				</button>
+				{onClose && (
+					<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label="Close sidebar" title="Close sidebar">
+						<X size={15} />
+					</button>
+				)}
 			</div>
-			{tab === 'components' ? <Palette state={state} /> : <ProjectTree state={state} />}
+			{tab === 'components' ? (
+				<Palette state={state} />
+			) : (
+				<ProjectTree state={state} onItemOpen={onItemOpen} onInlineCreateState={onInlineCreateState} />
+			)}
 		</aside>
 	)
 }
@@ -70,18 +92,22 @@ function Palette({ state }: { state: EditorState }) {
 	const results = useMemo(() => {
 		const q = query.trim().toLowerCase()
 		if (!q) return null
-		const found: Array<PaletteItem & { folder: string }> = []
-		const seen = new Set<string>()
+		const byKey = new Map<string, PaletteItem & { folder: string }>()
+		const isFrequent = (folder: string) => folder.toLowerCase().startsWith('frequently')
 		const walk = (nodes: PaletteNode[], folder: string) =>
 			nodes.forEach((n) => {
 				if (n.kind === 'folder') walk(n.children, n.name)
-				else if (n.name.toLowerCase().includes(q) && !seen.has(`${n.name}|${folder}`)) {
-					seen.add(`${n.name}|${folder}`)
-					found.push({ ...n, folder })
+				else if (n.name.toLowerCase().includes(q)) {
+					const existing = byKey.get(n.key)
+					if (!existing || (isFrequent(existing.folder) && !isFrequent(folder))) {
+						byKey.set(n.key, { ...n, folder })
+					}
 				}
 			})
 		walk(roots, '')
-		return found.sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)))
+		return [...byKey.values()].sort(
+			(a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)),
+		)
 	}, [query, roots])
 
 	return (

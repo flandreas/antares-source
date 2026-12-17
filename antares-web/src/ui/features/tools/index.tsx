@@ -92,10 +92,10 @@ register(appMenuContributions.edit, (c) => c.id, {
 		const tools = editingTools(state)
 		if (!tools) return []
 		return [
-			{ label: 'Select next', shortcut: 'Mod+→', disabled: !tools.selectNext, onSelect: () => void toolsApi.perform('selectNext') },
+			{ label: 'Select next', shortcut: 'Alt+Shift+→', disabled: !tools.selectNext, onSelect: () => void toolsApi.perform('selectNext') },
 			{
 				label: 'Select previous',
-				shortcut: 'Mod+←',
+				shortcut: 'Alt+Shift+←',
 				disabled: !tools.selectPrevious,
 				onSelect: () => void toolsApi.perform('selectPrevious'),
 			},
@@ -180,6 +180,6 @@ register(
 		.filter(([id]) => id !== 'label')
 		.map(([id, t]) => ({ group: 'Drawing tools', label: id === 'text' ? 'Text (label in symbols)' : t.label, keys: t.shortcut })),
 	{ group: 'Drawing tools', label: 'Back to selection', keys: 'Escape' },
-	{ group: 'Edit', label: 'Select next', keys: 'Mod+→' },
-	{ group: 'Edit', label: 'Select previous', keys: 'Mod+←' },
+	{ group: 'Edit', label: 'Select next', keys: 'Alt+Shift+→' },
+	{ group: 'Edit', label: 'Select previous', keys: 'Alt+Shift+←' },
 )

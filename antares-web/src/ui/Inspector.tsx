@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Plus, X } from 'lucide-react'
 import { engine } from '../core/engine'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MenuButton, type MenuEntry } from './Menu'
 import { circuitPanels, documentInspectors } from './features/registry'
 import { useStoredState } from './hooks'
-import { kindTitle } from './projectActions'
+import { itemNames, kindTitle } from './projectActions'
 import { useConnectMethod, wiringHints } from './Preferences'
 import type { EditorState, PropertyChoice, PropertyDescriptor } from '../core/types'
 
@@ -19,16 +19,24 @@ const groupLabels: Record<string, string> = {
 
 const groupLabel = (g: string) => groupLabels[g] ?? g.charAt(0).toUpperCase() + g.slice(1)
 
-export function Inspector({ state }: { state: EditorState }) {
+export function Inspector({ state, onClose }: { state: EditorState; onClose?: () => void }) {
 	const [tab, setTab] = useStoredState('antares.inspectorTab', 'properties')
+	const closeButton = onClose ? (
+		<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label="Close inspector" title="Close inspector">
+			<X size={15} />
+		</button>
+	) : null
 
 	if (state.document) {
 		const DocumentInspector = documentInspectors[state.document.kind]
 		return (
 			<aside className="inspector">
-				<header className="inspector-header">
-					<div className="inspector-kind">{kindTitle(state.document.kind)}</div>
-					<h2 className="truncate">{state.document.name}</h2>
+				<header className="inspector-header inspector-header-row">
+					<div className="inspector-header-main">
+						<div className="inspector-kind">{kindTitle(state.document.kind)}</div>
+						<h2 className="truncate">{state.document.name}</h2>
+					</div>
+					{closeButton}
 				</header>
 				<div className="panel-scroll inspector-body">
 					{DocumentInspector ? (
@@ -46,7 +54,12 @@ export function Inspector({ state }: { state: EditorState }) {
 	const panel = state.circuit ? circuitPanels.find((p) => p.id === tab) : undefined
 	const tabs =
 		state.circuit && circuitPanels.length > 0 ? (
-			<InspectorTabs tabs={[{ id: 'properties', label: 'Properties' }, ...circuitPanels]} selected={panel?.id ?? 'properties'} onSelect={setTab} />
+			<div className="inspector-tabs-bar">
+				<InspectorTabs tabs={[{ id: 'properties', label: 'Properties' }, ...circuitPanels]} selected={panel?.id ?? 'properties'} onSelect={setTab} />
+				{closeButton}
+			</div>
+		) : closeButton ? (
+			<div className="inspector-tabs-bar inspector-tabs-bar-only-close">{closeButton}</div>
 		) : null
 
 	if (panel) {
@@ -149,43 +162,81 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 	const sheet = state.circuit ? engine.properties : null
 
 	if (!sheet) {
+		const createQuickCircuit = () => {
+			const existing = itemNames('circuit')
+			let name = 'Circuit'
+			if (existing.includes(name)) {
+				let i = 2
+				while (existing.includes(`Circuit ${i}`)) i++
+				name = `Circuit ${i}`
+			}
+			engine.createCircuit(name, 'digital')
+		}
 		return (
 			<aside className="inspector">
 				{tabs}
-				<div className="inspector-empty">Select a component to edit its properties.</div>
+				<div className="inspector-empty">
+					{!state.circuit && state.project ? (
+						<div className="inspector-empty-state">
+							<strong>No circuit open</strong>
+							<span>Choose a circuit from the project tree or create a new one.</span>
+							{state.mode === 'edit' && (
+								<button type="button" className="btn btn-sm" onClick={createQuickCircuit}>
+									<Plus size={14} /> New circuit
+								</button>
+							)}
+						</div>
+					) : (
+						'Select a component to edit its properties.'
+					)}
+				</div>
 			</aside>
 		)
 	}
 
 	const editable = sheet.editable && state.mode === 'edit'
+	const isSymbol = state.view === 'symbol'
+	const isWire = !sheet.isCircuit && state.selectionCount === 1 && sheet.properties.some((p) => p.key === 'layout.type' || p.key === 'netView.style')
 	const groups = new Map<string, PropertyDescriptor[]>()
-	// The component ID is shown in the header; other read-only details go last in their group
+	// The component ID is shown in the header; hide internal modelId and put other read-only details last in their group
 	const ordered = sheet.properties
-		.filter((p) => p.key !== 'id')
+		.filter((p) => p.key !== 'id' && p.key !== 'modelId')
 		.sort((a, b) => Number(a.type === 'readonly') - Number(b.type === 'readonly'))
 	for (const p of ordered) {
 		if (!groups.has(p.group)) groups.set(p.group, [])
 		groups.get(p.group)!.push(p)
 	}
-	const beanKey = `${sheet.title}|${sheet.subtitle}`
+	const beanKey = `${sheet.title}|${sheet.subtitle}|${state.view}`
+	const headerKind = sheet.isCircuit ? (isSymbol ? 'Symbol' : 'Circuit') : state.selectionCount > 1 ? 'Selection' : isWire ? 'Wire' : 'Component'
+	const headerTitle =
+		sheet.isCircuit && isSymbol
+			? state.circuit?.name || sheet.title
+			: state.selectionCount > 1
+				? `${state.selectionCount} items`
+				: sheet.title
+	const emptyMessage = sheet.isCircuit
+		? isSymbol
+			? 'Select a shape or pin to edit its properties.'
+			: 'Select a component to edit its properties.'
+		: state.selectionCount > 1
+			? 'These items have no common editable properties.'
+			: isWire
+				? 'This wire has no editable properties.'
+				: 'This item has no editable properties.'
 
 	return (
 		<aside className="inspector">
 			{tabs}
 			<header className="inspector-header">
-				<div className="inspector-kind">{sheet.isCircuit ? 'Circuit' : state.selectionCount > 1 ? 'Selection' : 'Component'}</div>
-				<h2 className="truncate" title={sheet.title}>
-					{sheet.title}
+				<div className="inspector-kind">{headerKind}</div>
+				<h2 className="truncate" title={headerTitle}>
+					{headerTitle}
 				</h2>
 				{sheet.subtitle && <span className="inspector-sub">{sheet.subtitle}</span>}
 			</header>
 			<div className="panel-scroll inspector-body">
 				{state.mode === 'simulate' && <div className="hint">Stop the simulation to change properties.</div>}
-				{ordered.length === 0 && (
-					<div className="empty-small">
-						{sheet.isCircuit ? 'Select a component to edit its properties.' : 'This component has no editable properties.'}
-					</div>
-				)}
+				{ordered.length === 0 && <div className="empty-small">{emptyMessage}</div>}
 				{[...groups].map(([group, props]) => (
 					<section key={group} className="prop-group">
 						<h3>{groupLabel(group)}</h3>
@@ -194,7 +245,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 						))}
 					</section>
 				))}
-				{sheet.isCircuit && <CircuitHelp />}
+				{sheet.isCircuit && (isSymbol ? <SymbolHelp /> : <CircuitHelp />)}
 			</div>
 		</aside>
 	)
@@ -215,11 +266,31 @@ function CircuitHelp() {
 	)
 }
 
+function SymbolHelp() {
+	return (
+		<section className="prop-group tips">
+			<h3>Tips</h3>
+			<ul>
+				<li>Use the drawing tools on the left to shape the symbol outline and add labels.</li>
+				<li>Drag pins along the boundary to arrange how this circuit connects when placed as a sub-circuit.</li>
+				<li>Select a shape or pin to adjust its style, position, or label.</li>
+				<li>Switch back to Circuit view to edit the circuit’s components and wires.</li>
+			</ul>
+		</section>
+	)
+}
+
 function PropertyRow({ property: p, editable }: { property: PropertyDescriptor; editable: boolean }) {
 	const readOnly = !editable || p.type === 'readonly'
+	const isBool = p.type === 'boolean' || (p.type === 'readonly' && typeof p.value === 'boolean')
+	const isChoice = (p.type === 'choice' || p.type === 'color') && !!p.choices
+	const stacked =
+		p.type === 'multiline' ||
+		(isChoice && (p.label.length > 14 || p.choices!.some((c) => c.label.length > 14))) ||
+		(!isBool && p.label.length > 20)
 	const id = `prop-${p.key}`
 	const control = (() => {
-		if (p.type === 'boolean') {
+		if (isBool) {
 			return (
 				<label className="switch">
 					<input
@@ -233,14 +304,16 @@ function PropertyRow({ property: p, editable }: { property: PropertyDescriptor; 
 				</label>
 			)
 		}
-		if ((p.type === 'choice' || p.type === 'color') && p.choices) {
+		if (isChoice && p.choices) {
+			const selectedChoice = p.choices.find((c) => c.id === p.value)
 			return (
 				<div className="select-wrap">
-					{p.type === 'color' && <ColorDot choice={p.choices.find((c) => c.id === p.value)} />}
+					{p.type === 'color' && <ColorDot choice={selectedChoice} />}
 					<select
 						id={id}
 						className="input select"
 						value={p.value === null ? '' : String(p.value)}
+						title={selectedChoice?.label}
 						disabled={readOnly}
 						onChange={(e) => engine.setProperty(p.key, e.target.value)}
 					>
@@ -255,14 +328,14 @@ function PropertyRow({ property: p, editable }: { property: PropertyDescriptor; 
 			)
 		}
 		if (p.type === 'readonly' && typeof p.value !== 'object') {
-			const text = typeof p.value === 'boolean' ? (p.value ? 'Yes' : 'No') : String(p.value ?? '—')
+			const text = String(p.value ?? '—')
 			return <div className="prop-static">{text}</div>
 		}
 		return <TextField id={id} property={p} readOnly={readOnly} />
 	})()
 
 	return (
-		<div className={`prop-row${p.type === 'multiline' ? ' stacked' : ''}${p.type === 'boolean' ? ' inline' : ''}`}>
+		<div className={`prop-row${stacked ? ' stacked' : ''}${isBool ? ' inline' : ''}`}>
 			<label htmlFor={id} className="prop-label" title={p.label}>
 				{p.label}
 			</label>

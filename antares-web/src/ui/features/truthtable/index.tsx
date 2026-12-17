@@ -12,7 +12,7 @@ register(newItemActions, (a) => a.label,
 	{ label: 'Boolean expressions…', icon: <Sigma size={15} />, run: newExpression },
 )
 register(projectMenuActions, (a) => a.label, {
-	label: 'Analyse circuit…',
+	label: 'Analyze circuit…',
 	icon: <ScanSearch size={15} />,
 	enabled: (s) => !!s.circuit && s.circuit.type === 'Digital' && !s.document,
 	run: analyseCircuit,

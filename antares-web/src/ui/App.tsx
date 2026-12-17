@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Plus } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
@@ -11,13 +11,13 @@ import { Inspector } from './Inspector'
 import { PreferencesDialog, storedConnectMethod, useConnectMethod, wiringHints } from './Preferences'
 import { ProjectsScreen } from './Projects'
 import { ShortcutsDialog } from './Shortcuts'
-import { Sidebar } from './Sidebar'
+import { Sidebar, type SidebarTab } from './Sidebar'
 import { Toasts } from './Toasts'
 import { dialogViews } from './features/registry'
 import { showIssues } from './features/analysis'
 import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEngineVersion, useMediaQuery, useStoredState } from './hooks'
-import { kindLabel } from './projectActions'
+import { itemNames, kindLabel } from './projectActions'
 import { exportOpen } from './projectMenu'
 
 engine.confirmHandler = (question) =>
@@ -136,6 +136,9 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	const [restoring, setRestoring] = useState(() => engine.lastProject !== null)
 	const [sidebarDocked, setSidebarDocked] = useStoredState('antares.showSidebar', true)
 	const [inspectorDocked, setInspectorDocked] = useStoredState('antares.showInspector', true)
+	const [sidebarTab, setSidebarTab] = useStoredState<SidebarTab>('antares.sidebarTab', 'components')
+	const inlineCreatingRef = useRef(false)
+	const lastSwitchedEmptyRef = useRef<string | null>(null)
 	// On narrow screens the panels float over the canvas (see app.css): they start closed and open one at a time
 	const sidebarFloats = useMediaQuery('(max-width: 560px)')
 	const inspectorFloats = useMediaQuery('(max-width: 860px)')
@@ -170,6 +173,43 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			document.removeEventListener('keydown', onKey)
 		}
 	}, [drawer])
+
+	// Switch the sidebar to Components when an empty circuit opens (after any inline naming finishes)
+	useEffect(() => {
+		const uuid = state.circuit?.uuid ?? null
+		if (!uuid || uuid === lastSwitchedEmptyRef.current) return
+		if (state.componentCount === 0 && state.mode === 'edit' && !state.document && state.view === 'circuit') {
+			if (!inlineCreatingRef.current) {
+				lastSwitchedEmptyRef.current = uuid
+				setSidebarTab('components')
+			}
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [state.circuit?.uuid, state.componentCount, state.mode, state.document, state.view])
+
+	const handleInlineCreateState = (phase: 'start' | 'done') => {
+		if (phase === 'start') {
+			inlineCreatingRef.current = true
+		} else {
+			inlineCreatingRef.current = false
+			const s = engine.state
+			if (s.circuit && s.componentCount === 0 && s.mode === 'edit' && !s.document && s.view === 'circuit') {
+				lastSwitchedEmptyRef.current = s.circuit.uuid
+				setSidebarTab('components')
+			}
+		}
+	}
+
+	const createQuickCircuit = () => {
+		const existing = itemNames('circuit')
+		let name = 'Circuit'
+		if (existing.includes(name)) {
+			let i = 2
+			while (existing.includes(`Circuit ${i}`)) i++
+			name = `Circuit ${i}`
+		}
+		engine.createCircuit(name, 'digital')
+	}
 
 	// Reopen the most recent project. Runs after CanvasArea has bound the canvases (child effects run first).
 	useEffect(() => {
@@ -278,16 +318,45 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 					showAbout: () => void showAbout(),
 				}}
 			/>
-			{sidebar && <Sidebar state={state} />}
+			{sidebar && (
+				<Sidebar
+					state={state}
+					tab={sidebarTab}
+					onTabChange={setSidebarTab}
+					onClose={sidebarFloats ? () => setDrawer(null) : undefined}
+					onItemOpen={sidebarFloats ? () => setDrawer(null) : undefined}
+					onInlineCreateState={handleInlineCreateState}
+				/>
+			)}
 			<CanvasArea state={state} />
-			{inspector && <Inspector state={state} />}
+			{state.project && !state.circuit && !state.document && !restoring && (
+				<div className="canvas-empty no-circuit-overlay">
+					<div className="canvas-empty-card no-circuit-card">
+						<strong>No circuit open</strong>
+						<span>Select a circuit from the project tree, or create a new one to start building.</span>
+						{state.mode === 'edit' && (
+							<button type="button" className="btn btn-primary btn-sm" onClick={createQuickCircuit}>
+								<Plus size={14} /> New circuit
+							</button>
+						)}
+					</div>
+				</div>
+			)}
+			{inspector && <Inspector state={state} onClose={inspectorFloats ? () => setDrawer(null) : undefined} />}
 			<StatusBar
 				sidebar={sidebar}
 				inspector={inspector}
 				onToggleSidebar={toggleSidebar}
 				onToggleInspector={toggleInspector}
 			/>
-			{(showProjects || noProject) && <ProjectsScreen closable={!noProject} onClose={() => setShowProjects(false)} />}
+			{(showProjects || noProject) && (
+				<ProjectsScreen
+					closable={!noProject}
+					dark={dark}
+					onToggleTheme={onToggleTheme}
+					onClose={() => setShowProjects(false)}
+				/>
+			)}
 			{showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
 			{showPreferences && (
 				<PreferencesDialog
@@ -366,6 +435,12 @@ function StatusBar({
 	onToggleInspector: () => void
 }) {
 	const state = engine.state
+	const sheet = state.circuit ? engine.properties : null
+	const isWire =
+		state.selectionCount === 1 &&
+		!!sheet &&
+		!sheet.isCircuit &&
+		sheet.properties.some((p) => p.key === 'layout.type' || p.key === 'netView.style')
 	const wiring = wiringHints(useConnectMethod())
 	const hint = (() => {
 		if (state.document) return `Editing ${kindLabel(state.document.kind)} “${state.document.name}” · changes are saved automatically`
@@ -376,8 +451,12 @@ function StatusBar({
 				: 'Simulating · click switches and buttons · double-click a sub-circuit to look inside'
 		if (state.breadcrumbs.length > 1) return 'Viewing a sub-circuit — press Esc to go back'
 		if (state.view === 'symbol') return 'Editing the symbol used when this circuit is placed in other circuits'
-		if (state.selectionCount > 1) return `${state.selectionCount} components selected`
-		if (state.selectionCount === 1) return 'R to rotate · Delete to remove · drag to move'
+		if (state.selectionCount > 1) return `${state.selectionCount} items selected`
+		if (state.selectionCount === 1) {
+			if (isWire) return 'Drag to reroute · Delete to remove'
+			if (state.actions.rotateRight) return 'R to rotate · Delete to remove · drag to move'
+			return 'Delete to remove · drag to move'
+		}
 		return `Drag components from the palette · ${wiring.status}`
 	})()
 	const library = state.project?.kind === 'library'
@@ -395,7 +474,7 @@ function StatusBar({
 					</button>
 				</span>
 			) : (
-				<span className="status-text truncate">{hint}</span>
+				<span className="status-text status-hint truncate">{hint}</span>
 			)}
 			<span className="status-spacer" />
 			{state.issues > 0 && (
@@ -403,7 +482,6 @@ function StatusBar({
 					<AlertTriangle size={12} /> {state.issues} {state.issues === 1 ? 'issue' : 'issues'}
 				</button>
 			)}
-			{state.circuit && <span className="status-text">{Math.round((state.zoom * 100) / (window.devicePixelRatio || 1))}%</span>}
 			<button
 				type="button"
 				className={`status-toggle${inspector ? ' on' : ''}`}

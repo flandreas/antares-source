@@ -3,7 +3,7 @@ import { Search, TextSearch } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { matches } from '../../commands'
-import { appMenuContributions, canvasTopItems, register } from '../registry'
+import { appMenuContributions, canvasTopItems, register, shortcutDocs } from '../registry'
 import { PALETTE_ENTRY_LABEL, showCommandPalette } from './CommandPalette'
 import { FindBar } from './FindBar'
 import { findBar } from './store'
@@ -32,8 +32,15 @@ register(appMenuContributions.help, (c) => c.id, {
 	],
 })
 
+register(
+	shortcutDocs,
+	(d) => `${d.group}/${d.label}`,
+	{ group: 'Edit', label: 'Find in circuit', keys: FIND_SHORTCUT },
+	{ group: 'View', label: 'Command palette', keys: PALETTE_SHORTCUT },
+)
+
 function onKeyDown(e: KeyboardEvent) {
-	if (document.querySelector('.dialog-backdrop')) return
+	if (document.querySelector('.dialog-backdrop, .projects-home')) return
 	if (matches(e, FIND_SHORTCUT)) {
 		// Keep the browser's own find for documents and the project screen
 		if (!canFind(engine.state)) return

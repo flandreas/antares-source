@@ -55,11 +55,11 @@ export function useToolShortcuts(enabled: boolean, inDialog = false) {
 		if (!enabled) return
 		const onKey = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || isTypingTarget(e.target)) return
-			if (!inDialog && document.querySelector('.dialog-backdrop')) return
+			if (!inDialog && document.querySelector('.dialog-backdrop, .projects-home')) return
 			if (engine.state.mode !== 'edit') return
 			const s = toolsApi.current()
 			if (!s) return
-			if (matches(e, 'Mod+ArrowRight') || matches(e, 'Mod+ArrowLeft')) {
+			if (matches(e, 'Alt+Shift+ArrowRight') || matches(e, 'Alt+Shift+ArrowLeft')) {
 				e.preventDefault()
 				void toolsApi.perform(e.key === 'ArrowRight' ? 'selectNext' : 'selectPrevious')
 				return

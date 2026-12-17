@@ -294,8 +294,55 @@ kbd {
 }
 
 .circuit-name {
+	gap: 4px;
 	padding: 0 8px;
 	font-weight: 600;
+}
+
+.circuit-name > svg {
+	flex: none;
+	color: var(--text-muted);
+}
+
+.header-rename-input {
+	width: 170px;
+	max-width: 100%;
+	height: 28px;
+	font-weight: 600;
+}
+
+.cmd-trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding: 0 8px;
+	margin-right: var(--space-1);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--bg-app);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	font-weight: 500;
+	white-space: nowrap;
+	flex: none;
+	transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease);
+}
+
+.cmd-trigger:hover {
+	background: var(--bg-hover);
+	border-color: var(--border-strong);
+	color: var(--text);
+}
+
+.cmd-trigger-kbd {
+	padding: 1px 5px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--bg-raised);
+	color: var(--text-faint);
+	font-size: var(--text-xs);
+	line-height: 1.3;
 }
 
 .crumb-sep {
@@ -471,10 +518,54 @@ input[type='range'] {
 
 .tabs {
 	display: flex;
+	align-items: center;
 	gap: var(--space-4);
 	padding: 0 var(--space-3);
 	border-bottom: 1px solid var(--border);
 	flex: none;
+}
+
+.tabs .panel-close {
+	margin-left: auto;
+	margin-right: -4px;
+	height: 26px;
+	width: 26px;
+	flex: none;
+}
+
+.inspector-tabs-bar {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid var(--border);
+	flex: none;
+}
+
+.inspector-tabs-bar .inspector-tabs {
+	flex: 1;
+	min-width: 0;
+	border-bottom: 0;
+}
+
+.inspector-tabs-bar .panel-close {
+	margin-right: var(--space-2);
+	flex: none;
+}
+
+.inspector-tabs-bar-only-close {
+	justify-content: flex-end;
+	height: 36px;
+}
+
+.inspector-header-row {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+.inspector-header-main {
+	min-width: 0;
+	flex: 1;
 }
 
 .tabs button {
@@ -706,7 +797,8 @@ input[type='range'] {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: var(--space-2) var(--space-3);
+	gap: var(--space-1);
+	padding: var(--space-2);
 }
 
 .circuit-list {
@@ -1149,6 +1241,32 @@ input[type='range'] {
 	color: var(--text-faint);
 }
 
+.no-circuit-overlay {
+	grid-area: main;
+	position: relative;
+	z-index: 3;
+	pointer-events: none;
+}
+
+.no-circuit-card {
+	align-items: center;
+	pointer-events: auto;
+	gap: var(--space-2);
+}
+
+.inspector-empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-2);
+	font-size: var(--text-sm);
+}
+
+.inspector-empty-state strong {
+	color: var(--text);
+	font-size: var(--text-md);
+}
+
 /* ---- Side views (sub-circuits opened next to the circuit) */
 
 .canvas-area {
@@ -1339,6 +1457,10 @@ input[type='range'] {
 	grid-template-columns: 1fr;
 	gap: 4px;
 	padding: 4px 0;
+}
+
+.prop-row.inline {
+	grid-template-columns: 1fr auto;
 }
 
 .prop-row.inline .prop-control {
@@ -1576,6 +1698,8 @@ textarea.input {
 .menu {
 	position: fixed;
 	z-index: 100;
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
 	padding: 4px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
@@ -1583,6 +1707,16 @@ textarea.input {
 	box-shadow: var(--shadow-pop);
 	outline: none;
 	animation: pop-in 110ms var(--ease);
+}
+
+.menu-item:focus-visible {
+	outline: none;
+	background: var(--bg-hover);
+}
+
+.menu-submenu-chevron {
+	color: var(--text-faint);
+	flex: none;
 }
 
 @keyframes pop-in {
@@ -1663,7 +1797,7 @@ textarea.input {
 	z-index: 90;
 	display: grid;
 	place-items: center;
-	padding: var(--space-4);
+	padding: calc(var(--topbar-h) + var(--space-3)) var(--space-4) var(--space-4);
 	background: rgba(15, 20, 28, 0.38);
 	animation: fade-in 120ms var(--ease);
 }
@@ -1676,7 +1810,7 @@ textarea.input {
 
 .dialog {
 	width: min(420px, 100%);
-	max-height: calc(100vh - 48px);
+	max-height: calc(100vh - var(--topbar-h) - 36px);
 	display: flex;
 	flex-direction: column;
 	border: 1px solid var(--border);
@@ -1745,6 +1879,54 @@ textarea.input {
 }
 
 /* ---- Projects screen */
+
+.projects-home {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	display: flex;
+	flex-direction: column;
+	background: var(--bg-app);
+	overflow: hidden;
+}
+
+.projects-home-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: var(--topbar-h);
+	padding: 0 var(--space-4);
+	background: var(--bg-panel);
+	border-bottom: 1px solid var(--border);
+	flex: none;
+}
+
+.projects-home-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 650;
+	font-size: var(--text-lg);
+	letter-spacing: -0.01em;
+}
+
+.projects-home-main {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: var(--space-5) var(--space-4);
+}
+
+.projects-home-main .projects {
+	max-width: 880px;
+	margin: 0 auto;
+	padding: var(--space-5);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--bg-raised);
+	box-shadow: var(--shadow-sm);
+	overflow: visible;
+}
 
 .projects {
 	padding: 0 var(--space-5) var(--space-5);
@@ -2075,16 +2257,20 @@ textarea.input {
 
 /* ---- Small screens */
 
-@media (max-width: 1500px) {
+@media (max-width: 1180px) {
 	.brand span {
 		display: none;
 	}
 }
 
-@media (max-width: 1300px) {
+@media (max-width: 1060px) {
 	/* Not enough room to center the mode switch: it moves right, so the names get the space */
 	.topbar {
 		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+
+	.cmd-trigger-label {
+		display: none;
 	}
 }
 
@@ -2116,6 +2302,14 @@ textarea.input {
 		right: var(--space-3);
 	}
 
+	.app:not(.no-inspector) .canvas-overlay.bottom-right {
+		right: calc(min(var(--inspector-w), 85vw) + var(--space-3));
+	}
+
+	.app:not(.no-inspector) .toasts {
+		right: calc(min(var(--inspector-w), 85vw) + var(--space-3));
+	}
+
 	.inspector {
 		position: fixed;
 		z-index: 20;
@@ -2133,6 +2327,14 @@ textarea.input {
 
 	.projects-columns {
 		grid-template-columns: 1fr;
+	}
+
+	.projects-home-main {
+		padding: var(--space-3);
+	}
+
+	.projects-home-main .projects {
+		padding: var(--space-4);
 	}
 }
 
@@ -2159,13 +2361,35 @@ textarea.input {
 
 	.crumb-sep,
 	.project-btn .truncate,
+	.project-btn > svg:last-child,
+	.circuit-chevron,
 	.save-label,
 	.seg-label,
+	.cmd-trigger-kbd,
 	.topbar .optional,
-	.topbar-right .topbar-divider,
+	.topbar .topbar-divider,
 	.speed,
 	.sim-bar-divider:has(+ .speed) {
 		display: none;
+	}
+
+	.cmd-trigger {
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		margin-right: 0;
+		justify-content: center;
+		border-color: transparent;
+		background: transparent;
+	}
+
+	.topbar .icon-btn {
+		width: 26px;
+		height: 26px;
+	}
+
+	.brand {
+		padding: 4px;
 	}
 
 	.topbar {
@@ -2179,6 +2403,32 @@ textarea.input {
 
 	.topbar-left > .project-btn {
 		flex: none;
+		min-width: 28px;
+		padding: 0 4px;
+	}
+
+	.topbar-left > .circuit-name {
+		min-width: 44px;
+		padding: 0 4px;
+	}
+
+	.status-hint {
+		display: none;
+	}
+
+	.app:not(.no-inspector) .canvas-overlay.bottom-right {
+		right: calc(min(var(--inspector-w), 85vw) + var(--space-2));
+	}
+
+	.zoom-controls .icon-btn {
+		width: 24px;
+		height: 24px;
+	}
+
+	.zoom-value {
+		min-width: 40px;
+		height: 24px;
+		font-size: var(--text-xs);
 	}
 }
 
