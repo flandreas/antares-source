@@ -79,6 +79,9 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 	/** The symbol of a single sub-circuit being edited, if any. */
 	private var symbolEdit: SymbolEdit? = null
 
+	/** A placed sub-circuit's symbol is being edited; the command history then shows that edit's checkpoint. */
+	internal val isEditingInstanceSymbol: Boolean get() = symbolEdit?.checkpointOpen == true
+
 	/** The editor the tools apply to. */
 	private val activeEditor: Editor
 		get() = symbolEdit?.controller?.editor ?: if (isSymbolView) frame.containerPanelController.editor else ctx.editor

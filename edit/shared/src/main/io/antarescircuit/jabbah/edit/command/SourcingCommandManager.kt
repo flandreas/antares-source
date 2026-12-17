@@ -143,6 +143,9 @@ class SourcingCommandManager(
 
 	override fun hasChanges(): Boolean = canUndo() || state.historyDiscarded
 
+	/** `true` if the oldest commands were dropped from the history, which then no longer reaches back to the start. */
+	val isHistoryDiscarded: Boolean get() = state.historyDiscarded
+
 	override fun canRedo(): Boolean {
 		return state.transactionLevel == 0 && !state.snapshots.empty && state.snapshots.peek().canRedo || !state.redoSnapshots.empty
 	}
