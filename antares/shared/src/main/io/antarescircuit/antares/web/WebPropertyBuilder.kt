@@ -258,8 +258,9 @@ internal class WebPropertyBuilder<B : Any> {
 		key: String, baseKey: String, get: (B) -> LongValue, set: ((B, LongValue) -> Unit)?,
 		min: Long? = null, max: Long? = null, editable: Boolean = true, group: String = WebGroups.GENERAL,
 	): Unit {
-		val effMin = min ?: -MAX_SAFE_LONG
-		val effMax = max ?: MAX_SAFE_LONG
+		// Entered as text and parsed as Long, so the full 64-bit range is available (unlike JavaScript numbers)
+		val effMin = min ?: Long.MIN_VALUE
+		val effMax = max ?: Long.MAX_VALUE
 		add(WebProperty(
 			key, baseKey, WebPropertyType.Text, get = get, set = setter(editable, set), group = group,
 			min = effMin.toDouble(), max = effMax.toDouble(),
@@ -331,8 +332,11 @@ private const val MAX_LOCATION = 50_000.0
 
 private fun invalidValue(value: Any?): String = Translations.getString("edit.magnitude.invalidValue.text", "$value")
 
-private fun rangeMessage(min: Double?, max: Double?): String =
-	"Please enter a value between ${min?.let(::formatNumber) ?: "−∞"} and ${max?.let(::formatNumber) ?: "∞"}."
+/** Bounds beyond 2^53 are the 64-bit limits, shown as unbounded. */
+private fun rangeMessage(min: Double?, max: Double?): String {
+	fun shown(b: Double?, infinite: String) = b?.takeIf { kotlin.math.abs(it) <= 9.007199254740991E15 }?.let(::formatNumber) ?: infinite
+	return "Please enter a value between ${shown(min, "−∞")} and ${shown(max, "∞")}."
+}
 
 private fun graphOf(editor: Editor) = (editor.drawing as? GraphView)?.graph
 

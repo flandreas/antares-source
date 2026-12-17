@@ -438,7 +438,7 @@ class AntaresWebEditor(
 		panel.graphHierarchyController.view = passive
 		panel.view = WebGraphPanelView(editView, ::notifyChanged)
 
-		frame.containerPanelController.view = WebContainerPanelView(::notifyChanged, { frame.containerPanelController })
+		frame.containerPanelController.view = WebContainerPanelView(::notifyChanged, { frame.containerPanelController }, { dataController })
 		frame.containerPanelController.propertyPanelController.view = passive
 		frame.containerPanelController.symbolComparatorController.view = passive
 		frame.containerPanelController.symbolComparatorController.libraryTreeViewController.view = WebLibraryViews {}
@@ -539,10 +539,13 @@ class AntaresWebEditor(
 				}
 			}
 		}
+		// Grouped by connection point, so that large circuits with many open ports stay linear
+		val points = unconnected.associateWith { it.owner?.getUnconnectedPortConnectionPoint(it.port) }
+		val byPoint = points.entries.filter { it.value != null }.groupBy({ it.value!! }, { it.key })
+		val endpoints = openEndpoints.toHashSet()
 		unconnected.forEach { pv ->
-			val pt = pv.owner?.getUnconnectedPortConnectionPoint(pv.port)
-			val warn = unconnected.any { it !== pv && it.owner !== pv.owner && pv.coincidesWith(it) } ||
-				(pt != null && openEndpoints.any { it == pt })
+			val pt = points[pv]
+			val warn = pt != null && (pt in endpoints || byPoint[pt].orEmpty().any { it.owner !== pv.owner })
 			if (pv.coincidenceWarning != warn) {
 				pv.coincidenceWarning = warn
 				changed = true
@@ -864,12 +867,14 @@ class AntaresWebEditor(
 		if (simulating && dataController.data == null) return@guarded
 		if (simulating) saveNow()
 		modeHolder.setMode(if (simulating) ApplicationMode.EXECUTE else ApplicationMode.EDIT) {}
-		// The next simulation starts running, also when this one was paused or stepped
-		if (!simulating) {
-			scheduler.isSingleStepMode = false
-			val speed = scheduler.systemSpeedCategory.systemSpeed
-			if (speed.isPaused) speed.resume()
-		}
+		if (!simulating) resetStepping()
+	}
+
+	/** Lets the next simulation start running, also when the last one was paused or stepped. */
+	private fun resetStepping() {
+		scheduler.isSingleStepMode = false
+		val speed = scheduler.systemSpeedCategory.systemSpeed
+		if (speed.isPaused) speed.resume()
 	}
 
 	/** Pauses or resumes; resuming leaves single-step mode, so the simulation runs on. */
@@ -1051,6 +1056,7 @@ class AntaresWebEditor(
 		if (LibraryModule.libraryHolder.l?.uuid?.id == uuid) return@guarded
 		saveNow()
 		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
+		resetStepping()
 		editor.commandManager.reset()
 		dataController.openProject(LibraryIdentification(UUID(uuid), LOCAL_USER))
 	}
@@ -1144,6 +1150,7 @@ class AntaresWebEditor(
 		if (openItemUuid == uuid) return@guarded
 		saveNow()
 		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
+		resetStepping()
 		editor.commandManager.reset()
 		// Another item opens with its contents, not with the symbol the previous circuit showed
 		if (isSymbolView) frame.viewDesktopAction.execute(actionEvent("circuit"))

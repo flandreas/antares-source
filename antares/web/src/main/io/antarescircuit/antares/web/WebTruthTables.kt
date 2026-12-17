@@ -497,8 +497,10 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 	 */
 	private fun withIdentifierNames(table: TruthTable, text: String): String {
 		val names = (0 until table.columnCount).map { table.getColumnName(it) }
-		val used = names.filter { IDENTIFIER.matches(it) }.toMutableSet()
-		val renames = names.filterNot { IDENTIFIER.matches(it) }.associateWith { name ->
+		// Only state columns ("^n", "^(n+1)") are renamed: other names, e.g. negated outputs like "!Y", are valid
+		val stateNames = names.filter { '^' in it }
+		val used = (names - stateNames.toSet()).toMutableSet()
+		val renames = stateNames.associateWith { name ->
 			val base = name.replace("^(n+1)", "_next").replace("^n", "")
 				.replace(Regex("[^A-Za-z0-9_]+"), "_").trim('_')
 				.let { if (it.isEmpty() || !it.first().isLetter()) "x$it" else it }
@@ -549,5 +551,3 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 		}
 	}
 }
-
-private val IDENTIFIER = Regex("[A-Za-z][A-Za-z0-9_]*")

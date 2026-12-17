@@ -237,10 +237,23 @@ class SchedulerImpl(
 		set(value) {
 			if (value != field) {
 				field = value
+				if (!value) catchUpRealTime()
 				eventBus.post(SchedulerSingleStepModeEvent(this))
 				startTaskIfNeeded()
 			}
 		}
+
+	/**
+	 * Steps run ahead of real time, as they don't wait for it. When stepping ends, real time is moved forward to the
+	 * simulation time, so that the simulation continues right away instead of waiting until real time catches up.
+	 */
+	private fun catchUpRealTime() {
+		if (!isActive) return
+		val paused = currentSystemSpeedCategory.systemSpeed.isPaused
+		val realTime = (if (paused) pauseTime else timeService.nowNanos()) - realStartTime - accumulatedPauseTime
+		val ahead = relativeTime - realTime
+		if (ahead > 0) accumulatedPauseTime -= ahead
+	}
 
 	/**
 	 * Set to `true` if an [Actor] requests a breakpoint, but the system has to defer the breakpoint

@@ -85,10 +85,14 @@ private class ZoomInAction(
 	eventBus: EventBus = BaseModule.eventBus
 ) : AbstractZoomPanAction(ZoomStrategy.NONE, "view.action.zoomIn", eventBus, viewManager) {
 
-	override fun calculateEnabled(): Boolean =
-		super.calculateEnabled()
-			&& view != null
-			&& view!!.navigator.isZoomFactorInValidRange(view!!.zoomFactor * zoomStep)
+	override fun calculateEnabled(): Boolean {
+		val v = view ?: return false
+		val next = v.zoomFactor * zoomStep
+		// Fitting a large drawing may zoom out below the minimum, from where zooming in must stay possible
+		val belowMinimum = !v.navigator.isZoomFactorInValidRange(v.zoomFactor) &&
+			next <= BaseModule.properties.getFloat(View.PROP_MAX_ZOOM_FACTOR)
+		return super.calculateEnabled() && (v.navigator.isZoomFactorInValidRange(next) || belowMinimum)
+	}
 
 	override fun execute(event: ActionEvent) {
 		val view = viewManager.activeView!!.view!!

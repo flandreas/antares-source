@@ -374,7 +374,9 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 	}, [external, focused])
 
 	const numeric = p.type === 'integer' || p.type === 'number'
-	const rangeText = () => `Please enter a value between ${p.min ?? '−∞'} and ${p.max ?? '∞'}.`
+	// Bounds beyond JS's exact integers are the 64-bit limits, shown as unbounded
+	const bound = (b: number | null, infinite: string) => (b === null || Math.abs(b) > Number.MAX_SAFE_INTEGER ? infinite : b)
+	const rangeText = () => `Please enter a value between ${bound(p.min, '−∞')} and ${bound(p.max, '∞')}.`
 	const reject = (message: string) => {
 		setValue(external)
 		engine.message('warning', p.label, message)
@@ -425,12 +427,16 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			return
 		}
 		if (p.type === 'text' && (p.min !== null || p.max !== null) && !trimmed.startsWith('=')) {
-			const n = Number(trimmed)
-			if (trimmed === '' || !Number.isFinite(n) || !Number.isInteger(n)) {
+			// Whole numbers entered as text are 64-bit in the engine, so they're compared exactly, not as JS numbers
+			if (!/^[+-]?\d+$/.test(trimmed)) {
 				reject('Please enter a whole number.')
 				return
 			}
-			if ((p.min !== null && n < p.min) || (p.max !== null && n > p.max) || !Number.isSafeInteger(n)) {
+			const n = BigInt(trimmed)
+			const minBound = p.min !== null && Number.isSafeInteger(p.min) ? BigInt(p.min) : null
+			const maxBound = p.max !== null && Number.isSafeInteger(p.max) ? BigInt(p.max) : null
+			const longRange = n < -(2n ** 63n) || n >= 2n ** 63n
+			if ((minBound !== null && n < minBound) || (maxBound !== null && n > maxBound) || longRange) {
 				reject(rangeText())
 				return
 			}

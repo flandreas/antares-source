@@ -185,12 +185,23 @@ internal class WebGraphDesktopView(
 internal class WebContainerPanelView(
 	private val notify: Notify,
 	private val controller: () -> io.antarescircuit.jabbah.graph.ui.container.ContainerPanelController?,
+	/** The data of the circuit whose symbol is shown, for its stored "manual symbol" flag and for saving repairs. */
+	private val data: () -> io.antarescircuit.jabbah.app.ApplicationDataViewController? = { null },
 	private val eventBus: io.antarescircuit.jabbah.base.event.EventBus = io.antarescircuit.jabbah.base.module.BaseModule.eventBus,
 ) : ContainerPanelView {
 	private var isManualContainer = false
 
+	/**
+	 * The symbol is generated, not edited by hand. Besides the controller's flag (which follows the undo history and
+	 * can be reset by replaying it), the stored flag of the circuit counts, so that undo never discards a saved
+	 * manual symbol.
+	 */
 	private val requiresAutoLayout: Boolean
-		get() = !isManualContainer && io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.doesLayout
+		get() = !isManualContainer && !storedManual &&
+			io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.doesLayout
+
+	private val storedManual: Boolean
+		get() = (data()?.data?.content as? io.antarescircuit.jabbah.graph.MetaGraph)?.isManualContainer == true
 
 	private val portViewHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.view.editor.GraphPortViewEvent> = {
 		if (requiresAutoLayout) generateContainerDrawing()
@@ -202,7 +213,7 @@ internal class WebContainerPanelView(
 		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
 	}
 	private val nameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent> = {
-		if (!isManualContainer && it.owner === controller()?.graphView?.graph) generateContainerDrawing()
+		if (requiresAutoLayout && it.owner === controller()?.graphView?.graph) generateContainerDrawing()
 	}
 
 	init {
@@ -224,6 +235,8 @@ internal class WebContainerPanelView(
 			ports.any { port -> port.name.let { it != null && drawing.getPortViewComponent(it) == null } }
 		) {
 			generateContainerDrawing()
+			// Store the completed symbol, also if the circuit isn't edited further
+			if (c?.editable == true) data()?.let { d -> io.antarescircuit.jabbah.base.System.invokeLater { if (d.data != null) d.save() } }
 		}
 		notify()
 	}
