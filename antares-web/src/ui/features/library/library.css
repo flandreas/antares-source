@@ -31,6 +31,46 @@
 	height: 26px;
 }
 
+.project-tree {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.tree-toolbar {
+	flex: none;
+	background: var(--bg-panel);
+	border-bottom: 1px solid var(--border);
+}
+
+.tree-filter {
+	position: static;
+	padding: 0 var(--space-2) var(--space-2);
+}
+
+.tree-filter input {
+	height: 28px;
+	font-size: var(--text-sm);
+}
+
+.tree-scroll {
+	padding-top: var(--space-1);
+}
+
+.tree-editing-row {
+	padding-right: 4px;
+}
+
+.tree-inline-input {
+	flex: 1;
+	min-width: 0;
+	height: 24px;
+	padding: 0 6px;
+	font-size: var(--text-md);
+}
+
 .project-tree .tree {
 	position: relative;
 	min-height: 40px;
