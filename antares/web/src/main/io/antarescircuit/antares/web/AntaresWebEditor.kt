@@ -592,6 +592,7 @@ class AntaresWebEditor(
 			message = onMessage,
 			saveNow = { saveNow() },
 			openItem = { openItem(it) },
+			openItemKeepingIssues = { openItem(it, keepIssues = true) },
 			document = { document },
 			dialog = { dialog },
 			guardedAny = { fallback, block -> guarded(fallback, block) },
@@ -1330,7 +1331,10 @@ class AntaresWebEditor(
 		get() = (dataController.data?.savable as? AbstractLibraryItemSavable)?.item?.let { WebItemKinds.uuidOf(it) }
 
 	/** Opens the project item [uuid]: a circuit in the editor, other items as documents. */
-	fun openItem(uuid: String) = guarded(Unit) {
+	fun openItem(uuid: String) = openItem(uuid, keepIssues = false)
+
+	/** Opens an item; [keepIssues] keeps the listed issues, e.g. when following one into the circuit it occurs in. */
+	private fun openItem(uuid: String, keepIssues: Boolean) = guarded(Unit) {
 		val item = library.item(uuid) ?: return@guarded
 		if (openItemUuid == uuid) return@guarded
 		saveNow()
@@ -1339,7 +1343,7 @@ class AntaresWebEditor(
 		// Another item opens with its contents, not with the symbol the previous circuit showed
 		if (isSymbolView) frame.viewDesktopAction.execute(actionEvent("circuit"))
 		// The issues are those of the open item: loading reports its own again, so they don't pile up on revisits
-		analysis.clearIssues()
+		if (!keepIssues) analysis.clearIssues()
 		when (item) {
 			is ContainerLibraryElement -> BaseModule.eventBus.post(OpenContainerLibraryElementRequest(item))
 			is UndoableStateLibraryItem<*> -> dataController.openLibraryItem(item, uuid, item.name.value)

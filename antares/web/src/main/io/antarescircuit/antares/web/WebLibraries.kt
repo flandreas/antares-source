@@ -320,7 +320,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		var text = TranslatableText()
 		val map = value as? JsonObject ?: return text
 		Language.entries.forEach { language ->
-			val translation = map[language.code]?.jsonPrimitive?.contentOrNull?.trim()
+			val translation = map[language.code]?.jsonPrimitive?.contentOrNull?.trim()?.let(::nameFromDisplay)
 			if (!translation.isNullOrEmpty()) text = text.withTranslation(language, translation)
 		}
 		return text

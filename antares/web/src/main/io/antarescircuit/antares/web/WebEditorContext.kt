@@ -23,6 +23,8 @@ class WebEditorContext internal constructor(
 	internal val saveNow: () -> Unit,
 	/** Opens a project item by UUID (circuits in the editor, other items as documents). */
 	internal val openItem: (String) -> Unit,
+	/** Opens an item without clearing the listed issues. */
+	internal val openItemKeepingIssues: (String) -> Unit,
 	/** The document shown instead of the circuit editor, if any. */
 	internal val document: () -> WebDocumentItem?,
 	/** The document shown in a dialog, if any. */

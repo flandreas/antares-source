@@ -140,12 +140,9 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		val handler = issue.actionHandler
 		val circuit = if (handler == null) circuitOf(issue) else null
 		if (circuit != null) {
-			// E.g. a design error in a sub-circuit: open that circuit, where the error is marked. Opening clears the
-			// issues, as loading reports its own; the others stay listed, so they can be followed one after another.
-			val kept = issuesController.issueCollector.issues.toList()
-			ctx.openItem(circuit)
-			val current = issuesController.issueCollector.issues.toSet()
-			kept.filter { it !in current }.forEach { BaseModule.eventBus.post(it) }
+			// E.g. a design error in a sub-circuit: open that circuit, where the error is marked. The other issues stay
+			// listed, so they can be followed one after another.
+			ctx.openItemKeepingIssues(circuit)
 		} else if (handler == null) {
 			ctx.message("info", Translations.getString("graph.issues.action.open.title"), Translations.getString("graph.issues.action.open.noContent"))
 		} else {

@@ -34,25 +34,45 @@ internal fun displayName(text: String?): String {
 
 /**
  * The inverse of [displayName] for a name edited from its displayed form: overlined runs ("C̅L̅R̅") become overline
- * markup ("!(CLR)") again. Sub- and superscript markers were kept by [displayName], so they round-trip as typed.
+ * markup ("!(CLR)") again, and other markup characters are escaped, as they were literal in the displayed form. Sub-
+ * and superscript markers were kept by [displayName], so they round-trip as typed. Names without overlines are taken
+ * as typed.
  */
 internal fun nameFromDisplay(text: String): String {
-	if ('̅' !in text) return text
+	if (OVERLINE !in text) return text
 	val result = StringBuilder()
+	fun literal(c: Char) {
+		if (c in ESCAPED) result.append('\\')
+		result.append(c)
+	}
 	var i = 0
 	while (i < text.length) {
-		if (i + 1 < text.length && text[i + 1] == '̅') {
-			result.append("!(")
-			while (i + 1 < text.length && text[i + 1] == '̅') {
-				result.append(text[i])
-				i += 2
-				// Spaces inside an overlined run aren't overlined themselves
-				while (i < text.length && text[i] == ' ' && i + 2 < text.length && text[i + 2] == '̅') result.append(text[i++])
+		val c = text[i]
+		when {
+			i + 1 < text.length && text[i + 1] == OVERLINE -> {
+				result.append("!(")
+				while (i + 1 < text.length && text[i + 1] == OVERLINE) {
+					literal(text[i])
+					i += 2
+					// Spaces inside an overlined run aren't overlined themselves
+					while (i + 2 < text.length && text[i] == ' ' && text[i + 2] == OVERLINE) result.append(text[i++])
+				}
+				result.append(')')
 			}
-			result.append(')')
-		} else {
-			result.append(text[i++])
+			// A sub- or superscript in parentheses, as displayName writes one longer than a character
+			(c == '_' || c == '^') && i + 1 < text.length && text[i + 1] == '(' && text.indexOf(')', i + 2) > 0 -> {
+				val end = text.indexOf(')', i + 2)
+				result.append(text, i, end + 1)
+				i = end + 1
+			}
+			else -> {
+				literal(c)
+				i++
+			}
 		}
 	}
 	return result.toString()
 }
+
+private const val OVERLINE = '\u0305'
+private val ESCAPED = setOf('!', '*', '/', '(', ')')
