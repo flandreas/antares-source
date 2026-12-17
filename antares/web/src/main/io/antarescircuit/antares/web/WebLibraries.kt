@@ -293,10 +293,10 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		ctx.saveNow()
 		if (library is Project) {
 			val service = ProjectModule.projectManagementService
-			require(!service.existsName(name, except = library.uuid)) { Translations.getString("library.duplicate.msg", plain(name.getTranslation())) }
+			require(!service.existsName(name, except = library.uuid)) { Translations.getString("library.duplicate.msg", displayName(name.getTranslation())) }
 			service.update(properties)
 		} else {
-			require(!management.existsName(name, except = library.uuid)) { Translations.getString("library.duplicate.msg", plain(name.getTranslation())) }
+			require(!management.existsName(name, except = library.uuid)) { Translations.getString("library.duplicate.msg", displayName(name.getTranslation())) }
 			management.update(library, properties)
 		}
 		val values = data["preferences"] as? JsonObject
@@ -312,7 +312,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 
 	private fun translations(text: TranslatableText): JsonObject = jObj {
 		Language.entries.forEach { language ->
-			language.code to (if (text.hasTranslation(language)) displayName(text.getTranslation(language)) else "")
+			language.code to (if (text.hasTranslation(language)) text.getTranslation(language) else "")
 		}
 	}
 

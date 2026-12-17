@@ -650,15 +650,15 @@ class AntaresWebEditor(
 		mainCanvas = CanvasJs(surface, editor.view)
 		// A clock's dial closes when the pointer leaves it; a press elsewhere or Escape close it too, also on touch screens
 		val dialCloser = object : io.antarescircuit.jabbah.base.event.MouseAdapter() {
-			private fun closeIfOutside(e: io.antarescircuit.jabbah.base.event.MouseEvent) {
+			private fun closeIfOutside(e: io.antarescircuit.jabbah.base.event.MouseEvent, moved: Boolean) {
 				val p = editor.view.viewToModel(Point2D(e.x.toDouble(), e.y.toDouble()))
-				io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(p.x, p.y)
+				io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(p.x, p.y, moved)
 			}
-			override fun mousePressed(e: io.antarescircuit.jabbah.base.event.MouseEvent) = closeIfOutside(e)
+			override fun mousePressed(e: io.antarescircuit.jabbah.base.event.MouseEvent) = closeIfOutside(e, false)
 			// Also when the pointer jumps away or leaves the canvas, which the dial itself may not notice
-			override fun mouseMoved(e: io.antarescircuit.jabbah.base.event.MouseEvent) = closeIfOutside(e)
+			override fun mouseMoved(e: io.antarescircuit.jabbah.base.event.MouseEvent) = closeIfOutside(e, true)
 			override fun mouseExited(e: io.antarescircuit.jabbah.base.event.MouseEvent) =
-				io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(Double.NaN, Double.NaN)
+				io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.cancel()
 		}
 		mainCanvas!!.addMouseListener(dialCloser)
 		mainCanvas!!.addMouseMotionListener(dialCloser)
@@ -666,8 +666,7 @@ class AntaresWebEditor(
 			override fun keyTyped(e: io.antarescircuit.jabbah.base.event.KeyEvent) {}
 			override fun keyReleased(e: io.antarescircuit.jabbah.base.event.KeyEvent) {}
 			override fun keyPressed(e: io.antarescircuit.jabbah.base.event.KeyEvent) {
-				// No point is inside the dial, so this closes it only if it is shown
-				if (e.key == io.antarescircuit.jabbah.base.event.KeyEvent.VK_ESCAPE) io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(Double.NaN, Double.NaN)
+				if (e.key == io.antarescircuit.jabbah.base.event.KeyEvent.VK_ESCAPE) io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.cancel()
 			}
 		})
 		surface.events.addEventListener("focus", { activateMainView() })

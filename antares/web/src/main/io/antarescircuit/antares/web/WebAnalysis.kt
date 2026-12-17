@@ -77,7 +77,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			FindUnconnectedPortsService.findInMetaGraph(metaGraph, findType, library)
 		}
 		issuesController.clearIssues()
-		val sorted = results.sortedWith(compareBy({ RichText.stripToPlainText(it.metaGraphName) }, { it.viewId })).toSet()
+		val sorted = results.sortedWith(compareBy({ displayName(it.metaGraphName) }, { it.viewId })).toSet()
 		FindUnconnectedPortsService.postAsIssues(sorted, BaseModule.eventBus) { issue ->
 			(issue.data as? UnconnectedElement)?.let { reveal(it.metaGraphId.id, it.viewId) }
 		}
@@ -195,7 +195,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		val graphView = ctx.editor.view.drawing as? GraphView ?: return@guarded "null"
 		val graph = graphView.graph ?: return@guarded "null"
 		val result = GraphElementCollector(font = FontImpl()).collect(graph)
-		val name = RichText.stripToPlainText(graph.name.getTranslation())
+		val name = displayName(graph.name.getTranslation())
 		toJson(jObj {
 			"circuit" to name
 			"immediate" to entries(result.immediate)
@@ -208,7 +208,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		val subGraphClass = SubGraphVerticeRef::class
 		return jArr(entries.sortedWith(compareByDescending<GraphElementCollectorResultEntry> { it.count }.thenBy { it.name })
 			.map { e ->
-				val name = RichText.stripToPlainText(e.name)
+				val name = displayName(e.name)
 				val subCircuit = e.clazz == subGraphClass
 				jObj {
 					"name" to name
@@ -248,7 +248,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 					.forEach { tunnel ->
 						val usages = result.getOrPut(tunnel.model.name!!) { mutableListOf() }
 						val usage = usages.firstOrNull { it.circuit == metaGraph.uuid.id }
-							?: Usage(metaGraph.uuid.id, RichText.stripToPlainText(metaGraph.name)).also { usages.add(it) }
+							?: Usage(metaGraph.uuid.id, displayName(metaGraph.name)).also { usages.add(it) }
 						usage.inFlow = usage.inFlow || tunnel.flowDirection == flowIn
 						usage.outFlow = usage.outFlow || tunnel.flowDirection == flowOut
 						usage.inOut = usage.inOut || tunnel.flowDirection == flowInOut
@@ -256,7 +256,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			}
 		}
 		toJson(result.entries
-			.map { (name, usages) -> RichText.stripToPlainText(name) to usages }
+			.map { (name, usages) -> displayName(name) to usages }
 			.sortedBy { it.first.lowercase() }
 			.map { (name, usages) ->
 				jObj {
@@ -311,12 +311,12 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		val graphView = hierarchyView(ids) ?: return@guarded "null"
 		toJson(graphView.getSubGraphVerticeViews()
 			.filter { it.model.getGraphIfNotBroken() != null }
-			.sortedBy { RichText.stripToPlainText(it.describingName).lowercase() }
+			.sortedBy { displayName(it.describingName).lowercase() }
 			.map { vv ->
 				val graph = vv.model.getGraphIfNotBroken()!!
 				val childPath = (ids + vv.id).joinToString("/")
-				val name = RichText.stripToPlainText(vv.describingName)
-				val circuit = RichText.stripToPlainText(graph.name.getTranslation())
+				val name = displayName(vv.describingName)
+				val circuit = displayName(graph.name.getTranslation())
 				val hasChildren = graph.script == null && graph.elements.any { it is SubGraphVerticeRef }
 				jObj {
 					"path" to childPath
@@ -330,7 +330,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 
 	/** The name of the circuit at the root of the hierarchy, or `null`. */
 	fun hierarchyRootName(): String? = ctx.guarded(null) {
-		panel.graphHierarchyController.rootGraphView?.graph?.name?.getTranslation()?.let { RichText.stripToPlainText(it) }
+		panel.graphHierarchyController.rootGraphView?.graph?.name?.getTranslation()?.let { displayName(it) }
 	}
 
 	/** Shows the sub-circuit at [path] in the main view by descending into it level by level. */

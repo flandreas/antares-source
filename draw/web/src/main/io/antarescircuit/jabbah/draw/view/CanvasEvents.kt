@@ -108,7 +108,7 @@ internal class MouseEventBridge(
     private val windowToCanvas: (WebMouseEvent) -> Point2D,
     val listener: MouseListener,
     private val canvas: Any
-) : ListenerBridge(target, listOf("mousedown", "mouseup", "click", "dblclick"), { event ->
+) : ListenerBridge(target, listOf("mousedown", "mouseup", "click", "dblclick", "mouseleave"), { event ->
     val me = event.unsafeCast<WebMouseEvent>()
     val e = MouseEventJs(windowToCanvas.invoke(me), canvas, me)
     when (event.type) {
@@ -116,6 +116,7 @@ internal class MouseEventBridge(
         "mouseup" -> listener.mouseReleased(e)
         "click" -> listener.mouseClicked(e)
         "dblclick" -> listener.mouseClicked(e)
+        "mouseleave" -> listener.mouseExited(e)
     }
 })
 
