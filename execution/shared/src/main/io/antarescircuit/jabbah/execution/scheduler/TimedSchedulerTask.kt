@@ -165,21 +165,12 @@ class TimedSchedulerTask(
 
 			val startTime = timeService.nowNanos()
 			var count = 0
-			// Sample the clock on step 1; if steps are fast (< 0.5 ms), only re-check every 32 steps
-			// to avoid thousands of Wasm<->JS clock crossings per tick while staying accurate for slow steps.
-			var checkMask = 0
 			lateinit var result: ExecutionStepResult
 			do {
 				result = scheduler.execute()
 				count++
-				val continueLoop = !result.breakpoint && count < effNumber && !scheduler.isQueueEmpty && result.recalculated
-				if (!continueLoop) break
-				if ((count and checkMask) == 0) {
-					val elapsed = timeService.nowNanos() - startTime
-					if (elapsed >= MAX_TICK_NANOS) break
-					if (count == 1 && elapsed < MAX_TICK_NANOS / 16) checkMask = 31
-				}
-			} while (true)
+			} while (!result.breakpoint && count < effNumber && !scheduler.isQueueEmpty && result.recalculated &&
+				timeService.nowNanos() - startTime < MAX_TICK_NANOS)
 
 			if (!result.breakpoint && !scheduler.isQueueEmpty && result.recalculated) {
 				continueAtMaximumSpeed()

@@ -401,13 +401,6 @@ class SubGraphVerticeRef(
 				}
 				graphInput.setIncomingSignal(converted, signalHandler, force)
 			}
-			// During interactive deep execution, scheduling acting on SubGraphVerticeRef only drives glow animations
-			// or single-step breakpoints; skip the no-op round-trip when neither can observe it (keep it for controlled
-			// runs so testcase propagation-delay measurements preserve exact queue drain time).
-			if (signalHandler.isStateHidden && !signalHandler.isControlledTime && !hasActiveActorListener() && !signalHandler.isLogTrace) {
-				stateChanged(signalHandler, Vertice.STATE_CHANGE_INPUT)
-				return
-			}
 		} else if (input.samplesInputsOnArrival && !signalHandler.isInitializationEvent) {
 			// Preserve the inputs from this event even if they change before scheduled execution.
 			// Startup events must read settled inputs, not capture transient initialization values.

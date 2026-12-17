@@ -5,18 +5,20 @@ import io.antarescircuit.jabbah.base.LongValueImpl
 import io.antarescircuit.jabbah.execution.ExecutionError
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
+import kotlin.concurrent.Volatile
 
 open class ActorImpl(
     override val id: Int = 0,
     propagationDelay: Long = 0
 ) : Actor {
 
-    /** Fast inline slot for the common 0-or-1 listener case, avoiding lazy/ActorSupport/Map overhead on every step. */
-    private var singleListener: ActorListener? = null
+    /**
+     * Holds `null` (0 listeners), a single [ActorListener] (common 1-listener fast path), or a promoted
+     * [ActorSupport] (2+ listeners). Stored in one volatile reference so promotion is atomic for concurrent readers.
+     */
+    @Volatile
+    private var listenersState: Any? = null
     private var singleListenerPending: Boolean = false
-
-    /** Only allocated if more than one [ActorListener] is registered on this [Actor] simultaneously. */
-    private var actorSupport: ActorSupport? = null
 
     protected var executionRunning: Boolean = false
         private set
@@ -43,34 +45,41 @@ open class ActorImpl(
     override val state: ActorState get() = _state
 
     override val isBreakpoint: Boolean
-        get() = singleListener != null || actorSupport?.hasListeners == true
+        get() = when (val state = listenersState) {
+            null -> false
+            is ActorSupport -> state.hasListeners
+            else -> true
+        }
 
     override fun addActorListener(l: ActorListener) {
-        val support = actorSupport
-        if (support != null) {
-            support.addListener(l)
-            return
+        when (val state = listenersState) {
+            null -> {
+                singleListenerPending = false
+                listenersState = l
+            }
+            is ActorSupport -> state.addListener(l)
+            else -> {
+                val existing = state as ActorListener
+                if (existing == l) return
+                val newSupport = ActorSupport(this)
+                newSupport.addListener(existing, singleListenerPending)
+                newSupport.addListener(l)
+                listenersState = newSupport
+                singleListenerPending = false
+            }
         }
-        val existing = singleListener
-        if (existing == null || existing == l) {
-            singleListener = l
-            return
-        }
-        val newSupport = ActorSupport(this)
-        newSupport.addListener(existing, singleListenerPending)
-        newSupport.addListener(l)
-        singleListener = null
-        singleListenerPending = false
-        actorSupport = newSupport
     }
 
     override fun removeActorListener(l: ActorListener) {
-        val support = actorSupport
-        if (support != null) {
-            support.removeListener(l)
-        } else if (singleListener == l) {
-            singleListener = null
-            singleListenerPending = false
+        when (val state = listenersState) {
+            null -> {}
+            is ActorSupport -> state.removeListener(l)
+            else -> {
+                if (state == l) {
+                    listenersState = null
+                    singleListenerPending = false
+                }
+            }
         }
     }
 
@@ -89,19 +98,21 @@ open class ActorImpl(
     }
 
     override fun actingVisualized(signalHandler: SignalHandler, l: ActorListener, data: ActorData?) {
-        val support = actorSupport
-        if (support != null) {
-            support.actingVisualized(signalHandler, l, data)
-            return
-        }
-        val existing = singleListener
-        if (existing != null) {
-            if (existing == l) {
-                singleListenerPending = false
-            } else {
-                addActorListener(l)
-                actorSupport!!.actingVisualized(signalHandler, l, data)
+        when (val state = listenersState) {
+            is ActorSupport -> {
+                state.actingVisualized(signalHandler, l, data)
                 return
+            }
+            null -> {}
+            else -> {
+                val existing = state as ActorListener
+                if (existing == l) {
+                    singleListenerPending = false
+                } else {
+                    addActorListener(l)
+                    (listenersState as ActorSupport).actingVisualized(signalHandler, l, data)
+                    return
+                }
             }
         }
         if (!singleListenerPending) {
@@ -128,15 +139,6 @@ open class ActorImpl(
 
     /** ---- [ActorImpl] */
 
-    protected fun hasActiveActorListener(): Boolean {
-        val support = actorSupport
-        if (support != null) {
-            return support.hasActiveListener
-        }
-        val l = singleListener
-        return l != null && !l.isPassive
-    }
-
     fun requestActingAfter(signalHandler: SignalHandler, delay: Long, data: ActorData) {
         _state = ActorState.Waiting
         if (signalHandler is SchedulerImpl) {
@@ -144,34 +146,43 @@ open class ActorImpl(
         } else {
             signalHandler.requestActingAfter(this, delay, data)
         }
-        val support = actorSupport
-        if (support != null) {
-            support.notifyActingRequested(signalHandler, data)
-        } else {
-            singleListenerPending = false
-            val l = singleListener
-            if (l != null && !l.isPassive) {
-                l.actingRequested(this, signalHandler, data)
+        when (val state = listenersState) {
+            null -> singleListenerPending = false
+            is ActorSupport -> state.notifyActingRequested(signalHandler, data)
+            else -> {
+                singleListenerPending = false
+                val l = state as ActorListener
+                if (!l.isPassive) {
+                    l.actingRequested(this, signalHandler, data)
+                }
             }
         }
     }
 
     fun notifyActed(signalHandler: SignalHandler, data: ActorData) {
-        val support = actorSupport
-        if (support != null) {
-            support.notifyActed(signalHandler, data)
-        } else {
-            val l = singleListener
-            if (l == null || l.isPassive) {
+        when (val state = listenersState) {
+            is ActorSupport -> state.notifyActed(signalHandler, data)
+            null -> {
                 singleListenerPending = false
                 if (signalHandler is SchedulerImpl) {
                     signalHandler.actingDone(this, data)
                 } else {
                     signalHandler.actingDone(this, data)
                 }
-            } else {
-                singleListenerPending = true
-                l.acted(this, signalHandler, data)
+            }
+            else -> {
+                val l = state as ActorListener
+                if (l.isPassive) {
+                    singleListenerPending = false
+                    if (signalHandler is SchedulerImpl) {
+                        signalHandler.actingDone(this, data)
+                    } else {
+                        signalHandler.actingDone(this, data)
+                    }
+                } else {
+                    singleListenerPending = true
+                    l.acted(this, signalHandler, data)
+                }
             }
         }
     }

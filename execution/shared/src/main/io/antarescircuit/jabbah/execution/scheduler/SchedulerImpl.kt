@@ -93,8 +93,6 @@ class SchedulerImpl(
 	 * while simulation lags behind real time (CPU-bound execution).
 	 */
 	private val canCacheRealTime: Boolean = timeService !is ControlledTimeService
-
-	override val isControlledTime: Boolean get() = !canCacheRealTime
 	private var cachedRelativeRealTime: Long = Long.MIN_VALUE
 
 	/**

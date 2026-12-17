@@ -74,4 +74,45 @@ class ActorSupportScenarioTest {
 		actorSupport.actingVisualized(signalHandler, view2, actorData)
 		verify(exactly(1)) { signalHandler.actingDone(actor, actorData) }
 	}
+
+	@Test
+	fun shouldNotifyRemainingListenersAndNotFinishEarlyWhenEarlierListenerSchedulesActionDuringActed() {
+		val actor: Actor = mock()
+		val actorSupport = ActorSupport(actor)
+		val data1: ActorData = mock()
+		val data2: ActorData = mock()
+		var listenerBActedCount = 0
+		var actingDoneCount = 0
+		val handler = object : SignalHandler by mock<SignalHandler>(autofill) {
+			override fun actingDone(actor: Actor, data: ActorData?) {
+				actingDoneCount++
+			}
+		}
+
+		lateinit var listenerA: ActorListener
+		listenerA = object : ActorListener {
+			override fun actingRequested(actor: Actor, signalHandler: SignalHandler, data: ActorData) {}
+			override fun acted(actor: Actor, signalHandler: SignalHandler, data: ActorData) {
+				actorSupport.requestActingAfter(signalHandler, 10, data2)
+				actorSupport.actingVisualized(signalHandler, listenerA, data)
+			}
+		}
+		val listenerB = object : ActorListener {
+			override fun actingRequested(actor: Actor, signalHandler: SignalHandler, data: ActorData) {}
+			override fun acted(actor: Actor, signalHandler: SignalHandler, data: ActorData) {
+				listenerBActedCount++
+			}
+		}
+
+		actorSupport.addListener(listenerA)
+		actorSupport.addListener(listenerB)
+
+		actorSupport.notifyActed(handler, data1)
+
+		kotlin.test.assertEquals(1, listenerBActedCount)
+		kotlin.test.assertEquals(0, actingDoneCount)
+
+		actorSupport.actingVisualized(handler, listenerB, data1)
+		kotlin.test.assertEquals(1, actingDoneCount)
+	}
 }

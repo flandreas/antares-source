@@ -13,19 +13,22 @@ import io.antarescircuit.jabbah.graph.MetaGraphRepository
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.param.LongValueExpression
 import io.antarescircuit.jabbah.io.*
+import kotlin.concurrent.Volatile
 
 /**
  * Abstract base implementation of the [GraphElement] interface.
  */
 abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 
-	/** Inline fast slot for the common 0-or-1 listener case, avoiding list allocation and indexing on every step. */
-	private var singleListener: GraphElementListener? = null
-
-	/** Holds all registered [GraphElementListener]s when more than one is attached. */
-	private var listeners: MutableList<GraphElementListener>? = null
+	/**
+	 * Holds `null` (0 listeners), a single [GraphElementListener], or a mutable [ArrayList] of listeners when more
+	 * than one is attached. Stored in one volatile reference so promotion/demotion is atomic for concurrent readers.
+	 */
+	@Volatile
+	private var listenersState: Any? = null
 
 	/** The simulation events that all listeners ignore while the simulation hides its state, see [stateChanged]. */
+	@Volatile
 	private var ignoredSimulationEvents = IgnoredSimulationEvents.NONE
 
 	protected open val storePropagationDelay: Boolean get() = true
@@ -50,44 +53,54 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 		stateChanged(null)
 	}
 
+	@Suppress("UNCHECKED_CAST")
 	override fun addGraphElementListener(l: GraphElementListener) {
-		val list = listeners
-		if (list != null) {
-			if (!list.contains(l)) {
-				list.add(l)
-				updateIgnoredSimulationEvents()
+		when (val state = listenersState) {
+			null -> {
+				ignoredSimulationEvents = l.ignoredSimulationEvents
+				listenersState = l
 			}
-			return
-		}
-		val existing = singleListener
-		if (existing == null) {
-			singleListener = l
-			ignoredSimulationEvents = l.ignoredSimulationEvents
-		} else if (existing != l) {
-			val newList = ArrayList<GraphElementListener>(2)
-			newList.add(existing)
-			newList.add(l)
-			singleListener = null
-			listeners = newList
-			updateIgnoredSimulationEvents()
+			is ArrayList<*> -> {
+				val list = state as ArrayList<GraphElementListener>
+				if (!list.contains(l)) {
+					list.add(l)
+					updateIgnoredSimulationEvents()
+				}
+			}
+			else -> {
+				val existing = state as GraphElementListener
+				if (existing != l) {
+					val newList = ArrayList<GraphElementListener>(2)
+					newList.add(existing)
+					newList.add(l)
+					ignoredSimulationEvents = existing.ignoredSimulationEvents and l.ignoredSimulationEvents
+					listenersState = newList
+				}
+			}
 		}
 	}
 
+	@Suppress("UNCHECKED_CAST")
 	override fun removeGraphElementListener(l: GraphElementListener) {
-		val list = listeners
-		if (list != null) {
-			if (list.remove(l)) {
-				if (list.size == 1) {
-					singleListener = list[0]
-					listeners = null
-				} else if (list.isEmpty()) {
-					listeners = null
+		when (val state = listenersState) {
+			null -> {}
+			is ArrayList<*> -> {
+				val list = state as ArrayList<GraphElementListener>
+				if (list.remove(l)) {
+					if (list.size == 1) {
+						listenersState = list[0]
+					} else if (list.isEmpty()) {
+						listenersState = null
+					}
+					updateIgnoredSimulationEvents()
 				}
-				updateIgnoredSimulationEvents()
 			}
-		} else if (singleListener == l) {
-			singleListener = null
-			ignoredSimulationEvents = IgnoredSimulationEvents.NONE
+			else -> {
+				if (state == l) {
+					listenersState = null
+					ignoredSimulationEvents = IgnoredSimulationEvents.NONE
+				}
+			}
 		}
 	}
 
@@ -96,22 +109,24 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 		updateIgnoredSimulationEvents()
 	}
 
+	@Suppress("UNCHECKED_CAST")
 	private fun updateIgnoredSimulationEvents() {
-		val single = singleListener
-		if (single != null) {
-			ignoredSimulationEvents = single.ignoredSimulationEvents
-			return
+		when (val state = listenersState) {
+			null -> ignoredSimulationEvents = IgnoredSimulationEvents.NONE
+			is ArrayList<*> -> {
+				val list = state as ArrayList<GraphElementListener>
+				if (list.isEmpty()) {
+					ignoredSimulationEvents = IgnoredSimulationEvents.NONE
+					return
+				}
+				var ignored = IgnoredSimulationEvents.ALL
+				for (i in 0 until list.size) {
+					ignored = ignored and list[i].ignoredSimulationEvents
+				}
+				ignoredSimulationEvents = ignored
+			}
+			else -> ignoredSimulationEvents = (state as GraphElementListener).ignoredSimulationEvents
 		}
-		val list = listeners
-		if (list == null || list.isEmpty()) {
-			ignoredSimulationEvents = IgnoredSimulationEvents.NONE
-			return
-		}
-		var ignored = IgnoredSimulationEvents.ALL
-		for (i in 0 until list.size) {
-			ignored = ignored and list[i].ignoredSimulationEvents
-		}
-		ignoredSimulationEvents = ignored
 	}
 
 	override fun bind(deep: Boolean, repository: MetaGraphRepository) { }
@@ -159,10 +174,10 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 	 * @param reason indicates the kind of change so listeners can take appropriate action
 	 * @param argument optional context object that might be used by the view object to handle the state change (e.g. the Graph)
 	 */
+	@Suppress("UNCHECKED_CAST")
 	protected fun stateChanged(signalHandler: SignalHandler? = null, reason: String? = null, argument: Any? = null) {
-		val single = singleListener
-		val list = listeners
-		if (single == null && (list == null || list.isEmpty())) return
+		val state = listenersState ?: return
+		if (state is ArrayList<*> && state.isEmpty()) return
 		if (signalHandler != null) {
 			val ignored = ignoredSimulationEvents
 			if (ignored != IgnoredSimulationEvents.NONE &&
@@ -174,15 +189,16 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 			}
 		}
 		val event = GraphElementEvent(this, signalHandler, reason, argument)
-		if (single != null) {
-			single.stateChanged(event)
-		} else {
+		if (state is ArrayList<*>) {
+			val list = state as ArrayList<GraphElementListener>
 			// Tuning: Index loop avoids iterator allocation on the hot path
 			var i = 0
-			while (i < list!!.size) {
+			while (i < list.size) {
 				list[i].stateChanged(event)
 				i++
 			}
+		} else {
+			(state as GraphElementListener).stateChanged(event)
 		}
 	}
 
@@ -193,16 +209,21 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 	 * [GraphElementListener.checkStateChange]. If any of them throws [VetoException], [vetoHandler] is called,
 	 * otherwise [GraphElementListener.stateChanged] is called on all [GraphElementListener]s, and finally[successHandler] gets called to give this [GraphElement] a chance to update its state.
 	 */
+	@Suppress("UNCHECKED_CAST")
 	protected fun vetoableStateChanged(event: GraphElementEvent, successHandler: VetoHandler<Any>, vetoHandler: VetoHandler<VetoException>) {
 		try {
-			val single = singleListener
-			if (single != null) {
-				single.checkStateChange(event)
-				single.stateChanged(event)
-			} else {
-				val snapshot = listeners?.toList()
-				snapshot?.forEach { it.checkStateChange(event) }
-				snapshot?.forEach { it.stateChanged(event) }
+			when (val state = listenersState) {
+				null -> {}
+				is ArrayList<*> -> {
+					val snapshot = (state as ArrayList<GraphElementListener>).toList()
+					snapshot.forEach { it.checkStateChange(event) }
+					snapshot.forEach { it.stateChanged(event) }
+				}
+				else -> {
+					val single = state as GraphElementListener
+					single.checkStateChange(event)
+					single.stateChanged(event)
+				}
 			}
 			successHandler(event)
 		} catch (e: VetoException) {
