@@ -193,50 +193,33 @@ internal class WebContainerPanelView(
 ) : ContainerPanelView {
 	private var isManualContainer = false
 
-	/** The last change came from undo or redo, which restore the symbol along with the circuit. */
-	private var undoing = false
-	private var layoutPending = false
-
-	private val commandHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.edit.CommandEvent> = {
-		undoing = it.type == io.antarescircuit.jabbah.edit.CommandEventType.UNDO || it.type == io.antarescircuit.jabbah.edit.CommandEventType.REDO
-	}
-
-	/**
-	 * Lays out the symbol after the current change, unless that was an undo or redo: replaying a snapshot restores the
-	 * symbol it had, and regenerating it then could discard a symbol edited by hand.
-	 */
-	private fun scheduleLayout() {
-		if (layoutPending) return
-		layoutPending = true
-		io.antarescircuit.jabbah.base.System.invokeLater {
-			layoutPending = false
-			if (!undoing && requiresAutoLayout) generateContainerDrawing()
-		}
-	}
-
 	/**
 	 * The symbol is generated, not edited by hand. Besides the controller's flag (which follows the undo history and
-	 * can be reset by replaying it), the stored flag of the circuit counts, so that undo never discards a saved
-	 * manual symbol.
+	 * can be reset by replaying it), the stored flag of the circuit counts, so that a saved manual symbol is never
+	 * regenerated. Like the desktop, generated symbols are laid out right away, also while undo replays the history
+	 * (which re-creates the circuit's ports, but not the symbol's pins).
 	 */
 	private val requiresAutoLayout: Boolean
 		get() = !isManualContainer && !storedManual &&
 			io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.doesLayout
 
+	/** Edited by hand: stored so, or edited in the symbol editor since the circuit was opened. */
 	private val storedManual: Boolean
-		get() = (data()?.data?.content as? io.antarescircuit.jabbah.graph.MetaGraph)?.isManualContainer == true
+		get() = (data()?.data?.content as? io.antarescircuit.jabbah.graph.MetaGraph)?.isManualContainer == true ||
+			controller()?.editor?.commandManager?.let { io.antarescircuit.jabbah.graph.container.isManualContainer(false, it) } == true
 
 	private val portViewHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.view.editor.GraphPortViewEvent> = {
-		if (requiresAutoLayout) scheduleLayout()
+		if (requiresAutoLayout) generateContainerDrawing()
+		else if (it.type == io.antarescircuit.jabbah.graph.view.editor.GraphPortViewEvent.Type.ADD) addMissingPins(it.graphPortView)
 	}
 	private val portNameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.model.GraphPortNameChanged<*>> = {
-		if (requiresAutoLayout && ownsPort(it.graphPort)) scheduleLayout()
+		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
 	}
 	private val portTypeHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.model.GraphPortTypeChanged<*>> = {
-		if (requiresAutoLayout && ownsPort(it.graphPort)) scheduleLayout()
+		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
 	}
 	private val nameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent> = {
-		if (requiresAutoLayout && it.owner === controller()?.graphView?.graph) scheduleLayout()
+		if (requiresAutoLayout && it.owner === controller()?.graphView?.graph) generateContainerDrawing()
 	}
 
 	init {
@@ -244,7 +227,6 @@ internal class WebContainerPanelView(
 		eventBus.register(io.antarescircuit.jabbah.graph.model.GraphPortNameChanged::class, portNameHandler)
 		eventBus.register(io.antarescircuit.jabbah.graph.model.GraphPortTypeChanged::class, portTypeHandler)
 		eventBus.register(io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent::class, nameHandler)
-		eventBus.register(io.antarescircuit.jabbah.edit.CommandEvent::class, commandHandler)
 	}
 
 	private fun ownsPort(port: Any): Boolean = controller()?.graphView?.graph?.graphPorts?.contains(port) == true
@@ -252,11 +234,11 @@ internal class WebContainerPanelView(
 	override val rightSidebarOpen: Boolean = false
 	override fun dataChanged() {
 		// Generated symbols saved without some of their pins (e.g. by earlier versions of the web editor) get them now
-		undoing = false
 		val c = controller()
 		val drawing = c?.containerDrawing
 		val ports = c?.graphView?.graph?.graphPorts
 		val missingPins = { drawing != null && ports != null && ports.any { port -> port.name.let { it != null && drawing.getPortViewComponent(it) == null } } }
+		// Hand-edited symbols are left as they are here, as they may leave out a port on purpose
 		if (requiresAutoLayout && missingPins()) {
 			generateContainerDrawing()
 			// Saved with the next autosave (keeping the undo history), if the pins could be added
@@ -276,13 +258,48 @@ internal class WebContainerPanelView(
 		io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.layout(graphView, drawing, addLabel = true)
 		notify()
 	}
+	/**
+	 * Gives an input or output [added] to the circuit a pin on its hand-edited symbol, below the pins of its side, and
+	 * leaves the rest of the symbol as it is. The desktop lists such ports in its symbol tree to be placed by hand; the web
+	 * editor has no such tree, so without this they couldn't be connected (e.g. after deleting and undoing them).
+	 */
+	private fun addMissingPins(added: io.antarescircuit.jabbah.graph.view.GraphPortView<*>) {
+		val c = controller() ?: return
+		val graphView = c.graphView ?: return
+		val drawing = c.containerDrawing ?: return
+		val graph = graphView.graph ?: return
+		val missing = listOf(added).filter { v -> graphView.getGraphPortViews().contains(v) && v.model.name.let { it != null && drawing.getPortViewComponent(it) == null } }
+		if (missing.isEmpty()) return
+		val pins = drawing.drawables.filterIsInstance<io.antarescircuit.jabbah.graph.container.PortViewComponent>()
+		val box = drawing.drawables.filter { it !is io.antarescircuit.jabbah.graph.container.OriginIndicator }
+			.map { it.boundingBox }.reduceOrNull { a, b -> io.antarescircuit.jabbah.base.geom.Rectangle2D(a).add(b) }
+		var nextId = (pins.maxOfOrNull { it.port.portId } ?: 0) + 1
+		val dist = io.antarescircuit.jabbah.graph.container.AbstractContainerDrawingFiller.PIN_DIST.toDouble()
+		for (input in listOf(true, false)) {
+			val side = pins.filter { it.port.portType.isInput == input }
+			val x = side.firstOrNull()?.location?.x ?: (if (input) box?.minX else box?.maxX) ?: 0.0
+			var y = side.maxOfOrNull { it.location.y }?.plus(dist) ?: box?.minY ?: 0.0
+			for (portView in missing.filter { it.model.portType.isInput == input }) {
+				val port = io.antarescircuit.jabbah.graph.model.module.GraphModelModule.portFactory.createSubGraphPort(portView.model, graph.type)
+				val view = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortView(
+					port, if (input) io.antarescircuit.jabbah.base.geom.Direction.WEST else io.antarescircuit.jabbah.base.geom.Direction.EAST,
+				)
+				val pin = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortViewComponent(view)
+				pin.location = io.antarescircuit.jabbah.base.geom.Point2D(x, y)
+				drawing.add(pin)
+				pin.port.portId = nextId++
+				y += dist
+			}
+		}
+		notify()
+	}
+
 	override fun activeChanged() = notify()
 	override fun dispose() {
 		eventBus.unregister(portViewHandler)
 		eventBus.unregister(portNameHandler)
 		eventBus.unregister(portTypeHandler)
 		eventBus.unregister(nameHandler)
-		eventBus.unregister(commandHandler)
 	}
 }
 
