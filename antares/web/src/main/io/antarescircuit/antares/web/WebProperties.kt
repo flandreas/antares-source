@@ -81,6 +81,18 @@ internal class WebProperties(
 		beans.map { bean -> propertyOf(bean, key)?.choices?.invoke(bean)?.map { it.id }?.toSet() ?: return null }
 			.reduce { a, b -> a intersect b }
 
+	/** Describes a multiple selection, e.g. "3 components, 2 wires". */
+	private fun selectionTitle(e: Editor): String {
+		val selection = e.view.selectionManager.selection
+		val wires = selection.count { it is io.antarescircuit.jabbah.graph.view.EdgeView<*> }
+		val components = selection.size - wires
+		fun count(n: Int, one: String, many: String) = Translations.getString(if (n == 1) one else many, n)
+		return listOfNotNull(
+			count(components, "web.properties.component", "web.properties.components").takeIf { components > 0 },
+			count(wires, "web.properties.wire", "web.properties.wires").takeIf { wires > 0 },
+		).joinToString(", ")
+	}
+
 	private fun propertyOf(bean: Any, key: String) = WebPropertyRegistry.propertiesOf(bean).firstOrNull { it.key == key }
 
 	fun describe(): String {
@@ -89,7 +101,7 @@ internal class WebProperties(
 		val first = beans.firstOrNull() ?: return "null"
 		val props = commonProperties(beans)
 		return toJson(jObj {
-			"title" to (if (beans.size > 1) Translations.getString("web.properties.multiple", beans.size) else WebPropertyRegistry.titleOf(first))
+			"title" to (if (beans.size > 1) selectionTitle(e) else WebPropertyRegistry.titleOf(first))
 			"subtitle" to (if (first is Component && beans.size == 1) "#${first.id}" else "")
 			"isCircuit" to (first !is Component)
 			"editable" to e.view.editable

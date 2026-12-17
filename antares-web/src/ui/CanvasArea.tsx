@@ -75,6 +75,13 @@ function useOverlayInsets(area: MutableRefObject<HTMLElement | null>) {
 export function CanvasArea({ state }: { state: EditorState }) {
 	const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 	const [dragOver, setDragOver] = useState(false)
+	// A cancelled drag ends without a dragleave or drop on the canvas area
+	useEffect(() => {
+		if (!dragOver) return
+		const end = () => setDragOver(false)
+		document.addEventListener('dragend', end, true)
+		return () => document.removeEventListener('dragend', end, true)
+	}, [dragOver])
 	// Palette items can be dropped while editing; the editor checks the rest (e.g. read-only sub-circuits)
 	const acceptDrop = (types: string[]) => engine.state.mode === 'edit' && types.some((t) => t.startsWith(DRAG_TYPE_PREFIX))
 	const area = useRef<HTMLElement | null>(null)
@@ -138,7 +145,12 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			onContextMenu={(e) => {
 				if (!state.circuit) return
 				e.preventDefault()
-				setMenu({ x: e.clientX, y: e.clientY })
+				const { clientX: x, clientY: y } = e
+				// Right-clicking a part selects it first, so the menu acts on it
+				const canvas = (e.target as Element).closest('canvas.editor-canvas')
+				if (!canvas) return setMenu({ x, y })
+				const r = canvas.getBoundingClientRect()
+				void engine.api.selectForContextMenu(x - r.left, y - r.top).then(() => setMenu({ x, y }))
 			}}
 			onDragEnter={(e) => {
 				if ([...e.dataTransfer.types].some((t) => t.startsWith(DRAG_TYPE_PREFIX))) setDragOver(true)

@@ -172,14 +172,28 @@ export async function renameItem(item: { uuid: string; name: string; kind: ItemK
 }
 
 export async function deleteItem(item: { uuid: string; name: string; kind: ItemKind }): Promise<void> {
+	// Circuits used as sub-circuits leave broken references behind, which the user must know before deleting
+	const usages = item.kind === 'circuit' ? (JSON.parse(await engine.api.itemUsages(item.uuid)) as string[]) : []
 	const ok = await dialogs.confirm({
 		title: `Delete ${kindLabel(item.kind)}`,
 		message: (
 			<>
+				{usages.length > 0 && (
+					<p>
+						<strong>{item.name}</strong> is used as a sub-circuit in {usages.length === 1 ? 'the circuit' : 'these circuits'}{' '}
+						{usages.map((name, i) => (
+							<span key={name}>
+								{i > 0 && (i === usages.length - 1 ? ' and ' : ', ')}
+								<strong>{name}</strong>
+							</span>
+						))}
+						. They will show a broken part where it was.
+					</p>
+				)}
 				Delete <strong>{item.name}</strong> from this project? This cannot be undone.
 			</>
 		),
-		confirmLabel: 'Delete',
+		confirmLabel: usages.length > 0 ? 'Delete anyway' : 'Delete',
 		danger: true,
 	})
 	if (ok) engine.deleteItem(item.uuid)

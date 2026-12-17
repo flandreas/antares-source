@@ -28,6 +28,12 @@ export function remeasureCanvases() {
 /** Keys whose browser default (scrolling, navigating back) must not happen while the canvas has the focus. */
 const CANVAS_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Backspace'])
 
+/** The largest zoom step per wheel event, as natural logarithm (20%). */
+const ZOOM_STEP = Math.log(1.2)
+
+/** How far (CSS pixels) the pointer may move between press and release for it to still be a click. */
+const CLICK_SLOP = 4
+
 const DRAG_THRESHOLD = 8
 const DOUBLE_TAP_TIME = 350
 const DOUBLE_TAP_DISTANCE = 24
@@ -77,11 +83,21 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 	const flushMove = () => {
 		cancelAnimationFrame(moveFrame)
 		moveFrame = 0
-		if (pendingMove) port.input(id, pendingMove)
+		if (pendingMove) {
+			port.input(id, pendingMove)
+			pointer = { x: pendingMove.offsetX ?? 0, y: pendingMove.offsetY ?? 0 }
+		}
 		pendingMove = null
 	}
+	// Where the editor last saw the pointer: it acts on hover state, so a press elsewhere (e.g. a tap, or a click
+	// without moving first) is preceded by a move there
+	let pointer: { x: number; y: number } | null = null
 	const send = (event: InputEvent) => {
 		flushMove()
+		if (event.type === 'mousedown' && event.offsetX !== undefined && (pointer?.x !== event.offsetX || pointer?.y !== event.offsetY)) {
+			port.input(id, { ...event, type: 'mousemove', buttons: 0 })
+		}
+		if (event.offsetX !== undefined && event.offsetY !== undefined) pointer = { x: event.offsetX, y: event.offsetY }
 		port.input(id, event)
 	}
 	const mouse = (e: MouseEvent): InputEvent => ({
@@ -99,8 +115,18 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 		// Hovering focuses the canvas like on the desktop, where interactions such as connecting pins need the focus
 		if (document.activeElement !== element && !isTypingTarget(document.activeElement)) element.focus({ preventScroll: true })
 	})
+	// The editor expects clicks like on the desktop: only when the pointer didn't move between press and release.
+	// Browsers also report a click after a drag, which tools that work with clicks would take as one more point.
+	let pressedAt: { x: number; y: number } | null = null
+	on('mousedown', (e) => {
+		pressedAt = { x: e.clientX, y: e.clientY }
+	})
+	const dragged = (e: MouseEvent) => pressedAt !== null && Math.hypot(e.clientX - pressedAt.x, e.clientY - pressedAt.y) > CLICK_SLOP
 	for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'mouseleave'] as const) {
-		on(type, (e) => send(mouse(e)))
+		on(type, (e) => {
+			if ((type === 'click' || type === 'dblclick') && dragged(e)) return
+			send(mouse(e))
+		})
 	}
 	on('mousedown', () => element.focus({ preventScroll: true }))
 	// Keep receiving mouse events while dragging outside the canvas, so drags always end cleanly
@@ -125,20 +151,32 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 			const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
 			const dx = e.deltaX * scale
 			const dy = e.deltaY * scale
-			if (e.ctrlKey || e.metaKey) send({ type: 'antares-zoom', factor: Math.exp(-dy * 0.01), ...offset(e) })
+			// Pinch gestures send many small deltas; a mouse wheel notch sends ~100 at once, which counts as one step
+			if (e.ctrlKey || e.metaKey) send({ type: 'antares-zoom', factor: Math.exp(-Math.max(-ZOOM_STEP, Math.min(ZOOM_STEP, dy * 0.01))), ...offset(e) })
 			else if (e.shiftKey && dx === 0) send({ type: 'antares-pan', dx: -dy, dy: 0 })
 			else send({ type: 'antares-pan', dx: -dx, dy: -dy })
 		},
 		{ passive: false },
 	)
 
+	let dragInside = false
 	for (const type of ['dragenter', 'dragover', 'drop', 'dragleave'] as const) {
 		on(type, (e) => {
 			const types = [...(e.dataTransfer?.types ?? [])]
 			if (type !== 'dragleave' && options.acceptDrop?.(types)) e.preventDefault()
+			dragInside = type === 'dragenter' || type === 'dragover'
 			send({ type, ...offset(e), dataTransfer: { types } })
 		})
 	}
+	// A drag cancelled over the canvas (Escape, or released outside the window) ends without a dragleave here, which
+	// would leave the editor's placement preview behind
+	const onDragEnd = () => {
+		if (!dragInside) return
+		dragInside = false
+		send({ type: 'dragleave', offsetX: -1, offsetY: -1, dataTransfer: { types: [] } })
+	}
+	document.addEventListener('dragend', onDragEnd, true)
+	disposers.push(() => document.removeEventListener('dragend', onDragEnd, true))
 
 	disposers.push(touchInput(element, send, offset))
 
@@ -285,9 +323,8 @@ function touchInput(
 				lastTap = start
 			}
 		} else if (mode === 'dragging') {
+			// No click after a drag, see CLICK_SLOP
 			mouse('mouseup', p, 0)
-			// Browsers report a click after pressing and releasing on the same element, also after dragging
-			mouse('click', p, 0)
 		}
 		mode = 'idle'
 	}

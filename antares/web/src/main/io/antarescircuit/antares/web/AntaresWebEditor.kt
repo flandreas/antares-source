@@ -300,6 +300,7 @@ class AntaresWebEditor(
 		// Defaults that the desktop's UI modules define
 		BaseModule.properties.set(GraphFrameController.PROP_AUTO_SWITCH, false)
 		// Entering and leaving sub-circuits is instant; the page adds a short transition (see CanvasArea)
+		io.antarescircuit.jabbah.edit.model.ShapeDefaults.fillOpenShapes = false
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.GraphNavigationViewController.PROP_DIVE_ANIMATION, false)
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.desktop.GraphDesktopView.PROP_DOCKING, false)
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.desktop.GraphDesktopView.PROP_ROWS_PER_COLUMN, 2)
@@ -315,7 +316,10 @@ class AntaresWebEditor(
 		AntaresThemes.install(if (dark) DARK_THEME else LIGHT_THEME)
 
 		// Texts used only by the web editor
-		Translations.addKey("web.properties.multiple", "{0} components")
+		Translations.addKey("web.properties.component", "{0} component")
+		Translations.addKey("web.properties.components", "{0} components")
+		Translations.addKey("web.properties.wire", "{0} wire")
+		Translations.addKey("web.properties.wires", "{0} wires")
 		Translations.addKey("web.import.invalid", "The file is not an exported Antares project")
 
 		dataController = GraphDataViewController()
@@ -666,6 +670,24 @@ class AntaresWebEditor(
 	 * Zooms the active view by [factor] around the point ([x], [y]) given in CSS pixels relative to the canvas,
 	 * e.g. for pinch gestures. The factor is limited to the allowed zoom range.
 	 */
+	/**
+	 * Prepares the context menu at [x]/[y] (CSS pixels on the canvas) like a click there: the component under the
+	 * pointer becomes the selection, unless it is already selected (then the whole selection stays).
+	 */
+	fun selectForContextMenu(x: Double, y: Double) = guarded(Unit) {
+		if (modeHolder.currentMode.isExecute()) return@guarded
+		val e = if (isSymbolView) frame.containerPanelController.editor else editor
+		val view = e.view
+		val p = view.viewToModel(io.antarescircuit.jabbah.base.geom.Point2D(x * view.devicePixelRatio, y * view.devicePixelRatio))
+		val component = e.drawing.getDrawableAt(p.x, p.y) ?: return@guarded
+		val selection = view.selectionManager
+		if (!selection.isSelected(component)) {
+			selection.deselectAll()
+			selection.select(component)
+		}
+		notifyChanged()
+	}
+
 	fun zoomAt(factor: Double, x: Double, y: Double) = guarded(Unit) {
 		activeCanvas?.zoomAt(factor, x, y)
 	}
@@ -840,7 +862,12 @@ class AntaresWebEditor(
 
 	/** Sets property [key] to [value] (a JSON value) as an undoable command. */
 	fun setProperty(key: String, value: String) = guarded(Unit) {
-		properties.set(key, jsonElementToKotlin(parseJson(value)))
+		try {
+			properties.set(key, jsonElementToKotlin(parseJson(value)))
+		} catch (e: IllegalArgumentException) {
+			// A value the property doesn't accept (e.g. an unsupported bit width) is the user's input, not a failure
+			onMessage("warning", "", e.message ?: Translations.getString("base.error.txt"))
+		}
 		notifyChanged()
 	}
 
@@ -974,6 +1001,23 @@ class AntaresWebEditor(
 	}
 
 	/** Deletes project item [uuid], closing it if it is open. */
+	/**
+	 * The names of the circuits in the open project that use the circuit [uuid] as a sub-circuit, as JSON array.
+	 * Deleting it leaves broken references there.
+	 */
+	fun itemUsages(uuid: String): String = guarded("[]") {
+		val lib = LibraryModule.libraryHolder.l ?: return@guarded "[]"
+		val target = io.antarescircuit.jabbah.base.UUID(uuid)
+		val users = lib.metaGraphIds.filter { it != target }.mapNotNull { id ->
+			val metaGraph = lib.getMetaGraph(id)
+			val uses = metaGraph.graph.model?.elements?.any {
+				it is io.antarescircuit.jabbah.graph.model.vertice.SubGraphVerticeRef && it.graphUUID == target
+			} ?: false
+			if (uses) RichText.stripToPlainText(metaGraph.name) else null
+		}
+		toJson(jArrStr(users.sorted()))
+	}
+
 	fun deleteItem(uuid: String) = guarded(Unit) {
 		val item = library.item(uuid) ?: return@guarded
 		val lib = item.library ?: return@guarded
@@ -1019,7 +1063,7 @@ class AntaresWebEditor(
 		val copy = lib.libraryService.duplicateContainerLibraryElement(
 			lib.libraryService.getDirectoryOf(lib, element),
 			element,
-			TranslatableText(Translations.getString("library.action.duplicateGraph.copyOf", element.name.value))
+			TranslatableText(Translations.getString("library.action.duplicateGraph.newName", element.name.value))
 		)
 		openItem(copy.uuid.id)
 	}

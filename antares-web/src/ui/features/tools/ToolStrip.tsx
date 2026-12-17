@@ -41,8 +41,8 @@ const toolHints: Partial<Record<ToolId, string>> = {
 	rectangle: 'Drag to draw a rectangle',
 	ellipse: 'Drag to draw an ellipse',
 	polyline: 'Click to add points, double-click to finish',
-	quadCurve: 'Drag from start to end, then click to set the bend',
-	cubicCurve: 'Drag from start to end, then click twice to set the bends',
+	quadCurve: 'Drag from start to end (or click both), then click to set the bend',
+	cubicCurve: 'Drag from start to end (or click both), then click twice to set the bends',
 	dilCase: 'Click to place a DIL case',
 }
 

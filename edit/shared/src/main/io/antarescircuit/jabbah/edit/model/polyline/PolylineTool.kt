@@ -58,6 +58,7 @@ class PolylineTool(
 			val offset = editor.snapManager.snap(x, y)
 			if (instance == null) {
 				instance = createComponent()
+				instance!!.filled = io.antarescircuit.jabbah.edit.model.ShapeDefaults.fillOpenShapes
 				instance!!.addPoint(x + offset.x, y + offset.y)
 
 				editor.view.selectionManager.deselectAll()
