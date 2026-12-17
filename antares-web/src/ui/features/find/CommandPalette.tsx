@@ -11,6 +11,7 @@ import { appMenuContributions, type AppMenuId } from '../registry'
 import type { MenuEntry } from '../../Menu'
 import { projectMenuEntries } from '../../projectMenu'
 import { kindLabel } from '../../projectActions'
+import { simulationPaletteEntries } from '../simulation'
 
 export interface PaletteCommand {
 	id: string
@@ -64,6 +65,7 @@ function collect(state: EditorState): PaletteCommand[] {
 	for (const [id, title] of MENUS) {
 		add(id, title, actions ? menuEntries(id, state, actions) : appMenuContributions[id].flatMap((c) => c.entries(state)))
 	}
+	add('simulate-opt', 'Simulation', simulationPaletteEntries(state))
 	if (actions) add('project', 'Project', projectMenuEntries(state, actions.showProjects))
 	const visit = (nodes: ProjectNode[], folder: string) => {
 		for (const node of nodes) {
