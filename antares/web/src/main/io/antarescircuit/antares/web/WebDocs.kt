@@ -3,7 +3,6 @@ package io.antarescircuit.antares.web
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.event.ActionEvent
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.graph.ui.documentation.OpenDocumentationAction
 import io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView
 
@@ -65,7 +64,7 @@ class WebDocs internal constructor(private val ctx: WebEditorContext) {
 	fun dialog(): String = ctx.guarded("null") {
 		val doc = ctx.dialog()?.takeIf { it.kind == WebItemKinds.DOCUMENTATION }?.payload as? WebDocumentation
 			?: return@guarded "null"
-		val title = RichText.stripToPlainText(doc.title)
+		val title = displayName(doc.title)
 		val text = doc.document.text
 		toJson(jObj {
 			"title" to title

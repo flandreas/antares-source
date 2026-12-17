@@ -415,6 +415,8 @@ class AntaresWebEditor(
 		dataController.view = WebApplicationDataView(::notifyChanged, onMessage)
 
 		frame = io.antarescircuit.antares.view.AntaresFrameController(dataController)
+		// At speeds that hide net and memory states while running, pausing shows them for inspection
+		frame.applicationContextHolder.pausedShowsState = true
 		val panel = frame.graphPanelViewController
 		val editViewController = panel.editViewController
 		val navigationController = editViewController.graphNavigationViewController
@@ -1041,10 +1043,12 @@ class AntaresWebEditor(
 
 	/** ---- Simulation */
 
-	fun setSimulating(simulating: Boolean) = guarded(Unit) {
-		if (simulating && dataController.data == null) return@guarded
+	/** Starts or stops the simulation. Returns false if it could not start, e.g. because of design errors. */
+	fun setSimulating(simulating: Boolean): Boolean = guarded(false) {
+		if (simulating && dataController.data == null) return@guarded false
 		if (simulating) saveNow()
 		modeHolder.setMode(if (simulating) ApplicationMode.EXECUTE else ApplicationMode.EDIT) {}
+		!simulating || modeHolder.currentMode != ApplicationMode.EDIT
 	}
 
 	/** Lets the next simulation start running, also when the last one was paused or stepped. */

@@ -12,6 +12,8 @@ import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.draw.graphics.FontImpl
 import io.antarescircuit.jabbah.draw.view.FocusDrawablePlayer
 import io.antarescircuit.jabbah.graph.MetaGraph
+import io.antarescircuit.jabbah.graph.library.ContainerLibraryElement
+import io.antarescircuit.jabbah.graph.library.LibraryDirectory
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.library.OpenContainerLibraryElementRequest
 import io.antarescircuit.jabbah.graph.model.Vertice
@@ -116,11 +118,11 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		val error = IssueSeverity.Error
 		toJson(issuesController.issueCollector.issues.mapIndexed { index, issue ->
 			val severity = if (issue.severity == error) "error" else "warning"
-			val name = RichText.stripToPlainText(issue.name)
-			val description = issue.description?.let { RichText.stripToPlainText(it) }
-			val origin = RichText.stripToPlainText(issue.origin)
-			val context = issue.context?.let { RichText.stripToPlainText(it) }
-			val canOpen = issue.actionHandler != null
+			val name = displayName(issue.name)
+			val description = issue.description?.let { displayName(it) }
+			val origin = displayName(issue.origin)
+			val context = issue.context?.let { displayName(it) }
+			val canOpen = issue.actionHandler != null || issue.context?.let { circuitNamed(it) } != null
 			jObj {
 				"index" to index
 				"severity" to severity
@@ -137,12 +139,28 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 	fun openIssue(index: Int) = ctx.guarded(Unit) {
 		val issue = issuesController.issueCollector.issues.getOrNull(index) ?: return@guarded
 		val handler = issue.actionHandler
-		if (handler == null) {
+		val circuit = if (handler == null) issue.context?.let { circuitNamed(it) } else null
+		if (circuit != null) {
+			// E.g. a design error in a sub-circuit: open that circuit, where the error is marked
+			ctx.openItem(circuit.uuid.id)
+		} else if (handler == null) {
 			ctx.message("info", Translations.getString("graph.issues.action.open.title"), Translations.getString("graph.issues.action.open.noContent"))
 		} else {
 			handler(issue)
 		}
 		ctx.notifyChanged()
+	}
+
+	/** The project's circuit named [name], for issues that only name the circuit they occur in. */
+	private fun circuitNamed(name: String): ContainerLibraryElement? {
+		fun find(dir: LibraryDirectory): ContainerLibraryElement? = dir.getItems().firstNotNullOfOrNull { item ->
+			when (item) {
+				is ContainerLibraryElement -> item.takeIf { it.name.value == name }
+				is LibraryDirectory -> find(item)
+				else -> null
+			}
+		}
+		return ctx.project?.let { find(it) }
 	}
 
 	fun clearIssues() = ctx.guarded(Unit) {

@@ -249,6 +249,9 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 			</header>
 			<div className="panel-scroll inspector-body">
 				{state.mode === 'simulate' && <div className="hint">Stop the simulation to change properties.</div>}
+				{state.mode === 'edit' && state.breadcrumbs.length > 1 && (
+					<div className="hint">This sub-circuit is shown inside another circuit, so it can't be changed here.</div>
+				)}
 				{isSymbol && state.missingPins.length > 0 && <MissingPins names={state.missingPins} editable={state.mode === 'edit'} />}
 				{ordered.length === 0 && <div className="empty-small">{emptyMessage}</div>}
 				{[...groups].map(([group, props]) => (

@@ -1,6 +1,5 @@
 package io.antarescircuit.antares.web
 
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.Drawing
 import io.antarescircuit.jabbah.graph.view.GraphView
@@ -62,9 +61,9 @@ internal object WebPropertyRegistry {
 
 	/** The inspector title: the translated component type (e.g. "AND gate"), or the circuit's name. */
 	fun titleOf(bean: Any): String = when (bean) {
-		is GraphView -> RichText.stripToPlainText(bean.graph?.name?.value ?: "")
+		is GraphView -> displayName(bean.graph?.name?.value)
 		is Component -> bean.type.takeIf { it.isNotEmpty() } ?: bean::class.simpleName ?: ""
-		is Drawing<*> -> RichText.stripToPlainText(bean.name.value)
+		is Drawing<*> -> displayName(bean.name.value)
 		else -> bean::class.simpleName ?: ""
 	}
 

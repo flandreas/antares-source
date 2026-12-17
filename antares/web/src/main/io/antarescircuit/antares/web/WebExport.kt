@@ -12,7 +12,6 @@ import io.antarescircuit.antares.view.DigitalGraphView
 import io.antarescircuit.antares.view.theme.AntaresThemes
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.UUID
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.draw.DrawableContainer
 import io.antarescircuit.jabbah.draw.MainContent
 import io.antarescircuit.jabbah.draw.View
@@ -222,7 +221,7 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 		val library = element.library ?: return@guarded "null"
 		try {
 			val metaGraph = library.libraryService.getMetaGraph(library, element)
-			val name = RichText.stripToPlainText(metaGraph.name)
+			val name = displayName(metaGraph.name)
 			val xml = StorableCloner.serialize(LibraryModule.libraryHolder.createBundle(metaGraph))
 			toJson(jObj {
 				"xml" to xml

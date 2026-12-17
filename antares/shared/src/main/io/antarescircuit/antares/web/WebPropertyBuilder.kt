@@ -9,7 +9,6 @@ import io.antarescircuit.jabbah.base.LongValue
 import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.UUID
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.PredefinedColor
@@ -315,7 +314,7 @@ internal class WebPropertyBuilder<B : Any> {
  */
 internal fun <B : Any> WebPropertyBuilder<B>.image(key: String, baseKey: String, get: (B) -> UUID?, set: (B, UUID?) -> Unit) {
 	val ids = EditModule.imageRepository.getAllImageIds()
-	val labels = ids.associate { it.uuid to RichText.stripToPlainText(it.name.value) }
+	val labels = ids.associate { it.uuid to displayName(it.name.value) }
 	choice(
 		key, baseKey, ids.map { it.uuid }, get, set,
 		id = { it.id }, label = { labels[it] ?: it.id }, nullLabel = "None", group = WebGroups.APPEARANCE,

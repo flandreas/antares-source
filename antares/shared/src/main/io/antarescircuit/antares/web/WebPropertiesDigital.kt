@@ -86,7 +86,6 @@ import io.antarescircuit.antares.view.output.AbstractLEDView
 import io.antarescircuit.antares.view.output.AbstractSegmentDisplayView
 import io.antarescircuit.antares.view.port.DigitalPortViewStyle
 import io.antarescircuit.jabbah.base.Translations
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.sound.WaveformType
 import io.antarescircuit.jabbah.edit.DrawingView
@@ -611,7 +610,7 @@ private fun WebPropertyRegistry.registerMemories() {
 		choice(
 			"memoryStorableId", "element.property.memoryStorable", MemoryStorableIdentification.getAll(),
 			{ it.memoryStorableId }, { b, v -> b.memoryStorableId = v },
-			id = { it.uuid.id }, label = { RichText.stripToPlainText(it.name.value) }, nullLabel = "None",
+			id = { it.uuid.id }, label = { displayName(it.name.value) }, nullLabel = "None",
 		)
 	}
 	define<AbstractAddressableView<*>>({ it is AbstractRAMView<*> || it is ROMView }) { mem ->

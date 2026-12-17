@@ -1,6 +1,5 @@
 package io.antarescircuit.antares.web
 
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.draw.CloseViewRequest
 import io.antarescircuit.jabbah.draw.View
 import io.antarescircuit.jabbah.draw.graphics.CompositeColor
@@ -30,7 +29,7 @@ internal class WebSideView(
 	private val notify: Notify,
 ) : GraphNavigationView, NavigationStackView {
 
-	val title: String get() = navigationController.navigationStack.peek().name.let { RichText.stripToPlainText(it) }
+	val title: String get() = navigationController.navigationStack.peek().name.let { displayName(it) }
 
 	/** ---- [GraphNavigationView] / [GraphDesktopViewItem] */
 	override val layoutWidth: Int get() = drawingView.width

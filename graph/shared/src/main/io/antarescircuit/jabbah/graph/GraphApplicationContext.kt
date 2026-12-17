@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.animation.AnimatorImpl
 import io.antarescircuit.jabbah.base.event.EventBus
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.base.time.SystemSpeed
+import io.antarescircuit.jabbah.base.time.SystemSpeedPauseEvent
 import io.antarescircuit.jabbah.base.time.SystemSpeedEvent
 import io.antarescircuit.jabbah.draw.ApplicationContextHolder
 import io.antarescircuit.jabbah.draw.View
@@ -61,6 +62,15 @@ class GraphApplicationContextHolder(
 		}
 	}
 	private val schedulerRunningStateHandler: (SchedulerSingleStepModeEvent) -> Unit = { updateApplicationContext() }
+	private val pauseHandler: (SystemSpeedPauseEvent) -> Unit = {
+		if (pausedShowsState && it.source === currentSystemSpeedCategory.systemSpeed) updateApplicationContext()
+	}
+
+	/**
+	 * Whether a paused simulation shows the state of nets and memories also at speeds that hide it while running (see
+	 * [GraphApplicationContext.isPausing]). The desktop shows it only in single-step mode.
+	 */
+	var pausedShowsState: Boolean = false
 
 	/** Variable due to cyclic redundancy.*/
 	lateinit var applicationModeHolder: ApplicationModeHolder
@@ -69,6 +79,7 @@ class GraphApplicationContextHolder(
 		eventBus.register(SystemSpeedEvent::class, systemSpeedHandler)
 		eventBus.register(ApplicationModeEvent::class, applicationModeEventHandler)
 		eventBus.register(SchedulerSingleStepModeEvent::class, schedulerRunningStateHandler)
+		eventBus.register(SystemSpeedPauseEvent::class, pauseHandler)
 		applicationContext = GraphApplicationContext(currentSystemSpeedCategory, ApplicationMode.EDIT, scheduler.isSingleStepMode)
 	}
 
@@ -77,6 +88,7 @@ class GraphApplicationContextHolder(
 		eventBus.unregister(SystemSpeedEvent::class, systemSpeedHandler)
 		eventBus.unregister(ApplicationModeEvent::class, applicationModeEventHandler)
 		eventBus.unregister(SchedulerSingleStepModeEvent::class, schedulerRunningStateHandler)
+		eventBus.unregister(SystemSpeedPauseEvent::class, pauseHandler)
 	}
 
 	private fun updateApplicationContext() {
@@ -84,5 +96,9 @@ class GraphApplicationContextHolder(
 	}
 
 	private fun createApplicationContext(): GraphApplicationContext =
-		GraphApplicationContext(currentSystemSpeedCategory, applicationMode,  scheduler.isSingleStepMode)
+		GraphApplicationContext(
+			currentSystemSpeedCategory,
+			applicationMode,
+			scheduler.isSingleStepMode || (pausedShowsState && currentSystemSpeedCategory.systemSpeed.isPaused)
+		)
 }

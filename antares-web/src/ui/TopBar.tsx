@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, Cpu, Download, FolderOpen, Image as ImageIcon, Keyboard, MemoryStick, Moon, Pencil, Play, Plus, Redo2, Search, Settings, Sigma, Sun, Table2, Undo2, Waves, Workflow } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState, ItemKind, ProjectItem, ProjectNode } from '../core/types'
-import { command } from './commands'
+import { command, startSimulation } from './commands'
 import { showCommandPalette } from './features/find/CommandPalette'
 import { formatShortcut } from './hooks'
 import { focusActiveCanvas, MenuButton, type MenuEntry } from './Menu'
@@ -236,7 +236,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 						aria-label="Simulate"
 						aria-selected={simulating}
 						className={simulating ? 'selected run' : ''}
-						onClick={() => engine.setSimulating(true)}
+						onClick={() => void startSimulation()}
 						disabled={!state.circuit}
 						title={`Simulate (${formatShortcut('Mod+Enter')})`}
 					>

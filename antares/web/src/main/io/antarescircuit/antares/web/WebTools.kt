@@ -15,7 +15,6 @@ import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.event.ActionEvent
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.draw.graphics.Cursor
 import io.antarescircuit.jabbah.draw.style.Themes
 import io.antarescircuit.jabbah.draw.view.CanvasJs
@@ -529,7 +528,7 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		val savable = ctx.dataController().data?.savable as? LibrarySavable ?: return@guarded ""
 		val element = savable.element
 		val library = element.library ?: return@guarded ""
-		val name = RichText.stripToPlainText(element.name.value)
+		val name = displayName(element.name.value)
 		val properties = io.antarescircuit.jabbah.base.module.BaseModule.properties
 		val base = if (properties.contains(LibraryService.PROP_VIEWER_JS_URL)) properties.getString(LibraryService.PROP_VIEWER_JS_URL)
 			else AntaresApplication.VIEWER_JS_PROD_URL

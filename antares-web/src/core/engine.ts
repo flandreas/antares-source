@@ -551,8 +551,9 @@ export class Engine implements CanvasPort {
 
 	/** ---- Simulation */
 
-	setSimulating(simulating: boolean) {
-		void this.api.setSimulating(simulating)
+	/** Starts or stops the simulation. Resolves to false if it could not start, e.g. because of design errors. */
+	setSimulating(simulating: boolean): Promise<boolean> {
+		return this.api.setSimulating(simulating)
 	}
 
 	togglePause() {

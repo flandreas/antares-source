@@ -1,7 +1,9 @@
 // Editor commands with their shortcuts, shared by menus, the keyboard handler and the shortcut overview.
 import { engine } from '../core/engine'
 import type { ActionName, EditorState } from '../core/types'
+import { bottomPanel } from './features/analysis/store'
 import { isMac } from './hooks'
+import { showToast } from './Toasts'
 
 export interface Command {
 	id: string
@@ -113,7 +115,7 @@ export const commands: Command[] = [
 		shortcut: 'Mod+Enter',
 		altShortcuts: ['Ctrl+R'],
 		enabled: (s) => !!s.circuit,
-		run: () => engine.setSimulating(engine.state.mode !== 'simulate'),
+		run: () => (engine.state.mode === 'simulate' ? void engine.setSimulating(false) : void startSimulation()),
 	},
 	{
 		id: 'pause',
@@ -169,4 +171,11 @@ export function matches(e: KeyboardEvent, shortcut: string): boolean {
 	if (!isSymbol && parts.includes('Shift') !== e.shiftKey) return false
 	const pressed = e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.key
 	return pressed.toLowerCase() === key.toLowerCase() || e.key === key
+}
+
+/** Starts the simulation, or shows why it can't start: design errors are listed under Issues. */
+export async function startSimulation(): Promise<void> {
+	if (await engine.setSimulating(true)) return
+	bottomPanel.show('issues')
+	showToast({ type: 'error', title: "Can't start the simulation", text: 'Fix the design errors listed under Issues first.' })
 }

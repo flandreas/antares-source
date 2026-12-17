@@ -24,7 +24,6 @@ import io.antarescircuit.jabbah.app.ApplicationData
 import io.antarescircuit.jabbah.app.ApplicationDataEvent
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.Translations
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.base.dsl.DslError
 import io.antarescircuit.jabbah.base.event.EventHandler
 import io.antarescircuit.jabbah.base.module.BaseModule
@@ -541,7 +540,7 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 			// Analyse a clone, so the simulation doesn't affect the edited circuit and its views
 			val clone = StorableCloner.clone(metaGraph)
 			val table = AntaresModelModule.circuitAnalysisService.analyse(clone.graph.model as DigitalGraph)
-			val name = RichText.stripToPlainText(metaGraph.name)
+			val name = displayName(metaGraph.name)
 			table.name = Name(name)
 			analysis = table
 			analysedItem = openItem

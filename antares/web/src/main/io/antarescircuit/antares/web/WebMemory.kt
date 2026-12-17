@@ -17,7 +17,6 @@ import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.view.addressable.OpenMemoryContentsRequest
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.Translations
-import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.edit.Command
 import io.antarescircuit.jabbah.edit.DrawingView
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
@@ -68,7 +67,7 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 		val data = ctx.dataController().data ?: return null
 		val storable = data.content as? MemoryStorable ?: return null
 		val editable = (data.savable?.editable ?: false) && !isExecute
-		return Target(storable, null, documentLink, RichText.stripToPlainText(storable.name.value), "memory", editable)
+		return Target(storable, null, documentLink, displayName(storable.name.value), "memory", editable)
 	}
 
 	private fun dialogTarget(): Target? {
@@ -112,7 +111,7 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 		// The last accessed cell; unlike the desktop also while the chip isn't selected, so it doesn't flicker
 		val current = if (simulating && t.type != "memory") a.currentAddress.takeIf { it in 0..a.maxAddress } ?: -1 else -1
 		val linked = (a as? ROM)?.takeIf { it.memoryStorableUuid != null }?.findMemoryLibraryItem()
-		val linkedName = linked?.let { RichText.stripToPlainText(it.name.value) }
+		val linkedName = linked?.let { displayName(it.name.value) }
 		toJson(jObj {
 			"title" to t.title
 			"type" to t.type

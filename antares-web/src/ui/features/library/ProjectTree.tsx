@@ -712,7 +712,7 @@ export function ProjectTree({
 							<button
 								type="button"
 								className="circuit-open"
-								disabled={!editing && !node.isOpen}
+								// Opening another item while simulating stops the simulation, as the row menu's Open does
 								onClick={() => {
 									engine.openItem(node.uuid)
 									onItemOpen?.()
