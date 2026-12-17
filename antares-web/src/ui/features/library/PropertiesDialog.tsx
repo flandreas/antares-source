@@ -8,12 +8,12 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Shows the properties of the open project or library (desktop: `ProjectPropertiesAction`, `LibraryPropertiesAction`). */
 export async function showProperties(): Promise<void> {
-	const properties = await libraryApi.properties()
-	if (!properties) return
-	const editable = engine.state.mode === 'edit'
-	const update = await dialogs.custom<PropertiesUpdate>((done) => (
-		<PropertiesDialog properties={properties} editable={editable} done={done} />
-	))
+	const update = await dialogs.unique<PropertiesUpdate>('project-properties', async () => {
+		const properties = await libraryApi.properties()
+		if (!properties) return null
+		const editable = engine.state.mode === 'edit'
+		return (done) => <PropertiesDialog properties={properties} editable={editable} done={done} />
+	})
 	if (update) await libraryApi.setProperties(update)
 }
 

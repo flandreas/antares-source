@@ -13,6 +13,7 @@ import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useInlineTextEditor } from './InlineTextEditor'
 import { simulationApi } from './features/simulation/api'
+import { SPEED_TOOLTIP, speedMeta } from './features/simulation'
 
 /**
  * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
@@ -307,7 +308,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										<Square size={14} />
 									</button>
 									<span className="sim-bar-divider" />
-									<label className="speed" title="Simulation speed">
+									<label className="speed" title={SPEED_TOOLTIP}>
 										<input
 											type="range"
 											min={0}
@@ -316,7 +317,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 											onChange={(e) => engine.setSpeed(Number(e.target.value))}
 											aria-label="Simulation speed"
 										/>
-										<span>{state.speed <= 33 ? 'Explore' : state.speed <= 66 ? 'Observe' : 'Use'}</span>
+										<span>{speedMeta(state.speed).label}</span>
 									</label>
 								</div>
 							)}

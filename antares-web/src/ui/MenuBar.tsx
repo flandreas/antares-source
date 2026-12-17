@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
-import { ChevronLeft, Menu as MenuIcon, Search } from 'lucide-react'
+import { ArrowLeft, Menu as MenuIcon, Search } from 'lucide-react'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
 import { appMenuContributions, type AppMenuId } from './features/registry'
 import { showCommandPalette } from './features/find/CommandPalette'
 import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
+import { exportMenuEntries } from './projectMenu'
 
 export interface MenuBarActions {
 	showProjects: () => void
@@ -106,7 +107,7 @@ export const menuBarActions = (): MenuBarActions | null => currentActions
  */
 export function MenuBar({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
 	currentActions = actions
-	const [open, setOpen] = useState<{ id: AppMenuId | 'all'; x: number; y: number } | null>(null)
+	const [open, setOpen] = useState<{ id: AppMenuId | 'all' | 'export'; x: number; y: number } | null>(null)
 	const buttonRef = useRef<HTMLButtonElement | null>(null)
 	const ids = Object.keys(titles) as AppMenuId[]
 
@@ -119,7 +120,7 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 		setOpen({ id: 'all', x: r.left, y: r.bottom + 4 })
 	}
 
-	const entries = ({ id, x, y }: { id: AppMenuId | 'all'; x: number; y: number }): MenuEntry[] => {
+	const entries = ({ id, x, y }: { id: AppMenuId | 'all' | 'export'; x: number; y: number }): MenuEntry[] => {
 		if (id === 'all') {
 			return [
 				{ label: 'Find command…', icon: <Search size={15} />, shortcut: 'Mod+K', onSelect: showCommandPalette },
@@ -132,16 +133,42 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 						onSelect: () => setOpen({ id: menu, x, y }),
 					}),
 				),
+				...(state.project
+					? ([
+							'separator',
+							{
+								label: 'Export',
+								submenu: true,
+								keepOpen: true,
+								onSelect: () => setOpen({ id: 'export', x, y }),
+							},
+						] as MenuEntry[])
+					: []),
+			]
+		}
+		if (id === 'export') {
+			return [
+				{
+					label: 'Back',
+					icon: <ArrowLeft size={15} />,
+					back: true,
+					keepOpen: true,
+					onSelect: () => setOpen({ id: 'all', x, y }),
+				},
+				'separator',
+				...exportMenuEntries(state),
 			]
 		}
 		return [
 			{
-				label: titles[id],
-				icon: <ChevronLeft size={15} />,
+				label: 'Back',
+				icon: <ArrowLeft size={15} />,
+				back: true,
 				keepOpen: true,
 				onSelect: () => setOpen({ id: 'all', x, y }),
 			},
 			'separator',
+			{ heading: titles[id] },
 			...menuEntries(id, state, actions),
 		]
 	}

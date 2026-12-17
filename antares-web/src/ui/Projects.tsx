@@ -1,12 +1,31 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Copy, FilePlus2, FolderOpen, Moon, Sun, Trash2, Upload } from 'lucide-react'
+import { BookMarked, BookOpen, Copy, Download, FilePlus2, FolderOpen, Moon, MoreHorizontal, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
 import { engine, type SampleInfo } from '../core/engine'
+import type { ProjectNode } from '../core/types'
 import { AntaresMark } from './TopBar'
 import { DialogFrame } from './Dialogs'
-import { deleteProject, duplicateProject, importProject, newProject, openSample } from './projectActions'
+import { closeAllMenus, MenuButton, type MenuEntry } from './Menu'
+import { deleteProject, duplicateProject, exportProject, importProject, newProject, openSample, renameProject } from './projectActions'
 import { useEngineVersion } from './hooks'
+import { useUserLibraries } from './features/library/api'
+import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary } from './features/library/actions'
+import { createLibrary } from './features/library/LibraryManager'
 
-/** Lists the user's projects and the bundled examples. Shown full-page on first start and as a dialog via "All projects". */
+function countCircuits(nodes: ProjectNode[] | null): number {
+	if (!nodes) return 0
+	let count = 0
+	for (const n of nodes) {
+		if (n.kind === 'folder') count += countCircuits(n.children)
+		else if (n.kind === 'circuit') count++
+	}
+	return count
+}
+
+function circuitCountLabel(count: number): string {
+	return `${count} ${count === 1 ? 'circuit' : 'circuits'}`
+}
+
+/** Lists the user's projects, custom libraries, and bundled examples. Shown full-page on first start and as a dialog via "All projects". */
 export function ProjectsScreen({
 	onClose,
 	closable,
@@ -20,15 +39,21 @@ export function ProjectsScreen({
 }) {
 	useEngineVersion()
 	const projects = engine.projects
-	const current = engine.state.project?.uuid
+	const libraries = useUserLibraries()
+	const currentProject = engine.state.project
+	const current = currentProject?.uuid
+	const simulating = engine.state.mode === 'simulate'
+	const openCircuitCount = currentProject ? countCircuits(engine.items) : null
+	const importedUuids = new Set(projects.map((p) => p.uuid))
 	const [samples, setSamples] = useState<SampleInfo[] | null>(null)
 	const [busy, setBusy] = useState<string | null>(null)
 
 	useEffect(() => {
+		closeAllMenus()
 		engine.samples().then(setSamples, () => setSamples([]))
 	}, [])
 
-	// Close once an action opened a project (actions can be cancelled, e.g. at a name prompt)
+	// Close once an action opened a project or library (actions can be cancelled, e.g. at a name prompt)
 	const run = async (key: string, action: () => Promise<void> | void) => {
 		setBusy(key)
 		try {
@@ -39,6 +64,35 @@ export function ProjectsScreen({
 		const opened = engine.state.project?.uuid
 		if (opened && opened !== current) onClose()
 	}
+
+	const createNewLibrary = async () => {
+		const uuid = await createLibrary()
+		if (uuid) {
+			await openLibrary(uuid)
+			onClose()
+		}
+	}
+
+	const projectRowMenu = (p: { uuid: string; name: string }): MenuEntry[] => [
+		{ label: 'Rename…', icon: <Pencil size={15} />, onSelect: () => void renameProject(p) },
+		{ label: 'Export (.acp)', icon: <Download size={15} />, onSelect: () => void exportProject(p) },
+		{ label: 'Duplicate…', icon: <Copy size={15} />, onSelect: () => void run(`copy:${p.uuid}`, () => duplicateProject(p.uuid, p.name)) },
+		'separator',
+		{ label: 'Delete…', icon: <Trash2 size={15} />, danger: true, onSelect: () => void deleteProject(p.uuid, p.name) },
+	]
+
+	const libraryRowMenu = (lib: { uuid: string; name: string; isOpen: boolean }): MenuEntry[] => [
+		{ label: 'Rename…', icon: <Pencil size={15} />, onSelect: () => void renameLibrary(lib.uuid, lib.name) },
+		{ label: 'Export (.acl)', icon: <Download size={15} />, onSelect: () => void exportLibrary(lib.uuid, lib.name) },
+		'separator',
+		{
+			label: 'Delete…',
+			icon: <Trash2 size={15} />,
+			danger: true,
+			disabled: lib.isOpen,
+			onSelect: () => void deleteLibrary(lib.uuid, lib.name),
+		},
+	]
 
 	const body = (
 		<div className="projects">
@@ -60,69 +114,132 @@ export function ProjectsScreen({
 			</div>
 
 			<div className="projects-columns">
-				<section>
-					<h3>Your projects</h3>
-					{projects.length === 0 ? (
-						<p className="empty-small">No projects yet. Create one, or start from an example.</p>
-					) : (
-						<ul className="project-list">
-							{projects.map((p) => (
-								<li key={p.uuid} className={p.uuid === current ? 'current' : ''}>
-									<button
-										type="button"
-										className="project-open"
-										onClick={() => (p.uuid === current ? onClose() : void run(p.uuid, () => engine.openProject(p.uuid)))}
-									>
-										<FolderOpen size={16} />
-										<span className="truncate">{p.name}</span>
-										{p.uuid === current && <span className="pill">Open</span>}
-									</button>
-									<button
-										type="button"
-										className="icon-btn small"
-										title={`Duplicate “${p.name}”`}
-										aria-label={`Duplicate ${p.name}`}
-										onClick={() => void run(`copy:${p.uuid}`, () => duplicateProject(p.uuid, p.name))}
-									>
-										<Copy size={14} />
-									</button>
-									<button
-										type="button"
-										className="icon-btn small"
-										title={`Delete “${p.name}”`}
-										aria-label={`Delete ${p.name}`}
-										onClick={() => void deleteProject(p.uuid, p.name)}
-									>
-										<Trash2 size={14} />
-									</button>
-								</li>
-							))}
-						</ul>
-					)}
-				</section>
+				<div className="projects-left-col">
+					<section>
+						<h3>Your projects</h3>
+						{projects.length === 0 ? (
+							<p className="empty-small">No projects yet. Create one, or start from an example.</p>
+						) : (
+							<ul className="project-list">
+								{projects.map((p) => {
+									const isCurrent = currentProject?.kind === 'project' && p.uuid === current
+									const circuits = isCurrent ? openCircuitCount : (p.circuitCount ?? null)
+									return (
+										<li key={p.uuid} className={isCurrent ? 'current' : ''}>
+											<button
+												type="button"
+												className="project-open"
+												onClick={() => (isCurrent ? onClose() : void run(p.uuid, () => engine.openProject(p.uuid)))}
+											>
+												<FolderOpen size={16} />
+												<span className="truncate">{p.name}</span>
+												{circuits !== null && <span className="project-meta">{circuitCountLabel(circuits)}</span>}
+												{isCurrent && <span className="pill">Open</span>}
+											</button>
+											<MenuButton
+												entries={() => projectRowMenu(p)}
+												className="icon-btn small row-menu"
+												title={`Actions for “${p.name}”`}
+												ariaLabel={`More actions for ${p.name}`}
+												align="right"
+											>
+												<MoreHorizontal size={15} />
+											</MenuButton>
+										</li>
+									)
+								})}
+							</ul>
+						)}
+					</section>
+
+					<section className="projects-libraries-section">
+						<div className="projects-section-head">
+							<h3>Your libraries</h3>
+							<div className="projects-section-actions">
+								<button type="button" className="link-btn" onClick={() => void createNewLibrary()}>
+									<Plus size={13} /> New
+								</button>
+								<button type="button" className="link-btn" onClick={() => void importLibrary()}>
+									<Upload size={13} /> Import
+								</button>
+							</div>
+						</div>
+						{libraries === undefined ? null : libraries.length === 0 ? (
+							<p className="empty-small">No custom libraries yet. Create one to reuse sub-circuits across projects.</p>
+						) : (
+							<ul className="project-list">
+								{libraries.map((lib) => {
+									const isCurrent = lib.isOpen || (currentProject?.kind === 'library' && lib.uuid === current)
+									const circuits = isCurrent ? openCircuitCount : null
+									return (
+										<li key={lib.uuid} className={isCurrent ? 'current' : ''}>
+											<button
+												type="button"
+												className="project-open"
+												disabled={!isCurrent && simulating}
+												onClick={() => (isCurrent ? onClose() : void run(lib.uuid, () => openLibrary(lib.uuid)))}
+											>
+												<BookMarked size={16} className="library-row-icon" />
+												<span className="truncate">{lib.name}</span>
+												<span className="badge badge-library">Library</span>
+												{circuits !== null && <span className="project-meta">{circuitCountLabel(circuits)}</span>}
+												{isCurrent && <span className="pill">Open</span>}
+											</button>
+											<MenuButton
+												entries={() => libraryRowMenu(lib)}
+												className="icon-btn small row-menu"
+												title={`Actions for “${lib.name}”`}
+												ariaLabel={`More actions for ${lib.name}`}
+												align="right"
+											>
+												<MoreHorizontal size={15} />
+											</MenuButton>
+										</li>
+									)
+								})}
+							</ul>
+						)}
+					</section>
+				</div>
+
 				<section>
 					<h3>Examples</h3>
 					{samples === null ? (
 						<p className="empty-small">Loading examples…</p>
 					) : (
 						<ul className="sample-list">
-							{samples.map((s) => (
-								<li key={s.uuid}>
-									<button
-										type="button"
-										className="sample"
-										disabled={busy !== null}
-										onClick={() => void run(s.uuid, () => openSample(s.uuid))}
-									>
-										<BookOpen size={16} />
-										<span className="sample-text">
-											<strong>{s.name}</strong>
-											{s.description && <span className="subtle">{s.description}</span>}
-										</span>
-										{busy === s.uuid && <span className="spinner" />}
-									</button>
-								</li>
-							))}
+							{samples.map((s) => {
+								const isCurrent = currentProject?.kind === 'project' && s.uuid === current
+								const imported = importedUuids.has(s.uuid)
+								return (
+									<li key={s.uuid}>
+										<button
+											type="button"
+											className="sample"
+											disabled={busy !== null}
+											onClick={() => {
+												if (isCurrent) onClose()
+												else if (imported) void run(s.uuid, () => engine.openProject(s.uuid))
+												else void run(s.uuid, () => openSample(s.uuid))
+											}}
+										>
+											<BookOpen size={16} />
+											<span className="sample-text">
+												<span className="sample-title-row">
+													<strong>{s.name}</strong>
+													{isCurrent ? (
+														<span className="pill">Open</span>
+													) : imported ? (
+														<span className="pill">Imported</span>
+													) : null}
+												</span>
+												{s.description && <span className="subtle">{s.description}</span>}
+											</span>
+											{busy === s.uuid && <span className="spinner" />}
+										</button>
+									</li>
+								)
+							})}
 						</ul>
 					)}
 				</section>

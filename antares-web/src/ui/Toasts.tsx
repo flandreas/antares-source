@@ -11,8 +11,33 @@ const icons = {
 	error: <XCircle size={16} />,
 }
 
+export interface ToastAction {
+	label: string
+	onClick: () => void
+}
+
+export interface ToastOptions {
+	type?: Message['type']
+	title?: string
+	text: string
+	action?: ToastAction
+	duration?: number
+}
+
 /** A message with the number of modals open when it arrived. */
-type Toast = Message & { depth: number }
+type Toast = Message & { depth: number; action?: ToastAction }
+
+type CustomListener = (toast: Toast, duration: number) => void
+const customListeners = new Set<CustomListener>()
+let customId = -1
+
+/** Shows a non-blocking UI toast, optionally with an inline action button (e.g. Undo). */
+export function showToast({ type = 'info', title = '', text, action, duration }: ToastOptions) {
+	if (!text && !title) return
+	const toast: Toast = { id: customId--, type, title, text, depth: modalCount(), action }
+	const ms = duration ?? (type === 'error' ? 8000 : action ? 6000 : 4000)
+	customListeners.forEach((l) => l(toast, ms))
+}
 
 /**
  * Shows messages reported by the editor as dismissible toasts, at the bottom right of the canvas above the zoom
@@ -23,18 +48,24 @@ export function Toasts() {
 	const [messages, setMessages] = useState<Toast[]>([])
 	const depth = useModalCount()
 
-	useEffect(
-		() =>
-			engine.onMessage((m) => {
-				if (!m.text && !m.title) return
-				setMessages((list) => [...list.filter((x) => x.text !== m.text).slice(-3), { ...m, depth: modalCount() }])
-				window.setTimeout(
-					() => setMessages((list) => list.filter((x) => x.id !== m.id)),
-					m.type === 'error' ? 8000 : 4000,
-				)
-			}),
-		[],
-	)
+	useEffect(() => {
+		const push = (toast: Toast, duration: number) => {
+			setMessages((list) => [...list.filter((x) => x.text !== toast.text || x.action !== toast.action).slice(-3), toast])
+			window.setTimeout(() => setMessages((list) => list.filter((x) => x.id !== toast.id)), duration)
+		}
+		const offEngine = engine.onMessage((m) => {
+			if (!m.text && !m.title) return
+			push({ ...m, depth: modalCount() }, m.type === 'error' ? 8000 : 4000)
+		})
+		const listener: CustomListener = (toast, duration) => push(toast, duration)
+		customListeners.add(listener)
+		return () => {
+			offEngine()
+			customListeners.delete(listener)
+		}
+	}, [])
+
+	const dismiss = (id: number) => setMessages((list) => list.filter((x) => x.id !== id))
 
 	const render = (list: Toast[]) =>
 		list.map((m) => (
@@ -44,12 +75,19 @@ export function Toasts() {
 					{m.title && <strong>{m.title}</strong>}
 					<span>{m.text}</span>
 				</div>
-				<button
-					type="button"
-					className="icon-btn"
-					aria-label="Dismiss"
-					onClick={() => setMessages((list) => list.filter((x) => x.id !== m.id))}
-				>
+				{m.action && (
+					<button
+						type="button"
+						className="btn btn-sm toast-action"
+						onClick={() => {
+							dismiss(m.id)
+							m.action?.onClick()
+						}}
+					>
+						{m.action.label}
+					</button>
+				)}
+				<button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => dismiss(m.id)}>
 					<X size={14} />
 				</button>
 			</div>

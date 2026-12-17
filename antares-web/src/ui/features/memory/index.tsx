@@ -127,6 +127,46 @@ function MemoryInspector() {
 			setName(info.title)
 		} else void memoryApi.setName(trimmed)
 	}
+	const changeAddressWidth = async (w: number) => {
+		if (w < info.addressWidth) {
+			const oldCells = 2 ** info.addressWidth
+			const newCells = 2 ** w
+			const ok = await dialogs.confirm({
+				title: 'Shrink address width?',
+				message: (
+					<>
+						Reducing the address width from <strong>{info.addressWidth} bits</strong> ({oldCells.toLocaleString()} cells)
+						to <strong>{w} {w === 1 ? 'bit' : 'bits'}</strong> ({newCells.toLocaleString()} {newCells === 1 ? 'cell' : 'cells'})
+						will discard all cells at addresses above {(newCells - 1).toLocaleString()}.
+					</>
+				),
+				confirmLabel: 'Shrink',
+				danger: true,
+			})
+			if (!ok) return
+		}
+		await memoryApi.setAddressWidth(w)
+	}
+
+	const changeDataWidth = async (w: number) => {
+		if (w < info.dataWidth) {
+			const ok = await dialogs.confirm({
+				title: 'Shrink data width?',
+				message: (
+					<>
+						Reducing the data width from <strong>{info.dataWidth} bits</strong> to{' '}
+						<strong>{w} {w === 1 ? 'bit' : 'bits'}</strong> will cut off the upper {info.dataWidth - w}{' '}
+						{info.dataWidth - w === 1 ? 'bit' : 'bits'} of every cell value.
+					</>
+				),
+				confirmLabel: 'Shrink',
+				danger: true,
+			})
+			if (!ok) return
+		}
+		await memoryApi.setDataWidth(w)
+	}
+
 	return (
 		<>
 			<section className="prop-group">
@@ -148,7 +188,7 @@ function MemoryInspector() {
 					<span className="prop-label">Address width</span>
 					<div className="prop-control">
 						{editable ? (
-							<WidthSelect label="Address width" value={info.addressWidth} widths={ADDRESS_WIDTHS} onChange={(w) => void memoryApi.setAddressWidth(w)} />
+							<WidthSelect label="Address width" value={info.addressWidth} widths={ADDRESS_WIDTHS} onChange={(w) => void changeAddressWidth(w)} />
 						) : (
 							<span className="prop-static">{info.addressWidth} bits</span>
 						)}
@@ -158,7 +198,7 @@ function MemoryInspector() {
 					<span className="prop-label">Data width</span>
 					<div className="prop-control">
 						{editable ? (
-							<WidthSelect label="Data width" value={info.dataWidth} widths={DATA_WIDTHS} onChange={(w) => void memoryApi.setDataWidth(w)} />
+							<WidthSelect label="Data width" value={info.dataWidth} widths={DATA_WIDTHS} onChange={(w) => void changeDataWidth(w)} />
 						) : (
 							<span className="prop-static">{info.dataWidth} bits</span>
 						)}

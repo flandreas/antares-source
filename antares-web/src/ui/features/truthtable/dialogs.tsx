@@ -269,7 +269,9 @@ function CsvImportDialog({ done }: { done: (v: boolean | null) => void }) {
 }
 
 export async function exportCsv(name: string) {
-	download(`${safeFileName(name, 'truth-table')}.csv`, await truthTableApi.exportCsv(), 'text/csv')
+	const fileName = `${safeFileName(name, 'truth-table')}.csv`
+	download(fileName, await truthTableApi.exportCsv(), 'text/csv')
+	engine.message('success', '', `Exported ${fileName}`)
 }
 
 /** ---- Synthesis */
@@ -350,25 +352,26 @@ export async function saveAs(source: TableSource, kind: 'truthTable' | 'expressi
 /** ---- Circuit analysis */
 
 export async function analyseCircuit() {
-	const result = await truthTableApi.analyse()
-	if (!result) return
-	if (result.error !== null) {
-		const message = result.error
-		void dialogs.custom<boolean>((done) => (
-			<DialogFrame title="Analyze circuit" onCancel={() => done(null)}>
-				<div className="dialog-body tt-prewrap">{message}</div>
-				<div className="dialog-actions">
-					<button type="button" className="btn btn-primary" autoFocus onClick={() => done(null)}>
-						OK
-					</button>
-				</div>
-			</DialogFrame>
-		))
-		return
-	}
-	void dialogs.custom<boolean>((done) => (
-		<AnalysisDialog name={result.name} table={result.table} expressions={result.expressions} done={done} />
-	))
+	await dialogs.unique<boolean>('analyse-circuit', async () => {
+		const result = await truthTableApi.analyse()
+		if (!result) return null
+		if (result.error !== null) {
+			const message = result.error
+			return (done) => (
+				<DialogFrame title="Analyze circuit" onCancel={() => done(null)}>
+					<div className="dialog-body tt-prewrap">{message}</div>
+					<div className="dialog-actions">
+						<button type="button" className="btn btn-primary" autoFocus onClick={() => done(null)}>
+							OK
+						</button>
+					</div>
+				</DialogFrame>
+			)
+		}
+		return (done) => (
+			<AnalysisDialog name={result.name} table={result.table} expressions={result.expressions} done={done} />
+		)
+	})
 }
 
 function AnalysisDialog({

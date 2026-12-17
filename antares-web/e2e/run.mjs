@@ -245,7 +245,7 @@ async function runSuite(browser, engineMode) {
 		// 7. Switch back to the circuit and export an image
 		await page.locator('.tree-row.circuit-item button.circuit-open', { hasText: circuitName }).first().click()
 		await circuitCanvas.waitFor({ state: 'visible', timeout: 10_000 })
-		await page.locator('button.project-btn').click()
+		await page.locator('button.topbar-export').click()
 		await page.locator('.menu button', { hasText: 'Export circuit image…' }).click()
 		await page.waitForSelector('.export-preview img', { timeout: 15_000 })
 		const previewSrc = await page.locator('.export-preview img').getAttribute('src')

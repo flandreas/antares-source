@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, Cpu, Table2 } from 'lucide-react'
 import type { DocumentEditorProps } from '../registry'
 import { truthTableApi, useExpression, useExpressionCheck } from './api'
-import { NotationMenu, UndoButtons, useDocumentUndo } from './common'
+import { NotationMenu, useDocumentUndo } from './common'
 import { createCircuit, ExpressionList, saveAs } from './dialogs'
 import { TruthTableGrid } from './TruthTableGrid'
 
@@ -73,7 +73,6 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 	return (
 		<div className="tt-editor">
 			<div className="tt-toolbar">
-				<UndoButtons state={state} />
 				<label className="tt-check tt-toolbar-check">
 					<span className="switch">
 						<input type="checkbox" checked={singleChar} disabled={!editable} onChange={(e) => truthTableApi.setSingleChar(e.target.checked)} />

@@ -164,8 +164,9 @@ const safeFileName = (name: string, fallback: string) => name.replace(/[^\w\- ]+
 export async function exportLibrary(uuid: string, name: string): Promise<void> {
 	const json = await libraryApi.exportLibrary(uuid)
 	if (!json) return
-	download(`${safeFileName(name, 'library')}.acl`, await libraryToAcl(json), 'application/zip')
-	engine.message('success', '', `Exported “${name}”`)
+	const fileName = `${safeFileName(name, 'library')}.acl`
+	download(fileName, await libraryToAcl(json), 'application/zip')
+	engine.message('success', '', `Exported ${fileName}`)
 }
 
 /** Lets the user pick a `.acl` library file and imports it (desktop: `LibraryImportProcess`). */

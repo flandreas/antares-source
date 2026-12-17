@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, Cpu, FolderOpen, Image as ImageIcon, Keyboard, MemoryStick, Moon, Pencil, Play, Plus, Redo2, Search, Settings, Sigma, Sun, Table2, Undo2, Waves, Workflow } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Cpu, Download, FolderOpen, Image as ImageIcon, Keyboard, MemoryStick, Moon, Pencil, Play, Plus, Redo2, Search, Settings, Sigma, Sun, Table2, Undo2, Waves, Workflow } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState, ItemKind, ProjectItem, ProjectNode } from '../core/types'
 import { command } from './commands'
@@ -8,7 +8,7 @@ import { formatShortcut } from './hooks'
 import { focusActiveCanvas, MenuButton, type MenuEntry } from './Menu'
 import { MenuBar, type MenuBarActions } from './MenuBar'
 import { itemNames, kindTitle } from './projectActions'
-import { exportOpen, projectMenuEntries } from './projectMenu'
+import { exportMenuEntries, exportOpen, projectMenuEntries } from './projectMenu'
 
 interface TopBarProps {
 	state: EditorState
@@ -205,6 +205,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 					<span className="truncate">{project?.name ?? 'No project'}</span>
 					<ChevronDown size={14} />
 				</MenuButton>
+				{project?.kind === 'library' && <span className="badge badge-library">Library</span>}
 				{(state.circuit || state.document) && (
 					<>
 						<span className="crumb-sep">/</span>
@@ -262,6 +263,19 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 						)}
 					</span>
 				)}
+				<MenuButton
+					entries={() => exportMenuEntries(state)}
+					className="btn btn-ghost topbar-export"
+					title="Export open circuit or poster"
+					ariaLabel="Export"
+					align="right"
+					disabled={!project}
+					returnFocusToCanvas
+				>
+					<Download size={15} />
+					<span className="export-btn-label">Export</span>
+					<ChevronDown size={13} className="export-btn-chevron" />
+				</MenuButton>
 				<button
 					type="button"
 					className="cmd-trigger"

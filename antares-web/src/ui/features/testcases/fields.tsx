@@ -35,7 +35,7 @@ export function Switch({ checked, disabled, onChange }: { checked: boolean; disa
  * Keeps a local draft while focused; commits on blur, reverts on Escape. [onCommit] returns false if it rejected
  * the draft, which then reverts.
  */
-function useDraft(value: string, onCommit: (value: string) => boolean | void) {
+function useDraft(value: string, onCommit: (value: string) => boolean | void, readOnly = false) {
 	const [draft, setDraft] = useState(value)
 	const [focused, setFocused] = useState(false)
 	const reverting = useRef(false)
@@ -47,10 +47,16 @@ function useDraft(value: string, onCommit: (value: string) => boolean | void) {
 	}, [value, focused])
 	return {
 		value: draft,
-		onChange: (e: { target: { value: string } }) => setDraft(e.target.value),
+		onChange: (e: { target: { value: string } }) => {
+			if (!readOnly) setDraft(e.target.value)
+		},
 		onFocus: () => setFocused(true),
 		onBlur: () => {
 			setFocused(false)
+			if (readOnly) {
+				setDraft(value)
+				return
+			}
 			if (reverting.current) {
 				reverting.current = false
 				setDraft(value)
@@ -67,12 +73,13 @@ function useDraft(value: string, onCommit: (value: string) => boolean | void) {
 }
 
 export function TextField({ value, disabled, onCommit }: { value: string; disabled?: boolean; onCommit: (value: string) => void }) {
-	const { revert, ...draft } = useDraft(value, onCommit)
+	const { revert, ...draft } = useDraft(value, onCommit, !!disabled)
 	return (
 		<input
 			className="input"
 			{...draft}
 			readOnly={disabled}
+			aria-readonly={disabled || undefined}
 			onKeyDown={(e) => {
 				if (e.key === 'Enter') e.currentTarget.blur()
 				if (e.key === 'Escape') revert(e.currentTarget)
@@ -96,7 +103,7 @@ export function TextArea({
 	mono?: boolean
 	placeholder?: string
 }) {
-	const { revert, ...draft } = useDraft(value, onCommit)
+	const { revert, ...draft } = useDraft(value, onCommit, !!disabled)
 	return (
 		<textarea
 			className={`input${mono ? ' mono' : ''}`}
@@ -104,6 +111,7 @@ export function TextArea({
 			rows={rows}
 			placeholder={placeholder}
 			readOnly={disabled}
+			aria-readonly={disabled || undefined}
 			spellCheck={!mono}
 			onKeyDown={(e) => {
 				if (e.key === 'Escape') revert(e.currentTarget)
@@ -124,11 +132,15 @@ export function NumberField({
 	disabled?: boolean
 	onCommit: (value: number) => void
 }) {
-	const { revert, ...draft } = useDraft(String(value), (v) => {
-		const n = Number(v)
-		if (!Number.isInteger(n) || (min !== undefined && n < min)) return false
-		onCommit(n)
-	})
+	const { revert, ...draft } = useDraft(
+		String(value),
+		(v) => {
+			const n = Number(v)
+			if (!Number.isInteger(n) || (min !== undefined && n < min)) return false
+			onCommit(n)
+		},
+		!!disabled,
+	)
 	return (
 		<input
 			className="input"
@@ -137,6 +149,7 @@ export function NumberField({
 			min={min}
 			{...draft}
 			readOnly={disabled}
+			aria-readonly={disabled || undefined}
 			onKeyDown={(e) => {
 				if (e.key === 'Enter') e.currentTarget.blur()
 				if (e.key === 'Escape') revert(e.currentTarget)

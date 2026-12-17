@@ -3,6 +3,25 @@ import { createPortal } from 'react-dom'
 import { ChevronRight } from 'lucide-react'
 import { formatShortcut } from './hooks'
 
+/** Active floating menus and popovers; opening a new one or a modal closes the others. */
+const openMenuClosers = new Set<() => void>()
+
+/** Closes all currently open floating menus and popovers, except [except] if given. */
+export function closeAllMenus(except?: () => void) {
+	for (const close of [...openMenuClosers]) {
+		if (close !== except) close()
+	}
+}
+
+/** Registers a floating menu or popover closer and immediately dismisses any other open menus. */
+export function registerOpenMenu(close: () => void): () => void {
+	closeAllMenus(close)
+	openMenuClosers.add(close)
+	return () => {
+		openMenuClosers.delete(close)
+	}
+}
+
 export type MenuEntry =
 	| {
 			label: string
@@ -15,6 +34,8 @@ export type MenuEntry =
 			submenu?: boolean
 			/** When true, selecting the item swaps menus in place instead of closing. */
 			keepOpen?: boolean
+			/** Subtle styling for a submenu "Back" navigation entry. */
+			back?: boolean
 			onSelect: () => void
 	  }
 	| 'separator'
@@ -33,6 +54,14 @@ interface MenuProps {
 	/** Trigger element so clicking it toggles closed instead of closing and immediately reopening. */
 	triggerRef?: RefObject<HTMLElement | null>
 	minWidth?: number
+}
+
+/** Minimum top offset so floating menus never cover the top bar. */
+function menuMinTop(): number {
+	const topbar = document.querySelector('.topbar')
+	if (!topbar) return 8
+	const rect = topbar.getBoundingClientRect()
+	return rect.height > 0 ? Math.ceil(rect.bottom) + 4 : 8
 }
 
 /** Moves focus back to the visible circuit/symbol canvas if no modal, menu, or text input took focus. */
@@ -61,7 +90,10 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 
 	const ref = useRef<HTMLDivElement>(null)
 	const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
-	const [pos, setPos] = useState({ x, y })
+	const [layout, setLayout] = useState<{ x: number; y: number; maxHeight: number }>(() => {
+		const top = Math.max(menuMinTop(), y)
+		return { x, y: top, maxHeight: Math.max(120, window.innerHeight - top - 8) }
+	})
 	const [active, setActive] = useState(() => selectable[0] ?? -1)
 
 	const stateRef = useRef({ entries, selectable, active, onClose, onBack })
@@ -69,17 +101,35 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 
 	const focusIndex = (index: number) => {
 		setActive(index)
-		if (index >= 0) itemRefs.current[index]?.focus({ preventScroll: true })
+		if (index >= 0) {
+			const item = itemRefs.current[index]
+			item?.focus({ preventScroll: true })
+			item?.scrollIntoView({ block: 'nearest' })
+		}
 	}
+
+	useLayoutEffect(() => {
+		const closer = () => stateRef.current.onClose('outside')
+		return registerOpenMenu(closer)
+	}, [])
 
 	useLayoutEffect(() => {
 		const el = ref.current
 		if (!el) return
-		const rect = el.getBoundingClientRect()
-		setPos({
-			x: Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)),
-			y: Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)),
-		})
+		const position = () => {
+			const minTop = menuMinTop()
+			const naturalHeight = el.scrollHeight + 2
+			const width = el.getBoundingClientRect().width
+			const clampedX = Math.max(8, Math.min(x, window.innerWidth - width - 8))
+			const spaceBelow = window.innerHeight - y - 8
+			const top =
+				naturalHeight <= spaceBelow
+					? Math.max(minTop, y)
+					: Math.max(minTop, window.innerHeight - naturalHeight - 8)
+			const maxHeight = Math.max(120, window.innerHeight - top - 8)
+			setLayout({ x: clampedX, y: top, maxHeight })
+		}
+		position()
 		const first = stateRef.current.selectable[0]
 		if (first !== undefined) {
 			setActive(first)
@@ -87,6 +137,8 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 		} else {
 			el.focus({ preventScroll: true })
 		}
+		window.addEventListener('resize', position)
+		return () => window.removeEventListener('resize', position)
 	}, [x, y])
 
 	useEffect(() => {
@@ -165,7 +217,7 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 			className="menu"
 			role="menu"
 			tabIndex={-1}
-			style={{ left: pos.x, top: pos.y, minWidth }}
+			style={{ left: layout.x, top: layout.y, minWidth, maxHeight: layout.maxHeight }}
 			onContextMenu={(e) => e.preventDefault()}
 		>
 			{entries.map((entry, i) => {
@@ -185,7 +237,7 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 						type="button"
 						role="menuitem"
 						tabIndex={active === i ? 0 : -1}
-						className={`menu-item${entry.danger ? ' danger' : ''}${active === i ? ' active' : ''}`}
+						className={`menu-item${entry.danger ? ' danger' : ''}${entry.back ? ' menu-back' : ''}${active === i ? ' active' : ''}`}
 						disabled={entry.disabled}
 						onPointerEnter={() => {
 							if (!entry.disabled) focusIndex(i)

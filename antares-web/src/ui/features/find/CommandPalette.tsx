@@ -9,8 +9,9 @@ import { formatShortcut } from '../../hooks'
 import { menuBarActions, menuEntries } from '../../MenuBar'
 import { appMenuContributions, type AppMenuId } from '../registry'
 import type { MenuEntry } from '../../Menu'
-import { projectMenuEntries } from '../../projectMenu'
+import { exportMenuEntries, projectMenuEntries } from '../../projectMenu'
 import { kindLabel } from '../../projectActions'
+import { simulationPaletteEntries } from '../simulation'
 
 export interface PaletteCommand {
 	id: string
@@ -64,7 +65,9 @@ function collect(state: EditorState): PaletteCommand[] {
 	for (const [id, title] of MENUS) {
 		add(id, title, actions ? menuEntries(id, state, actions) : appMenuContributions[id].flatMap((c) => c.entries(state)))
 	}
+	add('simulate-opt', 'Simulation', simulationPaletteEntries(state))
 	if (actions) add('project', 'Project', projectMenuEntries(state, actions.showProjects))
+	if (state.project) add('export', 'Export', exportMenuEntries(state))
 	const visit = (nodes: ProjectNode[], folder: string) => {
 		for (const node of nodes) {
 			if (node.kind === 'folder') {
@@ -130,8 +133,7 @@ export function filterCommands(commands: PaletteCommand[], query: string): Palet
 
 /** Opens the command search. */
 export function showCommandPalette() {
-	if (document.querySelector('.cmd-palette')) return
-	void dialogs.custom<null>((done) => <CommandPalette onClose={() => done(null)} />)
+	void dialogs.custom<null>((done) => <CommandPalette onClose={() => done(null)} />, 'command-palette')
 }
 
 function CommandPalette({ onClose }: { onClose: () => void }) {

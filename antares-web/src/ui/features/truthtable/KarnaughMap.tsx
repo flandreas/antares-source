@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { useThemeName } from '../../hooks'
 import { truthTableApi, useKarnaugh, inputValue, outputValue, type TableData } from './api'
 
@@ -18,6 +18,8 @@ const DARK = ['#ff6b68', '#6cb4ff', '#5fd35f', '#ffb454', '#c39bff', '#d9a27a', 
 export function KarnaughMap({ table, editable }: { table: TableData; editable: boolean }) {
 	const [output, setOutput] = useState(0)
 	const [hover, setHover] = useState<number | null>(null)
+	const [focused, setFocused] = useState<{ s: number; r: number; c: number }>({ s: 0, r: 0, c: 0 })
+	const cellRefs = useRef(new Map<string, SVGGElement>())
 	const dark = useThemeName() === 'dark'
 	const palette = dark ? DARK : LIGHT
 	const column = Math.min(output, table.outputs.length - 1)
@@ -31,6 +33,43 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 	const rowCount = map.rowCodes.length
 	const columnCount = map.columnCodes.length
 	const submaps = map.submapCodes.length
+	const activeCell = {
+		s: Math.min(focused.s, submaps - 1),
+		r: Math.min(focused.r, rowCount - 1),
+		c: Math.min(focused.c, columnCount - 1),
+	}
+	const moveFocus = (s: number, r: number, c: number) => {
+		setFocused({ s, r, c })
+		cellRefs.current.get(`${s}:${r}:${c}`)?.focus()
+	}
+	const onCellKeyDown = (e: KeyboardEvent<SVGGElement>, s: number, r: number, c: number, row: number) => {
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault()
+			cycle(row)
+		} else if (e.key === 'ArrowRight') {
+			e.preventDefault()
+			const totalCols = submaps * columnCount
+			const next = (s * columnCount + c + 1) % totalCols
+			moveFocus(Math.floor(next / columnCount), r, next % columnCount)
+		} else if (e.key === 'ArrowLeft') {
+			e.preventDefault()
+			const totalCols = submaps * columnCount
+			const next = (s * columnCount + c - 1 + totalCols) % totalCols
+			moveFocus(Math.floor(next / columnCount), r, next % columnCount)
+		} else if (e.key === 'ArrowDown') {
+			e.preventDefault()
+			moveFocus(s, (r + 1) % rowCount, c)
+		} else if (e.key === 'ArrowUp') {
+			e.preventDefault()
+			moveFocus(s, (r - 1 + rowCount) % rowCount, c)
+		} else if (e.key === 'Home') {
+			e.preventDefault()
+			moveFocus(s, r, 0)
+		} else if (e.key === 'End') {
+			e.preventDefault()
+			moveFocus(s, r, columnCount - 1)
+		}
+	}
 	const headerWidth = Math.max(56, 14 + 8 * Math.max(map.rowCodes[0].length, map.rowVariables.length + map.columnVariables.length))
 	const titleHeight = submaps > 1 ? LABEL_LINE + 6 : 0
 	const headerHeight = 2 * LABEL_LINE + 6
@@ -67,7 +106,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 					</div>
 				)}
 				<span className="kmap-tip">
-					{editable ? 'Click a cell to cycle its value through 0, 1 and X.' : 'Read-only.'}
+					{editable ? 'Click or press Enter/Space on a cell to cycle 0, 1 and X; use arrow keys to move.' : 'Read-only.'}
 					{hover !== null && <> · Row {hover}: {assignment(hover)}</>}
 				</span>
 			</div>
@@ -104,11 +143,30 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 								{map.cells[s].map((cells, r) =>
 									cells.map((row, c) => {
 										const v = outputValue(table, column, row)
+										const cellKey = `${s}:${r}:${c}`
+										const isActive = activeCell.s === s && activeCell.r === r && activeCell.c === c
 										return (
 											<g
 												key={`${r}:${c}`}
+												ref={(el) => {
+													if (el) cellRefs.current.set(cellKey, el)
+													else cellRefs.current.delete(cellKey)
+												}}
 												className={`kmap-cell${editable ? ' editable' : ''}`}
-												onClick={() => cycle(row)}
+												role="button"
+												tabIndex={isActive ? 0 : -1}
+												aria-disabled={!editable}
+												aria-label={`Row ${row}: ${assignment(row)}, value ${v}`}
+												onClick={() => {
+													moveFocus(s, r, c)
+													cycle(row)
+												}}
+												onKeyDown={(e) => onCellKeyDown(e, s, r, c, row)}
+												onFocus={() => {
+													setFocused({ s, r, c })
+													setHover(row)
+												}}
+												onBlur={() => setHover(null)}
 												onPointerEnter={() => setHover(row)}
 												onPointerLeave={() => setHover(null)}
 											>

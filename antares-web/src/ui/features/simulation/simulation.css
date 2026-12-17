@@ -59,3 +59,136 @@
 	font-size: var(--text-sm);
 	resize: vertical;
 }
+
+/* ---- Simulation settings popover */
+
+.sim-popover {
+	position: fixed;
+	z-index: 100;
+	width: min(320px, calc(100vw - 16px));
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--bg-raised);
+	box-shadow: var(--shadow-pop);
+	overflow: hidden;
+	animation: pop-in 110ms var(--ease);
+}
+
+.sim-pop-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	padding: 10px 10px 8px 14px;
+	border-bottom: 1px solid var(--border);
+	flex: none;
+}
+
+.sim-pop-header h3 {
+	font-size: var(--text-md);
+	font-weight: 600;
+}
+
+.sim-pop-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 6px 14px 12px;
+}
+
+.sim-pop-section {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 0;
+}
+
+.sim-pop-section + .sim-pop-section {
+	border-top: 1px solid var(--border);
+}
+
+.sim-pop-section h4 {
+	margin: 0 0 2px;
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	font-weight: 600;
+}
+
+.sim-pop-speed-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.sim-pop-speed-head h4 {
+	margin: 0;
+}
+
+.sim-pop-speed-control {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.sim-pop-speed-control input[type='range'] {
+	width: 100%;
+	margin: 2px 0;
+}
+
+.sim-pop-speed-ticks {
+	display: flex;
+	justify-content: space-between;
+	color: var(--text-faint);
+	font-size: var(--text-xs);
+}
+
+.sim-pop-speed-desc {
+	margin: 2px 0 0;
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	line-height: 1.4;
+}
+
+.sim-pop-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	min-height: 26px;
+	cursor: pointer;
+}
+
+.sim-pop-row.disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.sim-pop-label {
+	color: var(--text);
+	font-size: var(--text-sm);
+}
+
+.sim-pop-select-row {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 2px;
+}
+
+.sim-pop-select-row .sim-pop-label {
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+}
+
+.sim-pop-select-row .select {
+	height: 28px;
+	font-size: var(--text-sm);
+}
+
+.sim-pop-reset {
+	align-self: flex-start;
+	margin-top: 4px;
+}
