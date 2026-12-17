@@ -1,10 +1,10 @@
-import { type ReactNode, useRef, useState } from 'react'
-import { Menu as MenuIcon } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ChevronLeft, Menu as MenuIcon, Search } from 'lucide-react'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
 import { appMenuContributions, type AppMenuId } from './features/registry'
-import { Menu, type MenuEntry } from './Menu'
-import { useMediaQuery } from './hooks'
+import { showCommandPalette } from './features/find/CommandPalette'
+import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
 
 export interface MenuBarActions {
 	showProjects: () => void
@@ -19,7 +19,7 @@ export interface MenuBarActions {
 const titles: Record<AppMenuId, string> = {
 	edit: 'Edit',
 	view: 'View',
-	simulate: 'Simulate',
+	simulate: 'Simulation',
 	tools: 'Tools',
 	help: 'Help',
 }
@@ -101,44 +101,65 @@ let currentActions: MenuBarActions | null = null
 export const menuBarActions = (): MenuBarActions | null => currentActions
 
 /**
- * The application menus (Edit, View, Simulate, Tools, Help). Hovering switches between open menus. On phones they
- * don't fit, so a single button lists them.
+ * Compact application menu containing Edit, View, Simulation, Tools, and Help submenus.
+ * Keeps the top bar uncluttered across desktop, tablet, and phone widths.
  */
 export function MenuBar({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
 	currentActions = actions
-	const compact = useMediaQuery('(max-width: 560px)')
 	const [open, setOpen] = useState<{ id: AppMenuId | 'all'; x: number; y: number } | null>(null)
-	const buttons = useRef<Partial<Record<AppMenuId | 'all', HTMLButtonElement | null>>>({})
+	const buttonRef = useRef<HTMLButtonElement | null>(null)
 	const ids = Object.keys(titles) as AppMenuId[]
 
-	const openMenu = (id: AppMenuId | 'all') => {
-		const r = buttons.current[id]!.getBoundingClientRect()
-		setOpen({ id, x: r.left, y: r.bottom + 4 })
+	const toggle = () => {
+		if (open) {
+			setOpen(null)
+			return
+		}
+		const r = buttonRef.current!.getBoundingClientRect()
+		setOpen({ id: 'all', x: r.left, y: r.bottom + 4 })
 	}
-	const button = (id: AppMenuId | 'all', content: ReactNode, label?: string) => (
-		<button
-			key={id}
-			ref={(el) => {
-				buttons.current[id] = el
-			}}
-			type="button"
-			className={`menubar-item${open?.id === id || (id === 'all' && open) ? ' pressed' : ''}`}
-			aria-label={label}
-			aria-haspopup="menu"
-			aria-expanded={open?.id === id}
-			onClick={() => (open?.id === id ? setOpen(null) : openMenu(id))}
-			onPointerEnter={() => !compact && open && open.id !== id && openMenu(id)}
-		>
-			{content}
-		</button>
-	)
-	// Choosing a menu from the list opens it in its place (the list closes first)
-	const entries = ({ id, x, y }: { id: AppMenuId | 'all'; x: number; y: number }): MenuEntry[] =>
-		id === 'all' ? ids.map((menu) => ({ label: titles[menu], onSelect: () => setOpen({ id: menu, x, y }) })) : menuEntries(id, state, actions)
+
+	const entries = ({ id, x, y }: { id: AppMenuId | 'all'; x: number; y: number }): MenuEntry[] => {
+		if (id === 'all') {
+			return [
+				{ label: 'Find command…', icon: <Search size={15} />, shortcut: 'Mod+K', onSelect: showCommandPalette },
+				'separator',
+				...ids.map(
+					(menu): MenuEntry => ({
+						label: titles[menu],
+						submenu: true,
+						keepOpen: true,
+						onSelect: () => setOpen({ id: menu, x, y }),
+					}),
+				),
+			]
+		}
+		return [
+			{
+				label: titles[id],
+				icon: <ChevronLeft size={15} />,
+				keepOpen: true,
+				onSelect: () => setOpen({ id: 'all', x, y }),
+			},
+			'separator',
+			...menuEntries(id, state, actions),
+		]
+	}
 
 	return (
 		<nav className="menubar" aria-label="Main menu">
-			{compact ? button('all', <MenuIcon size={18} />, 'Menu') : ids.map((id) => button(id, titles[id]))}
+			<button
+				ref={buttonRef}
+				type="button"
+				className={`icon-btn menubar-trigger${open ? ' pressed' : ''}`}
+				aria-label="Menu"
+				title="Menu"
+				aria-haspopup="menu"
+				aria-expanded={!!open}
+				onClick={toggle}
+			>
+				<MenuIcon size={17} />
+			</button>
 			{open && (
 				<Menu
 					key={`menu-${open.id}`}
@@ -146,10 +167,15 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 					x={open.x}
 					y={open.y}
 					minWidth={230}
-					onClose={() => {
-						const id = open.id
+					triggerRef={buttonRef}
+					onBack={open.id !== 'all' ? () => setOpen({ id: 'all', x: open.x, y: open.y }) : undefined}
+					onClose={(reason) => {
 						setOpen(null)
-						;(buttons.current[id] ?? buttons.current.all)?.focus({ preventScroll: true })
+						if (reason === 'escape' || reason === 'tab') {
+							buttonRef.current?.focus({ preventScroll: true })
+						} else if (reason === 'select') {
+							focusActiveCanvas()
+						}
 					}}
 				/>
 			)}
