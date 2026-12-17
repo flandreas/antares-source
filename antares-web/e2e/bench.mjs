@@ -95,7 +95,7 @@ async function importSampleAndPatch(page, sampleName, patchFn) {
 	}, { timeout: 15_000 })
 
 	if (patchFn) {
-		const exported = await page.evaluate(() => window.engine.exportProject())
+		const exported = await page.evaluate(() => window.engine.exportProject(window.engine.state.project.uuid))
 		const patched = patchFn(exported)
 		await page.evaluate(async (json) => {
 			const uuid = await window.engine.importProject(json)
