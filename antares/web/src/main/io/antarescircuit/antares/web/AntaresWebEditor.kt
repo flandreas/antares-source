@@ -100,6 +100,9 @@ class AntaresWebEditor(
 	}
 
 	companion object {
+		/** Ids of symbol pins added on request start here (see [addMissingSymbolPins]). */
+		private const val STABLE_PORT_ID_BASE = 1_000_000
+
 		private val LOG by logger(AntaresWebEditor::class)
 
 
@@ -407,9 +410,7 @@ class AntaresWebEditor(
 		// them, so that the flag (which decides whether the symbol is laid out automatically) matches every point
 		// of the history, and replaying it lays out the symbol exactly where editing did.
 		io.antarescircuit.jabbah.edit.command.CommandExecutionObserver.executed = { command ->
-			if (command.hasTag(GraphFrameController.EDIT_CONTAINER_TAG)) {
-				(dataController.data?.content as? MetaGraph)?.isManualContainer = true
-			}
+			if (editsSymbol(command)) (dataController.data?.content as? MetaGraph)?.isManualContainer = true
 		}
 		dataController.view = WebApplicationDataView(::notifyChanged, onMessage)
 
@@ -523,6 +524,11 @@ class AntaresWebEditor(
 		if (event is io.antarescircuit.jabbah.graph.app.ApplicationModeEvent && ::frame.isInitialized && !modeHolder.currentMode.isExecute()) {
 			resetStepping()
 		}
+		if (event is io.antarescircuit.jabbah.app.ApplicationDataEvent) {
+			manualSymbolAtOpen = (event.newData?.content as? MetaGraph)?.isManualContainer == true
+		}
+		// Undoing without a replay doesn't run commands, so the flag is derived from the remaining history then
+		if (event is CommandEvent && (event.type == CommandEventType.UNDO || event.type == CommandEventType.REDO)) updateManualSymbol()
 		if (event is CommandEvent && event.type in DOCUMENT_CHANGES) {
 			unsaved = true
 			revision++
@@ -670,6 +676,25 @@ class AntaresWebEditor(
 		isSymbolView || editor.view.drawing !is GraphView ||
 			editor.view.selectionManager.selection.all { it is io.antarescircuit.jabbah.graph.view.GraphElementViewWrapper }
 
+	/** Whether the open circuit's symbol was stored as edited by hand when it was opened. */
+	private var manualSymbolAtOpen = false
+
+	/** A command run while the symbol is shown that changes the symbol (not e.g. the circuit's documentation). */
+	private fun editsSymbol(command: io.antarescircuit.jabbah.edit.Command): Boolean {
+		if (!command.hasTag(GraphFrameController.EDIT_CONTAINER_TAG)) return false
+		val target = (command as? io.antarescircuit.jabbah.edit.command.AbstractDrawingViewCommand)?.targetDrawing
+			?: (command as? io.antarescircuit.jabbah.edit.command.AbstractCommand)?.editor?.drawing
+		return target is io.antarescircuit.jabbah.graph.container.ContainerDrawing
+	}
+
+	/** Sets the circuit's manual-symbol flag from the flag at opening and the symbol edits in the undo history. */
+	private fun updateManualSymbol() {
+		val metaGraph = dataController.data?.content as? MetaGraph ?: return
+		var manual = manualSymbolAtOpen
+		for (command in editor.commandManager) if (editsSymbol(command)) manual = true
+		metaGraph.isManualContainer = manual
+	}
+
 	/** The circuit's inputs and outputs that have no pin on its symbol, e.g. added after the symbol was edited by hand. */
 	private fun portsWithoutPins(): List<io.antarescircuit.jabbah.graph.view.GraphPortView<*>> {
 		val c = frame.containerPanelController
@@ -687,24 +712,50 @@ class AntaresWebEditor(
 		val drawing = c.containerDrawing ?: return@guarded
 		val graph = c.graphView?.graph ?: return@guarded
 		if (!isSymbolView || !c.editable) return@guarded
+		val missing = portsWithoutPins()
+		if (missing.isEmpty()) return@guarded
+		val grid = io.antarescircuit.jabbah.graph.container.AbstractContainerDrawingFiller.GRID.toDouble()
+		val dist = io.antarescircuit.jabbah.graph.container.AbstractContainerDrawingFiller.PIN_DIST.toDouble()
+		val snap = { v: Double -> kotlin.math.round(v / grid) * grid }
 		val pins = drawing.drawables.filterIsInstance<io.antarescircuit.jabbah.graph.container.PortViewComponent>()
 		val box = drawing.drawables.filter { it !is io.antarescircuit.jabbah.graph.container.OriginIndicator }
 			.map { it.boundingBox }.reduceOrNull { a, b -> io.antarescircuit.jabbah.base.geom.Rectangle2D(a).add(b) }
-		val dist = io.antarescircuit.jabbah.graph.container.AbstractContainerDrawingFiller.PIN_DIST.toDouble()
-		val missing = portsWithoutPins()
-		for (input in listOf(true, false)) {
-			val side = pins.filter { it.port.portType.isInput == input }
-			val x = side.firstOrNull()?.location?.x ?: (if (input) box?.minX else box?.maxX) ?: 0.0
-			var y = side.maxOfOrNull { it.location.y }?.plus(dist) ?: box?.minY ?: 0.0
-			for (portView in missing.filter { it.model.portType.isInput == input }) {
-				val port = io.antarescircuit.jabbah.graph.model.module.GraphModelModule.portFactory.createSubGraphPort(portView.model, graph.type)
-				val direction = if (input) io.antarescircuit.jabbah.base.geom.Direction.WEST else io.antarescircuit.jabbah.base.geom.Direction.EAST
-				val view = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortView(port, direction)
-				val pin = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortViewComponent(view)
-				pin.location = Point2D(x, y)
-				c.editor.commandManager.execute(io.antarescircuit.jabbah.edit.editor.AddCommand(c.editor, pin))
-				y += dist
+		// Inputs on the left, outputs on the right of the drawing, at least a few pin distances apart
+		val left = snap(box?.minX ?: 0.0)
+		val right = maxOf(snap(box?.maxX ?: 0.0), left + 4 * dist)
+		val commandManager = c.editor.commandManager
+		commandManager.beginTransaction("edit.command.add", c.drawingView)
+		try {
+			for (input in listOf(true, false)) {
+				val side = pins.filter { it.port.portType.isInput == input }
+				val x = side.firstOrNull()?.location?.x ?: if (input) left else right
+				var y = side.maxOfOrNull { it.location.y }?.plus(dist) ?: snap(box?.minY ?: 0.0)
+				for (portView in missing.filter { it.model.portType.isInput == input }) {
+					val port = io.antarescircuit.jabbah.graph.model.module.GraphModelModule.portFactory.createSubGraphPort(portView.model, graph.type)
+					val direction = if (input) io.antarescircuit.jabbah.base.geom.Direction.WEST else io.antarescircuit.jabbah.base.geom.Direction.EAST
+					val view = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortView(port, direction)
+					val pin = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortViewComponent(view)
+					pin.location = Point2D(x, y)
+					// Parent circuits connect sub-circuit pins by id. A new id derived from the circuit's element never
+					// takes over the id of a pin that was removed, which would silently move a parent's wire to it.
+					val stableId = STABLE_PORT_ID_BASE + (portView as io.antarescircuit.jabbah.edit.Component).id
+					val customizer = object : io.antarescircuit.jabbah.edit.app.ComponentCustomizer {
+						override fun customizeAddedComponent(component: io.antarescircuit.jabbah.edit.Component, drawing: io.antarescircuit.jabbah.edit.Drawing<*>) {
+							(component as? io.antarescircuit.jabbah.graph.container.PortViewComponent)?.port?.portId = stableId
+						}
+					}
+					@Suppress("UNCHECKED_CAST")
+					commandManager.execute(io.antarescircuit.jabbah.edit.editor.AddCommand(
+						c.drawingView as io.antarescircuit.jabbah.edit.DrawingView<io.antarescircuit.jabbah.edit.Component, io.antarescircuit.jabbah.edit.Drawing<in io.antarescircuit.jabbah.edit.Component>>,
+						pin, customizer,
+					))
+					y += dist
+				}
 			}
+			commandManager.commitTransaction()
+		} catch (t: Throwable) {
+			commandManager.rollbackTransaction()
+			throw t
 		}
 	}
 
@@ -979,6 +1030,8 @@ class AntaresWebEditor(
 		saving = true
 		try {
 			BaseModule.eventBus.post(BeforeSaveEvent(savable))
+			// The desktop counts every command run while the symbol is shown, documentation edits too
+			updateManualSymbol()
 			when {
 				savable is LibrarySavable && data.content is MetaGraph ->
 					lib.libraryService.updateContainerLibraryElement(lib, data.content as MetaGraph, savable.element, doClone = true)

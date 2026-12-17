@@ -486,14 +486,12 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 		} else {
 			// Written with explicit AND operators and read back with names of any length, which round-trips in every
 			// notation (omitted ANDs only parse reliably in some notations)
-			val writer = io.antarescircuit.antares.model.expression.StandardBooleanExpressionWriter.ofNotation(BooleanExpressionNotation.fromProperties())
+			val writer = SavedExpressionWriter(BooleanExpressionNotation.fromProperties())
 			val generated = (table.inputColumnCount until table.columnCount).joinToString("") { column ->
 				val ast = io.antarescircuit.antares.model.quinemccluskey.DnfToBooleanExpression(table, truthTableService.generateDnf(table, column)).build()
 				writer.write(table, ast, column, omitAndForSingleCharacterVariables = false) + "\n"
 			}
-			// The verbose notation writes constants as words, which the parser reads as names
 			val text = withIdentifierNames(table, generated)
-				.replace(Regex("\\btrue\\b"), "1").replace(Regex("\\bfalse\\b"), "0")
 			BooleanExpressionLibraryItem(TranslatableText(name), text, false).let { it to it.uuid.id }
 		}
 		add(item, sourceItem(source))
@@ -558,5 +556,29 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 		} catch (e: CircuitAnalysisError) {
 			error(e.message ?: e.toString())
 		}
+	}
+}
+
+/**
+ * Writes expressions in [notation], but constants always as 1 and 0: the verbose notation writes them as words, which
+ * the parser reads back as names.
+ */
+private class SavedExpressionWriter(
+	private val notation: BooleanExpressionNotation,
+) : io.antarescircuit.antares.model.expression.AbstractBooleanExpressionWriter(notation.isNotPostfix) {
+	override fun writeAnd(builder: StringBuilder) {
+		builder.append(" ${notation.andOp} ")
+	}
+
+	override fun writeOr(builder: StringBuilder) {
+		builder.append(" ${notation.orOp} ")
+	}
+
+	override fun writeNot(builder: StringBuilder) {
+		builder.append(notation.notOp)
+	}
+
+	override fun writeConstant(constant: Boolean, builder: StringBuilder) {
+		builder.append(if (constant) "1" else "0")
 	}
 }

@@ -166,6 +166,8 @@ class SourcingCommandManager(
 		} else {
 			command.setTags(*state.tags.toTypedArray())
 			state.transaction!!.add(command)
+			// Registered commands have run already (e.g. a drag); they count as executed now
+			CommandExecutionObserver.executed?.invoke(command)
 			command.validate()
 		}
 	}
@@ -267,6 +269,8 @@ class SourcingCommandManager(
 			if (!register) {
 				tryCommandExecution(command)
 				command.validate()
+			} else {
+				CommandExecutionObserver.executed?.invoke(command)
 			}
 		}
 	}
