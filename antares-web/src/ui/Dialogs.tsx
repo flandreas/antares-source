@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 // A small promise-based dialog system: `await dialogs.prompt(...)` from anywhere.
@@ -81,35 +81,145 @@ export const dialogs = {
 	},
 }
 
+/** ---- Modal stack: only the topmost modal takes keyboard input, everything behind it is inert. */
+
+interface Modal {
+	el: HTMLElement
+	cancel: () => void
+}
+
+const modals: Modal[] = []
+const inerted = new Set<Element>()
+const modalListeners = new Set<() => void>()
+
+/** The number of open modals, re-rendering when it changes. */
+export function useModalCount(): number {
+	return useSyncExternalStore(
+		(l) => {
+			modalListeners.add(l)
+			return () => modalListeners.delete(l)
+		},
+		() => modals.length,
+	)
+}
+
+export const modalCount = () => modals.length
+
+/** Whether a modal dialog is open, so that editor shortcuts and clipboard actions must not apply. */
+export const isModalOpen = () => document.querySelector('.dialog-backdrop') !== null
+
+/** Makes everything outside the topmost modal inert, except toasts. */
+function updateInert() {
+	inerted.forEach((el) => el.removeAttribute('inert'))
+	inerted.clear()
+	for (let node = modals.at(-1)?.el; node?.parentElement && node.parentElement !== document.body; node = node.parentElement) {
+		for (const sibling of node.parentElement.children) {
+			if (sibling === node || sibling.classList.contains('toasts')) continue
+			sibling.setAttribute('inert', '')
+			inerted.add(sibling)
+		}
+	}
+	modalListeners.forEach((l) => l())
+}
+
+const FOCUSABLE =
+	'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
+
+/** Keeps Tab focus inside [root], wrapping around at both ends. */
+function trapTab(e: KeyboardEvent, root: HTMLElement) {
+	const focusable = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
+	const active = document.activeElement
+	const first = focusable[0]
+	const last = focusable.at(-1)
+	const outside = !root.contains(active) || !focusable.includes(active as HTMLElement)
+	if (!first || !last) {
+		e.preventDefault()
+	} else if (e.shiftKey && (active === first || outside)) {
+		e.preventDefault()
+		last.focus()
+	} else if (!e.shiftKey && (active === last || outside)) {
+		e.preventDefault()
+		first.focus()
+	}
+}
+
+function onModalKey(e: KeyboardEvent) {
+	const top = modals.at(-1)
+	if (!top) return
+	if (e.key === 'Escape') {
+		// Menus opened from the dialog live outside it and close themselves
+		if (e.target !== document.body && !top.el.contains(e.target as Node)) return
+		e.stopPropagation()
+		e.preventDefault()
+		top.cancel()
+	} else if (e.key === 'Tab') {
+		trapTab(e, top.el)
+	}
+}
+
+window.addEventListener('keydown', onModalKey, true)
+import.meta.hot?.dispose(() => window.removeEventListener('keydown', onModalKey, true))
+
+/**
+ * Makes the element of the returned ref a modal: it receives focus, traps Tab, gets Escape (calling [onCancel])
+ * while it is the topmost modal, makes the rest of the app inert, and gives focus back to the opener when closed.
+ * Focus goes to an `autoFocus` control, or else to the element with `role="dialog"` inside.
+ */
+export function useModal<T extends HTMLElement>(onCancel: () => void) {
+	const ref = useRef<T>(null)
+	const cancel = useRef(onCancel)
+	const [opener] = useState(() => document.activeElement)
+	useLayoutEffect(() => {
+		cancel.current = onCancel
+	})
+	useLayoutEffect(() => {
+		const el = ref.current
+		if (!el) return
+		const modal: Modal = { el, cancel: () => cancel.current() }
+		modals.push(modal)
+		updateInert()
+		if (!el.contains(document.activeElement)) el.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true })
+		return () => {
+			modals.splice(modals.indexOf(modal), 1)
+			updateInert()
+			// Once the dialog is removed (it stays when React re-runs effects in development), unless focus moved on
+			queueMicrotask(() => {
+				const focusLost = !document.activeElement || document.activeElement === document.body
+				if (!el.isConnected && focusLost && opener instanceof HTMLElement && opener.isConnected && !opener.closest('[inert]')) {
+					opener.focus({ preventScroll: true })
+				}
+			})
+		}
+	}, [opener])
+	return ref
+}
+
 export function DialogFrame({
 	title,
 	children,
 	onCancel,
 	wide,
+	closable = true,
 }: {
 	title: string
 	children: ReactNode
 	onCancel: () => void
 	wide?: boolean
+	/** Whether the dialog can be dismissed (close button, Escape, clicking outside). */
+	closable?: boolean
 }) {
-	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') {
-				e.stopPropagation()
-				onCancel()
-			}
-		}
-		window.addEventListener('keydown', onKey, true)
-		return () => window.removeEventListener('keydown', onKey, true)
-	}, [onCancel])
+	const cancel = () => closable && onCancel()
+	const ref = useModal<HTMLDivElement>(cancel)
 	return (
-		<div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
-			<div className={`dialog${wide ? ' dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+		<div ref={ref} className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
+			<div className={`dialog${wide ? ' dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
 				<div className="dialog-header">
 					<h2>{title}</h2>
-					<button type="button" className="icon-btn" onClick={onCancel} aria-label="Close">
-						<X size={16} />
-					</button>
+					{closable && (
+						<button type="button" className="icon-btn" onClick={onCancel} aria-label="Close">
+							<X size={16} />
+						</button>
+					)}
 				</div>
 				{children}
 			</div>

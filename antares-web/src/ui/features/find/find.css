@@ -1,16 +1,10 @@
-/* ---- Find bar over the canvas */
-
-.canvas-overlay.top-right {
-	top: var(--space-3);
-	right: var(--space-3);
-}
-
-.canvas-area.has-side .canvas-overlay.find-overlay {
-	right: calc(var(--side-w) + var(--space-3));
-}
+/* ---- Find bar over the canvas (in the canvas's top row, see .canvas-top) */
 
 .find-bar {
 	display: flex;
+	min-width: 0;
+	max-width: 100%;
+	width: 510px;
 	align-items: center;
 	gap: 2px;
 	height: 34px;
@@ -39,7 +33,9 @@
 }
 
 .find-input {
-	width: 210px;
+	flex: 1 1 210px;
+	width: 0;
+	min-width: 60px;
 	height: 28px;
 	padding: 0 6px;
 	border: 0;
@@ -138,8 +134,8 @@
 		display: none;
 	}
 
-	.find-input {
-		width: 140px;
+	.find-bar {
+		width: 320px;
 	}
 }
 

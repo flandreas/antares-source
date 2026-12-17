@@ -6,7 +6,8 @@ import { command } from './commands'
 import { formatShortcut, useEngineCanvas } from './hooks'
 import { Menu, type MenuEntry } from './Menu'
 import { SideViews } from './SideViews'
-import { canvasContextActions, canvasOverlays, documentEditors } from './features/registry'
+import { useConnectMethod, wiringHints } from './Preferences'
+import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors } from './features/registry'
 import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
 
@@ -23,6 +24,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	const symbol = state.view === 'symbol'
 	const simulating = state.mode === 'simulate'
 	const inSubCircuit = state.breadcrumbs.length > 1
+	const wiring = wiringHints(useConnectMethod())
 
 	const contextMenu = (): MenuEntry[] => {
 		const entry = (id: string): MenuEntry => {
@@ -99,105 +101,115 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				</div>
 			)}
 
-			{state.circuit && (
-				<div className="canvas-overlay top-left">
-					{inSubCircuit ? (
-						<nav className="breadcrumbs" aria-label="Sub-circuit navigation">
-							<button
-								type="button"
-								className="icon-btn small"
-								onClick={() => engine.navigateTo(state.breadcrumbs.length - 2)}
-								title="Back to the enclosing circuit (Esc)"
-							>
-								<ChevronLeft size={15} />
-							</button>
-							{state.breadcrumbs.map((name, i) => (
-								<span key={i} className="crumb">
-									{i > 0 && <ChevronRight size={12} className="crumb-chevron" />}
-									{i < state.breadcrumbs.length - 1 ? (
-										<button type="button" onClick={() => engine.navigateTo(i)}>
-											{name}
+			{state.circuit && !documentShown && (
+				<div className="canvas-top">
+					<div className="canvas-top-grid">
+						<div className="canvas-top-start">
+							{inSubCircuit ? (
+								<nav className="breadcrumbs" aria-label="Sub-circuit navigation">
+									<button
+										type="button"
+										className="icon-btn small"
+										onClick={() => engine.navigateTo(state.breadcrumbs.length - 2)}
+										title="Back to the enclosing circuit (Esc)"
+									>
+										<ChevronLeft size={15} />
+									</button>
+									{state.breadcrumbs.map((name, i) => (
+										<span key={i} className="crumb">
+											{i > 0 && <ChevronRight size={12} className="crumb-chevron" />}
+											{i < state.breadcrumbs.length - 1 ? (
+												<button type="button" onClick={() => engine.navigateTo(i)}>
+													{name}
+												</button>
+											) : (
+												<span className="current">{name}</span>
+											)}
+										</span>
+									))}
+									{!simulating && <span className="pill">Read-only</span>}
+								</nav>
+							) : (
+								!simulating && (
+									<div className="segmented small" role="tablist" aria-label="View">
+										<button
+											type="button"
+											role="tab"
+											aria-selected={!symbol}
+											className={!symbol ? 'selected' : ''}
+											onClick={() => engine.showSymbol(false)}
+											title="Edit the circuit"
+										>
+											Circuit
 										</button>
-									) : (
-										<span className="current">{name}</span>
-									)}
-								</span>
+										<button
+											type="button"
+											role="tab"
+											aria-selected={symbol}
+											className={symbol ? 'selected' : ''}
+											onClick={() => engine.showSymbol(true)}
+											title={`Edit the symbol shown when this circuit is used inside other circuits (${formatShortcut('Mod+Alt+S')})`}
+										>
+											Symbol
+										</button>
+									</div>
+								)
+							)}
+						</div>
+						<div className="canvas-top-center">
+							{simulating && (
+								<div className="sim-bar" role="toolbar" aria-label="Simulation">
+									<span className={`sim-run-state${state.paused ? ' paused' : ''}`}>
+										<span className="pulse" />
+										{state.paused ? 'Paused' : 'Running'}
+									</span>
+									<span className="sim-bar-divider" />
+									<button
+										type="button"
+										className="icon-btn"
+										onClick={() => engine.togglePause()}
+										title={`${state.paused ? 'Resume' : 'Pause'} (${formatShortcut('Mod+P')})`}
+									>
+										{state.paused ? <Play size={16} /> : <Pause size={16} />}
+									</button>
+									<button
+										type="button"
+										className="icon-btn"
+										onClick={() => engine.step()}
+										title={`Single step (${formatShortcut('Mod+.')})`}
+									>
+										<SkipForward size={16} />
+									</button>
+									<button
+										type="button"
+										className="icon-btn"
+										onClick={() => engine.setSimulating(false)}
+										title={`Stop simulation (${formatShortcut('Mod+Enter')})`}
+									>
+										<Square size={14} />
+									</button>
+									<span className="sim-bar-divider" />
+									<label className="speed" title="Simulation speed">
+										<input
+											type="range"
+											min={0}
+											max={100}
+											value={state.speed}
+											onChange={(e) => engine.setSpeed(Number(e.target.value))}
+											aria-label="Simulation speed"
+										/>
+										<span>{state.speed <= 33 ? 'Explore' : state.speed <= 66 ? 'Observe' : 'Use'}</span>
+									</label>
+								</div>
+							)}
+						</div>
+						<div className="canvas-top-end">
+							{canvasTopItems.map(({ id, component: Item }) => (
+								<ErrorBoundary key={id} label="This control">
+									<Item state={state} />
+								</ErrorBoundary>
 							))}
-							{!simulating && <span className="pill">Read-only</span>}
-						</nav>
-					) : (
-						!simulating && (
-							<div className="segmented small" role="tablist" aria-label="View">
-								<button
-									type="button"
-									role="tab"
-									aria-selected={!symbol}
-									className={!symbol ? 'selected' : ''}
-									onClick={() => engine.showSymbol(false)}
-									title="Edit the circuit"
-								>
-									Circuit
-								</button>
-								<button
-									type="button"
-									role="tab"
-									aria-selected={symbol}
-									className={symbol ? 'selected' : ''}
-									onClick={() => engine.showSymbol(true)}
-									title={`Edit the symbol shown when this circuit is used inside other circuits (${formatShortcut('Mod+Alt+S')})`}
-								>
-									Symbol
-								</button>
-							</div>
-						)
-					)}
-				</div>
-			)}
-
-			{simulating && !documentShown && (
-				<div className="canvas-overlay top-center">
-					<div className="sim-bar" role="toolbar" aria-label="Simulation">
-						<span className={`sim-run-state${state.paused ? ' paused' : ''}`}>
-							<span className="pulse" />
-							{state.paused ? 'Paused' : 'Running'}
-						</span>
-						<span className="sim-bar-divider" />
-						<button
-							type="button"
-							className="icon-btn"
-							onClick={() => engine.togglePause()}
-							title={`${state.paused ? 'Resume' : 'Pause'} (${formatShortcut('Mod+P')})`}
-						>
-							{state.paused ? <Play size={16} /> : <Pause size={16} />}
-						</button>
-						<button
-							type="button"
-							className="icon-btn"
-							onClick={() => engine.step()}
-							title={`Single step (${formatShortcut('Mod+.')})`}
-						>
-							<SkipForward size={16} />
-						</button>
-						<button
-							type="button"
-							className="icon-btn"
-							onClick={() => engine.setSimulating(false)}
-							title={`Stop simulation (${formatShortcut('Mod+Enter')})`}
-						>
-							<Square size={14} />
-						</button>
-						<span className="sim-bar-divider" />
-						<label className="speed" title="Simulation speed">
-							<input
-								type="range"
-								min={0}
-								max={100}
-								value={state.speed}
-								onChange={(e) => engine.setSpeed(Number(e.target.value))}
-								aria-label="Simulation speed"
-							/>
-							<span>{state.speed <= 33 ? 'Explore' : state.speed <= 66 ? 'Observe' : 'Use'}</span>
-						</label>
+						</div>
 					</div>
 				</div>
 			)}
@@ -208,7 +220,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 						<strong>Start building</strong>
 						<span>Drag components from the palette onto the canvas, or click one to add it here.</span>
 						<span className="subtle">
-							Connect parts by dragging from a pin to another pin. Press {formatShortcut('Mod+Enter')} to simulate.
+							{wiring.connect} Press {formatShortcut('Mod+Enter')} to simulate.
 						</span>
 					</div>
 				</div>

@@ -5,6 +5,7 @@ import { appMenuContributions, type AppMenuId } from './features/registry'
 import { Menu, type MenuEntry } from './Menu'
 
 export interface MenuBarActions {
+	showProjects: () => void
 	toggleSidebar: () => void
 	toggleInspector: () => void
 	toggleTheme: () => void
@@ -133,7 +134,10 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 					x={open.x}
 					y={open.y}
 					minWidth={230}
-					onClose={() => setOpen(null)}
+					onClose={() => {
+						setOpen(null)
+						buttons.current[open.id]?.focus({ preventScroll: true })
+					}}
 				/>
 			)}
 		</nav>

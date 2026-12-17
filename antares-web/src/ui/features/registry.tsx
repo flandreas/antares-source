@@ -81,8 +81,14 @@ export const appMenuContributions: Record<AppMenuId, Array<{ id: string; entries
 /** Additional entries for the canvas context menu (circuit view, edit mode), e.g. "Extract to sub-circuit". */
 export const canvasContextActions: Array<{ id: string; entries: (state: EditorState) => MenuEntry[] }> = []
 
-/** Additional overlays on the circuit canvas (e.g. a find bar or a drawing tools toolbar). */
+/** Additional overlays on the circuit canvas (e.g. a drawing tools toolbar). */
 export const canvasOverlays: Array<{ id: string; component: ComponentType<DocumentEditorProps> }> = []
+
+/**
+ * Controls at the top right of the circuit canvas (e.g. the find bar). They share a row with the sub-circuit path
+ * and the simulation toolbar, and move to a row of their own when the canvas is too narrow.
+ */
+export const canvasTopItems: Array<{ id: string; component: ComponentType<DocumentEditorProps> }> = []
 
 /** Shortcuts of feature modules, listed in the keyboard shortcuts dialog. `keys` uses the "Mod+Shift+K" notation. */
 export const shortcutDocs: Array<{ group: string; label: string; keys: string }> = []

@@ -1,5 +1,21 @@
 /* ---- Project tree */
 
+.split-btn {
+	display: inline-flex;
+}
+
+.split-btn > .btn:first-child {
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.split-btn > .split-btn-menu {
+	margin-left: -1px;
+	padding: 0 5px;
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+
 .panel-actions-group {
 	display: flex;
 	align-items: center;

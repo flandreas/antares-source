@@ -134,12 +134,14 @@ export function MenuButton({
 	className = 'btn',
 	title,
 	align = 'left',
+	disabled,
 }: {
 	entries: () => MenuEntry[]
 	children: ReactNode
 	className?: string
 	title?: string
 	align?: 'left' | 'right'
+	disabled?: boolean
 }) {
 	const ref = useRef<HTMLButtonElement>(null)
 	const [open, setOpen] = useState<{ x: number; y: number } | null>(null)
@@ -150,6 +152,7 @@ export function MenuButton({
 				type="button"
 				className={`${className}${open ? ' pressed' : ''}`}
 				title={title}
+				disabled={disabled}
 				aria-haspopup="menu"
 				aria-expanded={!!open}
 				onClick={() => {
@@ -160,7 +163,19 @@ export function MenuButton({
 			>
 				{children}
 			</button>
-			{open && <Menu entries={entries()} x={open.x} y={open.y} onClose={() => setOpen(null)} minWidth={220} />}
+			{open && (
+				<Menu
+					entries={entries()}
+					x={open.x}
+					y={open.y}
+					minWidth={220}
+					onClose={() => {
+						setOpen(null)
+						// Dialogs opened from the menu give focus back to this button
+						ref.current?.focus({ preventScroll: true })
+					}}
+				/>
+			)}
 		</>
 	)
 }

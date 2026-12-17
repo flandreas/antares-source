@@ -40,6 +40,11 @@ button:disabled {
 	outline-offset: 1px;
 }
 
+/* Dialogs take focus themselves when opened, which needs no ring */
+[role='dialog']:focus-visible {
+	outline: none;
+}
+
 h1,
 h2,
 h3 {
@@ -227,10 +232,15 @@ kbd {
 	flex: none;
 }
 
-.topbar-left > .project-btn,
+/* Names take the remaining width; the project name gives way first, so the circuit name stays readable */
+.topbar-left > .project-btn {
+	flex: 0 4 auto;
+	min-width: 44px;
+}
+
 .topbar-left > .circuit-name {
 	flex: 0 1 auto;
-	min-width: 48px;
+	min-width: 56px;
 }
 
 .topbar-right {
@@ -270,13 +280,20 @@ kbd {
 }
 
 .project-btn {
-	max-width: 200px;
 	gap: 4px;
 	padding: 0 8px;
 }
 
+.project-btn > svg {
+	flex: none;
+}
+
+.project-icon {
+	display: none;
+	color: var(--text-muted);
+}
+
 .circuit-name {
-	max-width: 260px;
 	padding: 0 8px;
 	font-weight: 600;
 }
@@ -285,10 +302,17 @@ kbd {
 	color: var(--text-faint);
 }
 
+.save-status-wrap {
+	display: flex;
+	align-items: center;
+	flex: none;
+}
+
 .save-status {
 	margin-right: var(--space-2);
 	color: var(--text-faint);
 	font-size: var(--text-sm);
+	white-space: nowrap;
 	transition: color 200ms;
 }
 
@@ -297,8 +321,21 @@ kbd {
 }
 
 .save-status.failed {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 26px;
+	padding: 0 8px;
+	border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--danger) 10%, transparent);
 	color: var(--danger);
 	font-weight: 600;
+	flex: none;
+}
+
+.save-status.failed:hover {
+	background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 
 /* ---- Menu bar */
@@ -780,10 +817,82 @@ input[type='range'] {
 	left: var(--space-3);
 }
 
-.canvas-overlay.top-center {
+/* The top of the circuit canvas: view switch or sub-circuit path (start), simulation toolbar (center) and find bar
+   (end). Wide canvases show them in one row with the toolbar centered, medium ones put the toolbar in a second row,
+   narrow ones stack all of them. */
+.canvas-top {
+	position: absolute;
+	z-index: 2;
 	top: var(--space-3);
-	left: 50%;
-	transform: translateX(-50%);
+	left: var(--space-3);
+	right: var(--space-3);
+	container-type: inline-size;
+	pointer-events: none;
+}
+
+.canvas-top-grid {
+	display: grid;
+	grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content);
+	grid-template-areas:
+		'start end'
+		'center center';
+	align-items: start;
+	gap: var(--space-2);
+}
+
+.canvas-top-grid:has(> .canvas-top-start:empty):has(> .canvas-top-end:empty) {
+	row-gap: 0;
+}
+
+.canvas-top-start,
+.canvas-top-center,
+.canvas-top-end {
+	display: flex;
+	min-width: 0;
+}
+
+.canvas-top-start {
+	grid-area: start;
+}
+
+.canvas-top-center {
+	grid-area: center;
+	justify-content: center;
+}
+
+.canvas-top-end {
+	grid-area: end;
+	justify-content: flex-end;
+}
+
+.canvas-top-start > *,
+.canvas-top-center > *,
+.canvas-top-end > * {
+	pointer-events: auto;
+}
+
+@container (min-width: 1180px) {
+	.canvas-top-grid {
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		grid-template-areas: 'start center end';
+	}
+}
+
+@container (max-width: 640px) {
+	.canvas-top-grid {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.canvas-top-grid > :empty {
+		display: none;
+	}
+
+	/* Rows below the view switch keep clear of the drawing tool strip at the left */
+	.canvas-area:has(.tools-overlay) .canvas-top-end {
+		padding-left: 44px;
+	}
 }
 
 .canvas-overlay.bottom-right {
@@ -792,6 +901,7 @@ input[type='range'] {
 }
 
 .canvas-overlay .segmented,
+.canvas-top .segmented,
 .zoom-controls,
 .breadcrumbs,
 .sim-bar {
@@ -801,7 +911,8 @@ input[type='range'] {
 	border-radius: var(--radius-md);
 }
 
-.canvas-overlay .segmented button.selected {
+.canvas-overlay .segmented button.selected,
+.canvas-top .segmented button.selected {
 	background: var(--bg-active);
 	box-shadow: none;
 }
@@ -843,13 +954,23 @@ input[type='range'] {
 	display: flex;
 	align-items: center;
 	gap: 2px;
+	max-width: 100%;
 	padding: 2px 8px 2px 2px;
 	font-size: var(--text-sm);
+	white-space: nowrap;
 }
 
 .crumb {
 	display: inline-flex;
 	align-items: center;
+	min-width: 0;
+}
+
+.crumb button,
+.crumb .current {
+	max-width: 180px;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .crumb button {
@@ -983,8 +1104,8 @@ input[type='range'] {
 	right: calc(var(--side-w) + var(--space-3));
 }
 
-.canvas-area.has-side .canvas-overlay.top-center {
-	left: calc((100% - var(--side-w)) / 2);
+.canvas-area.has-side .canvas-top {
+	right: calc(var(--side-w) + var(--space-3));
 }
 
 .side-views {
@@ -1060,21 +1181,41 @@ input[type='range'] {
 
 /* ---- Inspector */
 
+/* Gap and padding are mirrored in InspectorTabs, which moves tabs that don't fit into a "More" menu */
 .inspector .inspector-tabs {
+	position: relative;
 	gap: 10px;
 	padding: 0 12px;
-	overflow-x: auto;
-	scrollbar-width: none;
+	overflow: hidden;
 }
 
-.inspector-tabs::-webkit-scrollbar {
-	display: none;
-}
-
-.inspector .inspector-tabs button {
+.inspector .inspector-tabs button,
+.tabs-measure > * {
 	flex: none;
 	white-space: nowrap;
 	font-size: var(--text-sm);
+	font-weight: 500;
+}
+
+.inspector-more {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.inspector .inspector-tabs .inspector-more.pressed {
+	color: var(--text);
+}
+
+.tabs-measure {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: flex;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	pointer-events: none;
 }
 
 .inspector-header {
@@ -1332,6 +1473,35 @@ textarea.input {
 
 .status-toggle.on {
 	color: var(--text-muted);
+}
+
+.status-save-failed {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	color: var(--danger);
+	font-weight: 500;
+}
+
+.status-save-failed > svg {
+	flex: none;
+}
+
+.status-action {
+	flex: none;
+	height: 20px;
+	padding: 0 8px;
+	border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+	border-radius: var(--radius-sm);
+	background: color-mix(in srgb, var(--danger) 10%, transparent);
+	color: var(--danger);
+	font-size: var(--text-xs);
+	font-weight: 600;
+}
+
+.status-action:hover {
+	background: color-mix(in srgb, var(--danger) 18%, transparent);
 }
 
 .status-issues {
@@ -1716,10 +1886,11 @@ textarea.input {
 
 /* ---- Toasts */
 
+/* At the canvas's bottom right, above the zoom controls (34px), so they don't cover the inspector or the controls */
 .toasts {
 	position: fixed;
-	right: var(--space-4);
-	bottom: calc(var(--statusbar-h) + var(--space-4));
+	right: calc(var(--inspector-w) + var(--space-3));
+	bottom: calc(var(--statusbar-h) + var(--space-3) + 34px + var(--space-2));
 	z-index: 120;
 	display: flex;
 	flex-direction: column;
@@ -1739,6 +1910,21 @@ textarea.input {
 	box-shadow: var(--shadow-pop);
 	pointer-events: auto;
 	animation: toast-in 180ms var(--ease);
+}
+
+.app.no-inspector .toasts {
+	right: var(--space-3);
+}
+
+/* Over a dialog: in the corner of the dimmed backdrop */
+.app .toasts.over-modal {
+	right: var(--space-4);
+	bottom: var(--space-4);
+}
+
+/* Toasts that arrived before the open dialog stay behind its backdrop */
+.toasts.behind {
+	z-index: 80;
 }
 
 @keyframes toast-in {
@@ -1835,13 +2021,21 @@ textarea.input {
 	}
 }
 
+@media (max-width: 1300px) {
+	/* Not enough room to center the mode switch: it moves right, so the names get the space */
+	.topbar {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+}
+
 @media (max-width: 1100px) {
 	:root {
 		--sidebar-w: 232px;
 		--inspector-w: 248px;
 	}
 
-	.save-status {
+	/* A failed save stays visible at every width */
+	.save-status:not(.failed) {
 		display: none;
 	}
 }
@@ -1856,6 +2050,10 @@ textarea.input {
 	.app.no-sidebar,
 	.app.no-sidebar.no-inspector {
 		grid-template-columns: 0 1fr 0;
+	}
+
+	.toasts {
+		right: var(--space-3);
 	}
 
 	.inspector {
@@ -1900,7 +2098,8 @@ textarea.input {
 	}
 
 	.crumb-sep,
-	.circuit-name,
+	.project-btn .truncate,
+	.save-label,
 	.seg-label,
 	.topbar .optional,
 	.topbar-right .topbar-divider,
@@ -1913,8 +2112,12 @@ textarea.input {
 		padding: 0 var(--space-1);
 	}
 
-	.project-btn {
-		max-width: 120px;
+	.project-icon {
+		display: block;
+	}
+
+	.topbar-left > .project-btn {
+		flex: none;
 	}
 }
 

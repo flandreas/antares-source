@@ -89,86 +89,84 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 				: `${result.count} ${result.count === 1 ? 'match' : 'matches'}`
 
 	return (
-		<div className="canvas-overlay top-right find-overlay">
-			<div
-				className="find-bar"
-				role="search"
+		<div
+			className="find-bar"
+			role="search"
+			onKeyDown={(e) => {
+				e.stopPropagation()
+				if (e.key === 'Escape') {
+					e.preventDefault()
+					close()
+				}
+			}}
+		>
+			<Search size={14} className="find-icon" />
+			<input
+				ref={input}
+				className="find-input"
+				value={text}
+				placeholder="Find in circuit"
+				aria-label="Find in circuit"
+				spellCheck={false}
+				onChange={(e) => setText(e.target.value)}
 				onKeyDown={(e) => {
-					e.stopPropagation()
-					if (e.key === 'Escape') {
+					if (e.key === 'Enter') {
 						e.preventDefault()
-						close()
+						navigate(!e.shiftKey)
+					} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+						e.preventDefault()
+						navigate(e.key === 'ArrowDown')
 					}
 				}}
+			/>
+			<span className={`find-status${text.trim() && result.count === 0 ? ' none' : ''}`} aria-live="polite">
+				{status}
+			</span>
+			<div className="find-divider" />
+			<button
+				type="button"
+				className={`find-toggle${ignoreCase ? '' : ' on'}`}
+				aria-pressed={!ignoreCase}
+				onClick={() => setIgnoreCase(!ignoreCase)}
+				title="Match case"
 			>
-				<Search size={14} className="find-icon" />
-				<input
-					ref={input}
-					className="find-input"
-					value={text}
-					placeholder="Find components, labels, types…"
-					aria-label="Find in circuit"
-					spellCheck={false}
-					onChange={(e) => setText(e.target.value)}
-					onKeyDown={(e) => {
-						if (e.key === 'Enter') {
-							e.preventDefault()
-							navigate(!e.shiftKey)
-						} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-							e.preventDefault()
-							navigate(e.key === 'ArrowDown')
-						}
-					}}
-				/>
-				<span className={`find-status${text.trim() && result.count === 0 ? ' none' : ''}`} aria-live="polite">
-					{status}
-				</span>
-				<div className="find-divider" />
-				<button
-					type="button"
-					className={`find-toggle${ignoreCase ? '' : ' on'}`}
-					aria-pressed={!ignoreCase}
-					onClick={() => setIgnoreCase(!ignoreCase)}
-					title="Match case"
-				>
-					Aa
-				</button>
-				<select
-					className="find-match"
-					value={match}
-					onChange={(e) => setMatch(e.target.value as FindMatch)}
-					aria-label="Match"
-					title="How the text must match"
-				>
-					{(Object.keys(MATCH_LABELS) as FindMatch[]).map((m) => (
-						<option key={m} value={m}>
-							{MATCH_LABELS[m]}
-						</option>
-					))}
-				</select>
-				<div className="find-divider" />
-				<button
-					type="button"
-					className="icon-btn small"
-					disabled={result.count === 0}
-					onClick={() => navigate(false)}
-					title="Previous match (Shift+Enter)"
-				>
-					<ChevronUp size={15} />
-				</button>
-				<button
-					type="button"
-					className="icon-btn small"
-					disabled={result.count === 0}
-					onClick={() => navigate(true)}
-					title="Next match (Enter)"
-				>
-					<ChevronDown size={15} />
-				</button>
-				<button type="button" className="icon-btn small" onClick={close} title={`Close (Esc) · reopen with ${formatShortcut('Mod+F')}`}>
-					<X size={15} />
-				</button>
-			</div>
+				Aa
+			</button>
+			<select
+				className="find-match"
+				value={match}
+				onChange={(e) => setMatch(e.target.value as FindMatch)}
+				aria-label="Match"
+				title="How the text must match"
+			>
+				{(Object.keys(MATCH_LABELS) as FindMatch[]).map((m) => (
+					<option key={m} value={m}>
+						{MATCH_LABELS[m]}
+					</option>
+				))}
+			</select>
+			<div className="find-divider" />
+			<button
+				type="button"
+				className="icon-btn small"
+				disabled={result.count === 0}
+				onClick={() => navigate(false)}
+				title="Previous match (Shift+Enter)"
+			>
+				<ChevronUp size={15} />
+			</button>
+			<button
+				type="button"
+				className="icon-btn small"
+				disabled={result.count === 0}
+				onClick={() => navigate(true)}
+				title="Next match (Enter)"
+			>
+				<ChevronDown size={15} />
+			</button>
+			<button type="button" className="icon-btn small" onClick={close} title={`Close (Esc) · reopen with ${formatShortcut('Mod+F')}`}>
+				<X size={15} />
+			</button>
 		</div>
 	)
 }

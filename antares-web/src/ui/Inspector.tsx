@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { engine } from '../core/engine'
 import { ErrorBoundary } from './ErrorBoundary'
+import { MenuButton, type MenuEntry } from './Menu'
 import { circuitPanels, documentInspectors } from './features/registry'
 import { useStoredState } from './hooks'
 import { kindTitle } from './projectActions'
+import { useConnectMethod, wiringHints } from './Preferences'
 import type { EditorState, PropertyChoice, PropertyDescriptor } from '../core/types'
 
 const groupLabels: Record<string, string> = {
@@ -43,20 +46,7 @@ export function Inspector({ state }: { state: EditorState }) {
 	const panel = state.circuit ? circuitPanels.find((p) => p.id === tab) : undefined
 	const tabs =
 		state.circuit && circuitPanels.length > 0 ? (
-			<div className="tabs inspector-tabs" role="tablist">
-				{[{ id: 'properties', label: 'Properties' }, ...circuitPanels].map((t) => (
-					<button
-						key={t.id}
-						type="button"
-						role="tab"
-						aria-selected={(panel?.id ?? 'properties') === t.id}
-						className={(panel?.id ?? 'properties') === t.id ? 'selected' : ''}
-						onClick={() => setTab(t.id)}
-					>
-						{t.label}
-					</button>
-				))}
-			</div>
+			<InspectorTabs tabs={[{ id: 'properties', label: 'Properties' }, ...circuitPanels]} selected={panel?.id ?? 'properties'} onSelect={setTab} />
 		) : null
 
 	if (panel) {
@@ -72,6 +62,87 @@ export function Inspector({ state }: { state: EditorState }) {
 	}
 
 	return <PropertiesInspector state={state} tabs={tabs} />
+}
+
+const TAB_GAP = 10
+const TABS_PADDING = 24
+
+/**
+ * The inspector's tabs. Tabs that don't fit go into a "More" menu; the selected tab always stays visible.
+ * Widths are measured on a hidden copy of all tabs.
+ */
+function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string; label: string }>; selected: string; onSelect: (id: string) => void }) {
+	const row = useRef<HTMLDivElement>(null)
+	const measure = useRef<HTMLDivElement>(null)
+	const [visible, setVisible] = useState<string[]>(() => tabs.map((t) => t.id))
+	const ids = tabs.map((t) => t.id).join('|')
+
+	useLayoutEffect(() => {
+		const rowEl = row.current
+		const measureEl = measure.current
+		if (!rowEl || !measureEl) return
+		const update = () => {
+			const [moreWidth, ...widths] = [...measureEl.children].map((el) => el.getBoundingClientRect().width)
+			const available = rowEl.clientWidth - TABS_PADDING
+			const total = (list: number[]) => list.reduce((sum, w) => sum + w + TAB_GAP, -TAB_GAP)
+			let shown = tabs.map((t) => t.id)
+			if (total(widths) > available) {
+				// The selected tab first, then the others in order while they fit next to the "More" button
+				const first = tabs.findIndex((t) => t.id === selected)
+				const order = [first, ...tabs.map((_, i) => i).filter((i) => i !== first)].filter((i) => i >= 0)
+				const kept: number[] = []
+				for (const i of order) {
+					if (kept.length === 0 || total([...kept, i].map((k) => widths[k])) + TAB_GAP + moreWidth <= available) kept.push(i)
+				}
+				shown = tabs.filter((_, i) => kept.includes(i)).map((t) => t.id)
+			}
+			setVisible((old) => (old.join('|') === shown.join('|') ? old : shown))
+		}
+		update()
+		const observer = new ResizeObserver(update)
+		observer.observe(rowEl)
+		observer.observe(measureEl)
+		return () => observer.disconnect()
+		// tabs is covered by ids
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ids, selected])
+
+	const hidden = tabs.filter((t) => !visible.includes(t.id))
+	const tab = (t: { id: string; label: string }) => (
+		<button
+			key={t.id}
+			type="button"
+			role="tab"
+			aria-selected={selected === t.id}
+			className={selected === t.id ? 'selected' : ''}
+			onClick={() => onSelect(t.id)}
+		>
+			{t.label}
+		</button>
+	)
+	return (
+		<div className="tabs inspector-tabs" role="tablist" ref={row}>
+			{tabs.filter((t) => visible.includes(t.id)).map(tab)}
+			{hidden.length > 0 && (
+				<MenuButton
+					className="inspector-more"
+					title="More panels"
+					align="right"
+					entries={() => hidden.map((t): MenuEntry => ({ label: t.label, onSelect: () => onSelect(t.id) }))}
+				>
+					More <ChevronDown size={13} />
+				</MenuButton>
+			)}
+			<div className="tabs-measure" ref={measure} aria-hidden="true">
+				<span className="inspector-more">
+					More <ChevronDown size={13} />
+				</span>
+				{tabs.map((t) => (
+					<span key={t.id}>{t.label}</span>
+				))}
+			</div>
+		</div>
+	)
 }
 
 function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.ReactNode }) {
@@ -130,11 +201,13 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 }
 
 function CircuitHelp() {
+	const wiring = wiringHints(useConnectMethod())
 	return (
 		<section className="prop-group tips">
 			<h3>Tips</h3>
 			<ul>
-				<li>Drag from a pin to another pin to connect them; drag from a wire to branch it.</li>
+				<li>{wiring.connect}</li>
+				<li>{wiring.branch}</li>
 				<li>Use “Circuit Input” and “Circuit Output” to give this circuit pins when it’s used as a sub-circuit.</li>
 				<li>Select several parts with a selection rectangle or Shift-click.</li>
 			</ul>

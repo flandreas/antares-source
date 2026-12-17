@@ -4,10 +4,10 @@ import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
 import { commands, matches } from './commands'
-import { DialogFrame, DialogHost, dialogs } from './Dialogs'
+import { DialogFrame, DialogHost, dialogs, isModalOpen } from './Dialogs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Inspector } from './Inspector'
-import { PreferencesDialog, storedConnectMethod } from './Preferences'
+import { PreferencesDialog, storedConnectMethod, useConnectMethod, wiringHints } from './Preferences'
 import { ProjectsScreen } from './Projects'
 import { ShortcutsDialog } from './Shortcuts'
 import { Sidebar } from './Sidebar'
@@ -17,6 +17,7 @@ import { showIssues } from './features/analysis'
 import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEngineVersion, useStoredState } from './hooks'
 import { kindLabel } from './projectActions'
+import { exportOpen } from './projectMenu'
 
 engine.confirmHandler = (question) =>
 	dialogs.confirm({ title: 'Antares', message: question, confirmLabel: 'Yes', cancelLabel: 'No' })
@@ -129,7 +130,6 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	const [showPreferences, setShowPreferences] = useState(false)
 	// While the last project is being reopened, the project picker must not flash up
 	const [restoring, setRestoring] = useState(() => engine.lastProject !== null)
-	const [connectMethod, setConnectMethod] = useState(storedConnectMethod)
 	const [sidebar, setSidebar] = useStoredState('antares.showSidebar', true)
 	const [inspector, setInspector] = useStoredState('antares.showInspector', true)
 
@@ -145,7 +145,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (isTypingTarget(e.target) || document.querySelector('.dialog-backdrop')) return
+			if (isTypingTarget(e.target) || isModalOpen()) return
 			if (e.key === '?' && !e.metaKey && !e.ctrlKey) {
 				e.preventDefault()
 				setShowShortcuts(true)
@@ -173,7 +173,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			}
 		}
 		const onCopy = (e: ClipboardEvent) => {
-			if (isTypingTarget(e.target) || window.getSelection()?.toString()) return
+			if (isTypingTarget(e.target) || isModalOpen() || window.getSelection()?.toString()) return
 			const action = e.type === 'cut' ? 'cut' : 'copy'
 			if (engine.state.mode === 'edit' && engine.state.actions[action]) {
 				e.preventDefault()
@@ -181,7 +181,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			}
 		}
 		const onPaste = (e: ClipboardEvent) => {
-			if (isTypingTarget(e.target) || engine.state.mode !== 'edit') return
+			if (isTypingTarget(e.target) || isModalOpen() || engine.state.mode !== 'edit') return
 			const text = e.clipboardData?.getData('text/plain') ?? ''
 			e.preventDefault()
 			// Content copied in another tab or the desktop app arrives as XML through the system clipboard
@@ -230,6 +230,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 				onShowProjects={() => setShowProjects(true)}
 				onShowPreferences={() => setShowPreferences(true)}
 				menuActions={{
+					showProjects: () => setShowProjects(true),
 					toggleSidebar: () => setSidebar(!sidebar),
 					toggleInspector: () => setInspector(!inspector),
 					toggleTheme: onToggleTheme,
@@ -254,8 +255,6 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 					dark={dark}
 					onToggleTheme={onToggleTheme}
 					onClose={() => setShowPreferences(false)}
-					connectMethod={connectMethod}
-					onConnectMethod={setConnectMethod}
 				/>
 			)}
 			{state.dialog && <FeatureDialog state={state} />}
@@ -327,6 +326,7 @@ function StatusBar({
 	onToggleInspector: () => void
 }) {
 	const state = engine.state
+	const wiring = wiringHints(useConnectMethod())
 	const hint = (() => {
 		if (state.document) return `Editing ${kindLabel(state.document.kind)} “${state.document.name}” · changes are saved automatically`
 		if (!state.circuit) return 'No circuit open'
@@ -338,14 +338,25 @@ function StatusBar({
 		if (state.view === 'symbol') return 'Editing the symbol used when this circuit is placed in other circuits'
 		if (state.selectionCount > 1) return `${state.selectionCount} components selected`
 		if (state.selectionCount === 1) return 'R to rotate · Delete to remove · drag to move'
-		return 'Drag components from the palette · drag from a pin to wire'
+		return `Drag components from the palette · ${wiring.status}`
 	})()
+	const library = state.project?.kind === 'library'
 	return (
 		<footer className="statusbar">
 			<button type="button" className={`status-toggle${sidebar ? ' on' : ''}`} onClick={onToggleSidebar} title="Toggle sidebar">
 				Sidebar
 			</button>
-			<span className="status-text truncate">{hint}</span>
+			{state.project && state.saveStatus === 'failed' ? (
+				<span className="status-save-failed" title={engine.saveErrorMessage ?? undefined}>
+					<AlertTriangle size={12} />
+					<span className="truncate">Changes can’t be saved in this browser right now · retrying</span>
+					<button type="button" className="status-action" onClick={exportOpen}>
+						Export {library ? 'library' : 'project'}
+					</button>
+				</span>
+			) : (
+				<span className="status-text truncate">{hint}</span>
+			)}
 			<span className="status-spacer" />
 			{state.issues > 0 && (
 				<button type="button" className="status-issues" title="Show the issues" onClick={showIssues}>

@@ -18,8 +18,8 @@
 	right: calc(var(--ai-offset) + var(--ai-w) + var(--space-3));
 }
 
-.canvas-area.canvas-area:has(> .ai-panel) .canvas-overlay.top-center {
-	left: calc((100% - var(--ai-offset) - var(--ai-w)) / 2);
+.canvas-area.canvas-area:has(> .ai-panel) .canvas-top {
+	right: calc(var(--ai-offset) + var(--ai-w) + var(--space-3));
 }
 
 .ai-panel {

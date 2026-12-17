@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import {
 	BookMarked,
+	ChevronDown,
 	ChevronRight,
 	ChevronsDownUp,
 	ChevronsUpDown,
@@ -130,10 +131,8 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		),
 	]
 
-	const rootMenu = (): MenuEntry[] => [
-		{ heading: 'New' },
-		...newEntries(''),
-		'separator',
+	/** The "…" menu; new items are in the New button's menu. */
+	const moreMenu = (): MenuEntry[] => [
 		{ label: 'Expand all', icon: <ChevronsUpDown size={15} />, onSelect: () => setAll(false) },
 		{ label: 'Collapse all', icon: <ChevronsDownUp size={15} />, onSelect: () => setAll(true) },
 		'separator',
@@ -141,6 +140,8 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		{ label: isLibrary ? 'Library properties…' : 'Project properties…', icon: <Settings2 size={15} />, onSelect: () => void showProperties() },
 		...(isLibrary ? ([{ label: 'Close library', icon: <X size={15} />, onSelect: () => void closeLibrary() }] as MenuEntry[]) : []),
 	]
+
+	const rootMenu = (): MenuEntry[] => [{ heading: 'New' }, ...newEntries(''), 'separator', ...moreMenu()]
 
 	const folderMenu = (folder: TreeFolder, key: string): MenuEntry[] => {
 		const isCollapsed = !!collapsed[key]
@@ -380,9 +381,19 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		<div className="panel-scroll circuits project-tree">
 			{isLibrary && <LibraryBanner tree={tree} />}
 			<div className="panel-actions">
-				<button type="button" className="btn btn-sm" disabled={!editing} onClick={() => void newCircuitIn('', 'digital')}>
-					<Plus size={14} /> New circuit
-				</button>
+				<div className="split-btn">
+					<button type="button" className="btn btn-sm" disabled={!editing} onClick={() => void newCircuitIn('', 'digital')}>
+						<Plus size={14} /> New circuit
+					</button>
+					<MenuButton
+						className="btn btn-sm split-btn-menu"
+						title="New analog circuit, folder, truth table, state machine…"
+						disabled={!editing}
+						entries={() => newEntries('')}
+					>
+						<ChevronDown size={14} />
+					</MenuButton>
+				</div>
 				<div className="panel-actions-group">
 					<button type="button" className="icon-btn" title="New folder" disabled={!editing} onClick={() => void newFolder('')}>
 						<FolderPlus size={16} />
@@ -396,7 +407,7 @@ export function ProjectTree({ state }: { state: EditorState }) {
 					>
 						{anyExpanded ? <ChevronsDownUp size={16} /> : <ChevronsUpDown size={16} />}
 					</button>
-					<MenuButton className="icon-btn" title={isLibrary ? 'Library actions' : 'Project actions'} align="right" entries={rootMenu}>
+					<MenuButton className="icon-btn" title={isLibrary ? 'More library actions' : 'More project actions'} align="right" entries={moreMenu}>
 						<MoreHorizontal size={16} />
 					</MenuButton>
 				</div>

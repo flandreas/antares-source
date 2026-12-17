@@ -1,38 +1,12 @@
-import {
-	ChevronDown,
-	Download,
-	FilePlus2,
-	FolderOpen,
-	Image,
-	Keyboard,
-	Moon,
-	Pencil,
-	Play,
-	Redo2,
-	Settings,
-	Sun,
-	Trash2,
-	Undo2,
-	Upload,
-} from 'lucide-react'
+import { AlertTriangle, ChevronDown, FolderOpen, Keyboard, Moon, Pencil, Play, Redo2, Settings, Sun, Undo2 } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
 import { formatShortcut } from './hooks'
-import { MenuButton, type MenuEntry } from './Menu'
+import { MenuButton } from './Menu'
 import { MenuBar, type MenuBarActions } from './MenuBar'
-import { projectMenuActions } from './features/registry'
-import { closeLibrary, exportLibrary, renameLibrary } from './features/library/actions'
-import {
-	deleteProject,
-	exportCircuitImage,
-	exportProject,
-	importProject,
-	newProject,
-	renameItem,
-	renameProject,
-	kindTitle,
-} from './projectActions'
+import { renameItem, kindTitle } from './projectActions'
+import { exportOpen, projectMenuEntries } from './projectMenu'
 
 interface TopBarProps {
 	state: EditorState
@@ -50,43 +24,6 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 	const simulating = state.mode === 'simulate'
 	const project = state.project
 
-	const isLibrary = project?.kind === 'library'
-
-	const projectMenu = (): MenuEntry[] => {
-		const others = engine.projects.filter((p) => p.uuid !== project?.uuid)
-		return [
-			{ label: 'New project…', icon: <FilePlus2 size={15} />, onSelect: () => void newProject() },
-			{ label: 'Open project…', icon: <FolderOpen size={15} />, onSelect: onShowProjects },
-			...(others.length > 0
-				? ([{ heading: 'Recent' }, ...others.slice(0, 6).map((p) => ({ label: p.name, onSelect: () => void engine.openProject(p.uuid) }))] as MenuEntry[])
-				: []),
-			'separator',
-			...(isLibrary && project
-				? ([
-						{ label: 'Rename library…', icon: <Pencil size={15} />, onSelect: () => void renameLibrary(project.uuid, project.name) },
-						{ label: 'Export library (.acl)', icon: <Download size={15} />, onSelect: () => exportLibrary(project.uuid, project.name) },
-						{ label: 'Close library', icon: <FolderOpen size={15} />, onSelect: closeLibrary },
-					] as MenuEntry[])
-				: ([
-						{ label: 'Rename project…', icon: <Pencil size={15} />, disabled: !project, onSelect: () => void renameProject() },
-						{ label: 'Export project (.acp)', icon: <Download size={15} />, disabled: !project, onSelect: exportProject },
-					] as MenuEntry[])),
-			{ label: 'Import project (.acp)…', icon: <Upload size={15} />, onSelect: () => void importProject() },
-			{ label: 'Export circuit image…', icon: <Image size={15} />, disabled: !state.circuit, onSelect: exportCircuitImage },
-			...projectMenuActions.map((a): MenuEntry => ({ label: a.label, icon: a.icon, disabled: !a.enabled(state), onSelect: () => void a.run() })),
-			'separator',
-			...(isLibrary ? [] : ([{
-				label: 'Delete project…',
-				icon: <Trash2 size={15} />,
-				danger: true,
-				disabled: !project,
-				onSelect: async () => {
-					if (project && (await deleteProject(project.uuid, project.name))) onShowProjects()
-				},
-			}] as MenuEntry[])),
-		]
-	}
-
 	const undo = command('undo')
 	const redo = command('redo')
 
@@ -99,7 +36,12 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 				</button>
 				<MenuBar state={state} actions={menuActions} />
 				<span className="topbar-divider" />
-				<MenuButton entries={projectMenu} className="btn btn-ghost project-btn" title="Project">
+				<MenuButton
+					entries={() => projectMenuEntries(state, onShowProjects)}
+					className="btn btn-ghost project-btn"
+					title={project ? `${project.kind === 'library' ? 'Library' : 'Project'}: ${project.name}` : 'Project'}
+				>
+					<FolderOpen size={15} className="project-icon" />
 					<span className="truncate">{project?.name ?? 'No project'}</span>
 					<ChevronDown size={14} />
 				</MenuButton>
@@ -109,7 +51,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 						<button
 							type="button"
 							className="btn btn-ghost circuit-name"
-							title="Rename"
+							title={`${state.circuit?.name ?? state.document?.name} · click to rename`}
 							disabled={simulating}
 							onClick={() => {
 								const open = state.circuit
@@ -153,13 +95,21 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 			</div>
 
 			<div className="topbar-right">
-				{state.project && (
-					<span
-						className={`save-status ${state.saveStatus}`}
-						role="status"
-						title={state.saveStatus === 'failed' ? 'The browser refused to store your changes. Export the project to keep a copy.' : undefined}
-					>
-						{SAVE_LABELS[state.saveStatus]}
+				{project && (
+					<span role="status" className="save-status-wrap">
+						{state.saveStatus === 'failed' ? (
+							<button
+								type="button"
+								className="save-status failed"
+								onClick={exportOpen}
+								title={`Your changes could not be stored in this browser${engine.saveErrorMessage ? ` (${engine.saveErrorMessage})` : ''}. Antares keeps retrying; export the ${project.kind === 'library' ? 'library' : 'project'} to keep a copy.`}
+							>
+								<AlertTriangle size={14} />
+								<span className="save-label">{SAVE_LABELS.failed}</span>
+							</button>
+						) : (
+							<span className={`save-status ${state.saveStatus}`}>{SAVE_LABELS[state.saveStatus]}</span>
+						)}
 					</span>
 				)}
 				<button

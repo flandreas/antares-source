@@ -2,16 +2,20 @@ import { commands } from './commands'
 import { DialogFrame } from './Dialogs'
 import { shortcutDocs } from './features/registry'
 import { formatShortcut } from './hooks'
+import { useConnectMethod, wiringHints } from './Preferences'
 
-const extra: Array<{ group: string; label: string; keys: string }> = [
+/** Canvas gestures, which depend on the wire drawing preference. */
+const canvasGestures = (wiring: ReturnType<typeof wiringHints>) => [
 	{ group: 'Canvas', label: 'Pan', keys: 'Scroll or two-finger swipe' },
 	{ group: 'Canvas', label: 'Zoom at pointer', keys: `Pinch or ${formatShortcut('Mod')} + scroll` },
-	{ group: 'Canvas', label: 'Connect pins', keys: 'Drag from pin to pin' },
+	{ group: 'Canvas', label: 'Connect pins', keys: wiring.connectKeys },
+	{ group: 'Canvas', label: 'Branch a wire', keys: wiring.branchKeys },
 	{ group: 'Canvas', label: 'Move selection', keys: 'Arrow keys' },
 	{ group: 'Canvas', label: 'Leave sub-circuit', keys: 'Esc' },
 ]
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+	const extra = canvasGestures(wiringHints(useConnectMethod()))
 	const groups = new Map<string, Array<{ label: string; keys: string }>>()
 	for (const c of commands) {
 		if (!c.shortcut) continue

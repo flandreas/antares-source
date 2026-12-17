@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CornerDownLeft, FileText, Search } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState, ProjectNode } from '../../../core/types'
-import { dialogs } from '../../Dialogs'
+import { dialogs, useModal } from '../../Dialogs'
 import { formatShortcut } from '../../hooks'
 import { menuBarActions, menuEntries } from '../../MenuBar'
-import { appMenuContributions, projectMenuActions, type AppMenuId } from '../registry'
+import { appMenuContributions, type AppMenuId } from '../registry'
+import type { MenuEntry } from '../../Menu'
+import { projectMenuEntries } from '../../projectMenu'
 import { kindLabel } from '../../projectActions'
 
 export interface PaletteCommand {
@@ -36,8 +38,7 @@ const MENUS: Array<[AppMenuId, string]> = [
 function collect(state: EditorState): PaletteCommand[] {
 	const result: PaletteCommand[] = []
 	const actions = menuBarActions()
-	for (const [id, title] of MENUS) {
-		const entries = actions ? menuEntries(id, state, actions) : appMenuContributions[id].flatMap((c) => c.entries(state))
+	const add = (id: string, title: string, entries: MenuEntry[]) => {
 		let heading = ''
 		for (const e of entries) {
 			if (e === 'separator') continue
@@ -57,9 +58,10 @@ function collect(state: EditorState): PaletteCommand[] {
 			})
 		}
 	}
-	for (const a of projectMenuActions) {
-		result.push({ id: `project:${a.label}`, label: a.label, path: 'Project', icon: a.icon, enabled: a.enabled(state), run: () => void a.run() })
+	for (const [id, title] of MENUS) {
+		add(id, title, actions ? menuEntries(id, state, actions) : appMenuContributions[id].flatMap((c) => c.entries(state)))
 	}
+	if (actions) add('project', 'Project', projectMenuEntries(state, actions.showProjects))
 	const visit = (nodes: ProjectNode[], folder: string) => {
 		for (const node of nodes) {
 			if (node.kind === 'folder') {
@@ -95,7 +97,8 @@ function isSubsequence(word: string, text: string): boolean {
  */
 export function filterCommands(commands: PaletteCommand[], query: string): PaletteCommand[] {
 	const ws = words(query)
-	if (ws.length === 0) return commands
+	// Without a query, commands that can run now come first (the sort is stable)
+	if (ws.length === 0) return [...commands].sort((a, b) => Number(!a.enabled) - Number(!b.enabled))
 	const joined = ws.join(' ')
 	const scored: Array<[PaletteCommand, number]> = []
 	for (const c of commands) {
@@ -133,6 +136,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 	const [query, setQuery] = useState('')
 	const [active, setActive] = useState(0)
 	const list = useRef<HTMLDivElement>(null)
+	const modal = useModal<HTMLDivElement>(onClose)
 	const matches = useMemo(() => filterCommands(commands, query), [commands, query])
 
 	useEffect(() => setActive(0), [query])
@@ -148,8 +152,8 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 	}
 
 	return (
-		<div className="dialog-backdrop cmd-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-			<div className="cmd-palette" role="dialog" aria-modal="true" aria-label="Find command">
+		<div ref={modal} className="dialog-backdrop cmd-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+			<div className="cmd-palette" role="dialog" aria-modal="true" aria-label="Find command" tabIndex={-1}>
 				<div className="cmd-search">
 					<Search size={16} />
 					<input
@@ -163,10 +167,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 						onChange={(e) => setQuery(e.target.value)}
 						onKeyDown={(e) => {
 							e.stopPropagation()
-							if (e.key === 'Escape') {
-								e.preventDefault()
-								onClose()
-							} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+							if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 								e.preventDefault()
 								if (matches.length === 0) return
 								const delta = e.key === 'ArrowDown' ? 1 : -1

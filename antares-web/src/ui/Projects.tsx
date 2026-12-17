@@ -26,11 +26,12 @@ export function ProjectsScreen({ onClose, closable }: { onClose: () => void; clo
 		} finally {
 			setBusy(null)
 		}
-		if (engine.state.project) onClose()
+		const opened = engine.state.project?.uuid
+		if (opened && opened !== current) onClose()
 	}
 
 	return (
-		<DialogFrame title="Projects" onCancel={() => closable && onClose()} wide>
+		<DialogFrame title="Projects" onCancel={onClose} closable={closable} wide>
 			<div className="projects">
 				<div className="projects-hero">
 					<AntaresMark size={34} />
@@ -61,11 +62,7 @@ export function ProjectsScreen({ onClose, closable }: { onClose: () => void; clo
 										<button
 											type="button"
 											className="project-open"
-											onClick={() =>
-												void run(p.uuid, async () => {
-													if (p.uuid !== current) await engine.openProject(p.uuid)
-												})
-											}
+											onClick={() => (p.uuid === current ? onClose() : void run(p.uuid, () => engine.openProject(p.uuid)))}
 										>
 											<FolderOpen size={16} />
 											<span className="truncate">{p.name}</span>

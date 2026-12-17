@@ -3,7 +3,7 @@ import { Search, TextSearch } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { matches } from '../../commands'
-import { appMenuContributions, canvasOverlays, register } from '../registry'
+import { appMenuContributions, canvasTopItems, register } from '../registry'
 import { PALETTE_ENTRY_LABEL, showCommandPalette } from './CommandPalette'
 import { FindBar } from './FindBar'
 import { findBar } from './store'
@@ -16,7 +16,7 @@ const PALETTE_ALT_SHORTCUT = 'Mod+Shift+A'
 /** Find needs a drawing: a circuit (or its symbol) shown instead of a document. */
 const canFind = (s: EditorState) => !!s.circuit && !s.document
 
-register(canvasOverlays, (o) => o.id, { id: 'find', component: FindBar })
+register(canvasTopItems, (o) => o.id, { id: 'find', component: FindBar })
 
 register(appMenuContributions.edit, (c) => c.id, {
 	id: 'find',
