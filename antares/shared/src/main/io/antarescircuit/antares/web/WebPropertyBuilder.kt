@@ -100,33 +100,45 @@ internal class WebPropertyBuilder<B : Any> {
 		key: String, baseKey: String, get: (B) -> Int, set: ((B, Int) -> Unit)?,
 		min: Int? = null, max: Int? = null, editable: Boolean = true, group: String = WebGroups.GENERAL,
 		baseKeyParams: Array<Any> = emptyArray(),
-	) = add(WebProperty(
-		key, baseKey, WebPropertyType.Integer, get = get, set = setter(editable, set), group = group,
-		baseKeyParams = baseKeyParams, min = min?.toDouble(), max = max?.toDouble(),
-		fromJs = { jsNumber(it)?.let { d -> checkRange(d, min?.toDouble(), max?.toDouble()).toInt() } },
-	))
+	): Unit {
+		val effMin = (min ?: Int.MIN_VALUE).toDouble()
+		val effMax = (max ?: Int.MAX_VALUE).toDouble()
+		add(WebProperty(
+			key, baseKey, WebPropertyType.Integer, get = get, set = setter(editable, set), group = group,
+			baseKeyParams = baseKeyParams, min = effMin, max = effMax,
+			fromJs = { jsNumber(it)?.let { d -> checkIntegerRange(d, effMin, effMax).toInt() } },
+		))
+	}
 
 	fun long(
 		key: String, baseKey: String, get: (B) -> Long, set: ((B, Long) -> Unit)?,
 		min: Long? = null, max: Long? = null, editable: Boolean = true, group: String = WebGroups.GENERAL,
-	) = add(WebProperty(
-		key, baseKey, WebPropertyType.Integer, get = get, set = setter(editable, set), group = group,
-		min = min?.toDouble(), max = max?.toDouble(),
-		toJs = { it?.toDouble() },
-		fromJs = { jsNumber(it)?.let { d -> checkRange(d, min?.toDouble(), max?.toDouble()).toLong() } },
-	))
+	): Unit {
+		val effMin = (min ?: -MAX_SAFE_LONG).toDouble()
+		val effMax = (max ?: MAX_SAFE_LONG).toDouble()
+		add(WebProperty(
+			key, baseKey, WebPropertyType.Integer, get = get, set = setter(editable, set), group = group,
+			min = effMin, max = effMax,
+			toJs = { it?.toDouble() },
+			fromJs = { jsNumber(it)?.let { d -> checkIntegerRange(d, effMin, effMax).toLong() } },
+		))
+	}
 
 	/** An optional [Long]; an empty input is passed as `null` (desktop: `optional = true`). */
 	fun optionalLong(
 		key: String, baseKey: String, get: (B) -> Long?, set: ((B, Long?) -> Unit)?,
-		min: Long? = null, editable: Boolean = true, group: String = WebGroups.GENERAL,
-	) = add(WebProperty(
-		key, baseKey, WebPropertyType.Integer, get = get, set = if (editable) set else null, group = group,
-		min = min?.toDouble(),
-		toJs = { it?.toDouble() },
-		fromJs = { jsNumber(it)?.let { d -> checkRange(d, min?.toDouble(), null).toLong() } },
-		optional = true,
-	))
+		min: Long? = null, max: Long? = null, editable: Boolean = true, group: String = WebGroups.GENERAL,
+	): Unit {
+		val effMin = (min ?: -MAX_SAFE_LONG).toDouble()
+		val effMax = (max ?: MAX_SAFE_LONG).toDouble()
+		add(WebProperty(
+			key, baseKey, WebPropertyType.Integer, get = get, set = if (editable) set else null, group = group,
+			min = effMin, max = effMax,
+			toJs = { it?.toDouble() },
+			fromJs = { jsNumber(it)?.let { d -> checkIntegerRange(d, effMin, effMax).toLong() } },
+			optional = true,
+		))
+	}
 
 	fun double(
 		key: String, baseKey: String, get: (B) -> Double, set: ((B, Double) -> Unit)?,
@@ -219,6 +231,7 @@ internal class WebPropertyBuilder<B : Any> {
 		editable: Boolean = true, filter: (BitWidth) -> Boolean = { true }, supportExpressions: Boolean = true,
 	) = add(WebProperty(
 		key, baseKey, WebPropertyType.Text, get = get,
+		min = 1.0, max = BitWidth.MAX.toDouble(),
 		set = setter(editable, set?.let { s ->
 			{ b: B, v: BitWidth ->
 				require(v is BitWidthExpression || filter(v)) { invalidValue(v.width) }
@@ -226,20 +239,45 @@ internal class WebPropertyBuilder<B : Any> {
 			}
 		}),
 		toJs = { bw -> if (bw is BitWidthExpression) expressionText(bw.expression) else bw?.width?.toString() },
-		fromJs = { v -> jsString(v)?.trim()?.takeIf { it.isNotEmpty() }?.let { BitWidthGraphParamType.parse(it, supportExpressions) } },
+		fromJs = { v ->
+			val s = jsString(v)?.trim()
+			if (s.isNullOrEmpty()) throw IllegalArgumentException(rangeMessage(1.0, BitWidth.MAX.toDouble()))
+			if (s.startsWith(GraphParamType.EXPRESSION_OP)) {
+				BitWidthGraphParamType.parse(s, supportExpressions)
+			} else {
+				val n = s.toLongOrNull()
+				require(n != null && n in 1L..BitWidth.MAX.toLong()) { rangeMessage(1.0, BitWidth.MAX.toDouble()) }
+				BitWidth.of(n.toInt())
+			}
+		},
 		evaluate = { bw, e -> if (bw is BitWidthExpression) graphOf(e)?.let { bw.evaluateIn(it) } ?: bw else bw },
 	))
 
 	/** A [LongValue], entered as number or as `=expression` evaluated with the circuit's parameters. */
 	fun longValue(
 		key: String, baseKey: String, get: (B) -> LongValue, set: ((B, LongValue) -> Unit)?,
-		editable: Boolean = true, group: String = WebGroups.GENERAL,
-	) = add(WebProperty(
-		key, baseKey, WebPropertyType.Text, get = get, set = setter(editable, set), group = group,
-		toJs = { lv -> if (lv is LongValueExpression) expressionText(lv.expression) else lv?.value?.toString() },
-		fromJs = { v -> jsString(v)?.trim()?.takeIf { it.isNotEmpty() }?.let { LongValueGraphParamType.parse(it) } },
-		evaluate = { lv, e -> if (lv is LongValueExpression) graphOf(e)?.let { lv.evaluateIn(it) } ?: lv else lv },
-	))
+		min: Long? = null, max: Long? = null, editable: Boolean = true, group: String = WebGroups.GENERAL,
+	): Unit {
+		val effMin = min ?: -MAX_SAFE_LONG
+		val effMax = max ?: MAX_SAFE_LONG
+		add(WebProperty(
+			key, baseKey, WebPropertyType.Text, get = get, set = setter(editable, set), group = group,
+			min = effMin.toDouble(), max = effMax.toDouble(),
+			toJs = { lv -> if (lv is LongValueExpression) expressionText(lv.expression) else lv?.value?.toString() },
+			fromJs = { v ->
+				val s = jsString(v)?.trim()
+				if (s.isNullOrEmpty()) throw IllegalArgumentException(rangeMessage(effMin.toDouble(), effMax.toDouble()))
+				if (s.startsWith(GraphParamType.EXPRESSION_OP)) {
+					LongValueGraphParamType.parse(s)
+				} else {
+					val n = s.toLongOrNull()
+					require(n != null && n in effMin..effMax) { rangeMessage(effMin.toDouble(), effMax.toDouble()) }
+					LongValueGraphParamType.parse(s)
+				}
+			},
+			evaluate = { lv, e -> if (lv is LongValueExpression) graphOf(e)?.let { lv.evaluateIn(it) } ?: lv else lv },
+		))
+	}
 
 	/** A [MagnitudeValue] such as "100 kΩ", parsed with the first matching of [units]. */
 	fun magnitude(
@@ -285,7 +323,16 @@ internal fun <B : Any> WebPropertyBuilder<B>.image(key: String, baseKey: String,
 
 private const val NULL_ID = ""
 
+/** Largest integer that round-trips through JSON numbers without losing precision (`Number.MAX_SAFE_INTEGER`). */
+private const val MAX_SAFE_LONG = 9_007_199_254_740_991L
+
+/** Maximum absolute coordinate accepted by the inspector's Location field, keeping components reachable. */
+private const val MAX_LOCATION = 50_000.0
+
 private fun invalidValue(value: Any?): String = Translations.getString("edit.magnitude.invalidValue.text", "$value")
+
+private fun rangeMessage(min: Double?, max: Double?): String =
+	"Please enter a value between ${min?.let(::formatNumber) ?: "−∞"} and ${max?.let(::formatNumber) ?: "∞"}."
 
 private fun graphOf(editor: Editor) = (editor.drawing as? GraphView)?.graph
 
@@ -293,8 +340,13 @@ private fun expressionText(expression: String): String =
 	if (expression.startsWith(GraphParamType.EXPRESSION_OP)) expression else "${GraphParamType.EXPRESSION_OP}$expression"
 
 private fun checkRange(value: Double, min: Double?, max: Double?): Double {
-	require((min == null || value >= min) && (max == null || value <= max)) { invalidValue(formatNumber(value)) }
+	require(value.isFinite() && (min == null || value >= min) && (max == null || value <= max)) { rangeMessage(min, max) }
 	return value
+}
+
+private fun checkIntegerRange(value: Double, min: Double?, max: Double?): Double {
+	require(value.isFinite() && value == kotlin.math.floor(value)) { "Please enter a whole number." }
+	return checkRange(value, min, max)
 }
 
 /** Returns the string of a JSON primitive, or `null` for `null`/`undefined`. */
@@ -319,8 +371,11 @@ private fun formatNumber(d: Double): String = if (d == kotlin.math.floor(d)) d.t
 
 private fun parsePoint(s: String): Point2D {
 	val parts = s.trim().split(Regex("[,;\\s]+")).filter { it.isNotEmpty() }
-	val coords = parts.mapNotNull { it.toDoubleOrNull() }
-	require(parts.size == 2 && coords.size == 2) { invalidValue(s) }
+	val coords = parts.mapNotNull { it.toDoubleOrNull()?.takeIf(Double::isFinite) }
+	require(parts.size == 2 && coords.size == 2) { "Please enter coordinates as x, y." }
+	require(coords[0] in -MAX_LOCATION..MAX_LOCATION && coords[1] in -MAX_LOCATION..MAX_LOCATION) {
+		"Please enter coordinates between -${formatNumber(MAX_LOCATION)} and ${formatNumber(MAX_LOCATION)}."
+	}
 	return Point2D(coords[0], coords[1])
 }
 
