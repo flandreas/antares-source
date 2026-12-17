@@ -124,26 +124,52 @@ export class Engine implements CanvasPort {
 		if (typeof OffscreenCanvas === 'undefined' || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) {
 			throw new Error('This browser is too old for Antares. Please update it, or use a current Chrome, Edge, Firefox or Safari.')
 		}
-		this.worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module', name: 'antares-engine' })
-		const started = new Promise<void>((resolve, reject) => {
-			this.onStarted = (error) => (error ? reject(new Error(error)) : resolve())
-			this.worker.onerror = (e) => reject(new Error(e.message || 'The engine could not be started'))
-		})
-		this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
-		this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmUrl: WASM_URL, engine: selectedEngine() })
-		await started
+		const choice = selectedEngine()
+		try {
+			await this.launch(dark, choice)
+		} catch (e) {
+			// Anything going wrong on Wasm before the editor is up gets a second chance with a clean JS engine
+			if (choice !== 'auto' || this.engineKind === 'js') throw e
+			console.warn('The Kotlin/Wasm engine failed to start, using Kotlin/JS:', e)
+			this.worker.terminate()
+			this.raw.clear()
+			this.parsed.clear()
+			this.lastUpdate = 0
+			this.engineKind = null
+			await this.launch(dark, 'js')
+		}
 		this.started = true
+		this.startFailed = null
 		this.worker.onerror = (e) => this.fail(e.message || 'The editor engine stopped unexpectedly')
 		this.worker.onmessageerror = () => this.fail('The editor engine sent an unreadable message')
-		const firstUpdate = new Promise<void>((resolve) => (this.onFirstState = resolve))
-		for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
-		await firstUpdate
 		// Another tab takes over: save, then leave the stored files to it
 		this.tabLock.onTakeover = async () => {
 			await this.flush()
 			this.send({ t: 'suspendFiles' })
 		}
 	}
+
+	/** Starts a worker with the [choice] of engine and waits for the editor's first state. */
+	private async launch(dark: boolean, choice: EngineChoice): Promise<void> {
+		this.worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module', name: 'antares-engine' })
+		const failed = new Promise<never>((_, reject) => {
+			this.startFailed = reject
+			this.worker.onerror = (e) => reject(new Error(e.message || 'The engine could not be started'))
+			this.worker.onmessageerror = () => reject(new Error('The engine sent an unreadable message'))
+		})
+		const started = new Promise<void>((resolve, reject) => {
+			this.onStarted = (error) => (error ? reject(new Error(error)) : resolve())
+		})
+		this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
+		this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmUrl: WASM_URL, engine: choice })
+		await Promise.race([started, failed])
+		const firstState = new Promise<void>((resolve) => (this.onFirstState = resolve))
+		for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
+		await Promise.race([firstState, failed])
+	}
+
+	/** Rejects the running [launch]; crashes before the editor is up are start failures. */
+	private startFailed: ((error: Error) => void) | null = null
 
 	private onStarted: ((error?: string) => void) | null = null
 	private onFirstState: (() => void) | null = null
@@ -347,6 +373,10 @@ export class Engine implements CanvasPort {
 	}
 
 	private fail(message: string) {
+		if (this.startFailed) {
+			this.startFailed(new Error(message))
+			return
+		}
 		if (this.fatalError) return
 		this.fatalError = message
 		console.error('Engine failed:', message)
