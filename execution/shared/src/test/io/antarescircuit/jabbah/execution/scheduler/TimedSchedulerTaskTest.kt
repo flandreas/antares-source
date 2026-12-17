@@ -61,6 +61,29 @@ class TimedSchedulerTaskTest {
 		task.dispose()
 	}
 
+	@Test
+	fun shouldRespectTimeBudgetWhenFastFirstStepIsFollowedBySlowSteps() {
+		var elapsed = 0L
+		var calls = 0
+		val scheduler = object : Scheduler by mock<Scheduler>(MockMode.autofill) {
+			override val isQueueEmpty: Boolean get() = false
+			override fun execute(): ExecutionStepResult {
+				calls++
+				elapsed += if (calls == 1) 100_000L else 2_000_000L
+				return ExecutionStepResult.RECALCULATED_NO_BREAKPOINT
+			}
+		}
+		val timeService = object : TimeService {
+			override fun nowNanos(): Long = elapsed
+			override fun nowMillis(): Long = elapsed / 1_000_000
+		}
+		val task = createTask(scheduler, timeService)
+		task.actionPerformed(event())
+		assertEquals(5, calls)
+		assertEquals(8_100_000L, elapsed)
+		task.dispose()
+	}
+
 	private fun createTask(scheduler: Scheduler, timeService: TimeService): TimedSchedulerTask {
 		ExecutionTestRule.configure()
 		val bus = EventBusImpl()

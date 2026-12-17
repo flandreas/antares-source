@@ -97,6 +97,8 @@ class BitWidthImpl(
 	override val size: String
 ) : BitWidth {
 
+	override val maxValue: ULong = if (width == 64) ULong.MAX_VALUE else (1UL shl width) - 1UL
+
 	override fun toString(): String = customName
 
 	override fun equals(other: Any?): Boolean {

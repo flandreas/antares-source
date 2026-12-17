@@ -181,8 +181,12 @@ object IgnoredSimulationEvents {
 	 * see [GraphApplicationContext.isShowNetState].
 	 */
 	fun isStateHidden(signalHandler: SignalHandler): Boolean =
-		signalHandler is Scheduler && !signalHandler.systemSpeedCategory.systemSpeed.isPaused &&
-			!GraphApplicationContext.isShowNetState(signalHandler)
+		if (signalHandler is io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl) {
+			signalHandler.isStateHidden
+		} else {
+			signalHandler is Scheduler && !signalHandler.systemSpeedCategory.systemSpeed.isPaused &&
+				!GraphApplicationContext.isShowNetState(signalHandler)
+		}
 }
 
 /** Base class providing default (empty) implementations for [GraphElementListener].*/

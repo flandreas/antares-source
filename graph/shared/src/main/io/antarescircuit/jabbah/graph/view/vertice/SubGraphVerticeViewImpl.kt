@@ -16,6 +16,7 @@ import io.antarescircuit.jabbah.graph.MetaGraphRepository
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.model.IgnoredSimulationEvents
 import io.antarescircuit.jabbah.graph.model.Port
+import io.antarescircuit.jabbah.graph.model.element.AbstractGraphElement
 import io.antarescircuit.jabbah.graph.model.vertice.SubGraphVerticeRef
 import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.io.*
@@ -216,8 +217,9 @@ class SubGraphVerticeViewImpl(
 		super.executionStopped(signalHandler)
 	}
 
-	/** Repaints an embedded presentation at any speed, see [simulationEventRequiresRepaint]. */
-	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
+	/** Repaints an embedded presentation at any speed; symbol mode ignores simulation events while state is hidden. */
+	override val ignoredSimulationEvents: Int get() =
+		if (presentation != null) IgnoredSimulationEvents.NONE else IgnoredSimulationEvents.ALL
 
 	override fun simulationEventRequiresRepaint(scheduler: Scheduler): Boolean =
 		presentation != null || super.simulationEventRequiresRepaint(scheduler)
@@ -243,9 +245,10 @@ class SubGraphVerticeViewImpl(
 	private fun closePresentation() {
 		val previous = presentation
 		presentation = null
-		previous?.let { p ->
-			signalHandler?.let { p.graph.executionStop(it) }
-			p.dispose()
+		if (previous != null) {
+			(model as? AbstractGraphElement)?.refreshIgnoredSimulationEvents()
+			signalHandler?.let { previous.graph.executionStop(it) }
+			previous.dispose()
 		}
 	}
 
@@ -256,6 +259,7 @@ class SubGraphVerticeViewImpl(
 			if (!creatingGraphs.add(graphId)) return null
 			try {
 				presentation = EmbeddedSubGraphPresentation(this, createSubGraphView(signalHandler))
+				(model as? AbstractGraphElement)?.refreshIgnoredSimulationEvents()
 			} finally {
 				creatingGraphs.remove(graphId)
 			}

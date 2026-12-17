@@ -7,6 +7,7 @@ import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.Net
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
@@ -39,6 +40,18 @@ class Splitter(
 
 	override val typeDesc: String? get() = TYPE_DESC
 
+	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
+		val wideImpl = cachedWideSidePortImpl
+		val signal = if (wideImpl != null && isActualPortValueData(data)) {
+			wideImpl.fastIncomingSignal
+		} else {
+			(data as GraphActorData).getSignal<DigitalSignal>(1)!!
+		}
+		split(signal, signalHandler)
+		flush(signalHandler, data)
+		stateChanged(signalHandler)
+	}
+
 	/** ---- [AbstractSplitter] */
 
 	override fun createWideSidePort(): DigitalPort =
@@ -46,9 +59,4 @@ class Splitter(
 
 	override fun createNarrowSidePort(index: Int): DigitalPort =
 		DigitalPortImpl.createOutput(Logic.POSITIVE, index.toString(), narrowSideBitWidth, signalRepresentation)
-
-	override val wideSidePort: DigitalPort get() = getInput<DigitalPort>() as DigitalPort
-
-	// Tuning: Instead of getOutputs().map { it as DigitalPort }
-	override val narrowSidePorts: List<DigitalPort> get() = getTypedOutputs()
 }

@@ -203,20 +203,28 @@ open class DigitalPortImpl(
 		storeOutgoingSignal(defaultDigitalSignal)
 	}
 
+	/** Fast concrete getter avoiding [Port]/[InputPort] interface dispatch on hot paths. */
+	internal val fastIncomingSignal: DigitalSignal
+		get() = _incomingSignal ?: defaultDigitalSignal
+
+	/** Fast concrete getter avoiding [Port]/[OutputPort] interface dispatch on hot paths. */
+	internal val fastOutgoingSignal: DigitalSignal
+		get() = _outgoingSignal ?: defaultDigitalSignal
+
 	/** ---- [OutputPort] */
 
 	override val isOutputFullyUndefined: Boolean get() {
-		val outgoingSignal = getOutgoingSignal()
-		return outgoingSignal == null || outgoingSignal.isFullyUndefined
+		val outgoingSignal = _outgoingSignal ?: defaultDigitalSignal
+		return outgoingSignal !is DefinedWord && outgoingSignal.isFullyUndefined
 	}
 
 	override val isOutputPartiallyUndefined: Boolean get() {
-		val outgoingSignal = getOutgoingSignal()
-		return outgoingSignal == null || outgoingSignal.isPartiallyUndefined
+		val outgoingSignal = _outgoingSignal ?: defaultDigitalSignal
+		return outgoingSignal !is DefinedWord && outgoingSignal.isPartiallyUndefined
 	}
 
 	override fun isOutgoingSignalConsistentWith(signal: DigitalSignal?): Boolean =
-		isOutputFullyUndefined || (getOutgoingSignal()?.isConsistentWith(signal) ?: false)
+		isOutputFullyUndefined || ((_outgoingSignal ?: defaultDigitalSignal).isConsistentWith(signal))
 
 	override fun createAccess(): CombinedNetAccess<DigitalSignal> =
 		DigitalCombinedNetAccess(this, bitWidth, 0)
@@ -225,10 +233,18 @@ open class DigitalPortImpl(
 
 	// Should this be a DigitalSignalUtil?
 	override fun differingInput(signal: DigitalSignal?): Boolean {
-		if (signal == null && (_incomingSignal == null || _incomingSignal!!.isFullyUndefined)) {
+		val prev = _incomingSignal
+		if (signal === prev) {
 			return false
 		}
-		if (_incomingSignal == null && (signal == null || signal.isFullyUndefined)) {
+		if (signal is DefinedWord && prev is DefinedWord) {
+			if (signal.bitWidthWidth != prev.bitWidthWidth) return true
+			return if (signal.bitWidthWidth <= 32) signal.intValue != prev.intValue else signal.longValue != prev.longValue
+		}
+		if (signal == null && (prev == null || prev.isFullyUndefined)) {
+			return false
+		}
+		if (prev == null && (signal == null || signal.isFullyUndefined)) {
 			return false
 		}
 		return super.differingInput(signal)

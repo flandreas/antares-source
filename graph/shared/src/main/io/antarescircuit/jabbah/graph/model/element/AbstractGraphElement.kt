@@ -8,6 +8,7 @@ import io.antarescircuit.jabbah.edit.model.text.description.Description
 import io.antarescircuit.jabbah.edit.model.text.description.observableDescription
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.ActorImpl
+import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
 import io.antarescircuit.jabbah.graph.MetaGraphRepository
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.param.LongValueExpression
@@ -63,6 +64,11 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 		}
 	}
 
+	/** Recomputes cached [ignoredSimulationEvents] when a listener's filter changes (e.g. SubGraph display mode). */
+	fun refreshIgnoredSimulationEvents() {
+		updateIgnoredSimulationEvents()
+	}
+
 	private fun updateIgnoredSimulationEvents() {
 		var ignored = IgnoredSimulationEvents.ALL
 		listeners?.forEach { ignored = ignored and it.ignoredSimulationEvents }
@@ -115,17 +121,23 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 	 * @param argument optional context object that might be used by the view object to handle the state change (e.g. the Graph)
 	 */
 	protected fun stateChanged(signalHandler: SignalHandler? = null, reason: String? = null, argument: Any? = null) {
-		if (listeners != null && listeners!!.isNotEmpty()) {
-			if (signalHandler != null && ignoredSimulationEvents and IgnoredSimulationEvents.of(reason) != 0 &&
-					IgnoredSimulationEvents.isStateHidden(signalHandler)) {
-				// All listeners would ignore this event
-				return
+		val list = listeners
+		if (list != null && list.isNotEmpty()) {
+			if (signalHandler != null) {
+				val ignored = ignoredSimulationEvents
+				if (ignored != IgnoredSimulationEvents.NONE &&
+					(ignored == IgnoredSimulationEvents.ALL || (ignored and IgnoredSimulationEvents.of(reason)) != 0) &&
+					(if (signalHandler is SchedulerImpl) signalHandler.isStateHidden else IgnoredSimulationEvents.isStateHidden(signalHandler))
+				) {
+					// All listeners would ignore this event
+					return
+				}
 			}
 			val event = GraphElementEvent(this, signalHandler, reason, argument)
 			// Tuning: Faster than: listeners!!.toList().forEach { it.stateChanged(event) }
 			var i = 0
-			while (i < listeners!!.size) {
-				listeners!![i].stateChanged(event)
+			while (i < list.size) {
+				list[i].stateChanged(event)
 				i++
 			}
 		}

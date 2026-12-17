@@ -10,6 +10,8 @@ import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.jabbah.base.time.SystemSpeed
 import io.antarescircuit.jabbah.execution.ForwardSignalHandler
 import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
+import io.antarescircuit.jabbah.graph.model.GraphActorData
+import io.antarescircuit.jabbah.graph.model.Port
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -87,5 +89,35 @@ class TriStateBufferGateTest {
 		assertNegative(Error, True, Error)
 		assertNegative(Error, Undefined, Error)
 		assertNegative(Error, Error, Error)
+	}
+
+	@Test
+	fun shouldUseCustomGraphActorDataSignalsInsteadOfLivePorts() {
+		val gate = TriStateBufferGate(BitWidth.BW_1, Logic.POSITIVE)
+		// Live port values are False/False (disabled), while custom GraphActorData supplies True/True
+		val customData = object : GraphActorData {
+			override val changedPort: Port<*>? = gate.getEnablePort()
+			override val isInput: Boolean = true
+			override val immediatePort: Port<*>? = changedPort
+			override val force: Boolean = false
+			override fun dataToString(): String = "custom"
+			@Suppress("UNCHECKED_CAST")
+			override fun <T : Any> getSignal(portId: Int): T = DigitalSignalFactory.of(true) as T
+		}
+
+		gate.act(signalHandler, customData)
+
+		assertEquals(DigitalSignalFactory.of(true), gate.getOutputPort().getOutgoingSignal())
+	}
+
+	@Test
+	fun shouldPreserveWordFormattingForMultiBitDefinedInput() {
+		val bw5 = BitWidth.of(5)
+		val gate = TriStateBufferGate(bw5, Logic.POSITIVE)
+		gate.getEnablePort().setIncomingSignal(DigitalSignalFactory.of(true), signalHandler)
+		gate.getInputPort().setIncomingSignal(DigitalSignalFactory.of(bw5, 16UL), signalHandler)
+
+		val out = gate.getOutputPort().getOutgoingSignal()!!
+		assertEquals("0", out.hexString)
 	}
 }

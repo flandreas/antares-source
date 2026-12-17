@@ -120,7 +120,9 @@ class NumberView(
 
 	fun setSignal(signal: DigitalSignal) {
 		invalidate()
-		digitViews.forEach { it.setSignal(signal) }
+		for (i in 0 until digitViews.size) {
+			digitViews[i].setSignal(signal)
+		}
 		validate()
 	}
 

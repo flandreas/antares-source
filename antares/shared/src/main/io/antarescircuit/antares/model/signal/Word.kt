@@ -17,19 +17,20 @@ internal data class Word(
 
 	companion object {
 
-		private val UNDEFINED: MutableMap<Int, Word> = mutableMapOf()
-		private val ERROR: MutableMap<Int, Word> = mutableMapOf()
-		private val FALSE: MutableMap<Int, Word> = mutableMapOf()
-		private val TRUE: MutableMap<Int, Word> = mutableMapOf()
+		private val UNDEFINED: Array<Word?> = arrayOfNulls(BitWidth.MAX + 1)
+		private val ERROR: Array<Word?> = arrayOfNulls(BitWidth.MAX + 1)
+		private val FALSE: Array<Word?> = arrayOfNulls(BitWidth.MAX + 1)
+		private val TRUE: Array<Word?> = arrayOfNulls(BitWidth.MAX + 1)
 		private val ZERO_WIDTH_1 = Word(listOf(Bit.False))
 		private val ONE_WIDTH_1 = Word(listOf(Bit.True))
 
 		init {
 			for (bitWidth in BitWidth.PREDEFINED) {
-				UNDEFINED[bitWidth.width] = Word(createListWithBit(bitWidth, Bit.Undefined))
-				ERROR[bitWidth.width] = Word(createListWithBit(bitWidth, Bit.Error))
-				FALSE[bitWidth.width] = Word(createListWithBit(bitWidth, Bit.False))
-				TRUE[bitWidth.width] = Word(createListWithBit(bitWidth, Bit.True))
+				val w = bitWidth.width
+				UNDEFINED[w] = Word(createListWithBit(bitWidth, Bit.Undefined))
+				ERROR[w] = Word(createListWithBit(bitWidth, Bit.Error))
+				FALSE[w] = Word(createListWithBit(bitWidth, Bit.False))
+				TRUE[w] = Word(createListWithBit(bitWidth, Bit.True))
 			}
 		}
 
@@ -117,6 +118,9 @@ internal data class Word(
 	/** Is ´true´ if all [Bit]s are [Bit.False]. */
 	override val isZero: Boolean
 
+	/** Is ´true´ if all [Bit]s are [Bit.Undefined]. */
+	override val isFullyUndefined: Boolean
+
 	/** Is ´true´ if any [Bit]s is [Bit.Undefined]. */
 	private val undefined: Boolean
 
@@ -130,14 +134,18 @@ internal data class Word(
 	init {
 		// One pass instead of several lazy delegates: Words are created for every multi-bit operation
 		var zero = true
+		var allUndef = true
 		var anyUndefined = false
 		var anyError = false
 		var value = 0UL
-		for (i in bits.indices) {
+		for (i in 0 until bits.size) {
 			when (bits[i]) {
-				Bit.False -> {}
+				Bit.False -> {
+					allUndef = false
+				}
 				Bit.True -> {
 					zero = false
+					allUndef = false
 					value = value or (1UL shl i)
 				}
 				Bit.Undefined -> {
@@ -146,11 +154,13 @@ internal data class Word(
 				}
 				Bit.Error -> {
 					zero = false
+					allUndef = false
 					anyError = true
 				}
 			}
 		}
 		isZero = zero
+		isFullyUndefined = allUndef
 		undefined = anyUndefined
 		error = anyError
 		longValue = if (anyUndefined || anyError) null else value
@@ -190,45 +200,46 @@ internal data class Word(
 
 	/** ---- [DigitalSignal] interface */
 
-	override val hexString: String by lazy(LazyThreadSafetyMode.NONE) {
+	private var cachedHex: String? = null
+	private var cachedBinary: String? = null
+	private var cachedOctal: String? = null
+	private var cachedDecimal: String? = null
+	private var cachedColor: CompositeColor? = null
+	private var cachedNot: DigitalSignal? = null
+
+	override val hexString: String get() = cachedHex ?: run {
 		val sb = StringBuilder()
 		for (i in max(0, bits.size / 4 - 1) downTo 0) {
 			sb.append(nibbleToHexChar(i))
 		}
 		sb.toString().padStart(bitWidth.width / 4, '0')
-	}
-
-	override val isFullyUndefined: Boolean by lazy(LazyThreadSafetyMode.NONE) { isAllOf(Bit.Undefined) }
+	}.also { cachedHex = it }
 
 	override val isPartiallyUndefined: Boolean get() = undefined
 
 	override val hasError: Boolean get() = error
 
-	override val binaryString: String by lazy(LazyThreadSafetyMode.NONE) {
-		val sb = StringBuilder()
+	override val binaryString: String get() = cachedBinary ?: run {
+		val sb = StringBuilder(bits.size)
 		for (i in bits.size - 1 downTo 0) {
 			sb.append(bits[i].toBinaryString())
 		}
 		sb.toString()
-	}
+	}.also { cachedBinary = it }
 
-	override val octalString: String by lazy(LazyThreadSafetyMode.NONE) {
+	override val octalString: String get() = cachedOctal ?: (
 		toLong()?.toString(8) ?:
 			if (isPartiallyUndefined) Bit.ALL_UNDEFINED_CHAR.toString() else Bit.ERROR_CHAR.toString()
-	}
+	).also { cachedOctal = it }
 
-	override val decimalString: String by lazy(LazyThreadSafetyMode.NONE) {
+	override val decimalString: String get() = cachedDecimal ?: (
 		toLong()?.toString() ?:
 			if (isPartiallyUndefined) Bit.ALL_UNDEFINED_CHAR.toString() else Bit.ERROR_CHAR.toString()
-	}
+	).also { cachedDecimal = it }
 
-	override val color: CompositeColor by lazy(LazyThreadSafetyMode.NONE) { DigitalSignalColor.ofSignal(this) }
+	override val color: CompositeColor get() = cachedColor ?: DigitalSignalColor.ofSignal(this).also { cachedColor = it }
 
-	private val notValue: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) {
-		Word((0 until bitWidth.width).map { bitAt(it).not() })
-	}
-
-	override fun not(): DigitalSignal = notValue
+	override fun not(): DigitalSignal = cachedNot ?: Word(List(bitWidth.width) { bitAt(it).not() }).also { cachedNot = it }
 
 	override fun flip(index: Int): DigitalSignal =
 		Word((0 until bitWidth.width).map {
@@ -265,7 +276,12 @@ internal data class Word(
 
 	override fun getValue(): ULong = longValue!!
 
-	override fun isAllOf(bit: Bit): Boolean = bits.all { it == bit }
+	override fun isAllOf(bit: Bit): Boolean {
+		for (i in 0 until bits.size) {
+			if (bits[i] != bit) return false
+		}
+		return true
+	}
 
 	override fun withBit(index: Int, bit: Bit): DigitalSignal {
 		val bits = mutableListOf<Bit>()
@@ -283,22 +299,15 @@ internal data class Word(
 			return DefinedWord.of(bitWidth, longValue!!).getSubword(subwordWidth, index)
 		}
 
-		// Use the same loop structure as in getSubWordValue
-		val subword = mutableListOf<Bit>()
-		val digit = min(bitWidth.width, subwordWidth.width) - 1
-		for (i in index * subwordWidth.width + digit downTo index * subwordWidth.width) {
-			if (i < bits.size) {
-				subword.add(0, bits[i])
-			} else {
-				subword.add(0, Bit.False)
-			}
+		val subW = subwordWidth.width
+		val count = min(bitWidth.width, subW)
+		val start = index * subW
+		val bitsSize = bits.size
+		val subword = ArrayList<Bit>(count)
+		for (offset in 0 until count) {
+			val i = start + offset
+			subword.add(if (i < bitsSize) bits[i] else Bit.False)
 		}
-		// Left pad
-		/*
-		while (subword.size < subwordWidth.width) {
-			subword.add(Bit.False)
-		}
-		*/
 		return Word(subword)
 	}
 
@@ -429,11 +438,11 @@ internal data class Word(
 	}
 
 	override fun isConsistentWith(other: DigitalSignal?): Boolean {
-		if (this.bitWidth.width != other?.bitWidth?.width) {
+		if (other == null || this.bitWidth.width != other.bitWidth.width) {
 			return false
 		}
-		bits.forEachIndexed { index, bit ->
-			if (!bit.isConsistentWith(other.bitAt(index))) {
+		for (i in 0 until bits.size) {
+			if (!bits[i].isConsistentWith(other.bitAt(i))) {
 				return false
 			}
 		}

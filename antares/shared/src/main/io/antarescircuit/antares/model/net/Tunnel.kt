@@ -9,6 +9,7 @@ import io.antarescircuit.jabbah.base.LongValueImpl
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.net.CombinedNet
 import io.antarescircuit.jabbah.graph.model.net.NetCombiner
@@ -49,25 +50,58 @@ class Tunnel(
 
 		private class Calculator : VerticeCalculator<Tunnel> {
 			override fun calculate(vertice: Tunnel, data: GraphActorData, signalHandler: SignalHandler) {
-				(vertice.getPort<DigitalSignal>() as DigitalPort).isOutputDominant = true
-				if (data.changedPort === vertice.getPort<DigitalSignal>(1)) {
-					vertice.getOutput<DigitalSignal>(2).setOutgoingSignalBuffered(data.getSignal(1), signalHandler)
-				} else if (data.changedPort === vertice.getPort<DigitalSignal>(2)) {
-					vertice.getOutput<DigitalSignal>(1).setOutgoingSignalBuffered(data.getSignal(2), signalHandler)
+				val p1 = vertice.getPortAtIndex<DigitalSignal>(0) as DigitalPort
+				val p2 = vertice.getPortAtIndex<DigitalSignal>(1) as DigitalPort
+				p1.isOutputDominant = true
+				if (data.changedPort === p1) {
+					p2.setOutgoingSignalBuffered(data.getSignal(1), signalHandler)
+				} else if (data.changedPort === p2) {
+					p1.setOutgoingSignalBuffered(data.getSignal(2), signalHandler)
 				}
 			}
 		}
 	}
+
+	private val port1Impl: DigitalPortImpl
+	private val port2Impl: DigitalPortImpl
 
 	init {
 		propagationDelay = LongValueImpl.ZERO
 		this.name = name
 
 		// The Port to which the user connects visible Nets (portId 1)
-		addPort(DigitalPortImpl.createInOut())
+		port1Impl = DigitalPortImpl.createInOut() as DigitalPortImpl
+		addPort(port1Impl)
 
 		// The Port to which DigitalGraph connects the invisible Tunnel Nets (portId 2)
-		addPort(DigitalPortImpl.createInOut())
+		port2Impl = DigitalPortImpl.createInOut() as DigitalPortImpl
+		addPort(port2Impl)
+	}
+
+	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
+		val changed = extractChangedPort(data)
+		val force = extractForce(data)
+		port1Impl.isOutputDominant = true
+		if (changed === port1Impl) {
+			val sig = if (isActualPortValueData(data)) {
+				port1Impl.fastIncomingSignal
+			} else {
+				(data as GraphActorData).getSignal<DigitalSignal>(1)
+			}
+			port2Impl.setOutgoingSignalBuffered(sig, signalHandler)
+			port2Impl.flush(signalHandler, force)
+		} else if (changed === port2Impl) {
+			val sig = if (isActualPortValueData(data)) {
+				port2Impl.fastIncomingSignal
+			} else {
+				(data as GraphActorData).getSignal<DigitalSignal>(2)
+			}
+			port1Impl.setOutgoingSignalBuffered(sig, signalHandler)
+			port1Impl.flush(signalHandler, force)
+		} else {
+			flush(signalHandler, data)
+		}
+		stateChanged(signalHandler)
 	}
 
 	override val type: String get() = TYPE
@@ -100,8 +134,8 @@ class Tunnel(
 			}
 		}
 
-	val visiblePort: DigitalPort get() = getPort<DigitalSignal>(1) as DigitalPort
-	val invisiblePort: DigitalPort get() = getPort<DigitalSignal>(2) as DigitalPort
+	val visiblePort: DigitalPort get() = getPortAtIndex<DigitalSignal>(0) as DigitalPort
+	val invisiblePort: DigitalPort get() = getPortAtIndex<DigitalSignal>(1) as DigitalPort
 
 	/** ---- [GraphElement] */
 

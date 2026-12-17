@@ -159,29 +159,41 @@ abstract class AbstractSplitter(
 	/** ---- [CalculatingVertice] */
 
 	override fun flush(signalHandler: SignalHandler, data: ActorData) {
+		val force = extractForce(data)
 		if (flushesNarrowSide(data as GraphActorData)) {
-			flushNarrowSide(signalHandler, data.force)
+			flushNarrowSide(signalHandler, force)
 		} else {
-			flushWideSide(signalHandler, data.force)
+			flushWideSide(signalHandler, force)
 		}
 	}
 
 	private fun flushNarrowSide(signalHandler: SignalHandler, force: Boolean) {
-		narrowSidePorts.forEach {
-			it.flush(signalHandler, force)
-			(it as PortImpl<*>).syncIncomingSignalWithNegotiatedOutgoingSignal()
+		val ports = narrowSidePorts
+		for (i in 0 until ports.size) {
+			val port = ports[i]
+			if (port is PortImpl<*>) {
+				port.flush(signalHandler, force)
+				port.syncIncomingSignalWithNegotiatedOutgoingSignal()
+			} else {
+				port.flush(signalHandler, force)
+			}
 		}
 	}
 
 	private fun flushWideSide(signalHandler: SignalHandler, force: Boolean) {
-		wideSidePort.flush(signalHandler, force)
-		(wideSidePort as PortImpl<*>).syncIncomingSignalWithNegotiatedOutgoingSignal()
+		val wide = wideSidePort
+		if (wide is PortImpl<*>) {
+			wide.flush(signalHandler, force)
+			wide.syncIncomingSignalWithNegotiatedOutgoingSignal()
+		} else {
+			wide.flush(signalHandler, force)
+		}
 	}
 
 	/** ---- [AbstractSplitter] */
 
 	/** Returns `true` if the calculation upon [data] forwarded from the wide to the narrow side. */
-	protected open fun flushesNarrowSide(data: GraphActorData): Boolean = data.changedPort === wideSidePort
+	protected open fun flushesNarrowSide(data: GraphActorData): Boolean = extractChangedPort(data) === wideSidePort
 
 	abstract val wideSidePort: DigitalPort
 

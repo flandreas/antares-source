@@ -139,6 +139,9 @@ class CombinedNet<T : Any> {
 
 	private val _nets = mutableSetOf<Net<T>>()
 
+	/** Mirror of [_nets] for allocation-free indexed traversal on the hot signal path. */
+	private val _netsList = mutableListOf<Net<T>>()
+
 	private val _accesses = mutableListOf<CombinedNetAccess<T>>()
 
 	private val _netTopologyChanger = mutableListOf<NetTopologyChanger>()
@@ -152,12 +155,18 @@ class CombinedNet<T : Any> {
 	/** The first of [weakOutputPorts], without collecting them. */
 	val firstWeakOutputPort: OutputPort<T>?
 		get() {
-			for (net in _nets) {
-				val ports = net.ports
-				for (i in 0 until ports.size) {
-					val port = ports[i]
-					@Suppress("UNCHECKED_CAST")
-					if (port is OutputPort<*> && port.weakBehaviour != null) return port as OutputPort<T>
+			for (n in 0 until _netsList.size) {
+				val net = _netsList[n]
+				if (!net.hasWeakOutputPorts) continue
+				if (net is NetImpl<T>) {
+					net.firstWeakOutputPortOrNull()?.let { return it }
+				} else {
+					val ports = net.ports
+					for (i in 0 until ports.size) {
+						val port = ports[i]
+						@Suppress("UNCHECKED_CAST")
+						if (port is OutputPort<*> && port.weakBehaviour != null) return port as OutputPort<T>
+					}
 				}
 			}
 			return null
@@ -194,7 +203,9 @@ class CombinedNet<T : Any> {
 	}
 
 	fun addNet(net: Net<T>) {
-		_nets.add(net)
+		if (_nets.add(net)) {
+			_netsList.add(net)
+		}
 	}
 
 	/**
@@ -203,43 +214,57 @@ class CombinedNet<T : Any> {
 	 * @return [SignalConflict] if a conflict is detected, `null` otherwise
 	 */
 	fun checkAllForConflict(originOutputPort: OutputPort<T>, signalHandler: SignalHandler): SignalConflict<T>? {
-		if (accessOf(originOutputPort)!!.isFullyUndefined) {
+		return checkAllForConflict(accessOf(originOutputPort)!!, signalHandler)
+	}
+
+	/**
+	 * Fast path when the caller already holds the [CombinedNetAccess] for the origin port.
+	 */
+	fun checkAllForConflict(originAccess: CombinedNetAccess<T>, signalHandler: SignalHandler): SignalConflict<T>? {
+		if (originAccess.isFullyUndefined) {
 			return null
 		}
 
-		val signal = accessOf(originOutputPort)!!.assertedSignal
-
+		val signal = originAccess.assertedSignal
+		val originPort = originAccess.port
 		for (i in 0 until _accesses.size) {
 			val access = _accesses[i]
-			if (access.port !== originOutputPort) {
-				checkForConflict(signal, access, signalHandler)?.let { return it }
+			if (access.port !== originPort) {
+				if (!access.isConsistentWith(signal, signalHandler)) {
+					return SignalConflict(signal, this, access.port)
+				}
 			}
 		}
 		return null
 	}
 
-	private fun checkForConflict(signal: T?, access: CombinedNetAccess<T>, signalHandler: SignalHandler): SignalConflict<T>? =
-		if (access.isConsistentWith(signal, signalHandler)) {
-			null
-		} else {
-			SignalConflict(signal, this, access.port)
-		}
-
 	fun setExecutionError(error: ExecutionError?) {
-		_nets.forEach { it.executionError = error }
+		for (i in 0 until _netsList.size) {
+			_netsList[i].executionError = error
+		}
 	}
 
 	fun revokeSignal() {
-		for (net in _nets) {
-			val ports = net.ports
-			for (i in 0 until ports.size) {
-				val port = ports[i]
-				if (port.portType.isInput) (port as InputPort<*>).revokeSignal()
+		for (n in 0 until _netsList.size) {
+			val net = _netsList[n]
+			if (net is NetImpl<T>) {
+				net.revokeInputSignals()
+			} else {
+				val ports = net.ports
+				for (i in 0 until ports.size) {
+					val port = ports[i]
+					if (port.portType.isInput) (port as InputPort<*>).revokeSignal()
+				}
 			}
 		}
 	}
 
-	val hasExecutionError: Boolean get() = _nets.any { it.executionError != null }
+	val hasExecutionError: Boolean get() {
+		for (i in 0 until _netsList.size) {
+			if (_netsList[i].executionError != null) return true
+		}
+		return false
+	}
 
 	/**
 	 * Returns the single [CombinedNetAccess] of this [CombinedNet] that produces a defined, non-weak signal
@@ -254,7 +279,7 @@ class CombinedNet<T : Any> {
 				if (result == null) {
 					result = access
 				} else {
-					if (checkAllForConflict(result.port, signalHandler) != null) {
+					if (checkAllForConflict(result, signalHandler) != null) {
 						return null
 					}
 				}

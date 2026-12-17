@@ -2,7 +2,6 @@ package io.antarescircuit.jabbah.execution.scheduler
 
 import io.antarescircuit.jabbah.base.*
 import io.antarescircuit.jabbah.base.Issue
-import io.antarescircuit.jabbah.base.collection.PriorityQueue
 import io.antarescircuit.jabbah.base.event.EventBus
 import io.antarescircuit.jabbah.base.event.EventHandler
 import io.antarescircuit.jabbah.base.module.BaseModule
@@ -18,6 +17,7 @@ import io.antarescircuit.jabbah.execution.actor.ActorImpl
 import io.antarescircuit.jabbah.execution.actor.ActorListener
 import io.antarescircuit.jabbah.execution.issue.IssueCollectorEvent
 import io.antarescircuit.jabbah.execution.module.ExecutionModule
+import io.antarescircuit.jabbah.execution.noise.NoNoiseGenerator
 import io.antarescircuit.jabbah.execution.noise.NoiseGeneratorHolder
 import io.antarescircuit.jabbah.execution.scheduler.ExecutionStepResult.Companion.NOT_RECALCULATED_BREAKPOINT
 import io.antarescircuit.jabbah.execution.scheduler.ExecutionStepResult.Companion.NOT_RECALCULATED_NO_BREAKPOINT
@@ -70,11 +70,18 @@ class SchedulerImpl(
 		private const val MAX_REPORTED_OSCILLATION_ACTORS = 10
 	}
 
-	/** The queue of pending [Slot]s ordered by ascending execution time.*/
-	private val queue = PriorityQueue<Slot>()
+	/**
+	 * Direct binary min-heap of pending [Slot]s ordered by strictly unique ascending [Slot.relativeTime].
+	 * Intrusive [Slot.heapIndex] avoids wrapper allocations and makes non-head removal O(log n).
+	 */
+	private var slotHeap = arrayOfNulls<Slot>(64)
+	private var slotCount = 0
 
 	/** Avoid scanning all pending slots for every propagated signal. */
 	private val slotsByTime = LongKeyMap<Slot>()
+
+	/** Reusable snapshot list for top-level [executeStep] waves, avoiding an ArrayList allocation per step. */
+	private val actableBuffer = ArrayList<Request>(16)
 
 	/**
 	 * Whether [LOG] traces, refreshed by [refreshTraceEnabled] when the simulation starts or resumes. Asking the
@@ -206,9 +213,9 @@ class SchedulerImpl(
 
 	override val systemSpeedCategory: CurrentSystemSpeedCategory get() = currentSystemSpeedCategory
 
-	override val numberOfRemainingSlots: Int get() = queue.size
+	override val numberOfRemainingSlots: Int get() = slotCount
 
-	override val isQueueEmpty: Boolean get() = queue.isEmpty
+	override val isQueueEmpty: Boolean get() = slotCount == 0
 
 	override val hasDeferredExecutionError: Boolean get() = executionErrorHandler.executionErrorCount > 0
 
@@ -310,7 +317,9 @@ class SchedulerImpl(
 	override fun notifyListeners(source: Any) {
 		if (schedulerListeners.isEmpty()) return
 		val event = SchedulerEvent(this, source)
-		schedulerListeners.forEach { it.handle(event) }
+		for (i in 0 until schedulerListeners.size) {
+			schedulerListeners[i].handle(event)
+		}
 	}
 
 	override fun execute(): ExecutionStepResult {
@@ -320,7 +329,7 @@ class SchedulerImpl(
 	override fun proceedTo(time: Long, maxIteration: Int) {
 		LOG.trace("Proceed to ${StringUtils.formatLong(time)} ns")
 		var i = 0
-		while (!queue.isEmpty && executionTime < time && i < maxIteration) {
+		while (slotCount > 0 && executionTime < time && i < maxIteration) {
 			execute()
 			i++
 		}
@@ -329,11 +338,11 @@ class SchedulerImpl(
 	}
 
 	/** Returns the [Actor]s scheduled in the next pending slot, e.g. to diagnose a circuit that doesn't settle. */
-	fun nextScheduledActors(): List<Actor> = queue.peek()?.getRequests()?.map { it.actor }.orEmpty()
+	fun nextScheduledActors(): List<Actor> = heapPeek()?.getRequests()?.map { it.actor }.orEmpty()
 
 	override fun printSchedule() {
 		LOG.info("Scheduling queue at $formattedRelativeTime ns")
-		queue.elements().forEach { it.print() }
+		heapElements().forEach { it.print() }
 	}
 
 	override fun resetExecutionTime() {
@@ -353,6 +362,10 @@ class SchedulerImpl(
 	override var executionContext: Any? = null
 
 	override val isLogTrace: Boolean get() = isTraceEnabled
+
+	override val isStateHidden: Boolean
+		get() = !currentSystemSpeedCategory.systemSpeed.isPaused &&
+			!(activationState == ACTIVE && (isSingleStepMode || currentSystemSpeedCategory.systemSpeedCategory > SystemSpeedCategory.Use))
 
 	override fun logTrace(clazz: KClass<*>, id: Int, msg: () -> String) {
 		if (isTraceEnabled) {
@@ -407,10 +420,10 @@ class SchedulerImpl(
 			actingRequestOf(actor) ?: firstRequestOf(actor)
 		}
 		if (request == null) {
-			actor.actingDone(this, data)
+			if (actor is ActorImpl) actor.actingDone(this, data) else actor.actingDone(this, data)
 		} else if (request.isActing) {
 			val slot = request.slot
-			actor.actingDone(this, request.actorData)
+			if (actor is ActorImpl) actor.actingDone(this, request.actorData) else actor.actingDone(this, request.actorData)
 			slot.actingDone(actor, request)
 
 			if (isInBreakpointPending && !slot.isActing) {
@@ -429,7 +442,7 @@ class SchedulerImpl(
 
 	/** Returns the acting [Request] of [actor], preferring the one of the executing head [Slot]. */
 	private fun actingRequestOf(actor: Actor): Request? {
-		val head = queue.peek()
+		val head = heapPeek()
 		var found: Request? = null
 		var request = firstRequestOf(actor)
 		while (request != null) {
@@ -494,7 +507,7 @@ class SchedulerImpl(
 
 	private fun completeInitializationIfIdle() {
 		// Tuning: isInitializing is checked first, because it is false for nearly every call
-		if (!isInitializing || executionDepth != 0 || !queue.isEmpty) return
+		if (!isInitializing || executionDepth != 0 || slotCount > 0) return
 		completeInitialization()
 	}
 
@@ -516,8 +529,9 @@ class SchedulerImpl(
 		if (isTraceEnabled) {
 			logActorTrace(actor) { "Request to act after ${StringUtils.formatLong(delay)} ns" }
 		}
-		// TODO Implement adaptive Task scheduling (i.e. vary the time between ticks)
-		val schedulingTime = executionTime + delay + noiseGeneratorHolder.current.noise(10)
+		val noiseGen = noiseGeneratorHolder.current
+		val noise = if (noiseGen is NoNoiseGenerator) 0L else noiseGen.noise(10).toLong()
+		val schedulingTime = executionTime + delay + noise
 		val slot = getSlotAt(schedulingTime)
 		if (slot != null) {
 			slot.addActor(actor, data)
@@ -558,8 +572,8 @@ class SchedulerImpl(
 		maxIteration: Int = 1_000
 	) {
 		var i = 0
-		while (!queue.isEmpty) {
-			val slot = queue.peek()
+		while (slotCount > 0) {
+			val slot = heapPeek()
 			slot!!.getRequests().forEach {
 				if (it.isActing) {
 					it.actor.actingVisualized(this, actorListener)
@@ -575,7 +589,7 @@ class SchedulerImpl(
 	}
 
 	private fun postSchedulerEvent(actor: Actor) {
-		if (isActive) {
+		if (isActive && schedulerListeners.isNotEmpty()) {
 			notifyListeners(actor)
 		}
 	}
@@ -596,13 +610,104 @@ class SchedulerImpl(
 		Status.set(StatusType.Small, null)
 	}
 
+	private fun heapPeek(): Slot? = if (slotCount == 0) null else slotHeap[0]
+
+	private fun heapAdd(slot: Slot) {
+		val count = slotCount
+		if (count == slotHeap.size) {
+			slotHeap = slotHeap.copyOf(count * 2)
+		}
+		slotHeap[count] = slot
+		slot.heapIndex = count
+		slotCount = count + 1
+		heapSiftUp(count)
+	}
+
+	private fun heapRemove(slot: Slot) {
+		val idx = slot.heapIndex
+		if (idx < 0) return
+		slot.heapIndex = -1
+		val newCount = slotCount - 1
+		slotCount = newCount
+		if (idx < newCount) {
+			val last = slotHeap[newCount]!!
+			slotHeap[newCount] = null
+			slotHeap[idx] = last
+			last.heapIndex = idx
+			if (idx > 0 && last.relativeTime < slotHeap[(idx - 1) ushr 1]!!.relativeTime) {
+				heapSiftUp(idx)
+			} else {
+				heapSiftDown(idx)
+			}
+		} else {
+			slotHeap[idx] = null
+		}
+	}
+
+	private fun heapSiftUp(start: Int) {
+		var idx = start
+		val slot = slotHeap[idx]!!
+		val time = slot.relativeTime
+		while (idx > 0) {
+			val parentIdx = (idx - 1) ushr 1
+			val parent = slotHeap[parentIdx]!!
+			if (time >= parent.relativeTime) break
+			slotHeap[idx] = parent
+			parent.heapIndex = idx
+			idx = parentIdx
+		}
+		slotHeap[idx] = slot
+		slot.heapIndex = idx
+	}
+
+	private fun heapSiftDown(start: Int) {
+		var idx = start
+		val slot = slotHeap[idx]!!
+		val time = slot.relativeTime
+		val half = slotCount ushr 1
+		while (idx < half) {
+			var childIdx = (idx shl 1) + 1
+			var child = slotHeap[childIdx]!!
+			val rightIdx = childIdx + 1
+			if (rightIdx < slotCount) {
+				val right = slotHeap[rightIdx]!!
+				if (right.relativeTime < child.relativeTime) {
+					childIdx = rightIdx
+					child = right
+				}
+			}
+			if (time <= child.relativeTime) break
+			slotHeap[idx] = child
+			child.heapIndex = idx
+			idx = childIdx
+		}
+		slotHeap[idx] = slot
+		slot.heapIndex = idx
+	}
+
+	private fun heapClear() {
+		for (i in 0 until slotCount) {
+			slotHeap[i]?.heapIndex = -1
+			slotHeap[i] = null
+		}
+		slotCount = 0
+	}
+
+	private fun heapElements(): List<Slot> {
+		val list = ArrayList<Slot>(slotCount)
+		for (i in 0 until slotCount) {
+			list.add(slotHeap[i]!!)
+		}
+		list.sortBy { it.relativeTime }
+		return list
+	}
+
 	private fun addSlot(slot: Slot) {
 		if (isTraceEnabled) {
 			LOG.trace("Add slot ${StringUtils.formatLong(slot.relativeTime)}")
 		}
-		queue.add(slot)
+		heapAdd(slot)
 		slotsByTime[slot.relativeTime] = slot
-		slot.isQueued = true
 		lastSlot = slot
 	}
 
@@ -613,17 +718,12 @@ class SchedulerImpl(
 		if (isTraceEnabled) {
 			LOG.trace("Remove slot ${StringUtils.formatLong(slot.relativeTime)}")
 		}
-		if (queue.peek() === slot) {
-			queue.remove()
-		} else {
-			queue.remove(slot)
-		}
+		heapRemove(slot)
 		slotsByTime.remove(slot.relativeTime)
-		slot.isQueued = false
-		if (queue.isEmpty) {
+		if (slotCount == 0) {
 			task.stop()
 		}
-		executionErrorHandler.reevaluateExecutionErrors(queue.isEmpty, this)
+		executionErrorHandler.reevaluateExecutionErrors(slotCount == 0, this)
 	}
 
 	/**
@@ -631,7 +731,7 @@ class SchedulerImpl(
 	 * executing head [Slot] or the [Slot] of the previous request, which are checked without a map lookup.
 	 */
 	private fun getSlotAt(relativeTime: Long): Slot? {
-		val head = queue.peek()
+		val head = heapPeek()
 		if (head != null && head.relativeTime == relativeTime) {
 			return head
 		}
@@ -656,7 +756,7 @@ class SchedulerImpl(
 		oscillatingActors.clear()
 		softBreakpointsArmTime = 0
 		clearScheduledRequests()
-		queue.clear()
+		heapClear()
 		slotsByTime.clear()
 		lastSlot = null
 		requestsByActor.clear()
@@ -713,7 +813,7 @@ class SchedulerImpl(
 			if (displaySimulationTime) {
 				publishSimulationTimeStatus()
 			}
-			executionErrorHandler.reevaluateExecutionErrors(queue.isEmpty, this)
+			executionErrorHandler.reevaluateExecutionErrors(slotCount == 0, this)
 		}
 	}
 
@@ -734,7 +834,7 @@ class SchedulerImpl(
 	}
 
 	private fun executeStep(resume: Boolean): ExecutionStepResult {
-		val optionalSlot = queue.peek()
+		val optionalSlot = heapPeek()
 		if (optionalSlot == null) {
 			if (!isInitializing) {
 				updateRelativeTime(getRelativeRealTime())
@@ -762,10 +862,10 @@ class SchedulerImpl(
 			return NOT_RECALCULATED_NO_BREAKPOINT
 		}
 
-		// LOG.trace("Execution step at $formattedRelativeTime ns, queue size is ${queue.size}")
-
-		// Resynchronize relative time with real time (if simulation is faster that real time)
-		updateRelativeTime(min(slot.relativeTime, getRelativeRealTime()))
+		// Resynchronize relative time with real time (only needed when the slot is ahead of relativeTime)
+		if (slot.relativeTime > relativeTime) {
+			updateRelativeTime(min(slot.relativeTime, getRelativeRealTime()))
+		}
 
 		var recalculated = false
 
@@ -774,7 +874,9 @@ class SchedulerImpl(
 		// to seem to behave in real time.
 
 		if (isSingleStepMode || slot.relativeTime <= relativeTime) {
-			updateRelativeTime(slot.relativeTime)
+			if (slot.relativeTime > relativeTime) {
+				updateRelativeTime(slot.relativeTime)
+			}
 
 			// Check for a breakpoint. If any of the Actors requests a break, skip the entire
 			// slot and continue only upon the next resume.
@@ -792,12 +894,24 @@ class SchedulerImpl(
 
 			isInBreakpoint = false
 
-			// Requires filtering with creating result collection in order to avoid
-			// ConcurrentModException from Request.act()
-			val actable = slot.getActableRequests()
-			actable.forEach { act(slot, it) }
-			detectOscillation(slot.relativeTime, actable)
-			detectUnsettledInitialization(actable)
+			// Snapshot actable requests to avoid modification during Request.act(); reuse buffer at top level.
+			val reuseBuffer = executionDepth == 1
+			val actable = if (reuseBuffer) {
+				actableBuffer.clear()
+				slot.fillActableRequests(actableBuffer)
+				actableBuffer
+			} else {
+				slot.getActableRequests()
+			}
+			try {
+				for (i in 0 until actable.size) {
+					act(slot, actable[i])
+				}
+				detectOscillation(slot.relativeTime, actable)
+				detectUnsettledInitialization(actable)
+			} finally {
+				if (reuseBuffer) actableBuffer.clear()
+			}
 
 			if (slot.empty) {
 				removeSlot(slot)
@@ -843,7 +957,7 @@ class SchedulerImpl(
 		if (time != lastWaveTime) {
 			lastWaveTime = time
 			sameTimeWaves = 0
-			oscillatingActors.clear()
+			if (oscillatingActors.isNotEmpty()) oscillatingActors.clear()
 		}
 		sameTimeWaves++
 		if (sameTimeWaves <= OSCILLATION_WAVE_LIMIT) return
@@ -898,7 +1012,7 @@ class SchedulerImpl(
 	private fun checkForBreakpoint(slot: Slot): Boolean =
 		isSingleStepMode
 			&& executionTime > softBreakpointsArmTime
-			&&(hardBreakpointReceived || isSoftBreakpointsEnabled && slot.getRequests().any { it.isActable && it.actor.isBreakpoint })
+			&& (hardBreakpointReceived || isSoftBreakpointsEnabled && slot.hasActableBreakpoint())
 
 	/**
 	 * A [Slot] is an entry in the queue of the [Scheduler] and contains all [Request]s of [Actor]s
@@ -914,43 +1028,83 @@ class SchedulerImpl(
 		val relativeTime: Long,
 		actor: Actor,
 		data: ActorData
-	) : Comparable<Slot> {
+	) {
 
-		val isExecutable: Boolean get() = anyRequest { it.isActable }
+		/** Index inside [slotHeap], or `-1` when not queued. */
+		var heapIndex: Int = -1
 
-		val isActing: Boolean get() = anyRequest { it.isActing }
+		/** `true` while this [Slot] is contained in [slotHeap]. */
+		val isQueued: Boolean get() = heapIndex >= 0
+
+		/** Intrusive doubly-linked list of active [Request]s in arrival order, avoiding per-slot ArrayList allocation. */
+		private var headRequest: Request? = null
+		private var tailRequest: Request? = null
+
+		/** The number of active [Request]s in this [Slot]. */
+		private var size = 0
+
+		val isExecutable: Boolean
+			get() {
+				var r = headRequest
+				while (r != null) {
+					if (r.isActable) return true
+					r = r.nextInSlot
+				}
+				return false
+			}
+
+		val isActing: Boolean
+			get() {
+				var r = headRequest
+				while (r != null) {
+					if (r.isActing) return true
+					r = r.nextInSlot
+				}
+				return false
+			}
 
 		val empty: Boolean get() = size == 0
-
-		/** `true` while this [Slot] is contained in the [queue]. */
-		var isQueued: Boolean = false
-
-		/**
-		 * The [Request]s to be scheduled at [relativeTime] in the order of their arrival, including removed
-		 * ones until they are compacted away. A particular [Actor] has at most one [Request] that is not removed.
-		 */
-		private val requests = ArrayList<Request>(4)
-
-		/** The number of [requests] that are not removed. */
-		private var size = 0
 
 		init {
 			addRequest(actor, data)
 		}
 
-		override fun compareTo(other: Slot): Int = relativeTime.compareTo(other.relativeTime)
+		fun hasActableBreakpoint(): Boolean {
+			var r = headRequest
+			while (r != null) {
+				if (r.isActable) {
+					val a = r.actor
+					if (if (a is ActorImpl) a.isBreakpoint else a.isBreakpoint) return true
+				}
+				r = r.nextInSlot
+			}
+			return false
+		}
 
 		/** Returns a snapshot of the [Request]s of this [Slot], which may be changed while iterating it. */
-		fun getRequests(): List<Request> = requests.filter { !it.isRemoved }
+		fun getRequests(): List<Request> {
+			val list = ArrayList<Request>(size)
+			var r = headRequest
+			while (r != null) {
+				list.add(r)
+				r = r.nextInSlot
+			}
+			return list
+		}
+
+		/** Appends all [Request.isActable] requests of this [Slot] into [target]. */
+		fun fillActableRequests(target: ArrayList<Request>) {
+			var r = headRequest
+			while (r != null) {
+				if (r.isActable) target.add(r)
+				r = r.nextInSlot
+			}
+		}
 
 		/** Returns a snapshot of the [Request]s of this [Slot] that are [Request.isActable]. */
 		fun getActableRequests(): List<Request> {
-			// Tuning: Sized up front, the list doesn't grow while filling
 			val actable = ArrayList<Request>(size)
-			for (i in requests.indices) {
-				val request = requests[i]
-				if (!request.isRemoved && request.isActable) actable.add(request)
-			}
+			fillActableRequests(actable)
 			return actable
 		}
 
@@ -987,13 +1141,13 @@ class SchedulerImpl(
 			if (request.isRemoved) return
 			request.isRemoved = true
 			size--
+			val prev = request.prevInSlot
+			val next = request.nextInSlot
+			if (prev == null) headRequest = next else prev.nextInSlot = next
+			if (next == null) tailRequest = prev else next.prevInSlot = prev
+			request.prevInSlot = null
+			request.nextInSlot = null
 			unlinkFromActor(request)
-			if (size == 0) {
-				requests.clear()
-			} else if (requests.size > 2 * size + 8) {
-				// Zero-delay feedback keeps re-adding the same actors to the head slot
-				requests.removeAll { it.isRemoved }
-			}
 		}
 
 		fun findRequest(actor: Actor): Request? {
@@ -1011,18 +1165,17 @@ class SchedulerImpl(
 			getRequests().forEach { it.print() }
 		}
 
-		private inline fun anyRequest(predicate: (Request) -> Boolean): Boolean {
-			for (i in requests.indices) {
-				val request = requests[i]
-				if (!request.isRemoved && predicate(request)) return true
-			}
-			return false
-		}
-
 		private fun addRequest(actor: Actor, data: ActorData) {
-			//logActorTrace(actor) { "Add actor to slot ${StringUtils.formatLong(relativeTime)} ns" }
 			val request = Request(this, actor, data)
-			requests.add(request)
+			val tail = tailRequest
+			if (tail == null) {
+				headRequest = request
+				tailRequest = request
+			} else {
+				tail.nextInSlot = request
+				request.prevInSlot = tail
+				tailRequest = request
+			}
 			size++
 			val next = firstRequestOf(actor)
 			setFirstRequest(actor, request)
@@ -1069,6 +1222,10 @@ class SchedulerImpl(
 		/** `true` once this [Request] has been removed from its [slot]. */
 		var isRemoved: Boolean = false
 
+		/** Neighbors in [slot]'s intrusive arrival-ordered list. */
+		var prevInSlot: Request? = null
+		var nextInSlot: Request? = null
+
 		/** Neighbors in the chain of pending [Request]s of [actor], see [firstRequestOf]. */
 		var previousOfActor: Request? = null
 		var nextOfActor: Request? = null
@@ -1112,7 +1269,8 @@ class SchedulerImpl(
 				actingInitializationRequest = initializationRequest
 				actingRequest = this
 				try {
-					actor.act(this@SchedulerImpl, actorData)
+					val a = actor
+					if (a is ActorImpl) a.act(this@SchedulerImpl, actorData) else a.act(this@SchedulerImpl, actorData)
 				} finally {
 					actingInitializationRequest = previous
 					actingRequest = previousRequest

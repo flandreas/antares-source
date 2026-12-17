@@ -72,12 +72,7 @@ open class DigitalNet : NetImpl<DigitalSignal>() {
 	/** ---- [DigitalNet] */
 
 	val bitWidth: BitWidth
-		get() {
-			if (portsCount == 0) {
-				return BitWidth.BW_1
-			}
-			return ports.map { it as DigitalPort }.first().bitWidth
-		}
+		get() = (firstPortOrNull() as DigitalPort?)?.bitWidth ?: BitWidth.BW_1
 
 	fun establishedBitWidthBesidesPort(port: DigitalPort): BitWidth? {
 		if (portsCount == 0) {

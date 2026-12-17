@@ -6,6 +6,7 @@ import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.InputPort
 import io.antarescircuit.jabbah.graph.model.OutputPort
 import io.antarescircuit.jabbah.graph.model.Vertice
+import io.antarescircuit.jabbah.graph.model.port.PortImpl
 
 /**
  * Can be plugged into a [CalculatingVertice] to calculate new signals on the [Vertice]' [OutputPort]
@@ -44,14 +45,19 @@ abstract class CalculatingVertice(
 	}
 
 	protected open fun flush(signalHandler: SignalHandler, data: ActorData) {
-		// Tuning: Faster than with streams
-		// Tuning: Faster than with (port in getPorts())
+		// Tuning: Faster than with streams or iterators, and avoids interface dispatch on PortImpl/GraphActorData
+		val changedPort = extractChangedPort(data)
+		val force = extractForce(data)
 		val cnt = portsCount
 		for (i in 0 until cnt) {
 			val port = getPortAtIndex<Any>(i)
-			if (port.portType.isOutput && port !== (data as GraphActorData).changedPort) {
-				// Don't flush OutputPorts that triggered execution to avoid shooting back signals
-				(port as OutputPort<*>).flush(signalHandler, data.force)
+			if (port is PortImpl<*>) {
+				if (port.portType.isOutput && port !== changedPort) {
+					// Don't flush OutputPorts that triggered execution to avoid shooting back signals
+					port.flush(signalHandler, force)
+				}
+			} else if (port.portType.isOutput && port !== changedPort) {
+				(port as OutputPort<*>).flush(signalHandler, force)
 			}
 		}
 	}

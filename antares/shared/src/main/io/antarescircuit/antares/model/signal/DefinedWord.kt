@@ -17,6 +17,9 @@ class DefinedWord(
 		/** Masks indexed by width, avoiding boxed map lookups on every construction. */
 		private val BIT_WIDTH_MASKS = ULongArray(BitWidth.MAX + 1) { if (it == 64) ULong.MAX_VALUE else (1UL shl it) - 1UL }
 
+		/** 32-bit masks indexed by width (0..32) to avoid ULong/BigInt operations on JS and 64-bit ops on Wasm. */
+		private val INT_MASKS = IntArray(33) { if (it == 32) -1 else (1 shl it) - 1 }
+
 		/** Hash shared with fully defined [Word]s, which compare equal to [DefinedWord]s. */
 		internal fun hashOf(width: Int, value: ULong): Int = 31 * width + value.hashCode()
 
@@ -43,12 +46,36 @@ class DefinedWord(
 			return DefinedWord(bitWidth, value)
 		}
 
+		/** Returns a [DefinedWord] with [value] masked to [bitWidth], shared for common small widths, without ULong/BigInt ops for widths <= 32. */
+		fun ofInt(bitWidth: BitWidth, value: Int): DefinedWord {
+			val w = if (bitWidth is BitWidthImpl) bitWidth.width else bitWidth.width
+			if (bitWidth is BitWidthImpl) {
+				when (w) {
+					1 -> return if ((value and 1) == 0) ZERO else ONE
+					2 -> return WIDTH_2_VALUES[value and 3]
+					4 -> return WIDTH_4_VALUES[value and 15]
+					8 -> return WIDTH_8_VALUES[value and 255]
+				}
+			}
+			return if (w <= 32) {
+				DefinedWord(bitWidth, (value and INT_MASKS[w]).toUInt().toULong())
+			} else {
+				DefinedWord(bitWidth, value.toUInt().toULong())
+			}
+		}
+
 		fun of(bitValue: Boolean): DefinedWord = if (bitValue) ONE else ZERO
 
 		fun random(bitWidth: BitWidth): DefinedWord = DefinedWord(bitWidth, kotlin.random.Random.nextULong())
 	}
 
-	val longValue: ULong = longValue.and(BIT_WIDTH_MASKS[bitWidth.width])
+	/** Cached integer bit width to avoid [BitWidth] interface dispatch on hot paths. */
+	val bitWidthWidth: Int = if (bitWidth is BitWidthImpl) bitWidth.width else bitWidth.width
+
+	val longValue: ULong = longValue.and(BIT_WIDTH_MASKS[bitWidthWidth])
+
+	/** Low 32 bits as a native Int, avoiding ULong/BigInt boxing on JS and 64-bit ops on Wasm for widths <= 32. */
+	val intValue: Int = this.longValue.toInt()
 
 	/** ---- [Any] */
 
@@ -56,18 +83,18 @@ class DefinedWord(
 
 	override fun equals(other: Any?): Boolean {
 		if (this === other) return true
-
 		if (other == null) return false
-
-		if (other is Word) {
-			return other.bitWidth.width == bitWidth.width && other.toLong() == longValue
+		if (other is DefinedWord) {
+			if (bitWidthWidth != other.bitWidthWidth) return false
+			return if (bitWidthWidth <= 32) intValue == other.intValue else longValue == other.longValue
 		}
-		if (other !is DefinedWord) return false
-
-		return bitWidth.width == other.bitWidth.width && longValue == other.longValue
+		if (other is Word) {
+			return other.bitWidth.width == bitWidthWidth && other.toLong() == longValue
+		}
+		return false
 	}
 
-	override fun hashCode(): Int = hashOf(bitWidth.width, longValue)
+	override fun hashCode(): Int = hashOf(bitWidthWidth, longValue)
 
 	/** ---- [DigitalSignal] */
 
@@ -75,7 +102,7 @@ class DefinedWord(
 
 	override val isPartiallyUndefined: Boolean get() = false
 
-	override val isZero: Boolean get() = longValue == 0UL
+	override val isZero: Boolean get() = if (bitWidthWidth <= 32) intValue == 0 else longValue == 0UL
 
 	override val hasError: Boolean get() = false
 
@@ -100,21 +127,35 @@ class DefinedWord(
 
 	override val color: CompositeColor get() = cachedColor ?: DigitalSignalColor.ofSignal(this).also { cachedColor = it }
 
-	override fun not(): DigitalSignal = of(bitWidth, longValue.inv())
+	override fun not(): DigitalSignal =
+		if (bitWidthWidth <= 32) ofInt(bitWidth, intValue.inv()) else of(bitWidth, longValue.inv())
 
-	override fun and(signal: DigitalSignal): DigitalSignal =
-		signal.toLong()?.let { of(bitWidth, longValue.and(it)) } ?: Word.of(bitWidth, longValue).and(signal)
+	override fun and(signal: DigitalSignal): DigitalSignal {
+		if (signal is DefinedWord) {
+			return if (bitWidthWidth <= 32) ofInt(bitWidth, intValue and signal.intValue) else of(bitWidth, longValue and signal.longValue)
+		}
+		return signal.toLong()?.let { of(bitWidth, longValue.and(it)) } ?: Word.of(bitWidth, longValue).and(signal)
+	}
 
 	override fun and(value: ULong): DigitalSignal =
 		of(bitWidth, this.longValue.and(value))
 
-	override fun or(signal: DigitalSignal): DigitalSignal =
-		signal.toLong()?.let { of(bitWidth, longValue.or(it)) } ?: Word.of(bitWidth, longValue).or(signal)
+	override fun or(signal: DigitalSignal): DigitalSignal {
+		if (signal is DefinedWord) {
+			return if (bitWidthWidth <= 32) ofInt(bitWidth, intValue or signal.intValue) else of(bitWidth, longValue or signal.longValue)
+		}
+		return signal.toLong()?.let { of(bitWidth, longValue.or(it)) } ?: Word.of(bitWidth, longValue).or(signal)
+	}
 
 	override fun or(value: ULong): DigitalSignal =
 		of(bitWidth, this.longValue.or(value))
 
-	override fun bitAt(index: Int): Bit = Bit.of(BitOperation.getBitAt(longValue, index))
+	override fun bitAt(index: Int): Bit {
+		if (index in 0..31) {
+			return if ((intValue ushr index) and 1 != 0) Bit.True else Bit.False
+		}
+		return Bit.of(BitOperation.getBitAt(longValue, index))
+	}
 
 	override fun flip(index: Int): DigitalSignal {
 		val mask = 1UL.shl(index)
@@ -126,22 +167,37 @@ class DefinedWord(
 	}
 
 	override fun getSubword(subwordWidth: BitWidth, index: Int): DigitalSignal {
-		if (subwordWidth.width == bitWidth.width && index == 0) {
+		val subWidth = if (subwordWidth is BitWidthImpl) subwordWidth.width else subwordWidth.width
+		if (subWidth == bitWidthWidth && index == 0) {
 			return this
 		}
-		val mask = (BitOperation.power(subwordWidth.width.toByte()) - 1UL).shl(subwordWidth.width * index)
-		return of(subwordWidth, longValue.and(mask).shr(subwordWidth.width * index))
+		if (bitWidthWidth <= 32 && subWidth <= 32 && index in 0..31) {
+			val shift = subWidth * index
+			if (shift < 32) {
+				return ofInt(subwordWidth, (intValue ushr shift) and INT_MASKS[subWidth])
+			}
+		}
+		val mask = (BitOperation.power(subWidth.toByte()) - 1UL).shl(subWidth * index)
+		return of(subwordWidth, longValue.and(mask).shr(subWidth * index))
 	}
 
-	override fun getSubwordValue(subwordWidth: BitWidth, index: Int): ULong =
-		getSubword(subwordWidth, index).getValue()
+	override fun getSubwordValue(subwordWidth: BitWidth, index: Int): ULong {
+		val subWidth = if (subwordWidth is BitWidthImpl) subwordWidth.width else subwordWidth.width
+		if (bitWidthWidth <= 32 && subWidth <= 32 && index in 0..31) {
+			val shift = subWidth * index
+			if (shift < 32) {
+				return ((intValue ushr shift) and INT_MASKS[subWidth]).toUInt().toULong()
+			}
+		}
+		return getSubword(subwordWidth, index).getValue()
+	}
 
 	override fun bitsAt(pos: Int, size: Int): ULong {
 		val mask = (BitOperation.power(size.toByte()) - 1UL).shl(pos)
 		return longValue.and(mask).shr(pos)
 	}
 
-	override fun toInt(): Int = longValue.toInt()
+	override fun toInt(): Int = intValue
 
 	override fun toLong(): ULong = longValue
 
@@ -151,11 +207,13 @@ class DefinedWord(
 		Word.of(bitWidth, longValue).replaceBy(replacement, filter)
 
 	override fun isConsistentWith(other: DigitalSignal?): Boolean {
-		if (this.bitWidth.width != other?.bitWidth?.width) {
-			return false
-		}
+		if (other == null) return false
 		if (other is DefinedWord) {
-			return this.longValue == other.longValue
+			if (bitWidthWidth != other.bitWidthWidth) return false
+			return if (bitWidthWidth <= 32) intValue == other.intValue else longValue == other.longValue
+		}
+		if (this.bitWidthWidth != other.bitWidth.width) {
+			return false
 		}
 		if (other is Word) {
 			return other.isConsistentWith(this)

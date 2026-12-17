@@ -1,7 +1,11 @@
 package io.antarescircuit.antares.model.net
 
 import io.antarescircuit.antares.model.port.DigitalPort
+import io.antarescircuit.antares.model.port.DigitalPortImpl
+import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.BitWidth
+import io.antarescircuit.antares.model.signal.BitWidthImpl
+import io.antarescircuit.antares.model.signal.DefinedWord
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.jabbah.execution.SignalHandler
@@ -46,6 +50,15 @@ abstract class AbstractBranchCountSplitter(
 			}
 		}
 
+	private var cachedNarrowSideBitWidth: BitWidth = BitWidth.of(bitWidth.width / branchCount.count)
+	private var cachedNarrowSideWidth: Int = bitWidth.width / branchCount.count
+	private var cachedBitWidthWidth: Int = if (bitWidth is BitWidthImpl) bitWidth.width else bitWidth.width
+	private lateinit var cachedWideSidePort: DigitalPort
+	internal var cachedWideSidePortImpl: DigitalPortImpl? = null
+		private set
+	private var cachedNarrowSidePorts: List<DigitalPort> = emptyList()
+	private var cachedNarrowSidePortImpls: Array<DigitalPortImpl>? = null
+
 	init {
 		if (BranchCount.isSplittingSupported(bitWidth, branchCount)) {
 			setSplitting(bitWidth, branchCount)
@@ -56,23 +69,62 @@ abstract class AbstractBranchCountSplitter(
 
 	/** ---- [AbstractSplitter] */
 
-	override val narrowSideBitWidth: BitWidth get() = BitWidth.of(bitWidth.width / branchCount.count)
+	override val narrowSideBitWidth: BitWidth get() = cachedNarrowSideBitWidth
+
+	override val wideSidePort: DigitalPort get() = cachedWideSidePort
+
+	override val narrowSidePorts: List<DigitalPort> get() = cachedNarrowSidePorts
 
 	override fun split(signal: DigitalSignal, signalHandler: SignalHandler) {
-		for (portId in 2..portsCount) {
-			val outputPort = getPort<DigitalSignal>(portId) as DigitalPort
-			outputPort.setOutgoingSignalBuffered(signal.getSubword(narrowSideBitWidth, portId - 2), signalHandler)
+		val narrow = cachedNarrowSideBitWidth
+		val narrowImpls = cachedNarrowSidePortImpls
+		if (narrowImpls != null && signal is DefinedWord) {
+			for (i in 0 until narrowImpls.size) {
+				narrowImpls[i].setOutgoingSignalBuffered(signal.getSubword(narrow, i), signalHandler)
+			}
+			return
+		}
+		val narrowPorts = cachedNarrowSidePorts
+		for (i in 0 until narrowPorts.size) {
+			narrowPorts[i].setOutgoingSignalBuffered(signal.getSubword(narrow, i), signalHandler)
 		}
 	}
 
 	override fun concentrate(signalHandler: SignalHandler) {
-		val words = mutableListOf<DigitalSignal>()
-		for (portId in 2..portsCount) {
-			val signal = (getPort<DigitalPort>(portId) as DigitalPort).getIncomingSignal() as DigitalSignal
-			words.add(signal)
+		val narrowImpls = cachedNarrowSidePortImpls
+		val wideImpl = cachedWideSidePortImpl
+		val bits = ArrayList<Bit>(cachedBitWidthWidth)
+		if (narrowImpls != null) {
+			for (i in 0 until narrowImpls.size) {
+				val sig = narrowImpls[i].fastIncomingSignal
+				if (sig is DefinedWord) {
+					val w = sig.bitWidthWidth
+					if (w <= 32) {
+						val v = sig.intValue
+						for (b in 0 until w) {
+							bits.add(if ((v ushr b) and 1 != 0) Bit.True else Bit.False)
+						}
+					} else {
+						for (b in 0 until w) {
+							bits.add(sig.bitAt(b))
+						}
+					}
+				} else {
+					bits.addAll(sig.bits)
+				}
+			}
+		} else {
+			val narrowPorts = cachedNarrowSidePorts
+			for (i in 0 until narrowPorts.size) {
+				bits.addAll(narrowPorts[i].getIncomingSignal()!!.bits)
+			}
 		}
-		val output = DigitalSignalFactory.of(words)
-		(getPort<DigitalSignal>(1) as DigitalPort).setOutgoingSignalBuffered(output, signalHandler)
+		val output = DigitalSignalFactory.ofBits(bits)
+		if (wideImpl != null) {
+			wideImpl.setOutgoingSignalBuffered(output, signalHandler)
+		} else {
+			cachedWideSidePort.setOutgoingSignalBuffered(output, signalHandler)
+		}
 	}
 
 	/** ---- [Storable] */
@@ -105,11 +157,29 @@ abstract class AbstractBranchCountSplitter(
 	}
 
 	protected open fun updatePorts() {
+		cachedBitWidthWidth = if (bitWidth is BitWidthImpl) bitWidth.width else bitWidth.width
+		cachedNarrowSideWidth = cachedBitWidthWidth / branchCount.count
+		cachedNarrowSideBitWidth = BitWidth.of(cachedNarrowSideWidth)
 		clearPorts()
-		addPort(createWideSidePort())
+		val wide = createWideSidePort()
+		addPort(wide)
+		cachedWideSidePort = wide
+		cachedWideSidePortImpl = wide as? DigitalPortImpl
 
-		for (index in 0 until bitWidth.width step narrowSideBitWidth.width) {
-			addPort(createNarrowSidePort(index))
+		val narrowList = ArrayList<DigitalPort>(branchCount.count)
+		val narrowImplList = ArrayList<DigitalPortImpl>(branchCount.count)
+		var allImpl = true
+		for (index in 0 until cachedBitWidthWidth step cachedNarrowSideWidth) {
+			val narrowPort = createNarrowSidePort(index)
+			addPort(narrowPort)
+			narrowList.add(narrowPort)
+			if (narrowPort is DigitalPortImpl) {
+				narrowImplList.add(narrowPort)
+			} else {
+				allImpl = false
+			}
 		}
+		cachedNarrowSidePorts = narrowList
+		cachedNarrowSidePortImpls = if (allImpl) narrowImplList.toTypedArray() else null
 	}
 }
