@@ -2103,7 +2103,8 @@ textarea.input {
 	.seg-label,
 	.topbar .optional,
 	.topbar-right .topbar-divider,
-	.speed {
+	.speed,
+	.sim-bar-divider:has(+ .speed) {
 		display: none;
 	}
 
