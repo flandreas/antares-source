@@ -54,6 +54,8 @@ class RealTimeTimerJs : Timer {
 		    }, interval)
 	    } else {
 	    	JsGlobal.setTimeout({
+			    // A one-shot timer has stopped once it fired, so that it can be started again (like the JVM timers)
+			    id = null
 			    handler!!(ActionEvent(null, this, 0, "timer", JsGlobal.dateNow().toLong()))
 		    }, interval)
 	    }
