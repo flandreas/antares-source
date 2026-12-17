@@ -13,6 +13,8 @@ import io.antarescircuit.jabbah.draw.ZoomStrategy
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.Cursor
 import io.antarescircuit.jabbah.draw.graphics.Graphics2DJs
+import io.antarescircuit.jabbah.draw.graphics.OffscreenCanvases
+import io.antarescircuit.jabbah.base.geom.WebCanvasContext2D
 import io.antarescircuit.jabbah.draw.graphics.WebCanvasElement
 import io.antarescircuit.jabbah.draw.graphics.ctxDrawCanvas
 import io.antarescircuit.jabbah.draw.graphics.ctxSetFillStyleColor
@@ -302,11 +304,26 @@ class CanvasJs(
 		stats.record(kind, JsGlobal.performanceNow() - start)
 	}
 
+	/**
+	 * Holds a copy of the previous frame while scrolling. Drawing a canvas onto itself works in software rendering, but
+	 * smears with GPU-backed canvases (duplicated grid lines after panning).
+	 */
+	private var scrollBuffer: WebCanvasElement? = null
+	private var scrollBufferCtx: WebCanvasContext2D? = null
+
 	/** Moves the previous frame by ([dx], [dy]) device pixels and paints the uncovered strips. */
 	private fun scroll(dx: Int, dy: Int, w: Double, h: Double) {
+		val buffer = scrollBuffer ?: OffscreenCanvases.create(element.width, element.height).also {
+			scrollBuffer = it
+			scrollBufferCtx = OffscreenCanvases.context2d(it)
+		}
+		// Setting the size clears the buffer (and resizes it after the canvas was resized)
+		buffer.width = element.width
+		buffer.height = element.height
+		ctxDrawCanvas(scrollBufferCtx!!, element, 0.0, 0.0)
 		ctx.save()
 		ctx.setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-		ctxDrawCanvas(ctx, element, dx.toDouble(), dy.toDouble())
+		ctxDrawCanvas(ctx, buffer, dx.toDouble(), dy.toDouble())
 		ctx.restore()
 		if (dx > 0) paintArea(0.0, 0.0, dx.toDouble(), h, clipped = true)
 		if (dx < 0) paintArea(w + dx, 0.0, -dx.toDouble(), h, clipped = true)

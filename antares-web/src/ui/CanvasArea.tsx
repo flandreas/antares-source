@@ -1,4 +1,4 @@
-import { type MutableRefObject, useCallback, useRef, useState } from 'react'
+import { type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, SkipForward, Square } from 'lucide-react'
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import { remeasureCanvases } from '../core/canvasHost'
@@ -11,6 +11,23 @@ import { useConnectMethod, wiringHints } from './Preferences'
 import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors } from './features/registry'
 import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
+
+/**
+ * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
+ * of the desktop's slow animated dive. The editor itself switches instantly.
+ */
+function useDiveTransition(canvas: MutableRefObject<HTMLCanvasElement | null>, depth: number) {
+	const previous = useRef(depth)
+	useEffect(() => {
+		const from = previous.current
+		previous.current = depth
+		const element = canvas.current
+		if (!element || from === depth) return
+		element.classList.remove('dive-in', 'dive-out')
+		void element.offsetWidth // restarts the animation
+		element.classList.add(depth > from ? 'dive-in' : 'dive-out')
+	}, [canvas, depth])
+}
 
 /** Controls floating over the canvas that zooming to fit keeps the circuit clear of, and the space kept to them */
 const INSET_OVERLAYS = { top: '.canvas-top', left: '.tools-overlay' }
@@ -63,7 +80,16 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	const area = useRef<HTMLElement | null>(null)
 	const areaRef = useOverlayInsets(area)
 	const insets = () => (area.current ? overlayInsets(area.current) : { top: 0, left: 0 })
-	const circuitCanvas = useEngineCanvas('bindCanvas', [], { acceptDrop, insets })
+	const bindCircuitCanvas = useEngineCanvas('bindCanvas', [], { acceptDrop, insets })
+	const circuitElement = useRef<HTMLCanvasElement | null>(null)
+	const circuitCanvas = useCallback(
+		(canvas: HTMLCanvasElement | null) => {
+			circuitElement.current = canvas
+			bindCircuitCanvas(canvas)
+		},
+		[bindCircuitCanvas],
+	)
+	useDiveTransition(circuitElement, state.breadcrumbs.length)
 	const symbolCanvas = useEngineCanvas('bindSymbolCanvas', [], { insets })
 
 	const DocumentEditor = state.document ? documentEditors[state.document.kind] : undefined

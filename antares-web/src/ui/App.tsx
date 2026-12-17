@@ -6,6 +6,7 @@ import { CanvasArea } from './CanvasArea'
 import { commands, matches } from './commands'
 import { DialogFrame, DialogHost, dialogs, isModalOpen } from './Dialogs'
 import { ErrorBoundary } from './ErrorBoundary'
+import { DragPreview } from './dragPreview'
 import { Inspector } from './Inspector'
 import { PreferencesDialog, storedConnectMethod, useConnectMethod, wiringHints } from './Preferences'
 import { ProjectsScreen } from './Projects'
@@ -298,6 +299,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			{state.dialog && <FeatureDialog state={state} />}
 			<DialogHost />
 			<Toasts />
+			<DragPreview />
 		</div>
 	)
 }

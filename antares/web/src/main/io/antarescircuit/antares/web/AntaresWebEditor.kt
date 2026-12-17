@@ -299,6 +299,8 @@ class AntaresWebEditor(
 
 		// Defaults that the desktop's UI modules define
 		BaseModule.properties.set(GraphFrameController.PROP_AUTO_SWITCH, false)
+		// Entering and leaving sub-circuits is instant; the page adds a short transition (see CanvasArea)
+		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.GraphNavigationViewController.PROP_DIVE_ANIMATION, false)
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.desktop.GraphDesktopView.PROP_DOCKING, false)
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.desktop.GraphDesktopView.PROP_ROWS_PER_COLUMN, 2)
 		BaseModule.properties.set(

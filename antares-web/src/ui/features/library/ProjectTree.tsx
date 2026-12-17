@@ -44,6 +44,7 @@ import {
 } from './actions'
 import { showProperties } from './PropertiesDialog'
 import { showLibraryManager } from './LibraryManager'
+import { startDragPreview } from '../../dragPreview'
 
 const itemIcons: Record<ItemKind, ReactNode> = {
 	circuit: <Cpu size={15} />,
@@ -214,12 +215,15 @@ export function ProjectTree({ state }: { state: EditorState }) {
 		return ok ?? true
 	}
 
-	const startDrag = (e: DragEvent, path: string, key: string | null) => {
+	const startDrag = (e: DragEvent, path: string, key: string | null, name = '') => {
 		dragged.current = path
 		allowed.current.clear()
 		e.dataTransfer.setData(TREE_DRAG_TYPE, path)
-		// Circuits can also be dropped onto the canvas as sub-circuits
-		if (key) e.dataTransfer.setData(dragType(key), '1')
+		// Circuits can also be dropped onto the canvas as sub-circuits, where the editor shows them itself
+		if (key) {
+			e.dataTransfer.setData(dragType(key), '1')
+			startDragPreview(e, <span>{name}</span>)
+		}
 		e.dataTransfer.effectAllowed = key ? 'copyMove' : 'move'
 	}
 
@@ -342,7 +346,7 @@ export function ProjectTree({ state }: { state: EditorState }) {
 					className={`tree-row circuit-item${node.isOpen ? ' open' : ''}${dropClass(node.path)}`}
 					style={{ paddingLeft: 4 + depth * 14 + 17 }}
 					draggable={editing}
-					onDragStart={(e) => startDrag(e, node.path, canvasKey)}
+					onDragStart={(e) => startDrag(e, node.path, canvasKey, node.name)}
 					onDragEnd={endDrag}
 					onDragOver={(e) => dragOver(e, node, null)}
 					onDragLeave={(e) => {

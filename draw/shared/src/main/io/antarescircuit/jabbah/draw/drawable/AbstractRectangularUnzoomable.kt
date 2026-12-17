@@ -50,22 +50,22 @@ abstract class AbstractRectangularUnzoomable(
 	/** Contains the width of the outline. Used for bounding box calculation. */
 	abstract val lineWidth: Double
 
+	/**
+	 * Converts a size in view pixels (as drawn, see [getViewRectangle]) to model units. The view transform maps to
+	 * device pixels, so the device pixel ratio counts too (it is 1 on the desktop, but e.g. 2 on high-DPI screens).
+	 */
+	private fun toModel(size: Double): Double = size * zoomPan!!.devicePixelRatio() / zoomPan!!.zoomFactor
+
 	override val boundingBox: RectangularShape
 		get() {
-			bboxModel.setFrame(
-				location.x - halfSize / zoomPan!!.zoomFactor - lineWidth,
-				location.y - halfSize / zoomPan!!.zoomFactor - lineWidth,
-				2 * (halfSize / zoomPan!!.zoomFactor + lineWidth),
-				2 * (halfSize / zoomPan!!.zoomFactor + lineWidth)
-			)
+			val half = toModel(halfSize + lineWidth)
+			bboxModel.setFrame(location.x - half, location.y - half, 2 * half, 2 * half)
 			return bboxModel
 		}
 
 	override fun contains(x: Double, y: Double): Boolean {
-		return x >= location.x - halfSize / zoomPan!!.zoomFactor
-			&& x <= location.x + halfSize / zoomPan!!.zoomFactor
-			&& y >= location.y - halfSize / zoomPan!!.zoomFactor
-			&& y <= location.y + halfSize / zoomPan!!.zoomFactor
+		val half = toModel(halfSize)
+		return x >= location.x - half && x <= location.x + half && y >= location.y - half && y <= location.y + half
 	}
 
 	/** Returns the rectangle in view coordinate space.*/

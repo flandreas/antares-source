@@ -6,6 +6,7 @@ import { Menu } from './Menu'
 import { LibrariesDialog } from './Libraries'
 import { Thumbnail } from './Thumbnail'
 import { useStoredState } from './hooks'
+import { startDragPreview } from './dragPreview'
 import { paletteHelpEntries } from './features/help'
 import { ProjectTree } from './features/library/ProjectTree'
 
@@ -243,8 +244,13 @@ const PaletteRow = memo(function PaletteRow({
 					e.dataTransfer.setData(dragType(item.key), '1')
 					e.dataTransfer.setData('text/plain', item.name)
 					e.dataTransfer.effectAllowed = 'copy'
-					const ghost = (e.currentTarget.querySelector('.thumb img') as HTMLImageElement | null) ?? undefined
-					if (ghost) e.dataTransfer.setDragImage(ghost, 16, 12)
+					startDragPreview(
+						e,
+						<>
+							<Thumbnail itemKey={item.key} kind={item.kind} />
+							<span>{item.name}</span>
+						</>,
+					)
 				}}
 			>
 				<Thumbnail itemKey={item.key} kind={item.kind} />
