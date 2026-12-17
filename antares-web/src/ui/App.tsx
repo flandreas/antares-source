@@ -278,9 +278,15 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 					showAbout: () => void showAbout(),
 				}}
 			/>
-			{sidebar && <Sidebar state={state} />}
+			{sidebar && (
+				<Sidebar
+					state={state}
+					onClose={sidebarFloats ? () => setDrawer(null) : undefined}
+					onItemOpen={sidebarFloats ? () => setDrawer(null) : undefined}
+				/>
+			)}
 			<CanvasArea state={state} />
-			{inspector && <Inspector state={state} />}
+			{inspector && <Inspector state={state} onClose={inspectorFloats ? () => setDrawer(null) : undefined} />}
 			<StatusBar
 				sidebar={sidebar}
 				inspector={inspector}
@@ -366,6 +372,12 @@ function StatusBar({
 	onToggleInspector: () => void
 }) {
 	const state = engine.state
+	const sheet = state.circuit ? engine.properties : null
+	const isWire =
+		state.selectionCount === 1 &&
+		!!sheet &&
+		!sheet.isCircuit &&
+		sheet.properties.some((p) => p.key === 'layout.type' || p.key === 'netView.style')
 	const wiring = wiringHints(useConnectMethod())
 	const hint = (() => {
 		if (state.document) return `Editing ${kindLabel(state.document.kind)} “${state.document.name}” · changes are saved automatically`
@@ -376,8 +388,12 @@ function StatusBar({
 				: 'Simulating · click switches and buttons · double-click a sub-circuit to look inside'
 		if (state.breadcrumbs.length > 1) return 'Viewing a sub-circuit — press Esc to go back'
 		if (state.view === 'symbol') return 'Editing the symbol used when this circuit is placed in other circuits'
-		if (state.selectionCount > 1) return `${state.selectionCount} components selected`
-		if (state.selectionCount === 1) return 'R to rotate · Delete to remove · drag to move'
+		if (state.selectionCount > 1) return `${state.selectionCount} items selected`
+		if (state.selectionCount === 1) {
+			if (isWire) return 'Drag to reroute · Delete to remove'
+			if (state.actions.rotateRight) return 'R to rotate · Delete to remove · drag to move'
+			return 'Delete to remove · drag to move'
+		}
 		return `Drag components from the palette · ${wiring.status}`
 	})()
 	const library = state.project?.kind === 'library'
@@ -395,7 +411,7 @@ function StatusBar({
 					</button>
 				</span>
 			) : (
-				<span className="status-text truncate">{hint}</span>
+				<span className="status-text status-hint truncate">{hint}</span>
 			)}
 			<span className="status-spacer" />
 			{state.issues > 0 && (
@@ -403,7 +419,6 @@ function StatusBar({
 					<AlertTriangle size={12} /> {state.issues} {state.issues === 1 ? 'issue' : 'issues'}
 				</button>
 			)}
-			{state.circuit && <span className="status-text">{Math.round((state.zoom * 100) / (window.devicePixelRatio || 1))}%</span>}
 			<button
 				type="button"
 				className={`status-toggle${inspector ? ' on' : ''}`}

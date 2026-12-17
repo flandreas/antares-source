@@ -12,7 +12,15 @@ import { ProjectTree } from './features/library/ProjectTree'
 
 type Tab = 'components' | 'circuits'
 
-export function Sidebar({ state }: { state: EditorState }) {
+export function Sidebar({
+	state,
+	onClose,
+	onItemOpen,
+}: {
+	state: EditorState
+	onClose?: () => void
+	onItemOpen?: () => void
+}) {
 	const [tab, setTab] = useStoredState<Tab>('antares.sidebarTab', 'components')
 	return (
 		<aside className="sidebar">
@@ -35,8 +43,13 @@ export function Sidebar({ state }: { state: EditorState }) {
 				>
 					{state.project?.kind === 'library' ? 'Library' : 'Project'}
 				</button>
+				{onClose && (
+					<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label="Close sidebar" title="Close sidebar">
+						<X size={15} />
+					</button>
+				)}
 			</div>
-			{tab === 'components' ? <Palette state={state} /> : <ProjectTree state={state} />}
+			{tab === 'components' ? <Palette state={state} /> : <ProjectTree state={state} onItemOpen={onItemOpen} />}
 		</aside>
 	)
 }

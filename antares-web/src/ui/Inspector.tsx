@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { engine } from '../core/engine'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MenuButton, type MenuEntry } from './Menu'
@@ -19,16 +19,24 @@ const groupLabels: Record<string, string> = {
 
 const groupLabel = (g: string) => groupLabels[g] ?? g.charAt(0).toUpperCase() + g.slice(1)
 
-export function Inspector({ state }: { state: EditorState }) {
+export function Inspector({ state, onClose }: { state: EditorState; onClose?: () => void }) {
 	const [tab, setTab] = useStoredState('antares.inspectorTab', 'properties')
+	const closeButton = onClose ? (
+		<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label="Close inspector" title="Close inspector">
+			<X size={15} />
+		</button>
+	) : null
 
 	if (state.document) {
 		const DocumentInspector = documentInspectors[state.document.kind]
 		return (
 			<aside className="inspector">
-				<header className="inspector-header">
-					<div className="inspector-kind">{kindTitle(state.document.kind)}</div>
-					<h2 className="truncate">{state.document.name}</h2>
+				<header className="inspector-header inspector-header-row">
+					<div className="inspector-header-main">
+						<div className="inspector-kind">{kindTitle(state.document.kind)}</div>
+						<h2 className="truncate">{state.document.name}</h2>
+					</div>
+					{closeButton}
 				</header>
 				<div className="panel-scroll inspector-body">
 					{DocumentInspector ? (
@@ -46,7 +54,12 @@ export function Inspector({ state }: { state: EditorState }) {
 	const panel = state.circuit ? circuitPanels.find((p) => p.id === tab) : undefined
 	const tabs =
 		state.circuit && circuitPanels.length > 0 ? (
-			<InspectorTabs tabs={[{ id: 'properties', label: 'Properties' }, ...circuitPanels]} selected={panel?.id ?? 'properties'} onSelect={setTab} />
+			<div className="inspector-tabs-bar">
+				<InspectorTabs tabs={[{ id: 'properties', label: 'Properties' }, ...circuitPanels]} selected={panel?.id ?? 'properties'} onSelect={setTab} />
+				{closeButton}
+			</div>
+		) : closeButton ? (
+			<div className="inspector-tabs-bar inspector-tabs-bar-only-close">{closeButton}</div>
 		) : null
 
 	if (panel) {

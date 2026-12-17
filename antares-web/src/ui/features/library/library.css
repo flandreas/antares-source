@@ -2,11 +2,14 @@
 
 .split-btn {
 	display: inline-flex;
+	flex: none;
 }
 
 .split-btn > .btn:first-child {
 	border-top-right-radius: 0;
 	border-bottom-right-radius: 0;
+	padding: 0 8px;
+	gap: 4px;
 }
 
 .split-btn > .split-btn-menu {
@@ -19,7 +22,13 @@
 .panel-actions-group {
 	display: flex;
 	align-items: center;
-	gap: 2px;
+	gap: 1px;
+	flex: none;
+}
+
+.panel-actions-group .icon-btn {
+	width: 26px;
+	height: 26px;
 }
 
 .project-tree .tree {

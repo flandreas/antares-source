@@ -92,7 +92,7 @@ const folderKeys = (nodes: TreeNode[], prefix: string, into: string[] = []): str
  * folders that can be collapsed, created, renamed and deleted, items and folders that can be moved by drag and drop,
  * and circuits that can be dragged onto the canvas to use them as sub-circuits.
  */
-export function ProjectTree({ state }: { state: EditorState }) {
+export function ProjectTree({ state, onItemOpen }: { state: EditorState; onItemOpen?: () => void }) {
 	const tree = useLibraryTree()
 	const editing = state.mode === 'edit'
 	const [collapsed, setCollapsed] = useStoredState<Record<string, boolean>>('antares.treeCollapsed', {})
@@ -359,7 +359,10 @@ export function ProjectTree({ state }: { state: EditorState }) {
 						type="button"
 						className="circuit-open"
 						disabled={!editing && !node.isOpen}
-						onClick={() => engine.openItem(node.uuid)}
+						onClick={() => {
+							engine.openItem(node.uuid)
+							onItemOpen?.()
+						}}
 						title={
 							node.isOpen
 								? 'Currently open'
