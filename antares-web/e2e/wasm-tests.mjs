@@ -19,11 +19,18 @@ if (modules.length === 0) modules.push('graph', 'antares')
 // A minimal Mocha-style API for kotlin-test: suites register their tests, which then run one after another
 const RUNNER = `<!doctype html><meta charset="utf-8"><script type="module">
 const suites = []
-let current = { name: '', tests: [] }
+let current = { name: '', tests: [], skip: false }
 globalThis.kotlinTest = {}
-globalThis.describe = (name, fn) => { const parent = current; current = { name: (parent.name + ' ' + name).trim(), tests: [] }; suites.push(current); fn(); current = parent }
-globalThis.xdescribe = () => {}
-globalThis.it = (name, fn) => current.tests.push({ name, fn })
+const suite = (skip) => (name, fn) => {
+	const parent = current
+	current = { name: (parent.name + ' ' + name).trim(), tests: [], skip: skip || parent.skip }
+	suites.push(current)
+	fn()
+	current = parent
+}
+globalThis.describe = suite(false)
+globalThis.xdescribe = suite(true)
+globalThis.it = (name, fn) => current.tests.push({ name, fn, skip: current.skip })
 globalThis.xit = (name) => current.tests.push({ name, skip: true })
 // The tests load translations from a server (TranslationServiceJsImpl); this page serves them instead
 const originalFetch = globalThis.fetch
@@ -91,9 +98,11 @@ async function run(module, browser) {
 		const r = await page.evaluate(() => window.results)
 		await page.close()
 		if (r.loadError) throw new Error(`${module}: ${r.loadError}`)
+		// No test at all means a broken bundle; with a filter, the filter may just not match this module
+		if (r.total === 0 && !filter) throw new Error(`${module}: no tests ran`)
 		console.log(`${module}: ${r.total} tests, ${r.failures.length} failed, ${r.skipped} skipped (${Date.now() - start} ms)`)
 		for (const f of r.failures) console.log(`  ✗ ${f.test}\n    ${f.error.split('\n')[0].slice(0, 300)}`)
-		return r.failures.length
+		return { failed: r.failures.length, ran: r.total }
 	} finally {
 		server.close()
 	}
@@ -101,9 +110,15 @@ async function run(module, browser) {
 
 const browser = await chromium.launch({ headless: true, executablePath: findChromium() })
 let failed = 0
+let ran = 0
 try {
-	for (const module of modules) failed += await run(module, browser)
+	for (const module of modules) {
+		const r = await run(module, browser)
+		failed += r.failed
+		ran += r.ran
+	}
 } finally {
 	await browser.close()
 }
-process.exitCode = failed > 0 ? 1 : 0
+if (ran === 0) console.error(`No tests ran${filter ? ` for --filter=${filter}` : ''}`)
+process.exitCode = failed > 0 || ran === 0 ? 1 : 0

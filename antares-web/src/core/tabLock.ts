@@ -16,6 +16,11 @@ export class TabLock {
 	onTakeover: () => Promise<void> = () => Promise.resolve()
 	/** Called after this tab lost the lock. */
 	onLost: () => void = () => {}
+	/**
+	 * Called when another tab took the lock without this tab handing it over (it didn't answer in time); must stop
+	 * persisting at once, since the other tab is already editing.
+	 */
+	onRevoked: () => void = () => {}
 
 	constructor() {
 		if (this.channel) this.channel.onmessage = (e) => {
@@ -36,9 +41,14 @@ export class TabLock {
 	/** Asks the editing tab to hand over, then takes the lock. */
 	async takeOver(): Promise<void> {
 		this.channel?.postMessage('takeover')
-		const handedOver = this.request({})
+		// The waiting request is cancelled before stealing, or it would take the lock again whenever it's released
+		const waiting = new AbortController()
+		const handedOver = this.request({ signal: waiting.signal })
 		const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), HANDOVER_TIMEOUT))
-		if (!(await Promise.race([handedOver, timeout]))) await this.request({ steal: true })
+		if (!(await Promise.race([handedOver, timeout]))) {
+			waiting.abort()
+			await this.request({ steal: true })
+		}
 	}
 
 	private request(options: LockOptions): Promise<boolean> {
@@ -51,8 +61,12 @@ export class TabLock {
 					// Hold the lock until released
 					return new Promise<void>((r) => (this.release = r))
 				})
-				// Rejected when another tab steals the lock
-				.catch(() => this.lost())
+				.catch(() => {
+					// Cancelled by this tab before it got the lock
+					if (options.signal?.aborted) return resolve(false)
+					// Otherwise another tab stole the lock
+					this.lost(true)
+				})
 		})
 	}
 
@@ -61,13 +75,14 @@ export class TabLock {
 			await this.onTakeover()
 		} finally {
 			this.release?.()
-			this.lost()
+			this.lost(false)
 		}
 	}
 
-	private lost() {
+	private lost(revoked: boolean) {
 		if (!this.release) return
 		this.release = null
+		if (revoked) this.onRevoked()
 		this.onLost()
 	}
 }

@@ -127,14 +127,19 @@ export class Engine implements CanvasPort {
 		// Another tab takes over: save, then leave the stored files to it. While starting there is nothing to save,
 		// so starting stops (the page shows that the editor moved to the other tab).
 		let movedAway = false
+		const stopStarting = () => {
+			movedAway = true
+			this.startFailed?.(new Error('The editor moved to another tab'))
+		}
 		this.tabLock.onTakeover = async () => {
-			if (!this.started) {
-				movedAway = true
-				this.startFailed?.(new Error('The editor moved to another tab'))
-				return
-			}
+			if (!this.started) return stopStarting()
 			await this.flush()
 			this.send({ t: 'suspendFiles' })
+		}
+		// Taken without a handover: the other tab is already editing, so stop writing without saving first
+		this.tabLock.onRevoked = () => {
+			if (!this.started) stopStarting()
+			else this.send({ t: 'suspendFiles' })
 		}
 		const choice = selectedEngine()
 		try {
@@ -226,7 +231,8 @@ export class Engine implements CanvasPort {
 				}
 				this.saveStatus = m.saveStatus
 				this.saveError = m.saveError
-				if (this.raw.has('state') && this.onFirstState) {
+				// Started once every base query answered (a failing one fails the start, see queryFailed)
+				if (this.onFirstState && Object.keys(BASE_QUERIES).every((key) => this.raw.has(key))) {
 					// The editor answers with an empty object if it can't describe its state
 					if (this.raw.get('state') === '{}') this.startFailed?.(new Error('The editor state could not be read'))
 					else this.onFirstState()
@@ -277,13 +283,19 @@ export class Engine implements CanvasPort {
 
 	onMessage(listener: (m: Message) => void): () => void {
 		this.messageListeners.add(listener)
+		// Messages from before the page listened, e.g. a project list that couldn't be read while starting
+		const early = this.earlyMessages.splice(0)
+		early.forEach((m) => listener(m))
 		return () => this.messageListeners.delete(listener)
 	}
 
 	message(type: Message['type'], title: string, text: string) {
 		const m: Message = { id: ++this.messageId, type, title, text }
+		if (this.messageListeners.size === 0) this.earlyMessages.push(m)
 		this.messageListeners.forEach((l) => l(m))
 	}
+
+	private readonly earlyMessages: Message[] = []
 
 	/** ---- Calls and queries */
 
