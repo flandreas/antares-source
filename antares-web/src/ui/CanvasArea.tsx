@@ -304,7 +304,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										type="button"
 										className="icon-btn"
 										onClick={() => engine.step()}
-										title={`Single step (${formatShortcut('Mod+.')})`}
+										title={`Step to the next clock edge or breakpoint (${formatShortcut('Mod+.')})`}
 									>
 										<SkipForward size={16} />
 									</button>

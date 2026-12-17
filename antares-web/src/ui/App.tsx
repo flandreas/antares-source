@@ -301,6 +301,9 @@ function Editor({
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (isTypingTarget(e.target) || isModalOpen()) return
+			// While simulating, characters typed on the canvas go to the circuit (e.g. a keyboard component)
+			const plainChar = e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey
+			if (plainChar && engine.state.mode === 'simulate' && e.target instanceof HTMLCanvasElement) return
 			if (e.key === '?' && !e.metaKey && !e.ctrlKey) {
 				e.preventDefault()
 				setShowShortcuts(true)

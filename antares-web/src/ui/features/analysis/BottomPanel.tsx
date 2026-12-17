@@ -76,8 +76,11 @@ function IssuesList({ issues }: { issues: Issue[] | undefined }) {
 	if (issues.length === 0) {
 		return (
 			<div className="analysis-empty">
-				No issues. Problems found while simulating, and the results of <em>Find unconnected ports</em>, are listed
-				here.
+				{/* One paragraph, as the container lays out its children in a row */}
+				<p>
+					No issues. Problems found while simulating, and the results of <em>Find unconnected ports</em>, are listed
+					here.
+				</p>
 			</div>
 		)
 	}

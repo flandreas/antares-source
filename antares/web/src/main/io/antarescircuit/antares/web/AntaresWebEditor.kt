@@ -363,7 +363,7 @@ class AntaresWebEditor(
 		panel.graphHierarchyController.view = passive
 		panel.view = WebGraphPanelView(editView, ::notifyChanged)
 
-		frame.containerPanelController.view = WebContainerPanelView(::notifyChanged)
+		frame.containerPanelController.view = WebContainerPanelView(::notifyChanged, { frame.containerPanelController })
 		frame.containerPanelController.propertyPanelController.view = passive
 		frame.containerPanelController.symbolComparatorController.view = passive
 		frame.containerPanelController.symbolComparatorController.libraryTreeViewController.view = WebLibraryViews {}
@@ -532,6 +532,11 @@ class AntaresWebEditor(
 		}
 	}
 
+	/** In a circuit only shapes and texts can be grouped, not components or wires (see `GraphViewAppService.group`). */
+	private fun canGroupSelection(): Boolean =
+		isSymbolView || editor.view.drawing !is GraphView ||
+			editor.view.selectionManager.selection.all { it is io.antarescircuit.jabbah.graph.view.GraphElementViewWrapper }
+
 	private val isSymbolView get() = frame.displayedView == GraphFrameController.DisplayedView.Container
 
 	private fun handleDisplayedViewChanged() {
@@ -567,7 +572,8 @@ class AntaresWebEditor(
 		toJson(jObj {
 			"mode" to (if (modeHolder.currentMode.isExecute()) "simulate" else "edit")
 			"paused" to scheduler.systemSpeedCategory.systemSpeed.isPaused
-			"inBreakpoint" to scheduler.isInBreakpoint
+			// A stop after a single step is just a pause
+			"inBreakpoint" to (scheduler.isInBreakpoint && !scheduler.isSingleStepMode)
 			"speed" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed
 			"speedCategory" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeedCategory.toString()
 			"view" to (if (isSymbolView) "symbol" else "circuit")
@@ -593,7 +599,7 @@ class AntaresWebEditor(
 			"zoom" to (if (isSymbolView) frame.containerPanelController.drawingView else editor.view).zoomFactor
 			"actions" to jObj {
 				for ((name, action) in actions) {
-					name to action.enabled
+					name to (action.enabled && (name != "group" || canGroupSelection()))
 				}
 			}
 			"issues" to (frame.graphPanelViewController.view.issuesSummary?.issuesCount ?: 0)
@@ -743,14 +749,30 @@ class AntaresWebEditor(
 		if (simulating && dataController.data == null) return@guarded
 		if (simulating) saveNow()
 		modeHolder.setMode(if (simulating) ApplicationMode.EXECUTE else ApplicationMode.EDIT) {}
+		// The next simulation starts running, also when this one was paused or stepped
+		if (!simulating) {
+			scheduler.isSingleStepMode = false
+			val speed = scheduler.systemSpeedCategory.systemSpeed
+			if (speed.isPaused) speed.resume()
+		}
 	}
 
+	/** Pauses or resumes; resuming leaves single-step mode, so the simulation runs on. */
 	fun togglePause() = guarded(Unit) {
+		if (scheduler.systemSpeedCategory.systemSpeed.isPaused) scheduler.isSingleStepMode = false
 		frame.graphPanelViewController.pauseOrResumeAction.execute(actionEvent("pause"))
 	}
 
+	/**
+	 * Runs the simulation to the next breakpoint (e.g. a clock edge) and pauses there. The desktop toggles a single-step
+	 * mode instead, in which each resume runs to the next breakpoint; here the mode is on while stepping and
+	 * [togglePause] turns it off. Soft breakpoints are turned on, as without breakpoints stepping would never stop.
+	 */
 	fun step() = guarded(Unit) {
-		frame.graphPanelViewController.singleStepModeAction.execute(actionEvent("step"))
+		if (!scheduler.isSoftBreakpointsEnabled) scheduler.isSoftBreakpointsEnabled = true
+		scheduler.isSingleStepMode = true
+		val speed = scheduler.systemSpeedCategory.systemSpeed
+		if (speed.isPaused) speed.resume()
 	}
 
 	fun setSpeed(speed: Int) = guarded(Unit) {
@@ -1008,6 +1030,8 @@ class AntaresWebEditor(
 		saveNow()
 		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
 		editor.commandManager.reset()
+		// Another item opens with its contents, not with the symbol the previous circuit showed
+		if (isSymbolView) frame.viewDesktopAction.execute(actionEvent("circuit"))
 		when (item) {
 			is ContainerLibraryElement -> BaseModule.eventBus.post(OpenContainerLibraryElementRequest(item))
 			is UndoableStateLibraryItem<*> -> dataController.openLibraryItem(item, uuid, item.name.value)
@@ -1073,6 +1097,12 @@ class AntaresWebEditor(
 		MetaGraph.validateName(TranslatableText(name))
 		saveNow()
 		val metaGraph = MetaGraph.create(TranslatableText(name), graphType)
+		// Analog circuits need the analog components, which projects don't use by default
+		if (graphType == AntaresGraphTypes.Analog && project is Project) {
+			io.antarescircuit.antares.AntaresApplication.ANALOG_LIBRARY_IDS.map(::UUID)
+				.filter { !project.expandedImports.contains(it) }
+				.forEach { project.libraryService.addImport(project, it) }
+		}
 		val element = project.libraryService.addContainerLibraryElement(project, metaGraph, project)
 		openItem(element.uuid.id)
 	}

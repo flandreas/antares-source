@@ -18,6 +18,7 @@ import {
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import { useStoredState } from '../../hooks'
+import { scenarioModeLabel } from '../simulation'
 import type { DocumentEditorProps } from '../registry'
 import { scenariosApi, useScenarioState, type ScenarioInfo, type ScenarioState, type ScenarioStepInfo, type UsecaseInfo } from './api'
 import { ScriptEditor } from './ScriptEditor'
@@ -195,7 +196,7 @@ function Scenarios({ state }: { state: ScenarioState }) {
 					<select className="input select" value={state.mode} onChange={(e) => api().setMode(e.target.value)}>
 						{state.modes.map((m) => (
 							<option key={m.id} value={m.id}>
-								{m.label}
+								{scenarioModeLabel(m)}
 							</option>
 						))}
 					</select>

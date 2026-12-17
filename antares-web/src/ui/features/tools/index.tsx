@@ -26,22 +26,21 @@ async function extractSubCircuit() {
 		engine.message('info', 'Extract as sub-circuit', problem)
 		return
 	}
-	const confirmed = await dialogs.confirm({
+	// One step: what happens, then the name
+	const name = await dialogs.prompt({
 		title: 'Extract as sub-circuit',
 		message: (
 			<>
-				<p>The selected parts are moved into a new sub-circuit, which replaces them in this circuit.</p>
+				<p>The selected parts move into a new sub-circuit, which replaces them here.</p>
+				<p>
+					Switches in the selection become its inputs and LEDs its outputs. Wires that leave the selection are
+					not connected to it, so include the switches and LEDs you want as pins.
+				</p>
 				<p className="tools-note">This can’t be undone, and the circuit is saved right away.</p>
 			</>
 		),
-		confirmLabel: 'Continue',
-	})
-	if (!confirmed) return
-	const name = await dialogs.prompt({
-		title: 'Extract as sub-circuit',
 		label: 'Name of the new sub-circuit',
 		confirmLabel: 'Extract',
-		validate: (value) => (value.trim() ? null : 'Enter a name'),
 	})
 	if (name === null) return
 	void toolsApi.extract(name.trim())

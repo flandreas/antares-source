@@ -83,7 +83,7 @@ function choices(heading: string, list: Choice[], current: string, select: (id: 
 const speedNames: Record<string, string> = { Explore: 'slow', Observe: 'normal', Use: 'fast' }
 
 /** "With speed 'Observe' or slower" in the slider's terms: "At normal speed or slower". */
-function scenarioModeLabel(c: Choice): string {
+export function scenarioModeLabel(c: { id: string; label: string }): string {
 	const category = /'(\w+)'/.exec(c.label)?.[1]
 	return c.id === 'speedLimitOrSlower' && category ? `At ${speedNames[category] ?? category} speed or slower` : c.label
 }
@@ -280,16 +280,22 @@ function ToggleRow({
 	label,
 	checked,
 	disabled,
+	hint,
 	onChange,
 }: {
 	label: string
 	checked: boolean
 	disabled?: boolean
+	/** Why the setting is unavailable, shown while it is disabled */
+	hint?: string
 	onChange: () => void
 }) {
 	return (
-		<label className={`sim-pop-row${disabled ? ' disabled' : ''}`}>
-			<span className="sim-pop-label">{label}</span>
+		<label className={`sim-pop-row${disabled ? ' disabled' : ''}`} title={disabled ? hint : undefined}>
+			<span className="sim-pop-label">
+				{label}
+				{disabled && hint && <span className="sim-pop-hint">{hint}</span>}
+			</span>
 			<span className="switch">
 				<input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
 				<span className="switch-track" />
@@ -475,6 +481,7 @@ function SimulationSettingsPopover({
 						label="Oscilloscope"
 						checked={opt('oscilloscope').checked}
 						disabled={!opt('oscilloscope').enabled}
+						hint="Part of the circuit, so it is added or removed while editing"
 						onChange={() => void toggleOscilloscope(sim)}
 					/>
 					<label className="sim-pop-select-row">

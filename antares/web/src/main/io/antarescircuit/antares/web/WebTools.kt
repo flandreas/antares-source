@@ -358,7 +358,7 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		)
 		// Views of the controller's parts, like for the circuit's own symbol editor
 		val passive = WebPassiveViews(ctx.notifyChanged)
-		controller.view = WebContainerPanelView(ctx.notifyChanged)
+		controller.view = WebContainerPanelView(ctx.notifyChanged, { null })
 		controller.propertyPanelController.view = passive
 		controller.symbolComparatorController.view = passive
 		controller.symbolComparatorController.libraryTreeViewController.view = WebLibraryViews {}

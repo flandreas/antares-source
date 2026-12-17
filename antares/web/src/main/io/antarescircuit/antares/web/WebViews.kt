@@ -178,14 +178,74 @@ internal class WebGraphDesktopView(
 	override fun dispose() {}
 }
 
-internal class WebContainerPanelView(private val notify: Notify) : ContainerPanelView {
+/**
+ * The symbol panel of [controller]. Like the desktop's `ContainerTree`, it lays out a generated (not manually edited)
+ * symbol again when the circuit's inputs and outputs or its name change, so that the symbol always shows their pins.
+ */
+internal class WebContainerPanelView(
+	private val notify: Notify,
+	private val controller: () -> io.antarescircuit.jabbah.graph.ui.container.ContainerPanelController?,
+	private val eventBus: io.antarescircuit.jabbah.base.event.EventBus = io.antarescircuit.jabbah.base.module.BaseModule.eventBus,
+) : ContainerPanelView {
+	private var isManualContainer = false
+
+	private val requiresAutoLayout: Boolean
+		get() = !isManualContainer && io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.doesLayout
+
+	private val portViewHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.view.editor.GraphPortViewEvent> = {
+		if (requiresAutoLayout) generateContainerDrawing()
+	}
+	private val portNameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.model.GraphPortNameChanged<*>> = {
+		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
+	}
+	private val portTypeHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.model.GraphPortTypeChanged<*>> = {
+		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
+	}
+	private val nameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent> = {
+		if (!isManualContainer && it.owner === controller()?.graphView?.graph) generateContainerDrawing()
+	}
+
+	init {
+		eventBus.register(io.antarescircuit.jabbah.graph.view.editor.GraphPortViewEvent::class, portViewHandler)
+		eventBus.register(io.antarescircuit.jabbah.graph.model.GraphPortNameChanged::class, portNameHandler)
+		eventBus.register(io.antarescircuit.jabbah.graph.model.GraphPortTypeChanged::class, portTypeHandler)
+		eventBus.register(io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent::class, nameHandler)
+	}
+
+	private fun ownsPort(port: Any): Boolean = controller()?.graphView?.graph?.graphPorts?.contains(port) == true
+
 	override val rightSidebarOpen: Boolean = false
-	override fun dataChanged() = notify()
-	override fun updateIsManualContainer(isManualContainer: Boolean) = notify()
+	override fun dataChanged() {
+		// Generated symbols saved without some of their pins (e.g. by earlier versions of the web editor) get them now
+		val c = controller()
+		val drawing = c?.containerDrawing
+		val ports = c?.graphView?.graph?.graphPorts
+		if (requiresAutoLayout && drawing != null && ports != null &&
+			ports.any { port -> port.name.let { it != null && drawing.getPortViewComponent(it) == null } }
+		) {
+			generateContainerDrawing()
+		}
+		notify()
+	}
+	override fun updateIsManualContainer(isManualContainer: Boolean) {
+		this.isManualContainer = isManualContainer
+		notify()
+	}
 	override fun confirmGenerateContainerDrawing(title: String): Boolean = true
-	override fun generateContainerDrawing() {}
+	override fun generateContainerDrawing() {
+		val c = controller() ?: return
+		val graphView = c.graphView ?: return
+		val drawing = c.containerDrawing ?: return
+		io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.layout(graphView, drawing, addLabel = true)
+		notify()
+	}
 	override fun activeChanged() = notify()
-	override fun dispose() {}
+	override fun dispose() {
+		eventBus.unregister(portViewHandler)
+		eventBus.unregister(portNameHandler)
+		eventBus.unregister(portTypeHandler)
+		eventBus.unregister(nameHandler)
+	}
 }
 
 internal class WebDocumentationPanelView(

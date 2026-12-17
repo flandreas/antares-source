@@ -97,6 +97,10 @@
 	font-size: var(--text-sm);
 }
 
+.analysis-empty p {
+	margin: 0;
+}
+
 .issue-row {
 	display: grid;
 	grid-template-columns: 16px minmax(0, 1fr) minmax(0, 34%);

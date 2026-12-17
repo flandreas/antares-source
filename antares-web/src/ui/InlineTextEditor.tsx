@@ -31,6 +31,9 @@ export function useInlineTextEditor(state: EditorState) {
 	const open = async () => {
 		// The selection may change with the event that asks for editing (e.g. a double-click)
 		await engine.call(['$host', 'noop'])
+		// Some components open their own editor on double-click (e.g. memory contents); its dialog is rendered by now
+		await new Promise(requestAnimationFrame)
+		if (document.querySelector('[role="dialog"]')) return
 		const p = textProperty()
 		if (!p) return
 		const bounds = JSON.parse(await engine.api.selectionBounds()) as Omit<Target, 'value' | 'multiline'> | null

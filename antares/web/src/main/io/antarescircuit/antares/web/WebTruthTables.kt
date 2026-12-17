@@ -484,11 +484,31 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 			copy.name = Name(name)
 			TruthTableLibraryItem(copy).let { it to it.uuid.id }
 		} else {
-			val text = truthTableService.generateExpressions(table, BooleanExpressionNotation.fromProperties())
+			val text = withIdentifierNames(table, truthTableService.generateExpressions(table, BooleanExpressionNotation.fromProperties()))
 			BooleanExpressionLibraryItem(TranslatableText(name), text, table.allNamesAreSingleChar).let { it to it.uuid.id }
 		}
 		add(item, sourceItem(source))
 		if (open) ctx.openItem(uuid)
+	}
+
+	/**
+	 * [text] (expressions of [table]) with column names the expression parser can read back, e.g. the state columns of
+	 * a state machine: "Z_0^n" becomes "Z_0" and "Z_0^(n+1)" becomes "Z_0_next".
+	 */
+	private fun withIdentifierNames(table: TruthTable, text: String): String {
+		val names = (0 until table.columnCount).map { table.getColumnName(it) }
+		val used = names.filter { IDENTIFIER.matches(it) }.toMutableSet()
+		val renames = names.filterNot { IDENTIFIER.matches(it) }.associateWith { name ->
+			val base = name.replace("^(n+1)", "_next").replace("^n", "")
+				.replace(Regex("[^A-Za-z0-9_]+"), "_").trim('_')
+				.let { if (it.isEmpty() || !it.first().isLetter()) "x$it" else it }
+			var candidate = base
+			var i = 2
+			while (!used.add(candidate)) candidate = "${base}_${i++}"
+			candidate
+		}
+		// Longest first, so that a name containing another one is replaced as a whole
+		return renames.entries.sortedByDescending { it.key.length }.fold(text) { t, (from, to) -> t.replace(from, to) }
 	}
 
 	/** ---- Circuit analysis */
@@ -529,3 +549,5 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 		}
 	}
 }
+
+private val IDENTIFIER = Regex("[A-Za-z][A-Za-z0-9_]*")

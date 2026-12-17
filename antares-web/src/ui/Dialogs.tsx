@@ -45,6 +45,8 @@ export const dialogs = {
 	/** Asks for a text value; resolves to `null` if cancelled. */
 	prompt(options: {
 		title: string
+		/** Explanation shown above the field */
+		message?: ReactNode
 		label?: string
 		initial?: string
 		confirmLabel?: string
@@ -260,6 +262,7 @@ export function DialogFrame({
 
 function PromptDialog({
 	title,
+	message,
 	label,
 	initial = '',
 	confirmLabel = 'OK',
@@ -268,6 +271,7 @@ function PromptDialog({
 	done,
 }: {
 	title: string
+	message?: ReactNode
 	label?: string
 	initial?: string
 	confirmLabel?: string
@@ -293,6 +297,7 @@ function PromptDialog({
 				}}
 			>
 				<div className="dialog-body">
+					{message && <div className="dialog-message">{message}</div>}
 					<label className="field">
 						{label && <span className="field-label">{label}</span>}
 						<input
