@@ -504,7 +504,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		{ label: 'Import…', icon: <Upload size={14} />, disabled: !editable, onSelect: importDump },
 	]
 
-	const collapseActions = toolbarWidth < (info.simulating ? 880 : 790)
+	const collapseActions = toolbarWidth < (info.simulating ? 760 : 700)
 
 	/** ---- Rendering */
 
