@@ -148,7 +148,8 @@ subprojects {
 					// particular Chrome)
 					browser {
 						testTask {
-							// The graph and antares tests start the app, which waits for translations from a server
+							// Karma discovers no tests in the large graph and antares test modules (they do run in
+							// Node, but need a canvas to measure text); they run on the JVM
 							enabled = projectName !in setOf("graph", "antares")
 							useKarma {
 								useChromeHeadless()
