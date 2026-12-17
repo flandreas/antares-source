@@ -22,6 +22,17 @@
 	border-radius: var(--radius-sm);
 }
 
+@media (pointer: coarse) {
+	.tools-overlay {
+		top: calc(var(--space-3) + 48px);
+	}
+
+	.tool-strip .icon-btn {
+		width: 40px;
+		height: 40px;
+	}
+}
+
 .tool-strip .icon-btn.active {
 	background: var(--accent-soft);
 	color: var(--accent);

@@ -80,6 +80,10 @@ kbd {
 	--side-col: var(--sidebar-w);
 	--ai-col: 0px;
 	--inspector-col: var(--inspector-w);
+	height: 100%;
+}
+
+.app-workspace {
 	display: grid;
 	height: 100%;
 	grid-template-rows: var(--topbar-h) 1fr var(--statusbar-h);
@@ -88,6 +92,9 @@ kbd {
 		'top top top top'
 		'side main ai inspector'
 		'status status status status';
+	position: relative;
+	z-index: 0;
+	isolation: isolate;
 }
 
 .app.no-sidebar {
@@ -911,6 +918,8 @@ input[type='range'] {
 .canvas-area {
 	grid-area: main;
 	position: relative;
+	z-index: 0;
+	isolation: isolate;
 	min-width: 0;
 	min-height: 0;
 	overflow: hidden;
@@ -2637,6 +2646,98 @@ textarea.input {
 		min-width: 40px;
 		height: 24px;
 		font-size: var(--text-xs);
+	}
+}
+
+@media (pointer: coarse) {
+	:root {
+		--topbar-h: 48px;
+		--statusbar-h: 48px;
+	}
+
+	.topbar .icon-btn,
+	.cmd-trigger,
+	.brand,
+	.topbar-left > .project-btn,
+	.topbar-left > .circuit-name,
+	.topbar-export,
+	.save-pill {
+		min-height: 40px;
+	}
+
+	.topbar .icon-btn,
+	.cmd-trigger,
+	.brand,
+	.topbar-left > .project-btn {
+		min-width: 40px;
+	}
+
+	.topbar .icon-btn {
+		width: 40px;
+		height: 40px;
+	}
+
+	.cmd-trigger {
+		height: 40px;
+	}
+
+	.topbar-center .segmented button,
+	.canvas-top .segmented button,
+	.sim-bar .btn {
+		min-height: 40px;
+		min-width: 40px;
+	}
+
+	.sim-bar .icon-btn,
+	.zoom-controls .icon-btn,
+	.tabs .panel-close,
+	.inspector-tabs-bar .panel-close,
+	.dialog-header .icon-btn {
+		width: 40px;
+		height: 40px;
+		min-width: 40px;
+		min-height: 40px;
+	}
+
+	.zoom-value {
+		min-width: 48px;
+		height: 40px;
+	}
+
+	.status-toggle,
+	.status-issues,
+	.status-action {
+		min-height: 40px;
+		min-width: 44px;
+	}
+
+	.menu-item {
+		min-height: 42px;
+	}
+
+	.tabs button {
+		min-height: 40px;
+	}
+
+	.inspector .inspector-tabs button,
+	.tabs-measure > * {
+		min-height: 40px;
+		padding: 0 6px;
+	}
+}
+
+@media (pointer: coarse) and (max-width: 460px) {
+	.topbar .icon-btn,
+	.cmd-trigger,
+	.brand,
+	.topbar-left > .project-btn {
+		min-width: 34px;
+		width: 34px;
+	}
+
+	.topbar-center .segmented button {
+		min-width: 36px;
+		padding: 0 8px;
 	}
 }
 
