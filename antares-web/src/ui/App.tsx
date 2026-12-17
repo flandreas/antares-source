@@ -62,13 +62,51 @@ export function App() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
 
+	// Continues in this tab once the other one is closed. Only a visible tab waits, so that reloading the other tab
+	// doesn't hand the projects to a tab in the background.
+	const waiting = status === 'busy' || status === 'moved'
+	const wait = useRef<AbortController | null>(null)
+	const stopWaiting = () => {
+		wait.current?.abort()
+		wait.current = null
+	}
+	useEffect(() => {
+		if (!waiting) return
+		const update = () => {
+			if (document.visibilityState === 'visible' && !wait.current) {
+				const controller = new AbortController()
+				wait.current = controller
+				void engine.tabLock.acquireWhenFree(controller.signal).then((acquired) => {
+					if (acquired) continueHere(status === 'moved')
+				})
+			} else if (document.visibilityState === 'hidden') {
+				stopWaiting()
+			}
+		}
+		update()
+		document.addEventListener('visibilitychange', update)
+		return () => {
+			document.removeEventListener('visibilitychange', update)
+			stopWaiting()
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [waiting])
+
+	// This tab's copy of the projects is outdated once another tab edited them, so it loads them again
+	const continueHere = (wasStarted: boolean) => {
+		if (wasStarted) location.reload()
+		else {
+			setStatus('loading')
+			void start()
+		}
+	}
+
 	const takeOver = async () => {
 		const wasStarted = status === 'moved'
+		stopWaiting()
 		setStatus('loading')
 		await engine.tabLock.takeOver()
-		// This tab's copy of the projects is outdated, so load them again
-		if (wasStarted) location.reload()
-		else void start()
+		continueHere(wasStarted)
 	}
 
 	if (status === 'loading') return <Splash />
@@ -105,7 +143,10 @@ function OtherTab({ moved, onUseHere }: { moved: boolean; onUseHere: () => void 
 		<div className="splash">
 			<AntaresMark size={40} />
 			<div className="splash-title">{moved ? 'Antares was opened in another tab' : 'Antares is open in another tab'}</div>
-			<p className="subtle">Only one tab can edit your projects at a time, so that they don't overwrite each other.</p>
+			<p className="subtle">
+				Only one tab can edit your projects at a time, so that they don't overwrite each other. This tab continues
+				when the other one is closed.
+			</p>
 			<button type="button" className="btn btn-primary" onClick={onUseHere}>
 				Use here
 			</button>

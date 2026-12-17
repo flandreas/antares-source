@@ -38,6 +38,14 @@ export class TabLock {
 		return this.request({ ifAvailable: true })
 	}
 
+	/**
+	 * Takes the lock as soon as the editing tab releases it, e.g. when it is closed. Resolves whether it was taken,
+	 * false if [signal] aborted the wait first.
+	 */
+	acquireWhenFree(signal: AbortSignal): Promise<boolean> {
+		return this.request({ signal })
+	}
+
 	/** Asks the editing tab to hand over, then takes the lock. */
 	async takeOver(): Promise<void> {
 		this.channel?.postMessage('takeover')
