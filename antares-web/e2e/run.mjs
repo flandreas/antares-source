@@ -120,6 +120,7 @@ async function runSuite(browser, engineMode) {
 		await page.waitForTimeout(500)
 		const benSimTime = await page.evaluate(() => window.engine.api.simTimeNanos())
 		assert(benSimTime > 0, `Ben Eater simulation time did not advance (${benSimTime})`)
+		assert((await page.locator('.toast-error').count()) === 0, 'Starting the simulation showed an error toast')
 		console.log(`  [ok] Simulated Ben Eater (simTime=${Math.round(benSimTime)} ns)`)
 		await page.locator('button[role="tab"]', { hasText: 'Edit' }).click()
 		await page.waitForSelector('.sim-bar', { state: 'detached', timeout: 10_000 })

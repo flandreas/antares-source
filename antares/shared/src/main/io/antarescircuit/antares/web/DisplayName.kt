@@ -31,3 +31,28 @@ internal fun displayName(text: String?): String {
 	}
 	return result.toString()
 }
+
+/**
+ * The inverse of [displayName] for a name edited from its displayed form: overlined runs ("C̅L̅R̅") become overline
+ * markup ("!(CLR)") again. Sub- and superscript markers were kept by [displayName], so they round-trip as typed.
+ */
+internal fun nameFromDisplay(text: String): String {
+	if ('̅' !in text) return text
+	val result = StringBuilder()
+	var i = 0
+	while (i < text.length) {
+		if (i + 1 < text.length && text[i + 1] == '̅') {
+			result.append("!(")
+			while (i + 1 < text.length && text[i + 1] == '̅') {
+				result.append(text[i])
+				i += 2
+				// Spaces inside an overlined run aren't overlined themselves
+				while (i < text.length && text[i] == ' ' && i + 2 < text.length && text[i + 2] == '̅') result.append(text[i++])
+			}
+			result.append(')')
+		} else {
+			result.append(text[i++])
+		}
+	}
+	return result.toString()
+}

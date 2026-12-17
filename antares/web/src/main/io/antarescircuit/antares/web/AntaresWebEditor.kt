@@ -417,6 +417,7 @@ class AntaresWebEditor(
 		frame = io.antarescircuit.antares.view.AntaresFrameController(dataController)
 		// At speeds that hide net and memory states while running, pausing shows them for inspection
 		frame.applicationContextHolder.pausedShowsState = true
+		io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.keepInView = true
 		val panel = frame.graphPanelViewController
 		val editViewController = panel.editViewController
 		val navigationController = editViewController.graphNavigationViewController
@@ -1246,7 +1247,7 @@ class AntaresWebEditor(
 	}
 
 	fun renameProject(uuid: String, name: String) = guarded(Unit) {
-		library.renameProject(UUID(uuid), name)
+		library.renameProject(UUID(uuid), nameFromDisplay(name))
 	}
 
 	fun deleteProject(uuid: String) = guarded(Unit) {
@@ -1348,7 +1349,8 @@ class AntaresWebEditor(
 	}
 
 	/** Renames project item [uuid]. */
-	fun renameItem(uuid: String, name: String) = guarded(Unit) {
+	fun renameItem(uuid: String, displayedName: String) = guarded(Unit) {
+		val name = nameFromDisplay(displayedName)
 		val item = library.item(uuid) ?: return@guarded
 		if (item is ContainerLibraryElement) {
 			renameCircuit(uuid, name)

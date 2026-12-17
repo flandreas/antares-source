@@ -2,6 +2,7 @@ package io.antarescircuit.antares.web
 
 import io.antarescircuit.antares.view.net.tunnel.TunnelFlowDirection
 import io.antarescircuit.antares.view.net.tunnel.TunnelView
+import io.antarescircuit.jabbah.base.Issue
 import io.antarescircuit.jabbah.base.IssueSeverity
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.System
@@ -12,8 +13,6 @@ import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.draw.graphics.FontImpl
 import io.antarescircuit.jabbah.draw.view.FocusDrawablePlayer
 import io.antarescircuit.jabbah.graph.MetaGraph
-import io.antarescircuit.jabbah.graph.library.ContainerLibraryElement
-import io.antarescircuit.jabbah.graph.library.LibraryDirectory
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.library.OpenContainerLibraryElementRequest
 import io.antarescircuit.jabbah.graph.model.Vertice
@@ -122,7 +121,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			val description = issue.description?.let { displayName(it) }
 			val origin = displayName(issue.origin)
 			val context = issue.context?.let { displayName(it) }
-			val canOpen = issue.actionHandler != null || issue.context?.let { circuitNamed(it) } != null
+			val canOpen = issue.actionHandler != null || circuitOf(issue) != null
 			jObj {
 				"index" to index
 				"severity" to severity
@@ -139,10 +138,14 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 	fun openIssue(index: Int) = ctx.guarded(Unit) {
 		val issue = issuesController.issueCollector.issues.getOrNull(index) ?: return@guarded
 		val handler = issue.actionHandler
-		val circuit = if (handler == null) issue.context?.let { circuitNamed(it) } else null
+		val circuit = if (handler == null) circuitOf(issue) else null
 		if (circuit != null) {
-			// E.g. a design error in a sub-circuit: open that circuit, where the error is marked
-			ctx.openItem(circuit.uuid.id)
+			// E.g. a design error in a sub-circuit: open that circuit, where the error is marked. Opening clears the
+			// issues, as loading reports its own; the others stay listed, so they can be followed one after another.
+			val kept = issuesController.issueCollector.issues.toList()
+			ctx.openItem(circuit)
+			val current = issuesController.issueCollector.issues.toSet()
+			kept.filter { it !in current }.forEach { BaseModule.eventBus.post(it) }
 		} else if (handler == null) {
 			ctx.message("info", Translations.getString("graph.issues.action.open.title"), Translations.getString("graph.issues.action.open.noContent"))
 		} else {
@@ -151,17 +154,9 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		ctx.notifyChanged()
 	}
 
-	/** The project's circuit named [name], for issues that only name the circuit they occur in. */
-	private fun circuitNamed(name: String): ContainerLibraryElement? {
-		fun find(dir: LibraryDirectory): ContainerLibraryElement? = dir.getItems().firstNotNullOfOrNull { item ->
-			when (item) {
-				is ContainerLibraryElement -> item.takeIf { it.name.value == name }
-				is LibraryDirectory -> find(item)
-				else -> null
-			}
-		}
-		return ctx.project?.let { find(it) }
-	}
+	/** The UUID of the project's circuit an issue occurs in, for issues that carry it (e.g. design errors). */
+	private fun circuitOf(issue: Issue): String? =
+		(issue.data as? UUID)?.id?.takeIf { ctx.library().item(it) != null }
 
 	fun clearIssues() = ctx.guarded(Unit) {
 		issuesController.clearIssues()

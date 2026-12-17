@@ -153,7 +153,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("zoomToFit") { e.zoomToFit() }
 	unit("zoomToNormal") { e.zoomToNormal() }
 	unit("navigateTo") { a -> e.navigateTo(a.int(0)) }
-	unit("setSimulating") { a -> e.setSimulating(a.bool(0)) }
+	bool("setSimulating") { a -> e.setSimulating(a.bool(0)) }
 	unit("togglePause") { e.togglePause() }
 	unit("step") { e.step() }
 	unit("setSpeed") { a -> e.setSpeed(a.int(0)) }

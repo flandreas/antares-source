@@ -390,7 +390,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		require(name.isNotBlank()) { Translations.getString("library.emptyName.msg") }
 		val id = UUID(uuid)
 		val library = holder.l?.takeIf { it.uuid == id } ?: management.loadLibrary(LibraryIdentification(id, user))
-		val newName = library.name.translation.withTranslation(System.currentLanguage(), name.trim())
+		val newName = library.name.translation.withTranslation(System.currentLanguage(), nameFromDisplay(name.trim()))
 		require(!management.existsName(newName, except = id)) { Translations.getString("library.duplicate.msg", name.trim()) }
 		management.update(library, LibraryProperties.ofLibrary(library).copy(name = newName))
 		ctx.notifyChanged()

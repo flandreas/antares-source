@@ -77,6 +77,8 @@ object KnobLauncherImpl : KnobLauncher {
 	private var valueChangeHandler: ((MagnitudeValue) -> Unit)? = null
 	private var signalHandler: SignalHandler? = null
 	private var oldStatus: String? = null
+	/** Whether a dial that would stick out of the visible area is moved into it (see [keepVisible]); off on the desktop. */
+	var keepInView = false
 	/** Whether the pointer has been inside the shown dial; it may start outside if the dial was moved into view. */
 	private var enteredDial = true
 	/** View pixels the pointer may stray from its path towards a dial it hasn't entered yet. */
@@ -157,7 +159,8 @@ object KnobLauncherImpl : KnobLauncher {
 
 		LOG.trace("show KnobView")
 		knobView.zoomPan = view.zoomPan
-		keepVisible(view)
+		enteredDial = true
+		if (keepInView) keepVisible(view)
 		knobView.dismissed = false
 		view.content.ghostContainer.add(knobView)
 		view.content.ghostContainer.validate()
