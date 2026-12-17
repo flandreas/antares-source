@@ -162,6 +162,9 @@ class DipSwitchView(
 	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun syncSimulationViewState() {
+		if (model.bitWidth.width != bitViews.size) {
+			handleBitWidthChanged(model.bitWidth)
+		}
 		val sig = model.signal!!
 		for (i in 0 until bitViews.size) {
 			bitViews[i].bit = sig.bitAt(i)

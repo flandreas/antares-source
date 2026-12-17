@@ -343,6 +343,9 @@ abstract class AbstractVertice(
 
 	/** ---- [AbstractVertice] */
 
+	/** Returns `true` when [data] reads live incoming port signals rather than carrying sampled or stored values. */
+	protected fun isActualPortValueData(data: ActorData): Boolean = data is ActualPortValueActorData
+
 	/** Extracts [GraphActorData.changedPort] using concrete checks to avoid interface dispatch on Wasm. */
 	protected fun extractChangedPort(data: ActorData): Port<*>? = when (data) {
 		is ActualPortValueActorData -> data.changedPort

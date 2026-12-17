@@ -83,18 +83,18 @@ class Tunnel(
 		val force = extractForce(data)
 		port1Impl.isOutputDominant = true
 		if (changed === port1Impl) {
-			val sig = if (data is SampledGraphActorData || data is StoringGraphActorData) {
-				data.getSignal<DigitalSignal>(1)
-			} else {
+			val sig = if (isActualPortValueData(data)) {
 				port1Impl.fastIncomingSignal
+			} else {
+				(data as GraphActorData).getSignal<DigitalSignal>(1)
 			}
 			port2Impl.setOutgoingSignalBuffered(sig, signalHandler)
 			port2Impl.flush(signalHandler, force)
 		} else if (changed === port2Impl) {
-			val sig = if (data is SampledGraphActorData || data is StoringGraphActorData) {
-				data.getSignal<DigitalSignal>(2)
-			} else {
+			val sig = if (isActualPortValueData(data)) {
 				port2Impl.fastIncomingSignal
+			} else {
+				(data as GraphActorData).getSignal<DigitalSignal>(2)
 			}
 			port1Impl.setOutgoingSignalBuffered(sig, signalHandler)
 			port1Impl.flush(signalHandler, force)

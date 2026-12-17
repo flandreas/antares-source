@@ -195,4 +195,39 @@ class DefinedWordTest {
 		assertEquals(0x0FUL, DefinedWord.of(BW_4, 0xFFUL).longValue)
 		assertEquals(0x1UL, DefinedWord.of(BW_1, 3UL).longValue)
 	}
+
+	@Test
+	fun shouldShiftToZeroAtOrAboveBitWidthAndKeepUnchangedForNonPositiveShifts() {
+		val bw32 = BitWidth.of(32)
+		val bw64 = BitWidth.of(64)
+
+		val w64 = DigitalSignalFactory.ofBits(listOf(Bit.True) + List(63) { Bit.False })
+		assertEquals(DefinedWord.of(bw64, 0UL), w64.shiftLeft(64))
+		assertEquals(DefinedWord.of(bw64, 0UL), w64.shiftLeft(65))
+		assertEquals(DefinedWord.of(bw64, 0UL), DefinedWord.of(bw64, 1UL shl 63).shiftRight(64))
+		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftLeft(0))
+		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftLeft(-1))
+		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftRight(0))
+		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftRight(-1))
+
+		val w32 = DefinedWord.ofInt(bw32, 1)
+		assertEquals(DefinedWord.ofInt(bw32, 0), w32.shiftLeft(32))
+		assertEquals(DefinedWord.ofInt(bw32, 0), w32.shiftLeft(64))
+		assertEquals(DefinedWord.ofInt(bw32, 0), DefinedWord.ofInt(bw32, Int.MIN_VALUE).shiftRight(32))
+		assertEquals(DefinedWord.ofInt(bw32, 0x40000000), DefinedWord.ofInt(bw32, Int.MIN_VALUE).shiftRight(1))
+		assertEquals(DefinedWord.ofInt(bw32, 1), w32.shiftLeft(0))
+		assertEquals(DefinedWord.ofInt(bw32, 1), w32.shiftLeft(-1))
+
+		val w4 = DefinedWord.ofInt(BW_4, 1)
+		assertEquals(DefinedWord.ofInt(BW_4, 0), w4.shiftLeft(4))
+		assertEquals(DefinedWord.ofInt(BW_4, 0), w4.shiftLeft(64))
+		assertEquals(DefinedWord.ofInt(BW_4, 0), DefinedWord.ofInt(BW_4, 8).shiftRight(4))
+		assertEquals(DefinedWord.ofInt(BW_4, 0), DefinedWord.ofInt(BW_4, 8).shiftRight(64))
+
+		// Out-of-range flip must not wrap via JVM shift masking
+		assertEquals(DefinedWord.of(bw64, 0UL), DefinedWord.of(bw64, 0UL).flip(64))
+		assertEquals(DefinedWord.of(bw64, 0UL), DefinedWord.of(bw64, 0UL).flip(-1))
+		assertEquals(DefinedWord.ofInt(bw32, 0), DefinedWord.ofInt(bw32, 0).flip(32))
+		assertEquals(DefinedWord.ofInt(BW_4, 0), DefinedWord.ofInt(BW_4, 0).flip(64))
+	}
 }

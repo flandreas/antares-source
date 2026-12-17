@@ -206,7 +206,13 @@ class DigitalCircuitInOutView(
 
 	/** ---- [AbstractGraphElementView] */
 
+	override fun canCoalesceSimulationEvent(event: GraphElementEvent): Boolean =
+		numberView != null && model.bitWidth.width == numberView!!.bitWidth.width
+
 	override fun syncSimulationViewState() {
+		if (numberView != null && model.bitWidth.width != numberView!!.bitWidth.width) {
+			updateView()
+		}
 		numberView?.setSignalSilent(model.signal!!)
 	}
 

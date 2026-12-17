@@ -10,8 +10,6 @@ import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.Net
-import io.antarescircuit.jabbah.graph.model.SampledGraphActorData
-import io.antarescircuit.jabbah.graph.model.StoringGraphActorData
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
 
 /**
@@ -44,7 +42,7 @@ class Splitter(
 
 	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
 		val wideImpl = cachedWideSidePortImpl
-		val signal = if (wideImpl != null && data !is SampledGraphActorData && data !is StoringGraphActorData) {
+		val signal = if (wideImpl != null && isActualPortValueData(data)) {
 			wideImpl.fastIncomingSignal
 		} else {
 			(data as GraphActorData).getSignal<DigitalSignal>(1)!!

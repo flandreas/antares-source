@@ -15,8 +15,6 @@ import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.Graph
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.GraphElement
-import io.antarescircuit.jabbah.graph.model.SampledGraphActorData
-import io.antarescircuit.jabbah.graph.model.StoringGraphActorData
 import io.antarescircuit.jabbah.graph.model.vertice.CalculatingVertice
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
 import io.antarescircuit.jabbah.io.Storable
@@ -89,7 +87,7 @@ open class TriStateBufferGate(
     }
 
 	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
-		if (data is SampledGraphActorData || data is StoringGraphActorData) {
+		if (!isActualPortValueData(data)) {
 			super.actImpl(signalHandler, data)
 			return
 		}

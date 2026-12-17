@@ -164,7 +164,10 @@ class DefinedWord(
 	}
 
 	override fun flip(index: Int): DigitalSignal {
-		if (bitWidthWidth <= 32 && index in 0..31) {
+		if (index !in 0 until bitWidthWidth) {
+			return this
+		}
+		if (bitWidthWidth <= 32) {
 			return ofInt(bitWidth, intValue xor (1 shl index))
 		}
 		val mask = 1UL.shl(index)
@@ -203,10 +206,10 @@ class DefinedWord(
 	}
 
 	override fun bitsAt(pos: Int, size: Int): ULong {
-		if (pos >= 64 || size <= 0) {
+		if (pos < 0 || pos >= 64 || size <= 0) {
 			return 0UL
 		}
-		return (longValue shr pos) and BIT_WIDTH_MASKS[size]
+		return (longValue shr pos) and BIT_WIDTH_MASKS[size.coerceAtMost(BitWidth.MAX)]
 	}
 
 	override fun toInt(): Int = intValue
@@ -275,11 +278,29 @@ class DefinedWord(
 		return Word.of(bitWidth, longValue).withSubwordValue(subword, index)
 	}
 
-	override fun shiftLeft(bitCount: Int): DigitalSignal =
-		of(bitWidth, longValue.shl(bitCount))
+	override fun shiftLeft(bitCount: Int): DigitalSignal {
+		if (bitCount <= 0) return this
+		if (bitCount >= bitWidthWidth) {
+			return if (bitWidthWidth <= 32) ofInt(bitWidth, 0) else of(bitWidth, 0UL)
+		}
+		return if (bitWidthWidth <= 32) {
+			ofInt(bitWidth, intValue shl bitCount)
+		} else {
+			of(bitWidth, longValue shl bitCount)
+		}
+	}
 
-	override fun shiftRight(bitCount: Int): DigitalSignal =
-		of(bitWidth, longValue.shr(bitCount))
+	override fun shiftRight(bitCount: Int): DigitalSignal {
+		if (bitCount <= 0) return this
+		if (bitCount >= bitWidthWidth) {
+			return if (bitWidthWidth <= 32) ofInt(bitWidth, 0) else of(bitWidth, 0UL)
+		}
+		return if (bitWidthWidth <= 32) {
+			ofInt(bitWidth, intValue ushr bitCount)
+		} else {
+			of(bitWidth, longValue shr bitCount)
+		}
+	}
 
 	override fun isAllOf(bit: Bit): Boolean =
 		if (bit.isDefined) {

@@ -74,6 +74,10 @@ class AnalogCircuitInOutView(
 
 	/** ---- [AbstractCircuitInOutView] */
 
+	override fun syncSimulationViewState() {
+		updateVoltageLabel()
+	}
+
 	override fun handleStateChangedImpl(event: GraphElementEvent) {
 		if (event.signalHandler != null) {
 			if (event.reason == AbstractAnalogVertice.REQUEST_REANALYZE) {

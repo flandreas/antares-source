@@ -193,8 +193,14 @@ abstract class AbstractCircuitInOutView<T : CircuitInOut<*>>(
 	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
 	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
+	/**
+	 * Whether a simulation [event] may skip [handleStateChangedImpl] and defer visual syncing to
+	 * [syncSimulationViewState]. Opt-in so subclasses with non-visual side effects (e.g. analog re-analysis) run.
+	 */
+	protected open fun canCoalesceSimulationEvent(event: GraphElementEvent): Boolean = false
+
 	override fun handleStateChanged(event: GraphElementEvent) {
-		if (coalesceSimulationEvent(event)) {
+		if (canCoalesceSimulationEvent(event) && coalesceSimulationEvent(event)) {
 			return
 		}
 		invalidate()
