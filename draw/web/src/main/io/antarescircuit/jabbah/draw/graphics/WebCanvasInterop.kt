@@ -52,6 +52,9 @@ internal expect fun ctxGetLineDash(ctx: WebCanvasContext2D): FloatArray
 internal expect fun ctxDrawImage(ctx: WebCanvasContext2D, img: WebImageSource, x: Double, y: Double, w: Double, h: Double)
 internal expect fun ctxDrawCanvas(ctx: WebCanvasContext2D, canvas: WebCanvasElement, dx: Double, dy: Double)
 internal expect fun ctxDrawLine(ctx: WebCanvasContext2D, x1: Double, y1: Double, x2: Double, y2: Double)
+internal expect fun ctxDrawOval(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, h: Double, fill: Boolean)
+internal expect fun ctxDrawRoundRect(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, h: Double, arcW: Double, arcH: Double, fill: Boolean)
+internal expect fun ctxDrawRing(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, thickness: Double)
 
 internal expect fun eventDoubleProp(event: Event, name: String): Double
 internal expect fun dragEventTypes(event: WebDragEvent): List<String>

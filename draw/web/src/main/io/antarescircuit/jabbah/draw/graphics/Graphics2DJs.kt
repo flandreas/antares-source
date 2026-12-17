@@ -248,43 +248,37 @@ class Graphics2DJs(
 		ctx.strokeRect(x, y, w, h)
 	}
 
-	override fun drawRoundRect(x: Int, y: Int, w: Int, h: Int, arcW: Int, arcH: Int) {
-		drawRoundRect(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble(), arcW.toDouble(), arcH.toDouble())
-	}
+    override fun drawRoundRect(x: Int, y: Int, w: Int, h: Int, arcW: Int, arcH: Int) {
+        ctxDrawRoundRect(ctx, x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble(), arcW.toDouble(), arcH.toDouble(), false)
+    }
 
-	override fun fillRect(x: Int, y: Int, w: Int, h: Int) {
-		ctx.fillRect(x.toDouble() + 0.5, y.toDouble() + 0.5, w.toDouble(), h.toDouble())
-	}
+    override fun fillRect(x: Int, y: Int, w: Int, h: Int) {
+        ctx.fillRect(x.toDouble() + 0.5, y.toDouble() + 0.5, w.toDouble(), h.toDouble())
+    }
 
-	override fun fillRect(x: Double, y: Double, w: Double, h: Double) {
-		ctx.fillRect(x, y, w, h)
-	}
+    override fun fillRect(x: Double, y: Double, w: Double, h: Double) {
+        ctx.fillRect(x, y, w, h)
+    }
 
-	override fun fillRoundRect(x: Int, y: Int, w: Int, h: Int, arcW: Int, arcH: Int) {
-		fillRoundRect(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble(), arcW.toDouble(), arcH.toDouble())
-	}
+    override fun fillRoundRect(x: Int, y: Int, w: Int, h: Int, arcW: Int, arcH: Int) {
+        ctxDrawRoundRect(ctx, x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble(), arcW.toDouble(), arcH.toDouble(), true)
+    }
 
-	override fun drawOval(x: Double, y: Double, w: Double, h: Double) {
-		ctx.beginPath()
-		playEllipse(x, y, w, h)
-		ctx.stroke()
-		ctx.closePath()
-	}
+    override fun drawOval(x: Double, y: Double, w: Double, h: Double) {
+        ctxDrawOval(ctx, x, y, w, h, false)
+    }
 
-	override fun drawOval(x: Int, y: Int, w: Int, h: Int) {
-		drawOval(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble())
-	}
+    override fun drawOval(x: Int, y: Int, w: Int, h: Int) {
+        ctxDrawOval(ctx, x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble(), false)
+    }
 
-	override fun fillOval(x: Double, y: Double, w: Double, h: Double) {
-		ctx.beginPath()
-		playEllipse(x, y, w, h)
-		ctx.fill()
-		ctx.closePath()
-	}
+    override fun fillOval(x: Double, y: Double, w: Double, h: Double) {
+        ctxDrawOval(ctx, x, y, w, h, true)
+    }
 
-	override fun fillOval(x: Int, y: Int, w: Int, h: Int) {
-		fillOval(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble())
-	}
+    override fun fillOval(x: Int, y: Int, w: Int, h: Int) {
+        ctxDrawOval(ctx, x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble(), true)
+    }
 
 	override fun drawPolygon(x: IntArray, y: IntArray, n: Int) {
 		ctx.beginPath()
@@ -310,19 +304,25 @@ class Graphics2DJs(
 		fillRect(x, y, 1, 1)
 	}
 
-	override fun draw(shape: Shape) {
-		when (shape) {
-			is Path2DJs -> drawPath(shape)
-			else -> super.draw(shape)
-		}
-	}
+    override fun draw(shape: Shape) {
+        when (shape) {
+            is Path2DJs -> drawPath(shape)
+            is Ellipse2D -> ctxDrawOval(ctx, shape.x, shape.y, shape.width, shape.height, false)
+            is RoundRectangle2D -> ctxDrawRoundRect(ctx, shape.x, shape.y, shape.width, shape.height, shape.arcW, shape.arcH, false)
+            is Ring2D -> ctxDrawRing(ctx, shape.x, shape.y, shape.width, shape.thickness)
+            else -> super.draw(shape)
+        }
+    }
 
-	override fun fill(shape: Shape) {
-		when (shape) {
-			is Path2DJs -> fillPath(shape)
-			else -> super.fill(shape)
-		}
-	}
+    override fun fill(shape: Shape) {
+        when (shape) {
+            is Path2DJs -> fillPath(shape)
+            is Ellipse2D -> ctxDrawOval(ctx, shape.x, shape.y, shape.width, shape.height, true)
+            is RoundRectangle2D -> ctxDrawRoundRect(ctx, shape.x, shape.y, shape.width, shape.height, shape.arcW, shape.arcH, true)
+            is Ring2D -> ctxDrawRing(ctx, shape.x, shape.y, shape.width, shape.thickness)
+            else -> super.fill(shape)
+        }
+    }
 
 	override fun getClipBounds(): Rectangle2D? = deviceClip?.let { getClipBounds(Rectangle2D()) }
 

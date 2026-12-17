@@ -138,6 +138,15 @@ internal actual fun ctxDrawCanvas(ctx: WebCanvasContext2D, canvas: WebCanvasElem
 internal actual fun ctxDrawLine(ctx: WebCanvasContext2D, x1: Double, y1: Double, x2: Double, y2: Double): Unit =
     js("{ ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.closePath(); }")
 
+internal actual fun ctxDrawOval(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, h: Double, fill: Boolean): Unit =
+    js("{ var k = 0.5522848, ox = (w * 0.5) * k, oy = (h * 0.5) * k, xe = x + w, ye = y + h, xm = x + w * 0.5, ym = y + h * 0.5; ctx.beginPath(); ctx.moveTo(x, ym); ctx.bezierCurveTo(x, ym - oy, xm - ox, y, xm, y); ctx.bezierCurveTo(xm + ox, y, xe, ym - oy, xe, ym); ctx.bezierCurveTo(xe, ym + oy, xm + ox, ye, xm, ye); ctx.bezierCurveTo(xm - ox, ye, x, ym + oy, x, ym); if (fill) ctx.fill(); else ctx.stroke(); ctx.closePath(); }")
+
+internal actual fun ctxDrawRoundRect(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, h: Double, arcW: Double, arcH: Double, fill: Boolean): Unit =
+    js("{ var aw = Math.min(arcW * 0.5, w * 0.5), ah = Math.min(arcH * 0.5, h * 0.5); ctx.beginPath(); ctx.moveTo(x, y + ah); ctx.lineTo(x, y + h - ah); ctx.quadraticCurveTo(x, y + h, x + aw, y + h); ctx.lineTo(x + w - aw, y + h); ctx.quadraticCurveTo(x + w, y + h, x + w, y + h - ah); ctx.lineTo(x + w, y + ah); ctx.quadraticCurveTo(x + w, y, x + w - aw, y); ctx.lineTo(x + aw, y); ctx.quadraticCurveTo(x, y, x, y + ah); if (fill) ctx.fill(); else ctx.stroke(); }")
+
+internal actual fun ctxDrawRing(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, thickness: Double): Unit =
+    js("{ var r = w * 0.5; ctx.beginPath(); ctx.arc(x + r, y + r, r, 0, 6.283185307179586, false); ctx.arc(x + r, y + r, r - thickness, 0, 6.283185307179586, true); ctx.fill(); }")
+
 internal actual fun eventDoubleProp(event: Event, name: String): Double =
     js("Number(event[name] || 0)")
 

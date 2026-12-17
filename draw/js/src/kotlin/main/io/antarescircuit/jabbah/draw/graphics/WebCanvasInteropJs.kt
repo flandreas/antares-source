@@ -147,6 +147,48 @@ internal actual fun ctxDrawLine(ctx: WebCanvasContext2D, x1: Double, y1: Double,
     ctx.closePath()
 }
 
+internal actual fun ctxDrawOval(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, h: Double, fill: Boolean) {
+    val kappa = 0.5522848
+    val ox = (w / 2.0) * kappa
+    val oy = (h / 2.0) * kappa
+    val xe = x + w
+    val ye = y + h
+    val xm = x + w / 2.0
+    val ym = y + h / 2.0
+    ctx.beginPath()
+    ctx.moveTo(x, ym)
+    ctx.bezierCurveTo(x, ym - oy, xm - ox, y, xm, y)
+    ctx.bezierCurveTo(xm + ox, y, xe, ym - oy, xe, ym)
+    ctx.bezierCurveTo(xe, ym + oy, xm + ox, ye, xm, ye)
+    ctx.bezierCurveTo(xm - ox, ye, x, ym + oy, x, ym)
+    if (fill) ctx.fill() else ctx.stroke()
+    ctx.closePath()
+}
+
+internal actual fun ctxDrawRoundRect(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, h: Double, arcW: Double, arcH: Double, fill: Boolean) {
+    val arcWW = kotlin.math.min(arcW / 2.0, w / 2.0)
+    val arcHH = kotlin.math.min(arcH / 2.0, h / 2.0)
+    ctx.beginPath()
+    ctx.moveTo(x, y + arcHH)
+    ctx.lineTo(x, y + h - arcHH)
+    ctx.quadraticCurveTo(x, y + h, x + arcWW, y + h)
+    ctx.lineTo(x + w - arcWW, y + h)
+    ctx.quadraticCurveTo(x + w, y + h, x + w, y + h - arcHH)
+    ctx.lineTo(x + w, y + arcHH)
+    ctx.quadraticCurveTo(x + w, y, x + w - arcWW, y)
+    ctx.lineTo(x + arcWW, y)
+    ctx.quadraticCurveTo(x, y, x, y + arcHH)
+    if (fill) ctx.fill() else ctx.stroke()
+}
+
+internal actual fun ctxDrawRing(ctx: WebCanvasContext2D, x: Double, y: Double, w: Double, thickness: Double) {
+    val r = w / 2.0
+    ctx.beginPath()
+    ctx.arc(x + r, y + r, r, 0.0, kotlin.math.PI * 2.0, false)
+    ctx.arc(x + r, y + r, r - thickness, 0.0, kotlin.math.PI * 2.0, true)
+    ctx.fill()
+}
+
 internal actual fun eventDoubleProp(event: Event, name: String): Double =
     (event.asDynamic()[name] as? Number)?.toDouble() ?: 0.0
 
