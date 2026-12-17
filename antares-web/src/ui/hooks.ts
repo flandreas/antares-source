@@ -56,6 +56,19 @@ export function formatShortcut(shortcut: string): string {
 }
 
 /** Persists a small piece of UI state in localStorage. */
+/** Whether the media [query] (e.g. `(max-width: 860px)`) currently matches. */
+export function useMediaQuery(query: string): boolean {
+	const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+	useEffect(() => {
+		const media = window.matchMedia(query)
+		const onChange = () => setMatches(media.matches)
+		onChange()
+		media.addEventListener('change', onChange)
+		return () => media.removeEventListener('change', onChange)
+	}, [query])
+	return matches
+}
+
 export function useStoredState<T>(key: string, initial: T): [T, (value: T) => void] {
 	const [value, setValue] = useState<T>(() => {
 		try {

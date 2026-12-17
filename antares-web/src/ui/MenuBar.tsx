@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
+import { Menu as MenuIcon } from 'lucide-react'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
 import { appMenuContributions, type AppMenuId } from './features/registry'
 import { Menu, type MenuEntry } from './Menu'
+import { useMediaQuery } from './hooks'
 
 export interface MenuBarActions {
 	showProjects: () => void
@@ -98,45 +100,56 @@ let currentActions: MenuBarActions | null = null
 /** The actions of the mounted menu bar, for features that list all menu entries (e.g. the command search). */
 export const menuBarActions = (): MenuBarActions | null => currentActions
 
-/** The application menus (Edit, View, Simulate, Tools, Help). Hovering switches between open menus. */
+/**
+ * The application menus (Edit, View, Simulate, Tools, Help). Hovering switches between open menus. On phones they
+ * don't fit, so a single button lists them.
+ */
 export function MenuBar({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
 	currentActions = actions
-	const [open, setOpen] = useState<{ id: AppMenuId; x: number; y: number } | null>(null)
-	const buttons = useRef<Partial<Record<AppMenuId, HTMLButtonElement | null>>>({})
+	const compact = useMediaQuery('(max-width: 560px)')
+	const [open, setOpen] = useState<{ id: AppMenuId | 'all'; x: number; y: number } | null>(null)
+	const buttons = useRef<Partial<Record<AppMenuId | 'all', HTMLButtonElement | null>>>({})
+	const ids = Object.keys(titles) as AppMenuId[]
 
-	const openMenu = (id: AppMenuId) => {
+	const openMenu = (id: AppMenuId | 'all') => {
 		const r = buttons.current[id]!.getBoundingClientRect()
 		setOpen({ id, x: r.left, y: r.bottom + 4 })
 	}
+	const button = (id: AppMenuId | 'all', content: ReactNode, label?: string) => (
+		<button
+			key={id}
+			ref={(el) => {
+				buttons.current[id] = el
+			}}
+			type="button"
+			className={`menubar-item${open?.id === id || (id === 'all' && open) ? ' pressed' : ''}`}
+			aria-label={label}
+			aria-haspopup="menu"
+			aria-expanded={open?.id === id}
+			onClick={() => (open?.id === id ? setOpen(null) : openMenu(id))}
+			onPointerEnter={() => !compact && open && open.id !== id && openMenu(id)}
+		>
+			{content}
+		</button>
+	)
+	// Choosing a menu from the list opens it in its place (the list closes first)
+	const entries = ({ id, x, y }: { id: AppMenuId | 'all'; x: number; y: number }): MenuEntry[] =>
+		id === 'all' ? ids.map((menu) => ({ label: titles[menu], onSelect: () => setOpen({ id: menu, x, y }) })) : menuEntries(id, state, actions)
 
 	return (
 		<nav className="menubar" aria-label="Main menu">
-			{(Object.keys(titles) as AppMenuId[]).map((id) => (
-				<button
-					key={id}
-					ref={(el) => {
-						buttons.current[id] = el
-					}}
-					type="button"
-					className={`menubar-item${open?.id === id ? ' pressed' : ''}`}
-					aria-haspopup="menu"
-					aria-expanded={open?.id === id}
-					onClick={() => (open?.id === id ? setOpen(null) : openMenu(id))}
-					onPointerEnter={() => open && open.id !== id && openMenu(id)}
-				>
-					{titles[id]}
-				</button>
-			))}
+			{compact ? button('all', <MenuIcon size={18} />, 'Menu') : ids.map((id) => button(id, titles[id]))}
 			{open && (
 				<Menu
-					key={open.id}
-					entries={menuEntries(open.id, state, actions)}
+					key={`menu-${open.id}`}
+					entries={entries(open)}
 					x={open.x}
 					y={open.y}
 					minWidth={230}
 					onClose={() => {
+						const id = open.id
 						setOpen(null)
-						buttons.current[open.id]?.focus({ preventScroll: true })
+						;(buttons.current[id] ?? buttons.current.all)?.focus({ preventScroll: true })
 					}}
 				/>
 			)}

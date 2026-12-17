@@ -15,7 +15,7 @@ import { Toasts } from './Toasts'
 import { dialogViews } from './features/registry'
 import { showIssues } from './features/analysis'
 import { AntaresMark, TopBar } from './TopBar'
-import { isTypingTarget, useEngineVersion, useStoredState } from './hooks'
+import { isTypingTarget, useEngineVersion, useMediaQuery, useStoredState } from './hooks'
 import { kindLabel } from './projectActions'
 import { exportOpen } from './projectMenu'
 
@@ -130,8 +130,34 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	const [showPreferences, setShowPreferences] = useState(false)
 	// While the last project is being reopened, the project picker must not flash up
 	const [restoring, setRestoring] = useState(() => engine.lastProject !== null)
-	const [sidebar, setSidebar] = useStoredState('antares.showSidebar', true)
-	const [inspector, setInspector] = useStoredState('antares.showInspector', true)
+	const [sidebarDocked, setSidebarDocked] = useStoredState('antares.showSidebar', true)
+	const [inspectorDocked, setInspectorDocked] = useStoredState('antares.showInspector', true)
+	// On narrow screens the panels float over the canvas (see app.css): they start closed and open one at a time
+	const sidebarFloats = useMediaQuery('(max-width: 560px)')
+	const inspectorFloats = useMediaQuery('(max-width: 860px)')
+	const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null)
+	const sidebar = sidebarFloats ? drawer === 'sidebar' : sidebarDocked
+	const inspector = inspectorFloats ? drawer === 'inspector' : inspectorDocked
+	const toggleDrawer = (panel: 'sidebar' | 'inspector') => setDrawer((d) => (d === panel ? null : panel))
+	const toggleSidebar = () => (sidebarFloats ? toggleDrawer('sidebar') : setSidebarDocked(!sidebarDocked))
+	const toggleInspector = () => (inspectorFloats ? toggleDrawer('inspector') : setInspectorDocked(!inspectorDocked))
+
+	// A floating panel closes when the canvas is touched or with Escape
+	useEffect(() => {
+		if (!drawer) return
+		const onPointer = (e: PointerEvent) => {
+			if ((e.target as Element | null)?.closest('.canvas-area')) setDrawer(null)
+		}
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape' && !isModalOpen() && !isTypingTarget(e.target)) setDrawer(null)
+		}
+		document.addEventListener('pointerdown', onPointer, true)
+		document.addEventListener('keydown', onKey)
+		return () => {
+			document.removeEventListener('pointerdown', onPointer, true)
+			document.removeEventListener('keydown', onKey)
+		}
+	}, [drawer])
 
 	// Reopen the most recent project. Runs after CanvasArea has bound the canvases (child effects run first).
 	useEffect(() => {
@@ -158,7 +184,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			}
 			if (matches(e, 'Mod+\\')) {
 				e.preventDefault()
-				setSidebar(!sidebar)
+				toggleSidebar()
 				return
 			}
 			// Clipboard shortcuts are handled by the copy/cut/paste events below
@@ -198,7 +224,8 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			document.removeEventListener('cut', onCopy)
 			document.removeEventListener('paste', onPaste)
 		}
-	}, [sidebar, setSidebar])
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [sidebar, sidebarFloats, sidebarDocked])
 
 	// Write changes when the tab is hidden (it may be discarded without unload on mobile),
 	// and warn before leaving while they are still being written
@@ -231,8 +258,8 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 				onShowPreferences={() => setShowPreferences(true)}
 				menuActions={{
 					showProjects: () => setShowProjects(true),
-					toggleSidebar: () => setSidebar(!sidebar),
-					toggleInspector: () => setInspector(!inspector),
+					toggleSidebar,
+					toggleInspector,
 					toggleTheme: onToggleTheme,
 					showShortcuts: () => setShowShortcuts(true),
 					showPreferences: () => setShowPreferences(true),
@@ -245,8 +272,8 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			<StatusBar
 				sidebar={sidebar}
 				inspector={inspector}
-				onToggleSidebar={() => setSidebar(!sidebar)}
-				onToggleInspector={() => setInspector(!inspector)}
+				onToggleSidebar={toggleSidebar}
+				onToggleInspector={toggleInspector}
 			/>
 			{(showProjects || noProject) && <ProjectsScreen closable={!noProject} onClose={() => setShowProjects(false)} />}
 			{showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
