@@ -391,20 +391,14 @@ class SubGraphVerticeRef(
 			if (signalHandler.isLogTrace) signalHandler.logActorTrace(this) {
 				"input port ${input.portId} of SubGraphVertice changed to ${input.getIncomingSignal()}"
 			}
-			if (graphInput != null) {
-				val innerGraph = ensureGraph()
-				val incoming = input.getIncomingSignal()
-				val converted = if (graphType === innerGraph.type) {
-					incoming
-				} else {
-					graphType.adaptTo<Any, Any>(innerGraph.type).convertIncomingSignal(incoming)
-				}
-				graphInput.setIncomingSignal(converted, signalHandler, force)
-			}
+			graphInput?.setIncomingSignal(
+				graphType.adaptTo<Any, Any>(ensureGraph().type).convertIncomingSignal(input.getIncomingSignal()),
+				signalHandler,
+				force)
 		} else if (input.samplesInputsOnArrival && !signalHandler.isInitializationEvent) {
 			// Preserve the inputs from this event even if they change before scheduled execution.
 			// Startup events must read settled inputs, not capture transient initialization values.
-			requestActingAfter(signalHandler, propagationDelay.value, SampledGraphActorData.fromPorts(input, getPorts(), force))
+			requestActingAfter(signalHandler, propagationDelay.value, SampledGraphActorData(input, getInputs(), force))
 			stateChanged(signalHandler, Vertice.STATE_CHANGE_INPUT)
 			return
 		}

@@ -302,8 +302,8 @@ class CounterView(
 	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
 	override val showsStateAtAnySpeed: Boolean get() = false
 
-	/** Value display is only drawn when net state is shown, so ignore simulation events while state is hidden. */
-	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.ALL
+	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		super.handleStateChanged(event)

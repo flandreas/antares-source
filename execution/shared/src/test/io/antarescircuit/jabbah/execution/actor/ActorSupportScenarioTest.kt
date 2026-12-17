@@ -121,4 +121,77 @@ class ActorSupportScenarioTest {
 			"Synchronous nested action inside acted() must complete its inner actingDone()"
 		)
 	}
+
+	@Test
+	fun shouldNotifyListenerRegisteredDuringRequestActingAfterAndRestoreOnLateVisualized() {
+		val events = mutableListOf<String>()
+		val actor = ActorImpl()
+		val data: ActorData = mock()
+		lateinit var second: ActorListener
+		val first = object : ActorListener {
+			override fun actingRequested(actor: Actor, signalHandler: SignalHandler, data: ActorData) {
+				events.add("first.requested")
+			}
+			override fun acted(actor: Actor, signalHandler: SignalHandler, data: ActorData) {
+				events.add("first.acted")
+			}
+		}
+		second = object : ActorListener {
+			override fun actingRequested(actor: Actor, signalHandler: SignalHandler, data: ActorData) {
+				events.add("second.requested")
+			}
+			override fun acted(actor: Actor, signalHandler: SignalHandler, data: ActorData) {
+				events.add("second.acted")
+			}
+		}
+		val handler = object : SignalHandler by mock<SignalHandler>(autofill) {
+			override fun requestActingAfter(actor: Actor, delay: Long, data: ActorData) {
+				events.add("handler.requested")
+				actor.addActorListener(second)
+			}
+			override fun actingDone(actor: Actor, data: ActorData?) {
+				events.add("handler.done")
+			}
+		}
+
+		actor.addActorListener(first)
+		actor.requestActingAfter(handler, 0L, data)
+		kotlin.test.assertEquals(listOf("handler.requested", "first.requested", "second.requested"), events)
+
+		// Removing all listeners and receiving a late actingVisualized must restore registration (base ActorSupport semantics)
+		actor.removeActorListener(first)
+		actor.removeActorListener(second)
+		kotlin.test.assertFalse(actor.isBreakpoint)
+		actor.actingVisualized(handler, first, data)
+		kotlin.test.assertTrue(actor.isBreakpoint)
+		kotlin.test.assertTrue(events.contains("handler.done"))
+	}
+
+	@Test
+	fun shouldPreservePendingStateWhenAddingSecondListenerMidAction() {
+		var doneCount = 0
+		val actor = ActorImpl()
+		val data: ActorData = mock()
+		val handler = object : SignalHandler by mock<SignalHandler>(autofill) {
+			override fun actingDone(actor: Actor, data: ActorData?) {
+				doneCount++
+			}
+		}
+		val first = object : ActorListener {
+			override fun actingRequested(actor: Actor, signalHandler: SignalHandler, data: ActorData) {}
+			override fun acted(actor: Actor, signalHandler: SignalHandler, data: ActorData) {}
+		}
+		val second = object : ActorListener {
+			override fun actingRequested(actor: Actor, signalHandler: SignalHandler, data: ActorData) {}
+			override fun acted(actor: Actor, signalHandler: SignalHandler, data: ActorData) {}
+		}
+
+		actor.addActorListener(first)
+		actor.notifyActed(handler, data)
+		actor.addActorListener(second)
+		actor.actingVisualized(handler, second, data)
+		kotlin.test.assertEquals(0, doneCount, "first listener is still pending")
+		actor.actingVisualized(handler, first, data)
+		kotlin.test.assertEquals(1, doneCount, "all listeners visualized")
+	}
 }

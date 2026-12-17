@@ -22,10 +22,12 @@ object OrCalculator : AbstractLogicGateCalculator() {
 	override fun calculateGateFast(inputs: Array<DigitalPortImpl>, bitWidth: BitWidth): DigitalSignal? {
 		val p0 = inputs[0]
 		val s0 = p0.fastIncomingSignal as? DefinedWord ?: return null
+		if (s0.bitWidth !== bitWidth) return null
 		var acc = if (p0.logic == Logic.NEGATIVE) s0.intValue.inv() else s0.intValue
 		for (i in 1 until inputs.size) {
 			val p = inputs[i]
 			val s = p.fastIncomingSignal as? DefinedWord ?: return null
+			if (s.bitWidth !== bitWidth) return null
 			val v = if (p.logic == Logic.NEGATIVE) s.intValue.inv() else s.intValue
 			acc = acc or v
 		}

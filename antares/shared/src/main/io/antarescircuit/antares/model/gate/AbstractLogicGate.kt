@@ -98,7 +98,7 @@ abstract class AbstractLogicGate(
 		val calc = cachedCalculator
 		val out = fastOutput
 		val inputs = fastInputs
-		if (out != null && inputs != null && cachedBitWidthWidth <= 32) {
+		if (out != null && inputs != null && bitWidth is BitWidthImpl && cachedBitWidthWidth <= 32) {
 			val fastResult = calc.calculateGateFast(inputs, bitWidth)
 			if (fastResult != null) {
 				out.setOutgoingSignalBuffered(fastResult, signalHandler)
@@ -189,11 +189,7 @@ abstract class AbstractLogicGate(
 
 	override val signalCount: Int get() = inputCount
 
-	@Suppress("UNCHECKED_CAST")
-	internal val outputPort: OutputPort<DigitalSignal> get() {
-		val last = getPortAtIndex<DigitalSignal>(portsCount - 1)
-		return if (last.portType.isOutput) last as OutputPort<DigitalSignal> else getOutput()
-	}
+	internal val outputPort: OutputPort<DigitalSignal> get() = fastOutput ?: getOutput()
 
 	override fun getSignal(id: Int): DigitalSignal {
 		val inputPort = getInput<DigitalSignal>(id) as DigitalPort
@@ -221,20 +217,26 @@ abstract class AbstractLogicGate(
 		val allPorts = getPorts()
 		val inList = ArrayList<DigitalPortImpl>(allPorts.size)
 		var outPort: DigitalPortImpl? = null
+		var outCount = 0
 		var allConcrete = true
 		for (i in 0 until allPorts.size) {
 			val p = allPorts[i]
 			if (p is DigitalPortImpl) {
 				if (p.portType.isInput) {
+					if (p.portId != inList.size + 1) {
+						allConcrete = false
+						break
+					}
 					inList.add(p)
 				} else if (p.portType.isOutput) {
 					outPort = p
+					outCount++
 				}
 			} else {
 				allConcrete = false
 			}
 		}
-		if (allConcrete && outPort != null && inList.isNotEmpty()) {
+		if (allConcrete && outCount == 1 && outPort != null && inList.isNotEmpty()) {
 			fastInputs = inList.toTypedArray()
 			fastOutput = outPort
 		} else {

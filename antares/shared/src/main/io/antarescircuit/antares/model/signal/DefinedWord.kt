@@ -26,41 +26,35 @@ class DefinedWord(
 		private val ZERO = DefinedWord(BitWidth.BW_1, 0UL)
 		private val ONE = DefinedWord(BitWidth.BW_1, 1UL)
 
-		private val SMALL_WIDTH_VALUES: Array<Array<DefinedWord>?> = Array(9) { w ->
-			when (w) {
-				1 -> arrayOf(ZERO, ONE)
-				in 2..8 -> {
-					val bw = BitWidth.of(w)
-					Array(1 shl w) { DefinedWord(bw, it.toULong()) }
-				}
-				else -> null
-			}
-		}
+		private val WIDTH_2_VALUES = Array(4) { DefinedWord(BitWidth.BW_2, it.toULong()) }
 
-		/** Returns a [DefinedWord] with [value] masked to [bitWidth], shared for widths 1..8. */
+		private val WIDTH_4_VALUES = Array(16) { DefinedWord(BitWidth.BW_4, it.toULong()) }
+
+		private val WIDTH_8_VALUES = Array(256) { DefinedWord(BitWidth.BW_8, it.toULong()) }
+
+		/** Returns a [DefinedWord] with [value] masked to [bitWidth], shared for common small widths. */
 		fun of(bitWidth: BitWidth, value: ULong): DefinedWord {
 			if (bitWidth is BitWidthImpl) {
-				val w = bitWidth.width
-				if (w == 1) {
-					return if ((value and 1UL) == 0UL) ZERO else ONE
-				}
-				if (w <= 8) {
-					val masked = (value and BIT_WIDTH_MASKS[w]).toInt()
-					return SMALL_WIDTH_VALUES[w]!![masked]
+				val masked = value and BIT_WIDTH_MASKS[bitWidth.width]
+				when (bitWidth.width) {
+					1 -> return if (masked == 0UL) ZERO else ONE
+					2 -> return WIDTH_2_VALUES[masked.toInt()]
+					4 -> return WIDTH_4_VALUES[masked.toInt()]
+					8 -> return WIDTH_8_VALUES[masked.toInt()]
 				}
 			}
 			return DefinedWord(bitWidth, value)
 		}
 
-		/** Returns a [DefinedWord] with [value] masked to [bitWidth], shared for widths 1..8, without ULong/BigInt ops for widths <= 32. */
+		/** Returns a [DefinedWord] with [value] masked to [bitWidth], shared for common small widths, without ULong/BigInt ops for widths <= 32. */
 		fun ofInt(bitWidth: BitWidth, value: Int): DefinedWord {
 			val w = if (bitWidth is BitWidthImpl) bitWidth.width else bitWidth.width
 			if (bitWidth is BitWidthImpl) {
-				if (w == 1) {
-					return if ((value and 1) == 0) ZERO else ONE
-				}
-				if (w <= 8) {
-					return SMALL_WIDTH_VALUES[w]!![value and INT_MASKS[w]]
+				when (w) {
+					1 -> return if ((value and 1) == 0) ZERO else ONE
+					2 -> return WIDTH_2_VALUES[value and 3]
+					4 -> return WIDTH_4_VALUES[value and 15]
+					8 -> return WIDTH_8_VALUES[value and 255]
 				}
 			}
 			return if (w <= 32) {

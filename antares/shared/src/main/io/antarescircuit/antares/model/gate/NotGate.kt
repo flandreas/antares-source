@@ -19,6 +19,7 @@ object NotCalculator : AbstractLogicGateCalculator() {
 	override fun calculateGateFast(inputs: Array<DigitalPortImpl>, bitWidth: BitWidth): DigitalSignal? {
 		val p0 = inputs[0]
 		val s0 = p0.fastIncomingSignal as? DefinedWord ?: return null
+		if (s0.bitWidth !== bitWidth) return null
 		val v = if (p0.logic == Logic.NEGATIVE) s0.intValue else s0.intValue.inv()
 		return DefinedWord.ofInt(bitWidth, v)
 	}

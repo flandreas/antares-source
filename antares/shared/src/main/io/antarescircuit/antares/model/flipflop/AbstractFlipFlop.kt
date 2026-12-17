@@ -287,7 +287,7 @@ abstract class AbstractFlipFlop(
 
     override fun createActorData(inputPort: InputPort<*>?, force: Boolean, signal: Any?): GraphActorData =
         if (trigger == EDGE && (inputPort == triggerInput || inputPort == presetInput || inputPort == clearInput)) {
-            SampledGraphActorData.fromPorts(inputPort, getPorts(), force)
+            SampledGraphActorData(inputPort, getInputs(), force)
         } else {
             super.createActorData(inputPort, force, signal)
         }

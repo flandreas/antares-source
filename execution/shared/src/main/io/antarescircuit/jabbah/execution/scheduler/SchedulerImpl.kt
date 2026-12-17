@@ -84,13 +84,6 @@ class SchedulerImpl(
 	private val actableBuffer = ArrayList<Request>(16)
 
 	/**
-	 * Monotonic lower bound on [getRelativeRealTime] for real-time clocks, avoiding a platform clock call on every step
-	 * while simulation lags behind real time (CPU-bound execution).
-	 */
-	private val canCacheRealTime: Boolean = timeService !is ControlledTimeService
-	private var cachedRelativeRealTime: Long = Long.MIN_VALUE
-
-	/**
 	 * Whether [LOG] traces, refreshed by [refreshTraceEnabled] when the simulation starts or resumes. Asking the
 	 * logging framework for every [Actor] request is a considerable part of the simulation time.
 	 */
@@ -357,7 +350,6 @@ class SchedulerImpl(
 			throw IllegalStateException("Cannot reset execution time on non-empty queue")
 		}
 		relativeTime = 0
-		cachedRelativeRealTime = Long.MIN_VALUE
 		//postSchedulerStateEvent()
 	}
 
@@ -555,7 +547,6 @@ class SchedulerImpl(
 	private fun handlePaused() {
 		task.stop()
 		pauseTime = timeService.nowNanos()
-		cachedRelativeRealTime = Long.MIN_VALUE
 	}
 
 	private fun handleResumed() {
@@ -563,7 +554,6 @@ class SchedulerImpl(
 			return
 		}
 		accumulatedPauseTime += (timeService.nowNanos() - pauseTime)
-		cachedRelativeRealTime = Long.MIN_VALUE
 		refreshTraceEnabled()
 		executeImpl(resume = true)
 		hardBreakpointReceived = false
@@ -761,7 +751,6 @@ class SchedulerImpl(
 		initializationFailed = false
 		initializingActors.clear()
 		relativeTime = 0
-		cachedRelativeRealTime = Long.MIN_VALUE
 		lastWaveTime = -1
 		sameTimeWaves = 0
 		oscillatingActors.clear()
@@ -830,15 +819,6 @@ class SchedulerImpl(
 
 	private fun getRelativeRealTime(): Long = timeService.nowNanos() - realStartTime - accumulatedPauseTime
 
-	private fun getRelativeRealTimeFor(targetTime: Long): Long {
-		if (canCacheRealTime && targetTime <= cachedRelativeRealTime) {
-			return cachedRelativeRealTime
-		}
-		val now = getRelativeRealTime()
-		if (canCacheRealTime) cachedRelativeRealTime = now
-		return now
-	}
-
 	/**
 	 * Executes all [Request]s of the next executable [Slot] if not suspended by a breakpoint.
 	 * @param resume `true` if the current breakpoint has already been handled, and the execution is to be resumed
@@ -884,7 +864,7 @@ class SchedulerImpl(
 
 		// Resynchronize relative time with real time (only needed when the slot is ahead of relativeTime)
 		if (slot.relativeTime > relativeTime) {
-			updateRelativeTime(min(slot.relativeTime, getRelativeRealTimeFor(slot.relativeTime)))
+			updateRelativeTime(min(slot.relativeTime, getRelativeRealTime()))
 		}
 
 		var recalculated = false

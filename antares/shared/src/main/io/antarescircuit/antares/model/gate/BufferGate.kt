@@ -18,16 +18,14 @@ object BufferCalculator : AbstractLogicGateCalculator() {
 	override fun calculateGateFast(inputs: Array<DigitalPortImpl>, bitWidth: BitWidth): DigitalSignal? {
 		val p0 = inputs[0]
 		val s0 = p0.fastIncomingSignal as? DefinedWord ?: return null
-		if (p0.logic == Logic.NEGATIVE) {
-			return DefinedWord.ofInt(bitWidth, s0.intValue.inv())
-		}
-		return if (s0.bitWidth === bitWidth) s0 else DefinedWord.ofInt(bitWidth, s0.intValue)
+		if (s0.bitWidth !== bitWidth) return null
+		val v = if (p0.logic == Logic.NEGATIVE) s0.intValue.inv() else s0.intValue
+		return DefinedWord.ofInt(bitWidth, v)
 	}
 
 	override fun calculateMultiBitFast(source: MultiSignalSource<DigitalSignal>): DigitalSignal? {
 		val first = source.getSignal(1)
-		if (first is DefinedWord) return first
-		val v = first.toLong() ?: return null
+		val v = if (first is DefinedWord) first.longValue else (first.toLong() ?: return null)
 		return DefinedWord.of(first.bitWidth, v)
 	}
 

@@ -39,9 +39,6 @@ class TriStateBufferCalculator : VerticeCalculator<TriStateBufferGate> {
 	}
 
 	private fun calculateOutputValue(vertice: TriStateBufferGate, inputValue: DigitalSignal): DigitalSignal {
-		if (inputValue is Word && !inputValue.isPartiallyUndefined) {
-			return inputValue
-		}
 		if (inputValue is DefinedWord) {
 			return Word.of(inputValue.bitWidth, inputValue.longValue)
 		}
@@ -99,9 +96,7 @@ open class TriStateBufferGate(
 			val enabled = if (enableLogic == Logic.POSITIVE) (enableSig.intValue and 1) != 0 else (enableSig.intValue and 1) == 0
 			if (enabled) {
 				val inputVal = inputPortImpl.fastIncomingSignal
-				if (inputVal is Word && !inputVal.isPartiallyUndefined) {
-					inputVal
-				} else if (inputVal is DefinedWord) {
+				if (inputVal is DefinedWord) {
 					Word.of(inputVal.bitWidth, inputVal.longValue)
 				} else {
 					DigitalSignalFactory.ofBits(inputVal.bits.map { if (it == Undefined) undefinedInputResult else it })
@@ -115,9 +110,7 @@ open class TriStateBufferGate(
 				Error -> DigitalSignalFactory.error(bitWidth)
 				else -> if (enableLogic.evaluate(control.isSet)) {
 					val inputVal = inputPortImpl.fastIncomingSignal
-					if (inputVal is Word && !inputVal.isPartiallyUndefined) {
-						inputVal
-					} else if (inputVal is DefinedWord) {
+					if (inputVal is DefinedWord) {
 						Word.of(inputVal.bitWidth, inputVal.longValue)
 					} else {
 						DigitalSignalFactory.ofBits(inputVal.bits.map { if (it == Undefined) undefinedInputResult else it })

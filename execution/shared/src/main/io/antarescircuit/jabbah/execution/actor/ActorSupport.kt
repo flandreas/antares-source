@@ -20,10 +20,6 @@ class ActorSupport(private val actor: Actor) {
         ensureEntry(l)
     }
 
-    internal fun addListener(l: ActorListener, isPending: Boolean) {
-        ensureEntry(l).isPending = isPending
-    }
-
     fun removeListener(l: ActorListener) {
         entries?.remove(l)
     }

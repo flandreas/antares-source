@@ -1,8 +1,18 @@
 package io.antarescircuit.antares.model.signal
 
+import io.antarescircuit.antares.AntaresTestRule
+import io.antarescircuit.antares.model.Logic
+import io.antarescircuit.antares.model.gate.TriStateBufferGate
+import io.antarescircuit.antares.model.gate.UnaryLogicGate
+import io.antarescircuit.antares.model.gate.UnaryLogicGateType
 import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_1
 import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_4
+import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_5
 import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_8
+import io.antarescircuit.antares.view.theme.AntaresThemes
+import io.antarescircuit.jabbah.base.time.SystemSpeed
+import io.antarescircuit.jabbah.execution.ForwardSignalHandler
+import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -295,6 +305,46 @@ class DefinedWordTest {
 					}
 				}
 			}
+		}
+	}
+
+	@Test
+	fun shouldNotCacheThemeColorsAcrossThemeSwitchForNonCachedWidths() {
+		AntaresTestRule.configure()
+		try {
+			AntaresThemes.install("Winter")
+			val winterZero5 = DefinedWord.of(BW_5, 0UL)
+			assertEquals(0, winterZero5.color.foregroundColor.red)
+			assertEquals(0, winterZero5.color.foregroundColor.green)
+			assertEquals(0, winterZero5.color.foregroundColor.blue)
+
+			AntaresThemes.install("Darcula")
+			val darculaZero5 = DefinedWord.of(BW_5, 0UL)
+			assertEquals(231, darculaZero5.color.foregroundColor.red)
+			assertEquals(231, darculaZero5.color.foregroundColor.green)
+			assertEquals(231, darculaZero5.color.foregroundColor.blue)
+
+			val darculaZero5Int = DefinedWord.ofInt(BW_5, 0)
+			assertEquals(231, darculaZero5Int.color.foregroundColor.red)
+			assertEquals(231, darculaZero5Int.color.foregroundColor.green)
+			assertEquals(231, darculaZero5Int.color.foregroundColor.blue)
+
+			// BufferGate and TriStateBufferGate must also not carry stale Winter color into Darcula outputs
+			val handler = ForwardSignalHandler(CurrentSystemSpeedCategory(SystemSpeed()))
+			val buffer = UnaryLogicGate(UnaryLogicGateType.Buffer, BW_5)
+			buffer.executionInitialize(handler)
+			buffer.getInput<DigitalSignal>(1).setIncomingSignal(winterZero5, handler)
+			val bufOut = buffer.getOutput<DigitalSignal>().getOutgoingSignal()!!
+			assertEquals(231, bufOut.color.foregroundColor.red)
+
+			val tri = TriStateBufferGate(BW_5, Logic.POSITIVE)
+			tri.executionInitialize(handler)
+			tri.getEnablePort().setIncomingSignal(DigitalSignalFactory.of(Bit.True), handler)
+			tri.getInputPort().setIncomingSignal(winterZero5, handler)
+			val triOut = tri.getOutputPort().getOutgoingSignal()!!
+			assertEquals(231, triOut.color.foregroundColor.red)
+		} finally {
+			AntaresThemes.install("Winter")
 		}
 	}
 }
