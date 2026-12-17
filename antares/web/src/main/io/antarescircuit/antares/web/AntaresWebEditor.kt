@@ -567,6 +567,7 @@ class AntaresWebEditor(
 		toJson(jObj {
 			"mode" to (if (modeHolder.currentMode.isExecute()) "simulate" else "edit")
 			"paused" to scheduler.systemSpeedCategory.systemSpeed.isPaused
+			"inBreakpoint" to scheduler.isInBreakpoint
 			"speed" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed
 			"speedCategory" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeedCategory.toString()
 			"view" to (if (isSymbolView) "symbol" else "circuit")

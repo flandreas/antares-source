@@ -415,7 +415,16 @@ class CanvasJs(
 
 	override fun setToolTipText(text: String?) { }
 
-	override fun dispatchEvent(e: InputEvent) { }
+	/** Delivers a synthetic event, e.g. a click or key press played back by a use case, to the listeners. */
+	override fun dispatchEvent(e: InputEvent) {
+		when {
+			e is MouseEvent && e.type == MouseEventType.PRESSED -> mouseListeners.toList().forEach { it.listener.mousePressed(e) }
+			e is MouseEvent && e.type == MouseEventType.RELEASED -> mouseListeners.toList().forEach { it.listener.mouseReleased(e) }
+			e is KeyEvent && e.type == KeyEventType.PRESSED -> keyListeners.toList().forEach { it.listener.keyPressed(e) }
+			e is KeyEvent && e.type == KeyEventType.RELEASED -> keyListeners.toList().forEach { it.listener.keyReleased(e) }
+			else -> LOG.warn("dispatchEvent: ${e::class.simpleName} not supported")
+		}
+	}
 
 	override fun fire(name: String, oldValue: Any?, newValue: Any?) { }
 

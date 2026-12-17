@@ -112,7 +112,8 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		val turbo = CurrentFlowAnimationSpeed.turbo
 		val minSpeed = CurrentFlowAnimationSpeed.MIN_SPEED
 		val maxSpeed = CurrentFlowAnimationSpeed.MAX_SPEED
-		val time = if (ctx.frame().applicationModeHolder.currentMode.isExecute()) Status[StatusType.Small] else null
+		// Computed here instead of the desktop's status text, which isn't updated at the highest speeds
+		val time = if (ctx.frame().applicationModeHolder.currentMode.isExecute()) shownTime() else null
 		val canResetTime = scheduler.isActive
 		val ids = selectedIds()
 		toJson(jObj {
@@ -181,10 +182,25 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 	 */
 	fun resetExecutionTime(): String = ctx.guarded("") {
 		if (!scheduler.isActive) return@guarded ""
-		if (!scheduler.isQueueEmpty) return@guarded Translations.getString("execution.action.resetExecutionTime.queueNotEmpty.msg")
-		scheduler.resetExecutionTime()
+		if (scheduler.isQueueEmpty) {
+			scheduler.resetExecutionTime()
+			timeOrigin = 0
+		} else {
+			// Pending events (e.g. of a clock) keep their times, so the shown time starts counting from here instead
+			timeOrigin = scheduler.executionTime
+		}
 		ctx.notifyChanged()
 		""
+	}
+
+	/** The simulation time shown as 0 after [resetExecutionTime] while events were pending. */
+	private var timeOrigin = 0L
+
+	private fun shownTime(): String {
+		val now = scheduler.executionTime
+		// A new simulation starts at 0 again
+		if (now < timeOrigin) timeOrigin = 0
+		return "${io.antarescircuit.jabbah.base.StringUtils.formatLong(now - timeOrigin)} ns"
 	}
 
 	/** The IDs of the selected components as shown by the desktop's `DisplayIdsAction` (without nodes). */

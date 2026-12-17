@@ -21,6 +21,8 @@ export type ActionName =
 export interface EditorState {
 	mode: Mode
 	paused: boolean
+	/** Paused because the simulation reached a breakpoint (in single-step mode) */
+	inBreakpoint: boolean
 	speed: number
 	speedCategory: string
 	view: 'circuit' | 'symbol'

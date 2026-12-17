@@ -12,6 +12,7 @@ import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors }
 import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useInlineTextEditor } from './InlineTextEditor'
+import { simulationApi } from './features/simulation/api'
 
 /**
  * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
@@ -260,10 +261,26 @@ export function CanvasArea({ state }: { state: EditorState }) {
 						<div className="canvas-top-center">
 							{simulating && (
 								<div className="sim-bar" role="toolbar" aria-label="Simulation">
-									<span className={`sim-run-state${state.paused ? ' paused' : ''}`}>
+									<span
+										className={`sim-run-state${state.paused ? ' paused' : ''}`}
+										title={
+											state.inBreakpoint
+												? 'A breakpoint stopped the simulation. Resume runs to the next one; single-stepping stops at each.'
+												: undefined
+										}
+									>
 										<span className="pulse" />
-										{state.paused ? 'Paused' : 'Running'}
+										{state.inBreakpoint ? 'At breakpoint' : state.paused ? 'Paused' : 'Running'}
 									</span>
+									{state.inBreakpoint && (
+										<button
+											type="button"
+											className="btn btn-ghost small"
+											onClick={() => void simulationApi.toggle('softBreakpoints').then(() => engine.togglePause())}
+										>
+											Continue without breakpoints
+										</button>
+									)}
 									<span className="sim-bar-divider" />
 									<button
 										type="button"
