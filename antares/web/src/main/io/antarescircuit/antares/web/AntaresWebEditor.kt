@@ -791,8 +791,31 @@ class AntaresWebEditor(
 
 	/** Shows either the circuit (`false`) or its symbol (`true`). */
 	fun showSymbol(symbol: Boolean) = guarded(Unit) {
-		if (symbol) frame.viewContainerAction.execute(actionEvent("symbol"))
-		else frame.viewDesktopAction.execute(actionEvent("circuit"))
+		if (symbol) {
+			frame.viewContainerAction.execute(actionEvent("symbol"))
+			// Symbols are small: show the whole one, clear of the controls over the canvas
+			frame.containerPanelController.editor.view.zoomStrategy = ZoomStrategy.FIT_MAX_NORMAL
+		} else {
+			frame.viewDesktopAction.execute(actionEvent("circuit"))
+		}
+	}
+
+	/**
+	 * Replaces the circuit's hand-edited symbol by a generated one, like the desktop's "Generate symbol". This can't be
+	 * undone: the undo history starts anew (the desktop saves, which also resets it), as replaying it would bring back
+	 * the hand-edited symbol.
+	 */
+	fun resetSymbol() = guarded(Unit) {
+		val metaGraph = dataController.data?.content as? MetaGraph ?: return@guarded
+		if (!isSymbolView || !frame.containerPanelController.editable) return@guarded
+		frame.containerPanelController.view.generateContainerDrawing()
+		metaGraph.isManualContainer = false
+		manualSymbolAtOpen = false
+		editor.commandManager.reset()
+		unsaved = true
+		saveNow()
+		frame.containerPanelController.editor.view.zoomStrategy = ZoomStrategy.FIT_MAX_NORMAL
+		notifyChanged()
 	}
 
 	/** ---- State */
@@ -817,6 +840,7 @@ class AntaresWebEditor(
 			"speed" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed
 			"speedCategory" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeedCategory.toString()
 			"view" to (if (isSymbolView) "symbol" else "circuit")
+			"symbolManual" to (isSymbolView && (dataController.data?.content as? MetaGraph)?.isManualContainer == true)
 			"missingPins" to jArrStr(if (isSymbolView) portsWithoutPins().mapNotNull { it.model.name } else emptyList())
 			"canUndo" to commandManager.canUndo()
 			"canRedo" to commandManager.canRedo()

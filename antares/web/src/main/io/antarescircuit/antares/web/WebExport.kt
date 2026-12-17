@@ -66,13 +66,32 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 			AntaresThemes.install()
 		}
 		try {
-			return content()?.let(block)
+			return content()?.let { withoutGuides(it, block) }
 		} finally {
 			if (switch) {
 				Themes.store(current)
 				AntaresThemes.install()
 			}
 		}
+	}
+
+	/** Runs [block] with editing guides hidden, e.g. the origin crosshair of a symbol, which isn't part of the image. */
+	private fun <T> withoutGuides(content: MainContent, block: (MainContent) -> T): T {
+		val guides = (content.drawable as? DrawableContainer<*>)?.drawables
+			?.filter { it is io.antarescircuit.jabbah.graph.container.OriginIndicator && it.visible }.orEmpty()
+		guides.forEach { it.visible = false }
+		try {
+			return block(content)
+		} finally {
+			guides.forEach { it.visible = true }
+		}
+	}
+
+	/** The bounds of the visible parts of [content] (hidden guides don't count). */
+	private fun visibleBounds(content: MainContent): io.antarescircuit.jabbah.base.geom.RectangularShape {
+		val drawables = (content.drawable as? DrawableContainer<*>)?.drawables ?: return content.drawable.boundingBox
+		return drawables.filter { it.visible }.map { it.boundingBox }
+			.reduceOrNull { a, b -> io.antarescircuit.jabbah.base.geom.Rectangle2D(a).add(b) } ?: content.drawable.boundingBox
 	}
 
 	/** Returns the selectable themes as JSON: `[{id, dark}]` with the current one first. */
@@ -92,7 +111,7 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 
 	/** Returns the size of the drawing (including a margin) as JSON `{width, height}`, or `null` if it is empty. */
 	fun drawingSize(): String = ctx.guarded("null") {
-		val box = content()?.drawable?.boundingBox ?: return@guarded "null"
+		val box = content()?.let { c -> withoutGuides(c) { visibleBounds(it) } } ?: return@guarded "null"
 		val width = ceil(box.width + 2 * INSET).toInt()
 		val height = ceil(box.height + 2 * INSET).toInt()
 		toJson(jObj {
@@ -109,7 +128,7 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 		withTheme(theme) { content ->
 			val g = SvgGraphics2D()
 			(content.drawable as DrawableContainer<*>).drawStandalone(DrawModule.drawContextFactory(g, null, view.applicationContext))
-			val box = content.drawable.boundingBox
+			val box = visibleBounds(content)
 			g.toSvg(box.x - INSET, box.y - INSET, box.width + 2 * INSET, box.height + 2 * INSET, content.background.takeUnless { transparent })
 		} ?: ""
 	}
@@ -137,7 +156,7 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 		ctx.guarded(Unit) {
 			require(width in 1..MAX_IMAGE_SIZE && height in 1..MAX_IMAGE_SIZE) { "The image must be between 1 and $MAX_IMAGE_SIZE pixels wide and high" }
 			withTheme(theme) { content ->
-				val box = content.drawable.boundingBox
+				val box = visibleBounds(content)
 				val zoom = min(maxScale, min((width - 2 * INSET) / box.width, (height - 2 * INSET) / box.height))
 				val dx = (width - zoom * box.width) / 2
 				val dy = (height - zoom * box.height) / 2

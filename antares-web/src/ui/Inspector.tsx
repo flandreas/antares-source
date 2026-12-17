@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Plus, X } from 'lucide-react'
 import { engine } from '../core/engine'
+import { dialogs } from './Dialogs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MenuButton, type MenuEntry } from './Menu'
 import { circuitPanels, documentInspectors } from './features/registry'
@@ -258,7 +259,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 						))}
 					</section>
 				))}
-				{sheet.isCircuit && (isSymbol ? <SymbolHelp /> : <CircuitHelp />)}
+				{sheet.isCircuit && (isSymbol ? <SymbolHelp manual={state.symbolManual && state.mode === 'edit'} /> : <CircuitHelp />)}
 			</div>
 		</aside>
 	)
@@ -296,9 +297,28 @@ function MissingPins({ names, editable }: { names: string[]; editable: boolean }
 	)
 }
 
-function SymbolHelp() {
+/** Replaces the hand-edited symbol by a generated one, after asking. */
+async function resetSymbol() {
+	const ok = await dialogs.confirm({
+		title: 'Reset symbol',
+		message: 'Replace this symbol with a generated one that shows all inputs and outputs? Your changes to the symbol are lost, and this can’t be undone.',
+		confirmLabel: 'Reset symbol',
+		danger: true,
+	})
+	if (ok) void engine.api.resetSymbol()
+}
+
+function SymbolHelp({ manual }: { manual: boolean }) {
 	return (
 		<section className="prop-group tips">
+			{manual && (
+				<div className="symbol-reset">
+					<span className="subtle">This symbol was edited by hand, so new inputs and outputs aren’t added to it automatically.</span>
+					<button type="button" className="btn btn-sm" onClick={() => void resetSymbol()}>
+						Reset symbol
+					</button>
+				</div>
+			)}
 			<h3>Tips</h3>
 			<ul>
 				<li>Use the drawing tools on the left to shape the symbol outline and add labels.</li>
