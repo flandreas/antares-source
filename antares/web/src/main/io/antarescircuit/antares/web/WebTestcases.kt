@@ -172,7 +172,7 @@ class WebTestcases internal constructor(private val ctx: WebEditorContext) {
 		val runs = listOfNotNull(r.circuitResults, r.scriptResults).map { runJs(it) }
 		val general = r.generalTestResults.map { g -> jObj { "error" to g.error; "description" to g.description } }
 		return jObj {
-			"circuit" to RichText.stripToPlainText(r.source.name.value)
+			"circuit" to displayName(r.source.name.value)
 			"circuitUuid" to r.source.uuid.id
 			"testcaseId" to r.testcase.id
 			"testcase" to r.testcase.name.value

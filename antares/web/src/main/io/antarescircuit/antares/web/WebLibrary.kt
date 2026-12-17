@@ -54,7 +54,7 @@ internal class WebLibrary(
 	/** Returns the key of [element] of [library] and makes it available to [element]. */
 	internal fun keyFor(library: Library, element: LibraryElement): String = keyOf(library, element).also { elements[it] = element }
 
-	private fun plainName(item: LibraryItem): String = RichText.stripToPlainText(item.name.value)
+	private fun plainName(item: LibraryItem): String = displayName(item.name.value)
 
 	/** ---- Palette */
 

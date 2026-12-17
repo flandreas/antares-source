@@ -102,3 +102,9 @@ internal fun jsonElementToKotlin(element: JsonElement): Any? = when (element) {
 	is JsonArray -> element.map { jsonElementToKotlin(it) }
 	is JsonObject -> element.mapValues { jsonElementToKotlin(it.value) }
 }
+
+/**
+ * A name as the user typed it. The desktop renders markup in names (e.g. "_" starts a subscript), but the web shows
+ * names as plain text, where stripping the markup would drop characters ("Parent_v2" would read "Parent2").
+ */
+internal fun displayName(text: String?): String = text ?: ""

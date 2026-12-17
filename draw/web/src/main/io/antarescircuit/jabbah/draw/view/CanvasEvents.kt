@@ -200,7 +200,25 @@ internal class KeyEventJs(
 
     override val key: Int get() = keyboardEventKeyMap[event.key.lowercase()] ?: 0
 
-    override val keyChar: Char get() = if (event.key.length == 1) event.key[0] else 0.toChar()
+    /**
+     * The typed character like on the JVM: control characters for Enter, Escape, Backspace, Tab, Delete and Ctrl+letter,
+     * and `\uFFFF` (undefined) for keys that type nothing, such as Shift (0 would be a NUL character).
+     */
+    override val keyChar: Char get() {
+        val key = event.key
+        if (key.length == 1) {
+            val c = key[0]
+            return if (event.ctrlKey && c.uppercaseChar() in 'A'..'Z') (c.uppercaseChar().code - 'A'.code + 1).toChar() else c
+        }
+        return when (key) {
+            "Enter" -> '\n'
+            "Escape" -> 27.toChar()
+            "Backspace" -> 8.toChar()
+            "Tab" -> '\t'
+            "Delete" -> 127.toChar()
+            else -> '\uFFFF'
+        }
+    }
 
     override val source: Any get() = canvas
 

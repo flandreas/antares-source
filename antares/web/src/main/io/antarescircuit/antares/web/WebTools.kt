@@ -369,7 +369,7 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		controller.editor.addPropertyChangeListener(toolListener)
 		symbolEdit = SymbolEdit(controller, vv.id, DrawViewModule.viewManager.activeView)
 		ctx.notifyChanged()
-		val name = RichText.stripToPlainText(LibraryModule.libraryHolder.getMetaGraph(vv.subGraphVertice!!.graphUUID!!).name)
+		val name = displayName(LibraryModule.libraryHolder.getMetaGraph(vv.subGraphVertice!!.graphUUID!!).name)
 		name.ifBlank { Translations.getString("graph.action.editSubGraphVerticeView.name") }
 	}
 

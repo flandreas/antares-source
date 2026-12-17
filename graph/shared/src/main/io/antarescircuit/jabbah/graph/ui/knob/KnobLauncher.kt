@@ -153,6 +153,7 @@ object KnobLauncherImpl : KnobLauncher {
 
 		LOG.trace("show KnobView")
 		knobView.zoomPan = view.zoomPan
+		keepVisible(view)
 		knobView.dismissed = false
 		view.content.ghostContainer.add(knobView)
 		view.content.ghostContainer.validate()
@@ -161,6 +162,22 @@ object KnobLauncherImpl : KnobLauncher {
 		oldStatus = Status.replace(StatusType.Tool, Translations.getString("graph.knob.toolStatus"))
 
 		displayHandler?.invoke()
+	}
+
+	/** Moves the dial into the visible area if it would stick out of it, e.g. for a component at the canvas edge. */
+	private fun keepVisible(view: DrawingView<*,*>) {
+		val topLeft = view.viewToModel(Point2D(0.0, 0.0))
+		val bottomRight = view.viewToModel(Point2D(view.width.toDouble(), view.height.toDouble()))
+		val box = knobView.boundingBox
+		fun shift(min: Double, max: Double, visibleMin: Double, visibleMax: Double) = when {
+			max - min > visibleMax - visibleMin -> 0.0
+			min < visibleMin -> visibleMin - min
+			max > visibleMax -> visibleMax - max
+			else -> 0.0
+		}
+		val dx = shift(box.minX, box.maxX, topLeft.x, bottomRight.x)
+		val dy = shift(box.minY, box.maxY, topLeft.y, bottomRight.y)
+		if (dx != 0.0 || dy != 0.0) knobView.location = Point2D(location.x + dx, location.y + dy)
 	}
 
 	override fun hide() {

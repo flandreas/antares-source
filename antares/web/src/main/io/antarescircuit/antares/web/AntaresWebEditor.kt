@@ -649,12 +649,19 @@ class AntaresWebEditor(
 	fun bindCanvas(surface: CanvasSurface) {
 		mainCanvas = CanvasJs(surface, editor.view)
 		// A clock's dial closes when the pointer leaves it; a press elsewhere or Escape close it too, also on touch screens
-		mainCanvas!!.addMouseListener(object : io.antarescircuit.jabbah.base.event.MouseAdapter() {
-			override fun mousePressed(e: io.antarescircuit.jabbah.base.event.MouseEvent) {
+		val dialCloser = object : io.antarescircuit.jabbah.base.event.MouseAdapter() {
+			private fun closeIfOutside(e: io.antarescircuit.jabbah.base.event.MouseEvent) {
 				val p = editor.view.viewToModel(Point2D(e.x.toDouble(), e.y.toDouble()))
 				io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(p.x, p.y)
 			}
-		})
+			override fun mousePressed(e: io.antarescircuit.jabbah.base.event.MouseEvent) = closeIfOutside(e)
+			// Also when the pointer jumps away or leaves the canvas, which the dial itself may not notice
+			override fun mouseMoved(e: io.antarescircuit.jabbah.base.event.MouseEvent) = closeIfOutside(e)
+			override fun mouseExited(e: io.antarescircuit.jabbah.base.event.MouseEvent) =
+				io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.hideIfOutside(Double.NaN, Double.NaN)
+		}
+		mainCanvas!!.addMouseListener(dialCloser)
+		mainCanvas!!.addMouseMotionListener(dialCloser)
 		mainCanvas!!.addKeyListener(object : io.antarescircuit.jabbah.base.event.KeyListener {
 			override fun keyTyped(e: io.antarescircuit.jabbah.base.event.KeyEvent) {}
 			override fun keyReleased(e: io.antarescircuit.jabbah.base.event.KeyEvent) {}
@@ -874,7 +881,7 @@ class AntaresWebEditor(
 			"project" to project?.let { p -> jObj { "uuid" to p.uuid.id; "name" to p.name.value; "kind" to projectKind } }
 			"circuit" to (if (metaGraph != null && savable != null) jObj {
 				"uuid" to metaGraph.uuid.id
-				"name" to RichText.stripToPlainText(metaGraph.name)
+				"name" to displayName(metaGraph.name)
 				"type" to metaGraph.graph.model?.type?.toString()
 				"editable" to savable.editable
 			} else null)
@@ -911,7 +918,7 @@ class AntaresWebEditor(
 		val doc = document ?: return null
 		val kind = doc.kind
 		val uuid = WebItemKinds.uuidOf(item)
-		val name = RichText.stripToPlainText(item.name.value)
+		val name = displayName(item.name.value)
 		val editable = (dataController.data?.savable?.editable ?: false) && !modeHolder.currentMode.isExecute()
 		return jObj {
 			"kind" to kind
@@ -1327,6 +1334,8 @@ class AntaresWebEditor(
 		editor.commandManager.reset()
 		// Another item opens with its contents, not with the symbol the previous circuit showed
 		if (isSymbolView) frame.viewDesktopAction.execute(actionEvent("circuit"))
+		// The issues are those of the open item: loading reports its own again, so they don't pile up on revisits
+		analysis.clearIssues()
 		when (item) {
 			is ContainerLibraryElement -> BaseModule.eventBus.post(OpenContainerLibraryElementRequest(item))
 			is UndoableStateLibraryItem<*> -> dataController.openLibraryItem(item, uuid, item.name.value)
@@ -1363,7 +1372,7 @@ class AntaresWebEditor(
 			val uses = metaGraph.graph.model?.elements?.any {
 				it is io.antarescircuit.jabbah.graph.model.vertice.SubGraphVerticeRef && it.graphUUID == target
 			} ?: false
-			if (uses) RichText.stripToPlainText(metaGraph.name) else null
+			if (uses) displayName(metaGraph.name) else null
 		}
 		toJson(jArrStr(users.sorted()))
 	}

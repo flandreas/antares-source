@@ -39,7 +39,7 @@ class WebImages internal constructor(private val ctx: WebEditorContext) {
 		val element = element(uuid) ?: return@guarded "null"
 		val lib = element.library ?: return@guarded "null"
 		val id = element.storable
-		val name = RichText.stripToPlainText(id.name.value)
+		val name = displayName(id.name.value)
 		val extension = id.imageType.fileExtension
 		val url = persistenceOf(lib).readImage(lib.uuid, id.uuid, id.imageType)
 		toJson(jObj {

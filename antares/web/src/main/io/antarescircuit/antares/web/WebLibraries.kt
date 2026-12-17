@@ -66,7 +66,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	fun tree(): String = ctx.guarded("null") {
 		val library = holder.l ?: return@guarded "null"
 		val kind = if (library is Project) "project" else "library"
-		val name = plain(library.name.value)
+		val name = displayName(library.name.value)
 		val children = nodes(library, library, "", openItemUuid)
 		toJson(jObj {
 			"kind" to kind
@@ -82,7 +82,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	private fun nodes(library: Library, directory: LibraryDirectory, prefix: String, current: String?): JsonArray =
 		jArr(directory.getItems().mapIndexedNotNull { index, item ->
 			val path = if (prefix.isEmpty()) "$index" else "$prefix.$index"
-			val name = plain(item.name.value)
+			val name = displayName(item.name.value)
 			val kind = WebItemKinds.kindOf(item)
 			when {
 				item is LibraryDirectory -> {
@@ -263,7 +263,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		val description = translations(library.description.translation)
 		val preferences = jArr(PREFERENCES.map { p -> p.describe(library.preferences) })
 		val (circuits, items, folders) = countContents(library)
-		val imports = jArrStr(library.expandedImports.libraries.filter { it.uuid != library.uuid }.map { plain(it.name.value) })
+		val imports = jArrStr(library.expandedImports.libraries.filter { it.uuid != library.uuid }.map { displayName(it.name.value) })
 		toJson(jObj {
 			"kind" to kind
 			"uuid" to library.uuid.id
@@ -312,7 +312,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 
 	private fun translations(text: TranslatableText): JsonObject = jObj {
 		Language.entries.forEach { language ->
-			language.code to (if (text.hasTranslation(language)) plain(text.getTranslation(language)) else "")
+			language.code to (if (text.hasTranslation(language)) displayName(text.getTranslation(language)) else "")
 		}
 	}
 
@@ -332,7 +332,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	fun list(): String = ctx.guarded("[]") {
 		val open = holder.l?.uuid
 		toJson(userDictionary.getEntries()
-			.map { entry -> plain(entry.name.value) to entry }
+			.map { entry -> displayName(entry.name.value) to entry }
 			.sortedBy { it.first.lowercase() }
 			.map { (name, entry) ->
 				val description = plain(entry.description.value)
@@ -408,7 +408,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			.filter { e -> imports { ProjectModule.projectManagementService.load(LibraryIdentification(e.uuid, user)) } }
 		val libraries = userDictionary.getEntries()
 			.filter { e -> e.uuid != id && imports { management.loadLibrary(LibraryIdentification(e.uuid, user)) } }
-		toJson(jArrStr((projects + libraries).map { plain(it.name.value) }))
+		toJson(jArrStr((projects + libraries).map { displayName(it.name.value) }))
 	}
 
 	/** Deletes user library [uuid] with all its files. The open library can't be deleted. */
@@ -432,7 +432,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		val files = jObj {
 			web.filesOf(prefix).forEach { path -> set(path.removePrefix(prefix), web.store.read(path)) }
 		}
-		val name = plain(entry.name.value)
+		val name = displayName(entry.name.value)
 		toJson(jObj {
 			"format" to EXPORT_FORMAT
 			"version" to 1
@@ -468,7 +468,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			return@guarded result("invalid")
 		}
 		val uuid = library.uuid
-		val name = plain(library.name.value)
+		val name = displayName(library.name.value)
 		val exists = userDictionary.contains(uuid)
 		when {
 			exists && holder.l?.uuid == uuid -> return@guarded result("open", uuid.id, name)
@@ -509,7 +509,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			} catch (_: Throwable) {
 				false
 			}
-			val name = plain(e.name.value)
+			val name = displayName(e.name.value)
 			val description = plain(e.description.value)
 			return name to jObj {
 				"uuid" to e.uuid.id
