@@ -153,6 +153,7 @@ object KnobLauncherImpl : KnobLauncher {
 
 		LOG.trace("show KnobView")
 		knobView.zoomPan = view.zoomPan
+		knobView.dismissed = false
 		view.content.ghostContainer.add(knobView)
 		view.content.ghostContainer.validate()
 		view.setCursor(Cursor.CLICK)
@@ -163,6 +164,7 @@ object KnobLauncherImpl : KnobLauncher {
 	}
 
 	override fun hide() {
+		knobView.dismissed = true
 		drawingView?.apply {
 			content.ghostContainer.remove(knobView)
 			content.ghostContainer.validate()

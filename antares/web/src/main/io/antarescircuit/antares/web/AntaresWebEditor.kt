@@ -691,6 +691,9 @@ class AntaresWebEditor(
 		isSymbolView || editor.view.drawing !is GraphView ||
 			editor.view.selectionManager.selection.all { it is io.antarescircuit.jabbah.graph.view.GraphElementViewWrapper }
 
+	/** The circuit whose symbol was last zoomed to fit on showing it. */
+	private var symbolFittedFor: String? = null
+
 	/** Whether the open circuit's symbol was stored as edited by hand when it was opened. */
 	private var manualSymbolAtOpen = false
 
@@ -808,8 +811,13 @@ class AntaresWebEditor(
 	fun showSymbol(symbol: Boolean) = guarded(Unit) {
 		if (symbol) {
 			frame.viewContainerAction.execute(actionEvent("symbol"))
-			// Symbols are small: show the whole one, clear of the controls over the canvas
-			frame.containerPanelController.editor.view.zoomStrategy = ZoomStrategy.FIT_MAX_NORMAL
+			// Symbols are small: show the whole one, clear of the controls over the canvas, the first time for a
+			// circuit (later the zoom stays as the user left it)
+			val uuid = (dataController.data?.content as? MetaGraph)?.uuid?.id
+			if (uuid != symbolFittedFor) {
+				symbolFittedFor = uuid
+				frame.containerPanelController.editor.view.zoomStrategy = ZoomStrategy.FIT_MAX_NORMAL
+			}
 		} else {
 			frame.viewDesktopAction.execute(actionEvent("circuit"))
 		}
@@ -822,7 +830,7 @@ class AntaresWebEditor(
 	 */
 	fun resetSymbol() = guarded(Unit) {
 		val metaGraph = dataController.data?.content as? MetaGraph ?: return@guarded
-		if (!isSymbolView || !frame.containerPanelController.editable) return@guarded
+		if (!isSymbolView || !frame.containerPanelController.editable || modeHolder.currentMode.isExecute()) return@guarded
 		frame.containerPanelController.view.generateContainerDrawing()
 		metaGraph.isManualContainer = false
 		manualSymbolAtOpen = false

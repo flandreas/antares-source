@@ -244,7 +244,24 @@ internal class WebContainerPanelView(
 		val c = controller() ?: return
 		val graphView = c.graphView ?: return
 		val drawing = c.containerDrawing ?: return
+		val pins = { drawing.drawables.filterIsInstance<io.antarescircuit.jabbah.graph.container.PortViewComponent>() }
+		// Ports of the symbol's model without a pin (inconsistent imported symbols) would make the layout fail half-way
+		val pinPorts = pins().map { it.port }.toSet()
+		drawing.model.getPorts().filter { it !in pinPorts }.forEach { drawing.model.removePort(it) }
+		val before = pins().mapNotNull { it.port.name }.toSet()
 		io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.layout(graphView, drawing, addLabel = true)
+		// The layout numbers new pins on from the highest id; one of a removed pin would silently move a parent's wire
+		// to the new pin, so pins added to an existing symbol get ids derived from their port instead. They must be
+		// the same whenever the layout runs again for the same history (undo replays it), so they aren't random.
+		if (before.isNotEmpty()) {
+			val used = pins().filter { it.port.name in before }.map { it.port.portId }.toMutableSet()
+			for (pin in pins().filter { it.port.name !in before }.sortedBy { it.port.name }) {
+				val element = graphView.getGraphPortViews().firstOrNull { it.model.name == pin.port.name } as? io.antarescircuit.jabbah.edit.Component
+				var id = 1_000_000 + ((pin.port.name.hashCode() * 31 + (element?.id ?: 0)) and 0x3FFFFFFF) % 1_000_000_000
+				while (!used.add(id)) id++
+				pin.port.portId = id
+			}
+		}
 		notify()
 	}
 	override fun activeChanged() = notify()

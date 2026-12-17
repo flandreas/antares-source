@@ -52,7 +52,12 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 
 	/** Returns the drawing's [MainContent], or `null` if there is nothing to export. */
 	private fun content(): MainContent? =
-		view.mainContent.takeIf { it.drawable is DrawableContainer<*> && !it.drawable.boundingBox.isEmpty }
+		view.mainContent.takeIf { c ->
+			val drawables = (c.drawable as? DrawableContainer<*>)?.drawables
+			// Editing guides alone (a symbol's origin crosshair) aren't an image
+			drawables != null && drawables.any { it.visible && it !is io.antarescircuit.jabbah.graph.container.OriginIndicator } &&
+				!c.drawable.boundingBox.isEmpty
+		}
 
 	/**
 	 * Draws the content with [theme] (a theme name, or empty for the current one) and returns [block]'s result.

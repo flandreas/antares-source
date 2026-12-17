@@ -259,7 +259,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 						))}
 					</section>
 				))}
-				{sheet.isCircuit && (isSymbol ? <SymbolHelp manual={state.symbolManual && state.mode === 'edit'} /> : <CircuitHelp />)}
+				{sheet.isCircuit && (isSymbol ? <SymbolHelp manual={state.symbolManual && state.mode === 'edit' && editable} /> : <CircuitHelp />)}
 			</div>
 		</aside>
 	)
@@ -301,7 +301,8 @@ function MissingPins({ names, editable }: { names: string[]; editable: boolean }
 async function resetSymbol() {
 	const ok = await dialogs.confirm({
 		title: 'Reset symbol',
-		message: 'Replace this symbol with a generated one that shows all inputs and outputs? Your changes to the symbol are lost, and this can’t be undone.',
+		message:
+			'Replace this symbol with a generated one that shows all inputs and outputs? Your changes to the symbol are lost. This can’t be undone, and the circuit’s undo history is cleared.',
 		confirmLabel: 'Reset symbol',
 		danger: true,
 	})

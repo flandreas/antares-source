@@ -162,6 +162,9 @@ class KnobView(
 
     override fun executionStopped(signalHandler: SignalHandler) { }
 
+    /** Set when the dial was closed while its handler may still be active (see [KnobLauncherImpl.hide]). */
+    var dismissed: Boolean = false
+
     /** Controls popup and rotation of [KnobView]. */
     private inner class Handler : InputEventHandlerAdapter<ActorInteractionContext>() {
 
@@ -177,7 +180,9 @@ class KnobView(
             return this
         }
 
-        override fun mousePressed(context: ActorInteractionContext): ActorInteractionHandler {
+        override fun mousePressed(context: ActorInteractionContext): ActorInteractionHandler? {
+            // A dial closed without the pointer leaving it (e.g. by Escape on the web) takes no input
+            if (dismissed) return null
             if (context.mouseEvent?.button != Button.BUTTON1) {
                 return this
             }
@@ -189,7 +194,8 @@ class KnobView(
             return this
         }
 
-        override fun mouseDragged(context: ActorInteractionContext): ActorInteractionHandler {
+        override fun mouseDragged(context: ActorInteractionContext): ActorInteractionHandler? {
+            if (dismissed) return null
             val newAngle = Geometry.angle(boundingBox.center, context.location)
             if (newAngle != oldAngle) {
                 val oldValue = value
@@ -236,6 +242,7 @@ class KnobView(
         }
 
         override fun mouseClicked(context: ActorInteractionContext): InputEventHandler<ActorInteractionContext>? {
+            if (dismissed) return null
             if (context.mouseEvent?.button != Button.BUTTON1) {
                 return null
             }
