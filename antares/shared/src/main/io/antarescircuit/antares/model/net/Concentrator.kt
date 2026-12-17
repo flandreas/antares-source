@@ -6,7 +6,6 @@ import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
-import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.Net
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
@@ -38,12 +37,6 @@ class Concentrator(
 
 	override val typeDesc: String? get() = TYPE_DESC
 
-	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
-		concentrate(signalHandler)
-		flush(signalHandler, data)
-		stateChanged(signalHandler)
-	}
-
 	/** ---- [AbstractSplitter] */
 
 	override fun createWideSidePort(): DigitalPort =
@@ -51,4 +44,8 @@ class Concentrator(
 
 	override fun createNarrowSidePort(index: Int): DigitalPort =
 		DigitalPortImpl.createInput(Logic.POSITIVE, index.toString(), narrowSideBitWidth)
+
+	override val wideSidePort: DigitalPort get() = getOutput<DigitalPort>() as DigitalPort
+
+	override val narrowSidePorts: List<DigitalPort> get() = getInputs().map { it as DigitalPort }
 }

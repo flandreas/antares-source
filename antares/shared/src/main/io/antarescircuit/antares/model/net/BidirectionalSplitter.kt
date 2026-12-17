@@ -45,17 +45,9 @@ class BidirectionalSplitter(
 	/** Whether the last calculation forwarded from the wide to the narrow side. */
 	private var splits = false
 
-	private var cachedWideSideList: List<DigitalPort>? = null
-
-	override fun updatePorts() {
-		super.updatePorts()
-		cachedWideSideList = null
-	}
-
 	private fun forwardsFromWideSide(data: GraphActorData): Boolean {
-		val wide = wideSidePort
-		val fromWideSide = data.changedPort === wide
-		val wideSide = cachedWideSideList ?: listOf(wide).also { cachedWideSideList = it }
+		val fromWideSide = data.changedPort === wideSidePort
+		val wideSide = listOf(wideSidePort)
 		return fromWideSide == if (fromWideSide) {
 			BidirectionalRelay.forwardsChangedSide(wideSide, narrowSidePorts)
 		} else {
@@ -73,4 +65,10 @@ class BidirectionalSplitter(
 
 	override fun createNarrowSidePort(index: Int): DigitalPort =
 		DigitalPortImpl(PortType.INOUT, index.toString(), Logic.POSITIVE, bitWidth = narrowSideBitWidth, canBeUndefined = true, signalRepresentation = signalRepresentation)
+
+	override val wideSidePort: DigitalPort get() = getPort<DigitalSignal>(1) as DigitalPort
+
+	override val narrowSidePorts: List<DigitalPort> get() = getPorts()
+		.filterIndexed { index, _ -> index > 0 }
+		.map { it as DigitalPort }
 }
