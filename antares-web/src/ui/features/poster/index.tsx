@@ -10,7 +10,10 @@ register(projectMenuActions, (a) => a.label, {
 	icon: <LayoutGrid size={15} />,
 	enabled: (state) => !!state.project,
 	run: async () => {
-		const options = await posterOptions()
-		if (options) void dialogs.custom<null>((done) => <PosterDialog options={options} onClose={() => done(null)} />)
+		await dialogs.unique<null>('poster', async () => {
+			const options = await posterOptions()
+			if (!options) return null
+			return (done) => <PosterDialog options={options} onClose={() => done(null)} />
+		})
 	},
 })

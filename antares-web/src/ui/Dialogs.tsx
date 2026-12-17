@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { closeAllMenus } from './Menu'
 
 // A small promise-based dialog system: `await dialogs.prompt(...)` from anywhere.
 
@@ -7,11 +8,13 @@ type Render = (close: (value: unknown) => void) => ReactNode
 
 interface OpenDialog {
 	id: number
+	key?: string
 	render: Render
 	resolve: (value: unknown) => void
 }
 
 let dialogsOpen: OpenDialog[] = []
+const pendingKeys = new Set<string>()
 const listeners = new Set<() => void>()
 let nextId = 0
 
@@ -19,9 +22,13 @@ function emit() {
 	listeners.forEach((l) => l())
 }
 
-function open<T>(render: Render): Promise<T> {
+function open<T>(render: Render, key?: string): Promise<T> {
+	if (key && dialogsOpen.some((d) => d.key === key)) {
+		return Promise.resolve(null as T)
+	}
+	closeAllMenus()
 	return new Promise<T>((resolve) => {
-		const dialog: OpenDialog = { id: ++nextId, render, resolve: resolve as (v: unknown) => void }
+		const dialog: OpenDialog = { id: ++nextId, key, render, resolve: resolve as (v: unknown) => void }
 		dialogsOpen = [...dialogsOpen, dialog]
 		emit()
 	})
@@ -75,9 +82,26 @@ export const dialogs = {
 		))
 	},
 
-	/** Shows custom content; the content calls `done(value)` to close. */
-	custom<T>(render: (done: (value: T | null) => void) => ReactNode): Promise<T | null> {
-		return open<T | null>((done) => render(done as (value: T | null) => void))
+	/** Shows custom content; the content calls `done(value)` to close. Pass [key] to prevent duplicate instances. */
+	custom<T>(render: (done: (value: T | null) => void) => ReactNode, key?: string): Promise<T | null> {
+		return open<T | null>((done) => render(done as (value: T | null) => void), key)
+	},
+
+	/**
+	 * Loads data asynchronously and shows a singleton dialog keyed by [key].
+	 * Duplicate invocations while loading or while already open are ignored.
+	 */
+	async unique<T>(key: string, load: () => Promise<((done: (value: T | null) => void) => ReactNode) | null>): Promise<T | null> {
+		if (pendingKeys.has(key) || dialogsOpen.some((d) => d.key === key)) return null
+		pendingKeys.add(key)
+		let render: ((done: (value: T | null) => void) => ReactNode) | null = null
+		try {
+			render = await load()
+		} finally {
+			pendingKeys.delete(key)
+		}
+		if (!render) return null
+		return open<T | null>((done) => render!(done as (value: T | null) => void), key)
 	},
 }
 
@@ -180,6 +204,7 @@ export function useModal<T extends HTMLElement>(onCancel: () => void) {
 	useLayoutEffect(() => {
 		const el = ref.current
 		if (!el) return
+		closeAllMenus()
 		const modal: Modal = { el, cancel: () => cancel.current() }
 		modals.push(modal)
 		updateInert()

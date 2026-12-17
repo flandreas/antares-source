@@ -130,8 +130,7 @@ export function filterCommands(commands: PaletteCommand[], query: string): Palet
 
 /** Opens the command search. */
 export function showCommandPalette() {
-	if (document.querySelector('.cmd-palette')) return
-	void dialogs.custom<null>((done) => <CommandPalette onClose={() => done(null)} />)
+	void dialogs.custom<null>((done) => <CommandPalette onClose={() => done(null)} />, 'command-palette')
 }
 
 function CommandPalette({ onClose }: { onClose: () => void }) {

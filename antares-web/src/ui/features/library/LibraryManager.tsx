@@ -8,7 +8,7 @@ import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary
 
 /** Shows the user's libraries (desktop: `ShowLibrariesDialogAction` with `LibraryPersistencePanel`). */
 export function showLibraryManager(): Promise<null> {
-	return dialogs.custom<null>((done) => <LibraryManager onClose={() => done(null)} />)
+	return dialogs.custom<null>((done) => <LibraryManager onClose={() => done(null)} />, 'library-manager')
 }
 
 /**

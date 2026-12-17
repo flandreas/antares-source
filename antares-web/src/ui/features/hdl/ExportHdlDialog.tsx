@@ -8,12 +8,14 @@ import { hdlApi, type HdlExportInfo, type HdlFile, type HdlLanguage } from './ap
 
 /** Shows the export dialog for the open circuit (desktop: `ExportHDLPanel`). */
 export async function showHdlExport(language: HdlLanguage) {
-	const info = await hdlApi.exportInfo(language)
-	if (!info) {
-		engine.message('info', 'HDL export', 'Open a digital circuit to export it.')
-		return
-	}
-	await dialogs.custom<void>((done) => <ExportHdlDialog language={language} info={info} onClose={() => done(null)} />)
+	await dialogs.unique<void>(`hdl-export:${language}`, async () => {
+		const info = await hdlApi.exportInfo(language)
+		if (!info) {
+			engine.message('info', 'HDL export', 'Open a digital circuit to export it.')
+			return null
+		}
+		return (done) => <ExportHdlDialog language={language} info={info} onClose={() => done(null)} />
+	})
 }
 
 /** Downloads a single file directly, or a test bench and its circuit together as zip archive; reports the download. */

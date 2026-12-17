@@ -401,26 +401,29 @@ function FeatureDialog({ state }: { state: EditorState }) {
 
 /** Shows version and background information. */
 function showAbout() {
-	return dialogs.custom<null>((done) => (
-		<DialogFrame title="About Antares" onCancel={() => done(null)}>
-			<div className="dialog-body about">
-				<AntaresMark size={36} />
-				<p>
-					<strong>Antares</strong> {__APP_VERSION__}
-					<br />A digital and analog circuit editor and simulator for learning how computers work.
-				</p>
-				<p className="subtle">
-					This web editor runs the same Kotlin core as Antares Desktop. Projects are stored in this browser; export them
-					as .acp files to open them in the desktop application.
-				</p>
-			</div>
-			<div className="dialog-actions">
-				<button type="button" className="btn btn-primary" onClick={() => done(null)}>
-					Close
-				</button>
-			</div>
-		</DialogFrame>
-	))
+	return dialogs.custom<null>(
+		(done) => (
+			<DialogFrame title="About Antares" onCancel={() => done(null)}>
+				<div className="dialog-body about">
+					<AntaresMark size={36} />
+					<p>
+						<strong>Antares</strong> {__APP_VERSION__}
+						<br />A digital and analog circuit editor and simulator for learning how computers work.
+					</p>
+					<p className="subtle">
+						This web editor runs the same Kotlin core as Antares Desktop. Projects are stored in this browser; export them
+						as .acp files to open them in the desktop application.
+					</p>
+				</div>
+				<div className="dialog-actions">
+					<button type="button" className="btn btn-primary" onClick={() => done(null)}>
+						Close
+					</button>
+				</div>
+			</DialogFrame>
+		),
+		'about',
+	)
 }
 
 function StatusBar({

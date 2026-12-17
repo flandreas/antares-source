@@ -26,13 +26,15 @@ export const safeFileName = (name: string, fallback: string) => name.replace(/[\
  * asking for format, size, theme and background.
  */
 export async function showImageExport() {
-	const size = engine.state.circuit ? await exportApi.drawingSize() : null
-	if (!size) {
-		engine.message('info', 'Export image', 'There is nothing to export. Add some components first.')
-		return
-	}
-	const themes = await exportApi.themes()
-	await dialogs.custom<null>((done) => <ImageExportDialog size={size} themes={themes} onClose={() => done(null)} />)
+	await dialogs.unique<null>('image-export', async () => {
+		const size = engine.state.circuit ? await exportApi.drawingSize() : null
+		if (!size) {
+			engine.message('info', 'Export image', 'There is nothing to export. Add some components first.')
+			return null
+		}
+		const themes = await exportApi.themes()
+		return (done) => <ImageExportDialog size={size} themes={themes} onClose={() => done(null)} />
+	})
 }
 
 function ImageExportDialog({

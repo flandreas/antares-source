@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ChevronLeft, Menu as MenuIcon, Search } from 'lucide-react'
+import { ArrowLeft, Menu as MenuIcon, Search } from 'lucide-react'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
 import { appMenuContributions, type AppMenuId } from './features/registry'
@@ -136,12 +136,14 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 		}
 		return [
 			{
-				label: titles[id],
-				icon: <ChevronLeft size={15} />,
+				label: 'Back',
+				icon: <ArrowLeft size={15} />,
+				back: true,
 				keepOpen: true,
 				onSelect: () => setOpen({ id: 'all', x, y }),
 			},
 			'separator',
+			{ heading: titles[id] },
 			...menuEntries(id, state, actions),
 		]
 	}

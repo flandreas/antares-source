@@ -1698,8 +1698,9 @@ textarea.input {
 .menu {
 	position: fixed;
 	z-index: 100;
-	max-height: calc(100vh - 16px);
+	max-height: calc(100dvh - var(--topbar-h) - 16px);
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	padding: 4px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
@@ -1707,6 +1708,11 @@ textarea.input {
 	box-shadow: var(--shadow-pop);
 	outline: none;
 	animation: pop-in 110ms var(--ease);
+}
+
+.menu-item.menu-back {
+	color: var(--text-muted);
+	font-weight: 500;
 }
 
 .menu-item:focus-visible {

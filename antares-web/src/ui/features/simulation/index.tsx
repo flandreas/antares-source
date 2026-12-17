@@ -85,7 +85,7 @@ register(canvasContextActions, (c) => c.id, {
 function showIds() {
 	const ids = simulationApi.current()?.selectedIds
 	if (!ids) return
-	return dialogs.custom<null>((done) => <IdsDialog ids={ids} onClose={() => done(null)} />)
+	return dialogs.custom<null>((done) => <IdsDialog ids={ids} onClose={() => done(null)} />, 'component-ids')
 }
 
 function IdsDialog({ ids, onClose }: { ids: string; onClose: () => void }) {

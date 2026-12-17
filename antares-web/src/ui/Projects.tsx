@@ -3,6 +3,7 @@ import { BookOpen, FilePlus2, FolderOpen, Moon, Sun, Trash2, Upload } from 'luci
 import { engine, type SampleInfo } from '../core/engine'
 import { AntaresMark } from './TopBar'
 import { DialogFrame } from './Dialogs'
+import { closeAllMenus } from './Menu'
 import { deleteProject, importProject, newProject, openSample } from './projectActions'
 import { useEngineVersion } from './hooks'
 
@@ -25,6 +26,7 @@ export function ProjectsScreen({
 	const [busy, setBusy] = useState<string | null>(null)
 
 	useEffect(() => {
+		closeAllMenus()
 		engine.samples().then(setSamples, () => setSamples([]))
 	}, [])
 

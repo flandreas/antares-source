@@ -30,7 +30,7 @@ function storedType(): UnconnectedType {
 
 /** Asks what to look for, then lists the results in the issues panel like the desktop. */
 export function showFindUnconnected(initialScope: UnconnectedScope = 'circuit') {
-	return dialogs.custom<null>((done) => <FindUnconnectedDialog initialScope={initialScope} onClose={() => done(null)} />)
+	return dialogs.custom<null>((done) => <FindUnconnectedDialog initialScope={initialScope} onClose={() => done(null)} />, 'find-unconnected')
 }
 
 function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: UnconnectedScope; onClose: () => void }) {
@@ -143,10 +143,12 @@ const STATISTICS_TABS: Array<{ id: StatisticsTab; label: string; description: st
 ]
 
 /** Counts the components of the displayed (sub-)circuit. */
-export async function showStatistics() {
-	const statistics = await analysisApi.statistics()
-	if (!statistics) return
-	return dialogs.custom<null>((done) => <StatisticsDialog statistics={statistics} onClose={() => done(null)} />)
+export function showStatistics() {
+	return dialogs.unique<null>('circuit-statistics', async () => {
+		const statistics = await analysisApi.statistics()
+		if (!statistics) return null
+		return (done) => <StatisticsDialog statistics={statistics} onClose={() => done(null)} />
+	})
 }
 
 function StatisticsDialog({ statistics, onClose }: { statistics: Statistics; onClose: () => void }) {
@@ -200,34 +202,36 @@ function StatisticsDialog({ statistics, onClose }: { statistics: Statistics; onC
 /** ---- Propagation delay */
 
 /** Calculates the longest propagation delay through the open circuit. */
-export async function showPropagationDelay() {
-	const delay = await analysisApi.propagationDelay()
-	const circuit = engine.state.circuit?.name ?? ''
-	return dialogs.custom<null>((done) => (
-		<DialogFrame title="Propagation delay" onCancel={() => done(null)}>
-			<div className="dialog-body">
-				{delay < 0 ? (
-					<div className="analysis-delay undefined">
-						<TriangleAlert size={18} />
-						<span>The propagation delay of “{circuit}” cannot be calculated, because it has no connected inputs or outputs.</span>
-					</div>
-				) : (
-					<div className="analysis-delay">
-						<span className="analysis-delay-value">
-							{delay} <small>ns</small>
-						</span>
-						<span>
-							The longest time a change at an input of “{circuit}” needs to reach an output, summed up over the
-							components on the way.
-						</span>
-					</div>
-				)}
-			</div>
-			<div className="dialog-actions">
-				<button type="button" className="btn btn-primary" onClick={() => done(null)} autoFocus>
-					Close
-				</button>
-			</div>
-		</DialogFrame>
-	))
+export function showPropagationDelay() {
+	return dialogs.unique<null>('propagation-delay', async () => {
+		const delay = await analysisApi.propagationDelay()
+		const circuit = engine.state.circuit?.name ?? ''
+		return (done) => (
+			<DialogFrame title="Propagation delay" onCancel={() => done(null)}>
+				<div className="dialog-body">
+					{delay < 0 ? (
+						<div className="analysis-delay undefined">
+							<TriangleAlert size={18} />
+							<span>The propagation delay of “{circuit}” cannot be calculated, because it has no connected inputs or outputs.</span>
+						</div>
+					) : (
+						<div className="analysis-delay">
+							<span className="analysis-delay-value">
+								{delay} <small>ns</small>
+							</span>
+							<span>
+								The longest time a change at an input of “{circuit}” needs to reach an output, summed up over the
+								components on the way.
+							</span>
+						</div>
+					)}
+				</div>
+				<div className="dialog-actions">
+					<button type="button" className="btn btn-primary" onClick={() => done(null)} autoFocus>
+						Close
+					</button>
+				</div>
+			</DialogFrame>
+		)
+	})
 }

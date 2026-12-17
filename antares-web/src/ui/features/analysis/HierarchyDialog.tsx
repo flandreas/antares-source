@@ -5,11 +5,13 @@ import { Boxes, ChevronRight, CircuitBoard, PanelRight } from 'lucide-react'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { analysisApi, type HierarchyNode } from './api'
 
-export async function showHierarchy() {
-	const [nodes, rootName] = await Promise.all([analysisApi.hierarchy(''), analysisApi.hierarchyRootName()])
-	if (!nodes) return
-	const root = rootName ?? 'Circuit'
-	return dialogs.custom<null>((done) => <HierarchyDialog root={root} nodes={nodes} onClose={() => done(null)} />)
+export function showHierarchy() {
+	return dialogs.unique<null>('subcircuit-hierarchy', async () => {
+		const [nodes, rootName] = await Promise.all([analysisApi.hierarchy(''), analysisApi.hierarchyRootName()])
+		if (!nodes) return null
+		const root = rootName ?? 'Circuit'
+		return (done) => <HierarchyDialog root={root} nodes={nodes} onClose={() => done(null)} />
+	})
 }
 
 function HierarchyDialog({ root, nodes, onClose }: { root: string; nodes: HierarchyNode[]; onClose: () => void }) {
