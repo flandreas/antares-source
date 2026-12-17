@@ -36,6 +36,8 @@ export interface EditorState {
 	project: { uuid: string; name: string; kind: 'project' | 'library' } | null
 	circuit: { uuid: string; name: string; type: string; editable: boolean } | null
 	breadcrumbs: string[]
+	/** The sub-circuit looked into, if it's part of the project and can be opened for editing */
+	subCircuit: string | null
 	editable: boolean
 	selectionCount: number
 	componentCount: number

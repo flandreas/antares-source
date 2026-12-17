@@ -214,6 +214,16 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										</span>
 									))}
 									{!simulating && <span className="pill">Read-only</span>}
+									{!simulating && state.subCircuit && (
+										<button
+											type="button"
+											className="btn btn-ghost small"
+											onClick={() => void engine.openItem(state.subCircuit!)}
+											title="Open this circuit to change it"
+										>
+											Edit {state.breadcrumbs[state.breadcrumbs.length - 1]}
+										</button>
+									)}
 								</nav>
 							) : (
 								!simulating && (

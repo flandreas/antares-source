@@ -584,6 +584,8 @@ class AntaresWebEditor(
 				"editable" to savable.editable
 			} else null)
 			"breadcrumbs" to jArrStr(entries.map { it.name })
+			// The sub-circuit looked into, if the project has it (so it can be opened for editing)
+			"subCircuit" to entries.takeIf { it.size > 1 }?.last()?.content?.drawing?.graph?.uuid?.id?.takeIf { library.item(it) != null }
 			"editable" to (editView.editable && entries.size <= 1)
 			"selectionCount" to selection.size
 			"componentCount" to editor.view.drawing.drawables.size
