@@ -313,6 +313,11 @@ class AntaresWebEditor(
 		CurrentApplicationVersion.dataVersion = AntaresModuleJs.DATA_VERSION
 		LogSystem.level = LogLevel.Info
 
+		// The desktop's light themes select in yellow, which is barely visible on white; the web selects in blue
+		val blue = io.antarescircuit.jabbah.draw.graphics.Color(37, 99, 235)
+		io.antarescircuit.antares.view.theme.AbstractAntaresLightThemeBuilder.selectionStyle = io.antarescircuit.jabbah.draw.style.BasicStyle(
+			color = io.antarescircuit.jabbah.draw.graphics.CompositeColor(blue, io.antarescircuit.jabbah.draw.graphics.Color(219, 234, 254), blue)
+		)
 		AntaresThemes.install(if (dark) DARK_THEME else LIGHT_THEME)
 
 		// Texts used only by the web editor

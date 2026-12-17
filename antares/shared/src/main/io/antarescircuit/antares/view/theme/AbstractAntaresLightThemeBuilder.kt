@@ -73,6 +73,9 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 
 		val SELECTION_STYLE = BasicStyle(color = SELECTION_COLOR)
 
+		/** The selection style of the light themes built from now on (the web editor uses a higher-contrast one). */
+		var selectionStyle: Style = SELECTION_STYLE
+
 		/** TODO: This should be taken from the current focus color of the System/Target.*/
 		private val FOCUS_COLOR = CompositeColor(foregroundColor = Color(48, 131, 251))
 
@@ -106,7 +109,7 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 			annotation = BasicStyle(color = objectColor, stroke = ANNOTATION_STROKE, font = ANNOTATION_FONT),
 			explanation = EXPLANATION_STYLE,
 			subsystem = SUBSYSTEM_STYLE,
-			selection = SELECTION_STYLE,
+			selection = selectionStyle,
 			zero = ZERO_COLOR,
 			one = ONE_COLOR,
 			undefined = UNDEFINED_COLOR,
