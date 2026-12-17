@@ -9,7 +9,7 @@ import { formatShortcut } from '../../hooks'
 import { menuBarActions, menuEntries } from '../../MenuBar'
 import { appMenuContributions, type AppMenuId } from '../registry'
 import type { MenuEntry } from '../../Menu'
-import { projectMenuEntries } from '../../projectMenu'
+import { exportMenuEntries, projectMenuEntries } from '../../projectMenu'
 import { kindLabel } from '../../projectActions'
 import { simulationPaletteEntries } from '../simulation'
 
@@ -67,6 +67,7 @@ function collect(state: EditorState): PaletteCommand[] {
 	}
 	add('simulate-opt', 'Simulation', simulationPaletteEntries(state))
 	if (actions) add('project', 'Project', projectMenuEntries(state, actions.showProjects))
+	if (state.project) add('export', 'Export', exportMenuEntries(state))
 	const visit = (nodes: ProjectNode[], folder: string) => {
 		for (const node of nodes) {
 			if (node.kind === 'folder') {

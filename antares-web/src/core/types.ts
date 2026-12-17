@@ -110,6 +110,7 @@ export interface OpenDocument {
 export interface ProjectEntry {
 	uuid: string
 	name: string
+	circuitCount?: number
 }
 
 export type PropertyType = 'text' | 'multiline' | 'boolean' | 'integer' | 'number' | 'choice' | 'color' | 'readonly'

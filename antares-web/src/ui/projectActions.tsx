@@ -26,8 +26,8 @@ export async function newProject(): Promise<void> {
 	if (uuid) localStorage.setItem('antares.lastProject', uuid)
 }
 
-export async function renameProject(): Promise<void> {
-	const project = engine.state.project
+export async function renameProject(target?: { uuid: string; name: string }): Promise<void> {
+	const project = target ?? engine.state.project
 	if (!project) return
 	const names = engine.projects.filter((p) => p.uuid !== project.uuid).map((p) => p.name)
 	const name = await dialogs.prompt({
@@ -66,14 +66,19 @@ export function download(filename: string, content: BlobPart, type: string) {
 	window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export async function exportProject() {
+export async function exportProject(target?: { uuid: string; name: string }) {
+	// TODO: exportProject(uuid) engine API would avoid opening a closed project first
+	if (target && engine.state.project?.uuid !== target.uuid) {
+		await engine.openProject(target.uuid)
+	}
 	const project = engine.state.project
 	if (!project) return
 	const json = await engine.exportProject()
 	if (!json) return
 	const safe = project.name.replace(/[^\w\- ]+/g, '').trim() || 'project'
-	download(`${safe}.acp`, await projectToAcp(json), 'application/zip')
-	engine.message('success', '', `Exported “${project.name}”`)
+	const fileName = `${safe}.acp`
+	download(fileName, await projectToAcp(json), 'application/zip')
+	engine.message('success', '', `Exported ${fileName}`)
 }
 
 /** Lets the user pick an exported project file, imports and opens it. */

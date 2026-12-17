@@ -1,20 +1,24 @@
-// HDL export: "Export VHDL…" and "Export Verilog…" in the project menu.
+// HDL export: "Export VHDL…" and "Export Verilog…" in the Export menu.
 import { FileCode2 } from 'lucide-react'
-import { projectMenuActions, register } from '../registry'
+import { exportMenuActions, register } from '../registry'
 import { showHdlExport } from './ExportHdlDialog'
 import './hdl.css'
 
-register(projectMenuActions, (a) => a.label, 
+register(
+	exportMenuActions,
+	(a) => a.label,
 	{
 		label: 'Export VHDL…',
 		icon: <FileCode2 size={15} />,
-		enabled: (state) => state.circuit?.type === 'Digital',
+		scope: 'circuit',
+		enabled: (state) => state.circuit?.type === 'Digital' && !state.document,
 		run: () => showHdlExport('vhdl'),
 	},
 	{
 		label: 'Export Verilog…',
 		icon: <FileCode2 size={15} />,
-		enabled: (state) => state.circuit?.type === 'Digital',
+		scope: 'circuit',
+		enabled: (state) => state.circuit?.type === 'Digital' && !state.document,
 		run: () => showHdlExport('verilog'),
 	},
 )

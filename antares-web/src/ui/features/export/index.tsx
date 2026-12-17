@@ -5,7 +5,7 @@ import { Activity, FileDown, FileUp } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { dialogs } from '../../Dialogs'
 import { download } from '../../projectActions'
-import { projectMenuActions, register } from '../registry'
+import { exportMenuActions, projectMenuActions, register } from '../registry'
 import { simulationApi } from '../simulation/api'
 import { exportApi } from './api'
 import { safeFileName } from './ImageExportDialog'
@@ -43,9 +43,9 @@ async function exportCircuit() {
 		engine.message('error', 'Export circuit', result.error)
 		return
 	}
-	const fileName = safeFileName(result.name, 'circuit')
-	download(`${fileName}.${BUNDLE_EXTENSION}`, zipSync({ [`${fileName}.cir`]: strToU8(result.xml) }, { level: 6 }), 'application/zip')
-	engine.message('success', '', `Exported “${result.name}”`)
+	const fileName = `${safeFileName(result.name, 'circuit')}.${BUNDLE_EXTENSION}`
+	download(fileName, zipSync({ [`${safeFileName(result.name, 'circuit')}.cir`]: strToU8(result.xml) }, { level: 6 }), 'application/zip')
+	engine.message('success', '', `Exported ${fileName}`)
 }
 
 /** Lets the user pick a circuit bundle and imports it into a new folder of the open project. */
@@ -98,24 +98,27 @@ async function importCircuitFile(file: File) {
 }
 
 register(
-	projectMenuActions,
+	exportMenuActions,
 	(a) => a.label,
 	{
 		label: 'Export waveforms (VCD)',
 		icon: <Activity size={15} />,
+		scope: 'circuit',
 		enabled: (state) => state.circuit?.type === 'Digital' && !state.document,
 		run: exportVcd,
 	},
 	{
 		label: 'Export circuit (.zip)',
 		icon: <FileDown size={15} />,
+		scope: 'circuit',
 		enabled: (state) => !!state.circuit && !state.document,
 		run: exportCircuit,
 	},
-	{
-		label: 'Import circuit (.zip)…',
-		icon: <FileUp size={15} />,
-		enabled: (state) => !!state.project && state.mode !== 'simulate',
-		run: importCircuit,
-	},
 )
+
+register(projectMenuActions, (a) => a.label, {
+	label: 'Import circuit (.zip)…',
+	icon: <FileUp size={15} />,
+	enabled: (state) => !!state.project && state.mode !== 'simulate',
+	run: importCircuit,
+})

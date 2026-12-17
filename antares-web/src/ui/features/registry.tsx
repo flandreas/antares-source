@@ -38,15 +38,20 @@ export interface CircuitPanel {
 
 export const circuitPanels: CircuitPanel[] = []
 
-/** Additional entries for the project menu in the top bar (e.g. HDL export). */
+/** Additional entries for the project menu in the top bar (e.g. project properties, libraries). */
 export interface ProjectMenuAction {
 	label: string
 	icon: ReactNode
 	enabled: (state: EditorState) => boolean
 	run: () => void | Promise<void>
+	/** Optional grouping for the Export menu ('circuit' vs 'project'). */
+	scope?: 'circuit' | 'project'
 }
 
 export const projectMenuActions: ProjectMenuAction[] = []
+
+/** Export actions for the open document/circuit or printable project views, shown in the dedicated Export menu. */
+export const exportMenuActions: ProjectMenuAction[] = []
 
 /** Inspector contents for open documents (the inspector shows component properties for circuits). */
 export const documentInspectors: Partial<Record<ItemKind, ComponentType<DocumentEditorProps>>> = {}
