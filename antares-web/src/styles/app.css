@@ -1781,7 +1781,7 @@ textarea.input {
 	z-index: 90;
 	display: grid;
 	place-items: center;
-	padding: var(--space-4);
+	padding: calc(var(--topbar-h) + var(--space-3)) var(--space-4) var(--space-4);
 	background: rgba(15, 20, 28, 0.38);
 	animation: fade-in 120ms var(--ease);
 }
@@ -1794,7 +1794,7 @@ textarea.input {
 
 .dialog {
 	width: min(420px, 100%);
-	max-height: calc(100vh - var(--topbar-h) - 32px);
+	max-height: calc(100vh - var(--topbar-h) - 36px);
 	display: flex;
 	flex-direction: column;
 	border: 1px solid var(--border);
@@ -2345,24 +2345,35 @@ textarea.input {
 
 	.crumb-sep,
 	.project-btn .truncate,
+	.project-btn > svg:last-child,
+	.circuit-chevron,
 	.save-label,
 	.seg-label,
 	.cmd-trigger-kbd,
 	.topbar .optional,
-	.topbar-right .topbar-divider,
+	.topbar .topbar-divider,
 	.speed,
 	.sim-bar-divider:has(+ .speed) {
 		display: none;
 	}
 
 	.cmd-trigger {
-		width: 30px;
-		height: 30px;
+		width: 26px;
+		height: 26px;
 		padding: 0;
 		margin-right: 0;
 		justify-content: center;
 		border-color: transparent;
 		background: transparent;
+	}
+
+	.topbar .icon-btn {
+		width: 26px;
+		height: 26px;
+	}
+
+	.brand {
+		padding: 4px;
 	}
 
 	.topbar {
@@ -2376,6 +2387,13 @@ textarea.input {
 
 	.topbar-left > .project-btn {
 		flex: none;
+		min-width: 28px;
+		padding: 0 4px;
+	}
+
+	.topbar-left > .circuit-name {
+		min-width: 44px;
+		padding: 0 4px;
 	}
 
 	.status-hint {
