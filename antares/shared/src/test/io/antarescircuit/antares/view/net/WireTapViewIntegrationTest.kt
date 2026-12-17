@@ -34,7 +34,8 @@ class WireTapViewIntegrationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = circuitView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = GraphViewBuilder("test")
 
 		inoutView4A = builder.addVerticeView(DigitalCircuitInOutView(orientation = Direction.WEST, model = DigitalCircuitInOutImpl(portType = PortType.INOUT, bitWidth = BitWidth.BW_4)))

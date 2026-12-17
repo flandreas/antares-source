@@ -2,13 +2,13 @@
 // Usage: pnpm e2e           (runs both default Wasm and ?engine=js)
 //        pnpm e2e wasm      (runs default Wasm only)
 //        pnpm e2e js        (runs ?engine=js only)
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { findChromium } from './chromium.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = path.join(ROOT, 'dist')
@@ -31,29 +31,6 @@ const MIME = {
 	'.woff2': 'font/woff2',
 }
 
-function findChromium() {
-	if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
-		return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-	}
-	const cache = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')
-	if (existsSync(cache)) {
-		const dirs = readdirSync(cache)
-			.filter((d) => d.startsWith('chromium-'))
-			.sort()
-			.reverse()
-		for (const d of dirs) {
-			const candidates = [
-				path.join(cache, d, 'chrome-mac-arm64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'),
-				path.join(cache, d, 'chrome-mac', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'),
-				path.join(cache, d, 'chrome-linux', 'chrome'),
-			]
-			for (const c of candidates) {
-				if (existsSync(c)) return c
-			}
-		}
-	}
-	return undefined
-}
 
 function startStaticServer(rootDir, port) {
 	return new Promise((resolve, reject) => {

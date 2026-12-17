@@ -28,7 +28,6 @@ class ScenarioExternalFunctionsTest : AbstractGraphViewExecutionTest() {
     override fun getGraphView(): GraphView = builder.graphView
 
     @BeforeTest
-
     override fun setup() {
         super.setup()
         issueCollector = IssueCollector()

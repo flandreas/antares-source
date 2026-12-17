@@ -28,7 +28,8 @@ class UndefinedBidirectionalSplitterSimulationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = circuitView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		val builder = TestCircuitBuilder("test", styleProvider, eventBus)
 
 		builder.addVerticeView(a)

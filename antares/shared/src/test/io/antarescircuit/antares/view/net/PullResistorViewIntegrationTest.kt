@@ -25,7 +25,8 @@ class PullResistorViewIntegrationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = builder.graphView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = GraphViewBuilder("test")
 		triStateBGV = builder.addVerticeView(TriStateBufferGateView())
 		pullResistorView = builder.addVerticeView(PullResistorView(LOW))

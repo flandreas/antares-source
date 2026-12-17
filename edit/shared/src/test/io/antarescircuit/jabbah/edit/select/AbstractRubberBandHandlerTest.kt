@@ -18,7 +18,6 @@ abstract class AbstractRubberBandHandlerTest : AbstractEditIntegrationTest() {
 	}
 
 	@BeforeTest
-
 	override fun setup() {
 		super.setup()
 		rectangle = EditModule.drawingAppService.add(

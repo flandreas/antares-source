@@ -21,7 +21,8 @@ class ProbeViewIntegrationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = builder.graphView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = GraphViewBuilder("test")
 		probeView1 = builder.addVerticeView(ProbeView())
 		probeView2 = builder.addVerticeView(ProbeView())

@@ -23,7 +23,8 @@ class LogicGateViewRepaintTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = circuitView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		val builder = TestCircuitBuilder("test", styleProvider, eventBus)
 		switchView = builder.addVerticeView(SwitchView())
 		gateView = builder.addVerticeView(LogicGateView.notGateView())

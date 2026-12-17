@@ -12,7 +12,8 @@
     "build": "pnpm data && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "test:wasm": "node e2e/wasm-tests.mjs"
   },
   "dependencies": {
     "dompurify": "3.4.17",

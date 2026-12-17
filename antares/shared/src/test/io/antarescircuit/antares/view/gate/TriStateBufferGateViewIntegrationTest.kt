@@ -19,7 +19,8 @@ class TriStateBufferGateViewIntegrationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = builder.graphView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = GraphViewBuilder("test")
 		triStateBGV1 = builder.addVerticeView(TriStateBufferGateView())
 		triStateBGV2 = builder.addVerticeView(TriStateBufferGateView())

@@ -14,7 +14,6 @@ class RubberBandHandlerDelayTest : AbstractRubberBandHandlerTest() {
 	private lateinit var timer: ControlledTimer
 
 	@BeforeTest
-
 	override fun setup() {
 		super.setup()
 		timer = ControlledTimer(timeService)

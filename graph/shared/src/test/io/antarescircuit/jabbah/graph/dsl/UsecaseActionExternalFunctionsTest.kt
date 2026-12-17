@@ -22,7 +22,6 @@ class UsecaseActionExternalFunctionsTest : AbstractGraphViewExecutionTest() {
 	private lateinit var input: TestGraphPortView<Long>
 
 	@BeforeTest
-
 	override fun setup() {
 		super.setup()
 

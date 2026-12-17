@@ -81,6 +81,8 @@ class GraphOutputImpl<T : Any>(
 object GraphOutputImplCalculator : VerticeCalculator<GraphOutputImpl<*>> {
 
 	override fun calculate(vertice: GraphOutputImpl<*>, data: GraphActorData, signalHandler: SignalHandler) {
-		vertice.setOutgoingSignal(data.getSignal(1), signalHandler)
+		// With the star projection the signal type would be inferred as Nothing, and Kotlin/Wasm checks that cast
+		@Suppress("UNCHECKED_CAST")
+		(vertice as GraphOutputImpl<Any>).setOutgoingSignal(data.getSignal<Any>(1), signalHandler)
 	}
 }

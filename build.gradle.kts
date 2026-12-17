@@ -148,8 +148,8 @@ subprojects {
 					// particular Chrome)
 					browser {
 						testTask {
-							// Karma discovers no tests in the large graph and antares test modules (they do run in
-							// Node, but need a canvas to measure text); they run on the JVM
+							// Gradle can't parse the Karma output of the large graph and antares test modules; run
+							// those with `pnpm test:wasm` in antares-web
 							enabled = projectName !in setOf("graph", "antares")
 							useKarma {
 								useChromeHeadless()

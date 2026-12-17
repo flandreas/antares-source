@@ -9,7 +9,6 @@ import kotlin.test.assertTrue
 class RubberBandHandlerTest : AbstractRubberBandHandlerTest() {
 
 	@BeforeTest
-
 	override fun setup() {
 		super.setup()
 		setTimer(null)
