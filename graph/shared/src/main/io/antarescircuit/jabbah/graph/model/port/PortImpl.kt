@@ -8,11 +8,13 @@ import io.antarescircuit.jabbah.edit.model.text.description.Describable
 import io.antarescircuit.jabbah.edit.model.text.description.Description
 import io.antarescircuit.jabbah.edit.model.text.description.observableDescription
 import io.antarescircuit.jabbah.execution.SignalHandler
+import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.Port.Companion.PROP_DESC
 import io.antarescircuit.jabbah.graph.model.Port.Companion.PROP_NAME
 import io.antarescircuit.jabbah.graph.model.Port.Companion.PROP_PORT_TYPE
 import io.antarescircuit.jabbah.graph.model.net.*
+import io.antarescircuit.jabbah.graph.model.vertice.AbstractVertice
 
 /**
  * A standard [Port] implementation that can act both as an input and as an output.
@@ -172,8 +174,13 @@ open class PortImpl<T : Any>(
 		isOutputDominant = false
 		if (force || differingInput(signal) || incomingSignalRevoked && portType == PortType.INOUT) {
 			storeIncomingSignal(signal)
-			owner?.inputChanged(this, signalHandler, force)
-		} else if (signalHandler.isLogTrace) {
+			val o = owner
+			if (o is AbstractVertice) {
+				o.inputChanged(this, signalHandler, force)
+			} else {
+				o?.inputChanged(this, signalHandler, force)
+			}
+		} else if (if (signalHandler is SchedulerImpl) signalHandler.isLogTrace else signalHandler.isLogTrace) {
 			// Guarded: the capturing lambda would otherwise be allocated for every unchanged signal
 			signalHandler.logActorTrace(owner!!) { "Ignoring incoming signal $signal, already present"}
 		}
@@ -341,16 +348,27 @@ open class PortImpl<T : Any>(
 		}
 
 		// All CombinedNets are consistent
-		if (currentNet.executionError == null) {
+		val netImpl = currentNet as? NetImpl<T>
+		val netError = if (netImpl != null) netImpl.executionError else currentNet.executionError
+		if (netError == null) {
 			if (combinedCount == 0 || !isOutputPartiallyUndefined) {
-				val ctx = signalHandler.executionContext
-				if (ctx !is GraphExecutionContext<*> || ctx.netSignalApplier.onlyReplacesUndefinedOnCombinedNets) {
-					currentNet.setSignal(_outgoingSignal, this, this, signalHandler, force)
+				val ctx = if (signalHandler is SchedulerImpl) signalHandler.executionContext else signalHandler.executionContext
+				val applier = (ctx as? GraphExecutionContext<*>)?.netSignalApplier
+				if (applier == null || (if (applier is DefaultNetSignalApplier<*>) applier.onlyReplacesUndefinedOnCombinedNets else applier.onlyReplacesUndefinedOnCombinedNets)) {
+					if (netImpl != null) {
+						netImpl.setSignal(_outgoingSignal, this, this, signalHandler, force)
+					} else {
+						currentNet.setSignal(_outgoingSignal, this, this, signalHandler, force)
+					}
 					return
 				}
 			}
 			val replacement = replaceOwnUndefinedSignals(signalHandler)
-			currentNet.setSignal(replacement.signal, replacement.originPort, this, signalHandler, force)
+			if (netImpl != null) {
+				netImpl.setSignal(replacement.signal, replacement.originPort, this, signalHandler, force)
+			} else {
+				currentNet.setSignal(replacement.signal, replacement.originPort, this, signalHandler, force)
+			}
 			return
 		}
 
@@ -358,7 +376,11 @@ open class PortImpl<T : Any>(
 		if (!isOutputFullyUndefined) {
 			signalHandler.logTrace(System.getClass(this), portId) { "recover net by forwarding defined signal $_outgoingSignal into net '${currentNet.id}'" }
 			resetExecutionError()
-			currentNet.setSignal(_outgoingSignal, this, this, signalHandler, force)
+			if (netImpl != null) {
+				netImpl.setSignal(_outgoingSignal, this, this, signalHandler, force)
+			} else {
+				currentNet.setSignal(_outgoingSignal, this, this, signalHandler, force)
+			}
 			return
 		}
 
@@ -367,7 +389,11 @@ open class PortImpl<T : Any>(
 		val replacement = replaceOwnUndefinedSignals(signalHandler)
 		resetExecutionError()
 
-		currentNet.setSignal(replacement.signal, replacement.originPort, this, signalHandler, force)
+		if (netImpl != null) {
+			netImpl.setSignal(replacement.signal, replacement.originPort, this, signalHandler, force)
+		} else {
+			currentNet.setSignal(replacement.signal, replacement.originPort, this, signalHandler, force)
+		}
 	}
 
 	private fun withdrawWeakSignals(combinedNet: CombinedNet<T>, ownAccess: CombinedNetAccess<T>, signalHandler: SignalHandler) {

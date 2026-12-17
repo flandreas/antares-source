@@ -6,6 +6,7 @@ import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.BitWidthExpression
+import io.antarescircuit.antares.model.signal.BitWidthImpl
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.truthtable.TruthTableModel
 import io.antarescircuit.antares.model.vertice.AdjustableBitWidth
@@ -13,6 +14,7 @@ import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.vertice.CalculatingVertice
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
@@ -41,10 +43,19 @@ abstract class AbstractLogicGate(
         val DEF_MAX_INPUT_COUNT = PortCount.SIXTEEN
     }
 
+	/** Cached concrete calculator reference avoiding [LogicGateType] interface dispatch per step. */
+	private var cachedCalculator: AbstractLogicGateCalculator = gateType.calculator
+
+	/** Cached concrete ports populated in [executionInitialize] for zero-interface-dispatch gate evaluation. */
+	private var fastInputs: Array<DigitalPortImpl>? = null
+	private var fastOutput: DigitalPortImpl? = null
+	private var cachedBitWidthWidth: Int = if (bitWidth is BitWidthImpl) bitWidth.width else bitWidth.width
+
 	var gateType: LogicGateType = gateType
 		set(value) {
 			if (field != value) {
 				field = value
+				cachedCalculator = value.calculator
 				(getOutput<DigitalSignal>() as DigitalPort).logic = gateType.outputLogic
 				stateChanged()
 			}
@@ -56,6 +67,7 @@ abstract class AbstractLogicGate(
 		set(value) {
 			if (field != value) {
 				field = value
+				cachedBitWidthWidth = if (value is BitWidthImpl) value.width else value.width
 				getInputs().map { it as DigitalPort }.forEach { it.bitWidth = value }
 				(getOutput<DigitalSignal>() as DigitalPort).bitWidth = value
 				stateChanged()
@@ -80,7 +92,45 @@ abstract class AbstractLogicGate(
 
 	/** ---- [CalculatingVertice] */
 
-	override val calculator: VerticeCalculator<*> get() = gateType.calculator
+	override val calculator: VerticeCalculator<*> get() = cachedCalculator
+
+	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
+		val calc = cachedCalculator
+		val out = fastOutput
+		val inputs = fastInputs
+		if (out != null && inputs != null && cachedBitWidthWidth <= 32) {
+			val fastResult = calc.calculateGateFast(inputs, bitWidth)
+			if (fastResult != null) {
+				out.setOutgoingSignalBuffered(fastResult, signalHandler)
+				if (out !== extractChangedPort(data)) {
+					out.flush(signalHandler, extractForce(data))
+				}
+				stateChanged(signalHandler)
+				return
+			}
+		}
+		calc.calculate(this, data as GraphActorData, signalHandler)
+		if (out != null) {
+			if (out !== extractChangedPort(data)) {
+				out.flush(signalHandler, extractForce(data))
+			}
+		} else {
+			flush(signalHandler, data)
+		}
+		stateChanged(signalHandler)
+	}
+
+	override fun <T : Any> addPort(port: Port<T>) {
+		super.addPort(port)
+		fastInputs = null
+		fastOutput = null
+	}
+
+	override fun removePort(port: Port<*>) {
+		super.removePort(port)
+		fastInputs = null
+		fastOutput = null
+	}
 
 	/** ---- [GraphElement] */
 
@@ -164,6 +214,40 @@ abstract class AbstractLogicGate(
 	}
 
     /** ---- [Actor] interface */
+
+	override fun executionInitialize(signalHandler: SignalHandler) {
+		super.executionInitialize(signalHandler)
+		cachedBitWidthWidth = if (bitWidth is BitWidthImpl) bitWidth.width else bitWidth.width
+		val allPorts = getPorts()
+		val inList = ArrayList<DigitalPortImpl>(allPorts.size)
+		var outPort: DigitalPortImpl? = null
+		var allConcrete = true
+		for (i in 0 until allPorts.size) {
+			val p = allPorts[i]
+			if (p is DigitalPortImpl) {
+				if (p.portType.isInput) {
+					inList.add(p)
+				} else if (p.portType.isOutput) {
+					outPort = p
+				}
+			} else {
+				allConcrete = false
+			}
+		}
+		if (allConcrete && outPort != null && inList.isNotEmpty()) {
+			fastInputs = inList.toTypedArray()
+			fastOutput = outPort
+		} else {
+			fastInputs = null
+			fastOutput = null
+		}
+	}
+
+	override fun executionStopped(signalHandler: SignalHandler) {
+		super.executionStopped(signalHandler)
+		fastInputs = null
+		fastOutput = null
+	}
 
     override fun executionStart(signalHandler: SignalHandler) {
         super.executionStart(signalHandler)

@@ -443,10 +443,10 @@ class SchedulerImpl(
 			actingRequestOf(actor) ?: firstRequestOf(actor)
 		}
 		if (request == null) {
-			actor.actingDone(this, data)
+			if (actor is ActorImpl) actor.actingDone(this, data) else actor.actingDone(this, data)
 		} else if (request.isActing) {
 			val slot = request.slot
-			actor.actingDone(this, request.actorData)
+			if (actor is ActorImpl) actor.actingDone(this, request.actorData) else actor.actingDone(this, request.actorData)
 			slot.actingDone(actor, request)
 
 			if (isInBreakpointPending && !slot.isActing) {
@@ -1109,7 +1109,10 @@ class SchedulerImpl(
 		fun hasActableBreakpoint(): Boolean {
 			var r = headRequest
 			while (r != null) {
-				if (r.isActable && r.actor.isBreakpoint) return true
+				if (r.isActable) {
+					val a = r.actor
+					if (if (a is ActorImpl) a.isBreakpoint else a.isBreakpoint) return true
+				}
 				r = r.nextInSlot
 			}
 			return false
@@ -1303,7 +1306,8 @@ class SchedulerImpl(
 				actingInitializationRequest = initializationRequest
 				actingRequest = this
 				try {
-					actor.act(this@SchedulerImpl, actorData)
+					val a = actor
+					if (a is ActorImpl) a.act(this@SchedulerImpl, actorData) else a.act(this@SchedulerImpl, actorData)
 				} finally {
 					actingInitializationRequest = previous
 					actingRequest = previousRequest

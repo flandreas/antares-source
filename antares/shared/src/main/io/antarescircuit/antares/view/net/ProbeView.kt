@@ -90,14 +90,16 @@ class ProbeView(
 	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
-		invalidate()
-		if (event.signalHandler == null) {
-			if (model.bitWidth != numberView?.bitWidth) {
-				updateBitWidth(model.bitWidth)
-			}
-			updateBoxes()
-			updateLabel()
+		if (event.signalHandler != null) {
+			super.handleStateChanged(event)
+			return
 		}
+		invalidate()
+		if (model.bitWidth != numberView?.bitWidth) {
+			updateBitWidth(model.bitWidth)
+		}
+		updateBoxes()
+		updateLabel()
 		super.handleStateChanged(event)
 	}
 

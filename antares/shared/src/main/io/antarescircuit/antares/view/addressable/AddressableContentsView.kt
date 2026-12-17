@@ -189,11 +189,16 @@ class AddressableContentsView(
 			rowsCount * rowHeight.toDouble())
 	}
 
-	/** Called by clients of this class when the current address of [Addressable] has changed.*/
-	fun handleCurrentAddressChanged() {
+	/** Scrolls the displayed window to include [Addressable.currentAddress] without triggering invalidation. */
+	internal fun ensureCurrentAddressVisible() {
 		if (!isAddressVisible(addressable.currentAddress)) {
 			firstAddress = calculateFirstAddress()
 		}
+	}
+
+	/** Called by clients of this class when the current address of [Addressable] has changed.*/
+	fun handleCurrentAddressChanged() {
+		ensureCurrentAddressVisible()
 		invalidate()
 		validate()
 	}

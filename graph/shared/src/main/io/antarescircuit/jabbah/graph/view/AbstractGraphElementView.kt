@@ -3,6 +3,7 @@ package io.antarescircuit.jabbah.graph.view
 import io.antarescircuit.jabbah.base.LongValue
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
+import io.antarescircuit.jabbah.draw.view.InvalidatableViewPainter
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.Drawing
 import io.antarescircuit.jabbah.edit.model.AbstractComponent
@@ -137,10 +138,48 @@ abstract class AbstractGraphElementView<T : GraphElement>(
 	 */
 	protected open val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
+	/** True when a fast simulation update deferred refreshing display sub-views until the next paint or read. */
+	protected var simulationViewDirty: Boolean = false
+
+	/** [InvalidatableViewPainter.currentPendingEpoch] at which this view was already invalidated for simulation. */
+	private var lastSimInvalidatedEpoch: Int = 0
+
+	/** Synchronizes view sub-components (e.g. NumberView) with the latest model signal before painting or reading. */
+	protected open fun syncSimulationViewState() {}
+
+	/**
+	 * Coalesces repeated simulation invalidations during fast execution ([SignalHandler.isStateHidden]) into at most
+	 * one invalidation per repaint frame, avoiding per-microsecond bounding-box and display formatting work.
+	 */
+	protected fun coalesceSimulationEvent(event: GraphElementEvent): Boolean {
+		val sh = event.signalHandler
+		if (sh != null && sh.isStateHidden && !hasDrawableListeners) {
+			simulationViewDirty = true
+			val epoch = InvalidatableViewPainter.currentPendingEpoch
+			if (epoch != 0 && epoch == lastSimInvalidatedEpoch) {
+				return true
+			}
+			invalidate()
+			validate()
+			lastSimInvalidatedEpoch = InvalidatableViewPainter.currentPendingEpoch
+			return true
+		}
+		return false
+	}
+
+	protected fun flushSimulationViewState() {
+		if (simulationViewDirty) {
+			simulationViewDirty = false
+			syncSimulationViewState()
+		}
+	}
+
 	protected open fun handleStateChanged(event: GraphElementEvent) {
+		if (coalesceSimulationEvent(event)) {
+			return
+		}
+		lastSimInvalidatedEpoch = 0
 		invalidate()
-		// TODO This leads to a repainting of the entire GraphView.
-		// It should be sufficient to repaint the GraphView after a complete execution cycle
 		validate()
 	}
 

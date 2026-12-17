@@ -6,6 +6,7 @@ import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.Net
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
@@ -36,6 +37,12 @@ class Concentrator(
 	override val type: String get() = TYPE
 
 	override val typeDesc: String? get() = TYPE_DESC
+
+	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
+		concentrate(signalHandler)
+		flush(signalHandler, data)
+		stateChanged(signalHandler)
+	}
 
 	/** ---- [AbstractSplitter] */
 

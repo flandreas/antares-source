@@ -27,6 +27,17 @@ class InvalidatableViewPainter(val view: View<*>) : ViewPainter {
 
 		/** More separate areas than this are merged into one. */
 		private const val MAX_REGIONS = 32
+
+		/**
+		 * Monotonic counter bumped each time dirty regions are flushed to the canvas. Views use this with
+		 * [currentPendingEpoch] to coalesce repeated simulation invalidations within a single repaint interval.
+		 */
+		private var paintEpoch: Int = 1
+		private var pendingPainters: Int = 0
+
+		/** Returns the active repaint epoch (> 0) while a dirty-region repaint is scheduled, or `0` otherwise. */
+		val currentPendingEpoch: Int
+			get() = if (pendingPainters > 0) paintEpoch else 0
 	}
 
 	/** The invalid areas in model coordinate space, not overlapping each other. */
@@ -38,6 +49,8 @@ class InvalidatableViewPainter(val view: View<*>) : ViewPainter {
 
 	/** If set, indicates that the entire [View] is dirty, in which case [dirtyRegion] is overwritten.*/
 	private var dirtyView: Boolean = false
+
+	private var timerPending: Boolean = false
 
 	private val timer: Timer = System.createTimer()
 
@@ -70,6 +83,10 @@ class InvalidatableViewPainter(val view: View<*>) : ViewPainter {
 	}
 
 	override fun dispose() {
+		if (timerPending) {
+			timerPending = false
+			pendingPainters = (pendingPainters - 1).coerceAtLeast(0)
+		}
 		view.removePropertyChangeListener(viewListener)
 		view.canvas.removePropertyChangeListener(viewDimensionListener)
 	}
@@ -115,6 +132,11 @@ class InvalidatableViewPainter(val view: View<*>) : ViewPainter {
 	}
 
 	private fun repaintDirtyRegion() {
+		if (timerPending) {
+			timerPending = false
+			pendingPainters = (pendingPainters - 1).coerceAtLeast(0)
+		}
+		paintEpoch++
 		if (dirtyView) {
 			view.repaint(0, 0, view.width, view.height)
 		} else if (dirtyRegions.isEmpty()) {
@@ -137,6 +159,10 @@ class InvalidatableViewPainter(val view: View<*>) : ViewPainter {
 
 	private fun startTimerIfNeeded() {
 		if (!timer.isRunning()) {
+			if (!timerPending) {
+				timerPending = true
+				pendingPainters++
+			}
 			timer.start()
 		}
 	}

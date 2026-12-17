@@ -9,6 +9,7 @@ import io.antarescircuit.jabbah.base.LongValueImpl
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.net.CombinedNet
 import io.antarescircuit.jabbah.graph.model.net.NetCombiner
@@ -61,15 +62,46 @@ class Tunnel(
 		}
 	}
 
+	private val port1Impl: DigitalPortImpl
+	private val port2Impl: DigitalPortImpl
+
 	init {
 		propagationDelay = LongValueImpl.ZERO
 		this.name = name
 
 		// The Port to which the user connects visible Nets (portId 1)
-		addPort(DigitalPortImpl.createInOut())
+		port1Impl = DigitalPortImpl.createInOut() as DigitalPortImpl
+		addPort(port1Impl)
 
 		// The Port to which DigitalGraph connects the invisible Tunnel Nets (portId 2)
-		addPort(DigitalPortImpl.createInOut())
+		port2Impl = DigitalPortImpl.createInOut() as DigitalPortImpl
+		addPort(port2Impl)
+	}
+
+	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
+		val changed = extractChangedPort(data)
+		val force = extractForce(data)
+		port1Impl.isOutputDominant = true
+		if (changed === port1Impl) {
+			val sig = if (data is SampledGraphActorData || data is StoringGraphActorData) {
+				data.getSignal<DigitalSignal>(1)
+			} else {
+				port1Impl.fastIncomingSignal
+			}
+			port2Impl.setOutgoingSignalBuffered(sig, signalHandler)
+			port2Impl.flush(signalHandler, force)
+		} else if (changed === port2Impl) {
+			val sig = if (data is SampledGraphActorData || data is StoringGraphActorData) {
+				data.getSignal<DigitalSignal>(2)
+			} else {
+				port2Impl.fastIncomingSignal
+			}
+			port1Impl.setOutgoingSignalBuffered(sig, signalHandler)
+			port1Impl.flush(signalHandler, force)
+		} else {
+			flush(signalHandler, data)
+		}
+		stateChanged(signalHandler)
 	}
 
 	override val type: String get() = TYPE

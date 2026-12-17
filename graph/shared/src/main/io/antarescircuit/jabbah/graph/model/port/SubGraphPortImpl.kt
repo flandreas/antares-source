@@ -3,6 +3,7 @@ package io.antarescircuit.jabbah.graph.model.port
 import io.antarescircuit.jabbah.edit.model.text.description.Description
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.graph.model.*
+import io.antarescircuit.jabbah.graph.model.vertice.AbstractVertice
 import io.antarescircuit.jabbah.graph.model.vertice.SubGraphVertice
 import io.antarescircuit.jabbah.io.*
 
@@ -39,12 +40,14 @@ class SubGraphPortImpl<T: Any>(
     // TODO Is this override necessary? Wasn't part of the guugen version
     override fun setOutgoingSignal(signal: T?, signalHandler: SignalHandler) {
         super.setOutgoingSignal(signal, signalHandler)
-        owner?.outputChanged(this, signalHandler)
+        val o = owner
+        if (o is AbstractVertice) o.outputChanged(this, signalHandler) else o?.outputChanged(this, signalHandler)
     }
 
     override fun setOutgoingSignalBuffered(signal: T?, signalHandler: SignalHandler) {
         super.setOutgoingSignalBuffered(signal, signalHandler)
-        owner?.outputChanged(this, signalHandler)
+        val o = owner
+        if (o is AbstractVertice) o.outputChanged(this, signalHandler) else o?.outputChanged(this, signalHandler)
     }
 
     /** ---- [Storable] interface */

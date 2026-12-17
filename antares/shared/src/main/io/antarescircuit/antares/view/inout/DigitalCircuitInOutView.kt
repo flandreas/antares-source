@@ -206,6 +206,10 @@ class DigitalCircuitInOutView(
 
 	/** ---- [AbstractGraphElementView] */
 
+	override fun syncSimulationViewState() {
+		numberView?.setSignalSilent(model.signal!!)
+	}
+
 	override fun handleStateChangedImpl(event: GraphElementEvent) {
 		if (model.bitWidth.width != numberView!!.bitWidth.width) {
 			updateView()
@@ -257,8 +261,10 @@ class DigitalCircuitInOutView(
 	}
 
 	/** Returns the [DigitalSignal] actually displayed. Mainly for testing.*/
-	fun getDigitSignal(digitIndex: Int): DigitalSignal =
-		numberView!!.getDigitSignal(digitIndex)
+	fun getDigitSignal(digitIndex: Int): DigitalSignal {
+		flushSimulationViewState()
+		return numberView!!.getDigitSignal(digitIndex)
+	}
 
 	override fun createPortViewImpl(template: PortView<*>?, direction: Direction): PortView<*> =
 		DigitalPortView(

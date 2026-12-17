@@ -161,15 +161,28 @@ class DipSwitchView(
 	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
 	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
+	override fun syncSimulationViewState() {
+		val sig = model.signal!!
+		for (i in 0 until bitViews.size) {
+			bitViews[i].bit = sig.bitAt(i)
+		}
+	}
+
 	override fun handleStateChanged(event: GraphElementEvent) {
+		if (coalesceSimulationEvent(event)) {
+			return
+		}
 		if (model.bitWidth.width != bitViews.size) {
 			handleBitWidthChanged(model.bitWidth)
 		}
 		invalidate()
-		for ((i, view) in bitViews.withIndex()) {
-			view.bit = model.signal!!.bitAt(i)
+		val sig = model.signal!!
+		for (i in 0 until bitViews.size) {
+			bitViews[i].bit = sig.bitAt(i)
 		}
-		label.text = StringUtils.orEmpty(model.name)
+		if (event.signalHandler == null) {
+			label.text = StringUtils.orEmpty(model.name)
+		}
 		super.handleStateChanged(event)
 	}
 

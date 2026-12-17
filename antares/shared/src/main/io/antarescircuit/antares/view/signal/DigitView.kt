@@ -52,6 +52,7 @@ class DigitView(
     /** The [DigitalSignal] whose digit at [index] is displayed by this [DigitView]. */
     var signalDigit: DigitalSignal = DigitalSignalFactory.of(false)
         private set(value) {
+            if (field == value) return
             field = value
             label.text = representation.represent(field)
             invalidate()

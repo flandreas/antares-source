@@ -11,9 +11,12 @@ import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.Graph
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.GraphElement
+import io.antarescircuit.jabbah.graph.model.SampledGraphActorData
+import io.antarescircuit.jabbah.graph.model.StoringGraphActorData
 import io.antarescircuit.jabbah.graph.model.vertice.CalculatingVertice
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
 import io.antarescircuit.jabbah.io.Storable
@@ -69,13 +72,62 @@ open class TriStateBufferGate(
 		return controlBit?.let { enableLogic.evaluate(it.isSet) } ?: false
 	}
 
+	private val inputPortImpl: DigitalPortImpl
+	private val enablePortImpl: DigitalPortImpl
+	private val outputPortImpl: DigitalPortImpl
+
     init {
         propagationDelay = AbstractLogicGate.DEFAULT_PROPAGATION_DELAY
 
-        addPort(DigitalPortImpl.createInput(Logic.POSITIVE, null, bitWidth))
-        addPort(DigitalPortImpl.createInput(enableLogic, ENABLE_PORT_NAME, BitWidth.BW_1))
-	    addPort(DigitalPortImpl.createTriStateOutput(Logic.POSITIVE, null, bitWidth))
+		inputPortImpl = DigitalPortImpl.createInput(Logic.POSITIVE, null, bitWidth) as DigitalPortImpl
+		enablePortImpl = DigitalPortImpl.createInput(enableLogic, ENABLE_PORT_NAME, BitWidth.BW_1) as DigitalPortImpl
+		outputPortImpl = DigitalPortImpl.createTriStateOutput(Logic.POSITIVE, null, bitWidth) as DigitalPortImpl
+
+        addPort(inputPortImpl)
+        addPort(enablePortImpl)
+	    addPort(outputPortImpl)
     }
+
+	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
+		if (data is SampledGraphActorData || data is StoringGraphActorData) {
+			super.actImpl(signalHandler, data)
+			return
+		}
+		val enableSig = enablePortImpl.fastIncomingSignal
+		val result = if (enableSig is DefinedWord) {
+			val enabled = if (enableLogic == Logic.POSITIVE) (enableSig.intValue and 1) != 0 else (enableSig.intValue and 1) == 0
+			if (enabled) {
+				val inputVal = inputPortImpl.fastIncomingSignal
+				if (inputVal is DefinedWord || !inputVal.isPartiallyUndefined) {
+					inputVal
+				} else {
+					DigitalSignalFactory.ofBits(inputVal.bits.map { if (it == Undefined) undefinedInputResult else it })
+				}
+			} else {
+				DigitalSignalFactory.undefined(bitWidth)
+			}
+		} else {
+			val control = effectiveGateInputBit(enableSig.bitAt(0))
+			when (control) {
+				Error -> DigitalSignalFactory.error(bitWidth)
+				else -> if (enableLogic.evaluate(control.isSet)) {
+					val inputVal = inputPortImpl.fastIncomingSignal
+					if (inputVal is DefinedWord || !inputVal.isPartiallyUndefined) {
+						inputVal
+					} else {
+						DigitalSignalFactory.ofBits(inputVal.bits.map { if (it == Undefined) undefinedInputResult else it })
+					}
+				} else {
+					DigitalSignalFactory.undefined(bitWidth)
+				}
+			}
+		}
+		outputPortImpl.setOutgoingSignalBuffered(result, signalHandler)
+		if (outputPortImpl !== extractChangedPort(data)) {
+			outputPortImpl.flush(signalHandler, extractForce(data))
+		}
+		stateChanged(signalHandler)
+	}
 
 	override val type: String get() = TYPE
 	override val typeDesc: String? get() = TYPE_DESC

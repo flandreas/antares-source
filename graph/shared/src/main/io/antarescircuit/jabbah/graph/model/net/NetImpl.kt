@@ -12,6 +12,7 @@ import io.antarescircuit.jabbah.execution.actor.Actor
 import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.element.AbstractGraphElement
+import io.antarescircuit.jabbah.graph.model.port.PortImpl
 import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.io.*
 
@@ -205,36 +206,59 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 		signalBuffer = _signal
 	}
 
+	@Suppress("UNCHECKED_CAST")
 	override fun actingDone(signalHandler: SignalHandler, data: ActorData?) {
 		super.actingDone(signalHandler, data)
 
-		val graphData = data as GraphActorData
-		updateSignal(graphData.getSignal(1))
+		val newSignal: T?
+		val changedPort: Port<*>?
+		val force: Boolean
+		if (data is StoringGraphActorData) {
+			newSignal = data.signal as T?
+			changedPort = data.changedPort
+			force = data.force
+		} else {
+			val graphData = data as GraphActorData
+			newSignal = graphData.getSignal(1)
+			changedPort = graphData.changedPort
+			force = graphData.force
+		}
+		updateSignal(newSignal)
 
 		stateChanged(signalHandler, Net.STATE_CHANGE_SIGNAL)
 
 		val currentSignal = this.signal
-		val changedPort = graphData.changedPort
-		val force = graphData.force
 		val size = _ports.size
 		if (weakOwnerCacheValid && !hasWeakOwnerCache) {
 			// Tuning: Most nets have no WeakOutputPortBehaviour owners; skip type checks on every port
 			for (i in 0 until size) {
 				val port = _ports[i]
-				if (port.portType.isInput && port !== changedPort) {
-					@Suppress("UNCHECKED_CAST")
+				if (port is PortImpl<*>) {
+					if (port.portType.isInput && port !== changedPort) {
+						(port as PortImpl<T>).setIncomingSignal(currentSignal, signalHandler, force)
+					}
+				} else if (port.portType.isInput && port !== changedPort) {
 					(port as InputPort<T>).setIncomingSignal(currentSignal, signalHandler, force)
 				}
 			}
 		} else {
 			for (i in 0 until size) {
 				val port = _ports[i]
-				val owner = port.owner
-				if (port.portType.isOutput && owner is WeakOutputPortBehaviour<*> && owner.isWeekOutputPortBehaviour) {
-					owner.handleNetChanged(signalHandler)
-				} else if (port.portType.isInput && port !== changedPort) {
-					@Suppress("UNCHECKED_CAST")
-					(port as InputPort<T>).setIncomingSignal(currentSignal, signalHandler, force)
+				if (port is PortImpl<*>) {
+					val owner = port.owner
+					val pt = port.portType
+					if (pt.isOutput && owner is WeakOutputPortBehaviour<*> && owner.isWeekOutputPortBehaviour) {
+						owner.handleNetChanged(signalHandler)
+					} else if (pt.isInput && port !== changedPort) {
+						(port as PortImpl<T>).setIncomingSignal(currentSignal, signalHandler, force)
+					}
+				} else {
+					val owner = port.owner
+					if (port.portType.isOutput && owner is WeakOutputPortBehaviour<*> && owner.isWeekOutputPortBehaviour) {
+						owner.handleNetChanged(signalHandler)
+					} else if (port.portType.isInput && port !== changedPort) {
+						(port as InputPort<T>).setIncomingSignal(currentSignal, signalHandler, force)
+					}
 				}
 			}
 		}

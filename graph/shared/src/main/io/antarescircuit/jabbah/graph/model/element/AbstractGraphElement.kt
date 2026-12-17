@@ -8,6 +8,7 @@ import io.antarescircuit.jabbah.edit.model.text.description.Description
 import io.antarescircuit.jabbah.edit.model.text.description.observableDescription
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.ActorImpl
+import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
 import io.antarescircuit.jabbah.graph.MetaGraphRepository
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.param.LongValueExpression
@@ -166,7 +167,7 @@ abstract class AbstractGraphElement : ActorImpl(), GraphElement, Describable {
 			val ignored = ignoredSimulationEvents
 			if (ignored != IgnoredSimulationEvents.NONE &&
 				(ignored == IgnoredSimulationEvents.ALL || (ignored and IgnoredSimulationEvents.of(reason)) != 0) &&
-				(signalHandler.isStateHidden || IgnoredSimulationEvents.isStateHidden(signalHandler))
+				(if (signalHandler is SchedulerImpl) signalHandler.isStateHidden else (signalHandler.isStateHidden || IgnoredSimulationEvents.isStateHidden(signalHandler)))
 			) {
 				// All listeners would ignore this event
 				return

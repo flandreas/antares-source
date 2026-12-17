@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.model.gate
 
+import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DefinedWord
@@ -47,6 +48,12 @@ abstract class AbstractLogicGateCalculator : VerticeCalculator<AbstractLogicGate
 	 * Returns `null` if any input has undefined/error bits, falling back to [calculateMultiBit].
 	 */
 	open fun calculateMultiBitFast(source: MultiSignalSource<DigitalSignal>): DigitalSignal? = null
+
+	/**
+	 * Zero-interface-dispatch, 32-bit Int fast path for gates with concrete [DigitalPortImpl] inputs
+	 * and `bitWidth.width <= 32`. Returns `null` if any input is not a [DefinedWord], falling back to [calculate].
+	 */
+	internal open fun calculateGateFast(inputs: Array<DigitalPortImpl>, bitWidth: BitWidth): DigitalSignal? = null
 
 	/** The fast lane for multi-bit inputs without undefined or error bits: plain long arithmetic. */
 	private fun calculateDefinedWord(inputs: List<DigitalSignal>): DigitalSignal? {

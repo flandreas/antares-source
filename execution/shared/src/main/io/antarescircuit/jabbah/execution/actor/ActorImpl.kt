@@ -4,6 +4,7 @@ import io.antarescircuit.jabbah.base.LongValue
 import io.antarescircuit.jabbah.base.LongValueImpl
 import io.antarescircuit.jabbah.execution.ExecutionError
 import io.antarescircuit.jabbah.execution.SignalHandler
+import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
 
 open class ActorImpl(
     override val id: Int = 0,
@@ -104,7 +105,11 @@ open class ActorImpl(
             }
         }
         if (!singleListenerPending) {
-            signalHandler.actingDone(this, data)
+            if (signalHandler is SchedulerImpl) {
+                signalHandler.actingDone(this, data)
+            } else {
+                signalHandler.actingDone(this, data)
+            }
         }
     }
 
@@ -134,7 +139,11 @@ open class ActorImpl(
 
     fun requestActingAfter(signalHandler: SignalHandler, delay: Long, data: ActorData) {
         _state = ActorState.Waiting
-        signalHandler.requestActingAfter(this, delay, data)
+        if (signalHandler is SchedulerImpl) {
+            signalHandler.requestActingAfter(this, delay, data)
+        } else {
+            signalHandler.requestActingAfter(this, delay, data)
+        }
         val support = actorSupport
         if (support != null) {
             support.notifyActingRequested(signalHandler, data)
@@ -155,7 +164,11 @@ open class ActorImpl(
             val l = singleListener
             if (l == null || l.isPassive) {
                 singleListenerPending = false
-                signalHandler.actingDone(this, data)
+                if (signalHandler is SchedulerImpl) {
+                    signalHandler.actingDone(this, data)
+                } else {
+                    signalHandler.actingDone(this, data)
+                }
             } else {
                 singleListenerPending = true
                 l.acted(this, signalHandler, data)

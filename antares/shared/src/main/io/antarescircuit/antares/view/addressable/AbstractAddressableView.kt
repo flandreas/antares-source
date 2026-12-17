@@ -255,8 +255,8 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
 	override val showsStateAtAnySpeed: Boolean get() = false
 
-	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
-	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
+	/** Contents are only drawn when net state is shown; sync current address on paint instead of every step. */
+	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.ALL
 
 	override fun handleStateChanged(event: GraphElementEvent) {
 		if (event.signalHandler == null) {
@@ -295,6 +295,9 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 		label.draw(context)
 
 		if (requireDrawContents(context)) {
+			if (model.isSelected) {
+				contentsView.ensureCurrentAddressVisible()
+			}
 			context.stylable = this
 			context.g.translate(contentsView.x, contentsView.y)
 			context.g.rotate(rotation.inverse().angle)

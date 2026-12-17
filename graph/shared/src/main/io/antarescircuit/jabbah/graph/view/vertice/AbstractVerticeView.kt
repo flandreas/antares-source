@@ -282,6 +282,7 @@ abstract class AbstractVerticeView<T : Vertice>(
 	}
 
 	override fun draw(context: DrawContext) {
+		flushSimulationViewState()
 		draw(context) { drawImpl(it) }
 	}
 
@@ -361,7 +362,9 @@ abstract class AbstractVerticeView<T : Vertice>(
 
 	override fun executionStarted(signalHandler: SignalHandler) { }
 
-	override fun executionStopped(signalHandler: SignalHandler) { }
+	override fun executionStopped(signalHandler: SignalHandler) {
+		flushSimulationViewState()
+	}
 
 	/** ---- [AbstractVerticeView] */
 

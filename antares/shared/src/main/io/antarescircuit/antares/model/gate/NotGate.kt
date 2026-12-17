@@ -1,6 +1,9 @@
 package io.antarescircuit.antares.model.gate
 
+import io.antarescircuit.antares.model.Logic
+import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.Bit
+import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DefinedWord
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.jabbah.graph.model.MultiSignalSource
@@ -12,6 +15,13 @@ import io.antarescircuit.jabbah.graph.model.Vertice
 object NotCalculator : AbstractLogicGateCalculator() {
 
 	override fun calculateWord(values: List<ULong>): ULong = values.first().inv()
+
+	override fun calculateGateFast(inputs: Array<DigitalPortImpl>, bitWidth: BitWidth): DigitalSignal? {
+		val p0 = inputs[0]
+		val s0 = p0.fastIncomingSignal as? DefinedWord ?: return null
+		val v = if (p0.logic == Logic.NEGATIVE) s0.intValue else s0.intValue.inv()
+		return DefinedWord.ofInt(bitWidth, v)
+	}
 
 	override fun calculateMultiBitFast(source: MultiSignalSource<DigitalSignal>): DigitalSignal? {
 		val first = source.getSignal(1)
@@ -25,7 +35,7 @@ object NotCalculator : AbstractLogicGateCalculator() {
 	override fun calculateBit(input: MultiSignalSource<DigitalSignal>): Bit {
 		val sig = input.getSignal(1)
 		if (sig is DefinedWord) {
-			return if ((sig.longValue and 1UL) == 0UL) Bit.True else Bit.False
+			return if ((sig.intValue and 1) == 0) Bit.True else Bit.False
 		}
 		return calculateOutputBit(sig.bitAt(0))
 	}

@@ -1,12 +1,15 @@
 package io.antarescircuit.jabbah.graph.model.vertice
 
+import io.antarescircuit.jabbah.base.LongValueImpl
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
 import io.antarescircuit.jabbah.execution.actor.ActorData
+import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
 import io.antarescircuit.jabbah.graph.model.*
 import io.antarescircuit.jabbah.graph.model.element.AbstractGraphElement
 import io.antarescircuit.jabbah.graph.model.net.NetCombiner
+import io.antarescircuit.jabbah.graph.model.port.PortImpl
 import io.antarescircuit.jabbah.io.Storable
 import io.antarescircuit.jabbah.io.StoreReader
 import io.antarescircuit.jabbah.io.StoreWriter
@@ -87,11 +90,13 @@ abstract class AbstractVertice(
 	}
 
 	override fun inputChanged(input: InputPort<*>, signalHandler: SignalHandler, force: Boolean) {
-		if (signalHandler.isLogTrace) {
-			signalHandler.logActorTrace(this) { "input changed to ${dataToString()}, will calculate at ${signalHandler.executionTime + propagationDelay.value} ns" }
+		val pd = propagationDelay
+		val delay = if (pd is LongValueImpl) pd.value else pd.value
+		if (if (signalHandler is SchedulerImpl) signalHandler.isLogTrace else signalHandler.isLogTrace) {
+			signalHandler.logActorTrace(this) { "input changed to ${dataToString()}, will calculate at ${signalHandler.executionTime + delay} ns" }
 		}
 
-		requestActingAfter(signalHandler, propagationDelay.value, createActorData(input, force))
+		requestActingAfter(signalHandler, delay, createActorData(input, force))
 		stateChanged(signalHandler, Vertice.STATE_CHANGE_INPUT)
 	}
 
@@ -338,13 +343,30 @@ abstract class AbstractVertice(
 
 	/** ---- [AbstractVertice] */
 
+	/** Extracts [GraphActorData.changedPort] using concrete checks to avoid interface dispatch on Wasm. */
+	protected fun extractChangedPort(data: ActorData): Port<*>? = when (data) {
+		is ActualPortValueActorData -> data.changedPort
+		is StoringGraphActorData -> data.changedPort
+		is SampledGraphActorData -> data.changedPort
+		else -> (data as GraphActorData).changedPort
+	}
+
+	/** Extracts [GraphActorData.force] using concrete checks to avoid interface dispatch on Wasm. */
+	protected fun extractForce(data: ActorData): Boolean = when (data) {
+		is ActualPortValueActorData -> data.force
+		is StoringGraphActorData -> data.force
+		is SampledGraphActorData -> data.force
+		else -> (data as GraphActorData).force
+	}
+
 	/** Visible for testing. */
 	open fun createActorData(inputPort: InputPort<*>?, force: Boolean = false, signal: Any? = null): GraphActorData {
 		if (!force) {
 			if (inputPort == null) {
 				return cachedNullActorData ?: ActualPortValueActorData(null, true, force = false).also { cachedNullActorData = it }
 			}
-			val idx = inputPort.portId - 1
+			val pid = if (inputPort is PortImpl<*>) inputPort.portId else inputPort.portId
+			val idx = pid - 1
 			val size = ports.size
 			if (idx >= 0 && idx < size && ports[idx] === inputPort) {
 				var cache = cachedPortActorData

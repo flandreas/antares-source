@@ -74,6 +74,10 @@ abstract class AbstractNumberViewComponent<T : Vertice>(
 	 */
 	// Visible for testing
 	var numberView: NumberView? = null
+		get() {
+			flushSimulationViewState()
+			return field
+		}
 		private set
 
 	/** Displays the current signal for [DigitalSignalRepresentation.FIXED_POINT].*/
@@ -110,7 +114,18 @@ abstract class AbstractNumberViewComponent<T : Vertice>(
 	/** Updates its contents upon simulation events at any speed, see [handleStateChanged]. */
 	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
+	override fun syncSimulationViewState() {
+		if (signalRepresentation == DigitalSignalRepresentation.FIXED_POINT) {
+			fixedPointView?.label?.text = signalRepresentation.represent(signal, (model as DigitalSignalSource).fixedPointConfig)
+		} else {
+			numberView?.setSignalSilent(signal)
+		}
+	}
+
 	override fun handleStateChanged(event: GraphElementEvent) {
+		if (coalesceSimulationEvent(event)) {
+			return
+		}
 		if (signalRepresentation == DigitalSignalRepresentation.FIXED_POINT) {
 			fixedPointView?.label?.text = signalRepresentation.represent(signal, (model as DigitalSignalSource).fixedPointConfig)
 		} else {

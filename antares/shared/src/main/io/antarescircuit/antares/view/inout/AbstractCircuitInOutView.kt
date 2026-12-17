@@ -194,10 +194,15 @@ abstract class AbstractCircuitInOutView<T : CircuitInOut<*>>(
 	override val ignoredSimulationEvents: Int get() = IgnoredSimulationEvents.NONE
 
 	override fun handleStateChanged(event: GraphElementEvent) {
+		if (coalesceSimulationEvent(event)) {
+			return
+		}
 		invalidate()
 		handleStateChangedImpl(event)
-		label.text = StringUtils.orEmpty(name)
-		updateBoxes()
+		if (event.signalHandler == null) {
+			label.text = StringUtils.orEmpty(name)
+			updateBoxes()
+		}
 
 		super.handleStateChanged(event)
 	}
