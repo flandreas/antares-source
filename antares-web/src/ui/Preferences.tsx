@@ -3,7 +3,34 @@ import { engine, type ConnectMethod } from '../core/engine'
 import { DialogFrame } from './Dialogs'
 import { formatShortcut } from './hooks'
 
+export type ThemePreference = 'system' | 'light' | 'dark'
+
+const THEME_KEY = 'antares.theme'
+const LEGACY_DARK_KEY = 'antares.dark'
 const CONNECT_KEY = 'antares.connectMethod'
+
+/** Reads the saved appearance preference, migrating the legacy boolean key and defaulting to System for new users. */
+export function readThemePreference(): ThemePreference {
+	try {
+		const stored = localStorage.getItem(THEME_KEY)
+		if (stored === 'system' || stored === 'light' || stored === 'dark') return stored
+		const legacy = localStorage.getItem(LEGACY_DARK_KEY)
+		if (legacy === 'true') return 'dark'
+		if (legacy === 'false') return 'light'
+	} catch {
+		// Storage unavailable
+	}
+	return 'system'
+}
+
+export function storeThemePreference(pref: ThemePreference) {
+	try {
+		localStorage.setItem(THEME_KEY, pref)
+		localStorage.removeItem(LEGACY_DARK_KEY)
+	} catch {
+		// Storage unavailable
+	}
+}
 
 const readConnectMethod = (): ConnectMethod => {
 	try {
@@ -64,7 +91,17 @@ export function wiringHints(method: ConnectMethod) {
 			}
 }
 
-export function PreferencesDialog({ dark, onToggleTheme, onClose }: { dark: boolean; onToggleTheme: () => void; onClose: () => void }) {
+export function PreferencesDialog({
+	theme,
+	systemDark,
+	onThemeChange,
+	onClose,
+}: {
+	theme: ThemePreference
+	systemDark: boolean
+	onThemeChange: (theme: ThemePreference) => void
+	onClose: () => void
+}) {
 	const method = useConnectMethod()
 	const alt = formatShortcut('Alt')
 	return (
@@ -90,13 +127,20 @@ export function PreferencesDialog({ dark, onToggleTheme, onClose }: { dark: bool
 				<fieldset>
 					<legend>Appearance</legend>
 					<label className="radio">
-						<input type="radio" name="theme" checked={!dark} onChange={() => dark && onToggleTheme()} />
+						<input type="radio" name="theme" checked={theme === 'system'} onChange={() => onThemeChange('system')} />
+						<span>
+							<strong>System</strong>
+							<span className="subtle">Follow your system appearance (currently {systemDark ? 'dark' : 'light'}).</span>
+						</span>
+					</label>
+					<label className="radio">
+						<input type="radio" name="theme" checked={theme === 'light'} onChange={() => onThemeChange('light')} />
 						<span>
 							<strong>Light</strong>
 						</span>
 					</label>
 					<label className="radio">
-						<input type="radio" name="theme" checked={dark} onChange={() => !dark && onToggleTheme()} />
+						<input type="radio" name="theme" checked={theme === 'dark'} onChange={() => onThemeChange('dark')} />
 						<span>
 							<strong>Dark</strong>
 						</span>

@@ -6,7 +6,7 @@ import { isMac } from './hooks'
 export interface Command {
 	id: string
 	label: string
-	group: 'Edit' | 'Arrange' | 'View' | 'Simulation' | 'File'
+	group: 'Edit' | 'Arrange' | 'View' | 'Simulation' | 'General'
 	/** e.g. "Mod+Shift+Z"; "Mod" is ⌘ on macOS and Ctrl elsewhere. */
 	shortcut?: string
 	/** Additional shortcuts that trigger the command but are not displayed. */
@@ -134,8 +134,8 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'save',
-		label: 'Save',
-		group: 'File',
+		label: 'Save now',
+		group: 'General',
 		shortcut: 'Mod+Shift+S',
 		altShortcuts: ['Mod+S'],
 		enabled: () => true,

@@ -114,12 +114,20 @@ function LargeScriptEditor(props: ScriptEditorProps & { initial: string; done: (
 				{props.help && <div className="script-help">{props.help}</div>}
 			</div>
 			<div className="dialog-actions">
-				<button type="button" className="btn" onClick={() => props.done(null)}>
-					Cancel
-				</button>
-				<button type="button" className="btn btn-primary" disabled={props.readOnly} onClick={() => props.done(text)}>
-					Apply
-				</button>
+				{props.readOnly ? (
+					<button type="button" className="btn btn-primary" onClick={() => props.done(null)}>
+						Close
+					</button>
+				) : (
+					<>
+						<button type="button" className="btn" onClick={() => props.done(null)}>
+							Cancel
+						</button>
+						<button type="button" className="btn btn-primary" onClick={() => props.done(text)}>
+							Apply
+						</button>
+					</>
+				)}
 			</div>
 		</DialogFrame>
 	)
@@ -193,6 +201,7 @@ function CodeArea({ text, onChange, check, readOnly, rows, placeholder, placehol
 					className="code-text"
 					value={text}
 					readOnly={readOnly}
+					aria-readonly={readOnly || undefined}
 					spellCheck={false}
 					autoCapitalize="off"
 					autoComplete="off"
@@ -200,7 +209,9 @@ function CodeArea({ text, onChange, check, readOnly, rows, placeholder, placehol
 					placeholder={placeholder}
 					autoFocus={autoFocus}
 					onScroll={syncScroll}
-					onChange={(e) => onChange(e.target.value)}
+					onChange={(e) => {
+						if (!readOnly) onChange(e.target.value)
+					}}
 					onFocus={onFocus}
 					onBlur={() => {
 						if (reverting.current) {

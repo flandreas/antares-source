@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Plus } from 'lucide-react'
+import { AlertTriangle, BookOpen, Bug, ExternalLink, Plus } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
@@ -8,7 +8,15 @@ import { DialogFrame, DialogHost, dialogs, isModalOpen } from './Dialogs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DragPreview } from './dragPreview'
 import { Inspector } from './Inspector'
-import { PreferencesDialog, storedConnectMethod, useConnectMethod, wiringHints } from './Preferences'
+import {
+	PreferencesDialog,
+	readThemePreference,
+	storedConnectMethod,
+	storeThemePreference,
+	useConnectMethod,
+	wiringHints,
+	type ThemePreference,
+} from './Preferences'
 import { ProjectsScreen } from './Projects'
 import { ShortcutsDialog } from './Shortcuts'
 import { Sidebar, type SidebarTab } from './Sidebar'
@@ -16,6 +24,7 @@ import { Toasts } from './Toasts'
 import { dialogViews } from './features/registry'
 import { AiChatPanel, useAiOpen } from './features/ai'
 import { showIssues } from './features/analysis'
+import { manualUrl, openManual } from './features/help'
 import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEngineVersion, useMediaQuery, useStoredState } from './hooks'
 import { itemNames, kindLabel } from './projectActions'
@@ -24,24 +33,34 @@ import { exportOpen } from './projectMenu'
 engine.confirmHandler = (question) =>
 	dialogs.confirm({ title: 'Antares', message: question, confirmLabel: 'Yes', cancelLabel: 'No' })
 
-const prefersDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches
-
 export function App() {
-	const [dark, setDark] = useStoredState('antares.dark', prefersDark())
+	const [themePref, setThemePref] = useState<ThemePreference>(readThemePreference)
+	const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
+	const dark = themePref === 'system' ? systemDark : themePref === 'dark'
 	// 'busy': another tab edits the projects, 'moved': another tab took over from this one
 	const [status, setStatus] = useState<'loading' | 'ready' | 'failed' | 'busy' | 'moved'>('loading')
 	const [error, setError] = useState('')
+	const darkRef = useRef(dark)
+	darkRef.current = dark
 
 	useEffect(() => {
+		// Switch the canvas theme first when running, so thumbnails re-render in the new theme
+		if (engine.started) engine.setDark(dark)
 		document.documentElement.dataset.theme = dark ? 'dark' : 'light'
 	}, [dark])
 
+	const changeTheme = (next: ThemePreference) => {
+		storeThemePreference(next)
+		setThemePref(next)
+	}
+
 	const start = () =>
-		engine.start(dark).then(
+		engine.start(darkRef.current).then(
 			() => {
 				// Another tab took over while starting: this tab already shows that
 				if (!engine.tabLock.held) return
 				engine.setConnectMethod(storedConnectMethod())
+				engine.setDark(darkRef.current)
 				engine.onFatal((message) => {
 					setError(message)
 					setStatus('failed')
@@ -59,7 +78,7 @@ export function App() {
 	useEffect(() => {
 		engine.tabLock.onLost = () => setStatus('moved')
 		void engine.tabLock.tryAcquire().then((acquired) => (acquired ? start() : setStatus('busy')))
-		// Theme changes after start are applied through setDark
+		// Theme changes after start are applied through the dark effect
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
 
@@ -78,12 +97,10 @@ export function App() {
 	return (
 		<Editor
 			dark={dark}
-			onToggleTheme={() => {
-				// Switch the canvas theme first, so thumbnails re-render in the new theme
-				engine.setDark(!dark)
-				document.documentElement.dataset.theme = dark ? 'light' : 'dark'
-				setDark(!dark)
-			}}
+			theme={themePref}
+			systemDark={systemDark}
+			onThemeChange={changeTheme}
+			onToggleTheme={() => changeTheme(dark ? 'light' : 'dark')}
 		/>
 	)
 }
@@ -127,7 +144,19 @@ function Failure({ message, started }: { message: string; started: boolean }) {
 	)
 }
 
-function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
+function Editor({
+	dark,
+	theme,
+	systemDark,
+	onThemeChange,
+	onToggleTheme,
+}: {
+	dark: boolean
+	theme: ThemePreference
+	systemDark: boolean
+	onThemeChange: (theme: ThemePreference) => void
+	onToggleTheme: () => void
+}) {
 	useEngineVersion()
 	const state = engine.state
 	const [showProjects, setShowProjects] = useState(false)
@@ -378,8 +407,9 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			{showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
 			{showPreferences && (
 				<PreferencesDialog
-					dark={dark}
-					onToggleTheme={onToggleTheme}
+					theme={theme}
+					systemDark={systemDark}
+					onThemeChange={onThemeChange}
 					onClose={() => setShowPreferences(false)}
 				/>
 			)}
@@ -419,6 +449,7 @@ function FeatureDialog({ state }: { state: EditorState }) {
 
 /** Shows version and background information. */
 function showAbout() {
+	const docsUrl = manualUrl()
 	return dialogs.custom<null>(
 		(done) => (
 			<DialogFrame title="About Antares" onCancel={() => done(null)}>
@@ -432,6 +463,36 @@ function showAbout() {
 						This web editor runs the same Kotlin core as Antares Desktop. Projects are stored in this browser; export them
 						as .acp files to open them in the desktop application.
 					</p>
+					<div className="about-links">
+						<a
+							href={docsUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="btn btn-sm"
+							onClick={(e) => {
+								e.preventDefault()
+								openManual()
+							}}
+						>
+							<BookOpen size={14} /> Documentation
+						</a>
+						<a
+							href="https://www.antarescircuit.io"
+							target="_blank"
+							rel="noopener noreferrer"
+							className="btn btn-sm"
+						>
+							<ExternalLink size={14} /> Website
+						</a>
+						<a
+							href="https://github.com/flandreas/antares-source/issues"
+							target="_blank"
+							rel="noopener noreferrer"
+							className="btn btn-sm"
+						>
+							<Bug size={14} /> Report an issue
+						</a>
+					</div>
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn btn-primary" onClick={() => done(null)}>

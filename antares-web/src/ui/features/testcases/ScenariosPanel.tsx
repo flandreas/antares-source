@@ -27,11 +27,13 @@ import { uniqueName } from './TestsPanel'
 const api = () => scenariosApi.raw
 
 /** Scenarios, scenario steps and use cases of the open circuit (desktop: "Scenarios" and "Use cases" panes). */
-export function ScenariosPanel(_props: DocumentEditorProps) {
-	const state = useScenarioState()
+export function ScenariosPanel({ state: editorState }: DocumentEditorProps) {
+	const rawState = useScenarioState()
 	const [view, setView] = useStoredState<'scenarios' | 'usecases'>('antares.scenariosView', 'scenarios')
-	if (state === undefined) return null
-	if (!state) return <div className="inspector-empty">Open a circuit to see its scenarios.</div>
+	if (rawState === undefined) return null
+	if (!rawState) return <div className="inspector-empty">Open a circuit to see its scenarios.</div>
+	const simulating = rawState.simulating || editorState.mode === 'simulate'
+	const state: ScenarioState = { ...rawState, simulating, editable: rawState.editable && !simulating }
 	return (
 		<div className="panel-scroll inspector-body scenarios-panel">
 			<div className="feature-switch">
@@ -332,6 +334,9 @@ function Usecases({ state }: { state: ScenarioState }) {
 			</div>
 
 			{recording && <RecordingCard state={state} />}
+			{simulating && !recording && state.usecases.length > 0 && (
+				<div className="hint">Stop the simulation to edit use cases.</div>
+			)}
 
 			{state.usecases.length === 0 ? (
 				<div className="empty-small tests-empty">

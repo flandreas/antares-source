@@ -384,6 +384,17 @@
 
 .code-area.readonly .code-editor {
 	background: transparent;
+	border-color: var(--border);
+}
+
+.code-area.readonly .code-editor:hover,
+.code-area.readonly .code-editor:focus-within {
+	border-color: var(--border);
+}
+
+.code-area.readonly .code-text,
+.feature-details textarea.input[readonly] {
+	cursor: default;
 }
 
 .code-gutter {

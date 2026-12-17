@@ -18,10 +18,14 @@ const manualUrlQuery = sessionQuery<string>('help.manualUrl')
 /** The help page of the single selected component, if any. */
 const selectionUrl = () => (engine.state.circuit ? (selectionUrlQuery() ?? null) : null)
 
-function openManual() {
+export function openManual() {
 	const url = manualUrlQuery()
 	if (url) openPage(url)
 	else void engine.api.help.manualUrl().then(openPage)
+}
+
+export function manualUrl(): string {
+	return manualUrlQuery() || 'https://www.antarescircuit.io/user-manual/'
 }
 
 /** The palette element whose help page is watched; one at a time, for its context menu. */
