@@ -15,6 +15,15 @@ class ActorSupport(private val actor: Actor) {
     val hasListeners: Boolean
         get() = entries != null && entries!!.isNotEmpty()
 
+    val hasActiveListener: Boolean
+        get() {
+            val list = entries ?: return false
+            for (i in 0 until list.size) {
+                if (!list[i].listener.isPassive) return true
+            }
+            return false
+        }
+
     fun addListener(l: ActorListener) {
         ensureEntry(l)
     }

@@ -123,6 +123,15 @@ open class ActorImpl(
 
     /** ---- [ActorImpl] */
 
+    protected fun hasActiveActorListener(): Boolean {
+        val support = actorSupport
+        if (support != null) {
+            return support.hasActiveListener
+        }
+        val l = singleListener
+        return l != null && !l.isPassive
+    }
+
     fun requestActingAfter(signalHandler: SignalHandler, delay: Long, data: ActorData) {
         _state = ActorState.Waiting
         signalHandler.requestActingAfter(this, delay, data)

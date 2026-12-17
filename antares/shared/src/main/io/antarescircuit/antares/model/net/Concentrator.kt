@@ -44,8 +44,4 @@ class Concentrator(
 
 	override fun createNarrowSidePort(index: Int): DigitalPort =
 		DigitalPortImpl.createInput(Logic.POSITIVE, index.toString(), narrowSideBitWidth)
-
-	override val wideSidePort: DigitalPort get() = getOutput<DigitalPort>() as DigitalPort
-
-	override val narrowSidePorts: List<DigitalPort> get() = getInputs().map { it as DigitalPort }
 }

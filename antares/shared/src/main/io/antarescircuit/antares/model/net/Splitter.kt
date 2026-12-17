@@ -46,9 +46,4 @@ class Splitter(
 
 	override fun createNarrowSidePort(index: Int): DigitalPort =
 		DigitalPortImpl.createOutput(Logic.POSITIVE, index.toString(), narrowSideBitWidth, signalRepresentation)
-
-	override val wideSidePort: DigitalPort get() = getInput<DigitalPort>() as DigitalPort
-
-	// Tuning: Instead of getOutputs().map { it as DigitalPort }
-	override val narrowSidePorts: List<DigitalPort> get() = getTypedOutputs()
 }

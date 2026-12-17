@@ -12,13 +12,65 @@ object DigitalSignalFactory {
 	fun of(bitWidth: BitWidth, value: ULong?): DigitalSignal =
 		if (value != null) DefinedWord.of(bitWidth, value) else Word.undefined(bitWidth)
 
-	fun of(words: List<DigitalSignal>): DigitalSignal = Word.of(words)
+	fun of(words: List<DigitalSignal>): DigitalSignal {
+		var totalWidth = 0
+		var acc = 0UL
+		var allDefined = true
+		for (i in 0 until words.size) {
+			val word = words[i]
+			val w = word.bitWidth.width
+			if (totalWidth + w > BitWidth.MAX) {
+				allDefined = false
+				break
+			}
+			val v = if (word is DefinedWord) word.longValue else word.toLong()
+			if (v == null) {
+				allDefined = false
+				break
+			}
+			acc = acc or (v shl totalWidth)
+			totalWidth += w
+		}
+		if (allDefined && totalWidth > 0) {
+			return DefinedWord.of(BitWidth.of(totalWidth), acc)
+		}
+		return Word.of(words)
+	}
 
-	fun of(bitWidth: BitWidth, hexValue: String): DigitalSignal = Word.of(bitWidth, hexValue)
+	fun of(bitWidth: BitWidth, hexValue: String): DigitalSignal {
+		if (hexValue.all { it == Bit.ALL_UNDEFINED_CHAR }) {
+			return Word.undefined(bitWidth)
+		}
+		return DefinedWord.of(bitWidth, BitOperation.hexToLong(hexValue))
+	}
 
-	fun ofBits(bits: List<Bit>): DigitalSignal = Word(bits)
+	fun ofBits(bits: List<Bit>): DigitalSignal {
+		val size = bits.size
+		if (size in 1..BitWidth.MAX) {
+			var acc = 0UL
+			var allDefined = true
+			for (i in 0 until size) {
+				when (bits[i]) {
+					Bit.False -> {}
+					Bit.True -> acc = acc or (1UL shl i)
+					else -> {
+						allDefined = false
+						break
+					}
+				}
+			}
+			if (allDefined) {
+				return DefinedWord.of(BitWidth.of(size), acc)
+			}
+		}
+		return Word(bits)
+	}
 
-	fun ofMinimalBitWidth(value: ULong): DigitalSignal = Word.ofMinimalBitWidth(value)
+	fun ofMinimalBitWidth(value: ULong): DigitalSignal =
+		DefinedWord.of(
+			BitWidth.PREDEFINED.firstOrNull { it.maxValue >= value } ?: throw IllegalArgumentException(""),
+			value
+		)
 
 	fun undefined(bitWidth: BitWidth): DigitalSignal = Word.undefined(bitWidth)
 

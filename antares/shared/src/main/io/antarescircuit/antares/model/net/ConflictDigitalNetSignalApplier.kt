@@ -10,6 +10,9 @@ import io.antarescircuit.jabbah.graph.model.Net
  */
 object ConflictDigitalNetSignalApplier : DefaultNetSignalApplier<DigitalSignal>() {
 
-	override fun signalsAreConsistent(a: DigitalSignal?, b: DigitalSignal?): Boolean =
-		a?.isConsistentWith(b) ?: false
+	override fun signalsAreConsistent(a: DigitalSignal?, b: DigitalSignal?): Boolean {
+		if (a == null) return false
+		if (a === b) return true
+		return a.isConsistentWith(b)
+	}
 }

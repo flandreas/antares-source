@@ -1,6 +1,7 @@
 package io.antarescircuit.antares.model.gate
 
 import io.antarescircuit.antares.model.signal.Bit
+import io.antarescircuit.antares.model.signal.DefinedWord
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.jabbah.graph.model.MultiSignalSource
 import io.antarescircuit.jabbah.graph.model.Vertice
@@ -10,6 +11,19 @@ import io.antarescircuit.jabbah.graph.model.Vertice
  */
 object NorCalculator : AbstractLogicGateCalculator() {
 	override fun calculateWord(values: List<ULong>): ULong = OrCalculator.calculateWord(values).inv()
+
+	override fun calculateMultiBitFast(source: MultiSignalSource<DigitalSignal>): DigitalSignal? {
+		val count = source.signalCount
+		if (count == 0) return null
+		val first = source.getSignal(1)
+		var acc = if (first is DefinedWord) first.longValue else (first.toLong() ?: return null)
+		for (i in 2..count) {
+			val sig = source.getSignal(i)
+			val v = if (sig is DefinedWord) sig.longValue else (sig.toLong() ?: return null)
+			acc = acc or v
+		}
+		return DefinedWord.of(first.bitWidth, acc.inv())
+	}
 
 	override fun calculateBit(input: Collection<DigitalSignal>, bitIndex: Int): Bit =
 		OrCalculator.calculateBit(input, bitIndex).not()

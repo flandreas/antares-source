@@ -206,17 +206,17 @@ open class DigitalPortImpl(
 	/** ---- [OutputPort] */
 
 	override val isOutputFullyUndefined: Boolean get() {
-		val outgoingSignal = getOutgoingSignal()
-		return outgoingSignal == null || outgoingSignal.isFullyUndefined
+		val outgoingSignal = _outgoingSignal ?: defaultDigitalSignal
+		return outgoingSignal.isFullyUndefined
 	}
 
 	override val isOutputPartiallyUndefined: Boolean get() {
-		val outgoingSignal = getOutgoingSignal()
-		return outgoingSignal == null || outgoingSignal.isPartiallyUndefined
+		val outgoingSignal = _outgoingSignal ?: defaultDigitalSignal
+		return outgoingSignal.isPartiallyUndefined
 	}
 
 	override fun isOutgoingSignalConsistentWith(signal: DigitalSignal?): Boolean =
-		isOutputFullyUndefined || (getOutgoingSignal()?.isConsistentWith(signal) ?: false)
+		isOutputFullyUndefined || ((_outgoingSignal ?: defaultDigitalSignal).isConsistentWith(signal))
 
 	override fun createAccess(): CombinedNetAccess<DigitalSignal> =
 		DigitalCombinedNetAccess(this, bitWidth, 0)
@@ -225,6 +225,9 @@ open class DigitalPortImpl(
 
 	// Should this be a DigitalSignalUtil?
 	override fun differingInput(signal: DigitalSignal?): Boolean {
+		if (signal === _incomingSignal) {
+			return false
+		}
 		if (signal == null && (_incomingSignal == null || _incomingSignal!!.isFullyUndefined)) {
 			return false
 		}

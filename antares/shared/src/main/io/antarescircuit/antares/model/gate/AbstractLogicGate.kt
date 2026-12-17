@@ -139,9 +139,16 @@ abstract class AbstractLogicGate(
 
 	override val signalCount: Int get() = inputCount
 
+	@Suppress("UNCHECKED_CAST")
+	internal val outputPort: OutputPort<DigitalSignal> get() {
+		val last = getPortAtIndex<DigitalSignal>(portsCount - 1)
+		return if (last.portType.isOutput) last as OutputPort<DigitalSignal> else getOutput()
+	}
+
 	override fun getSignal(id: Int): DigitalSignal {
 		val inputPort = getInput<DigitalSignal>(id) as DigitalPort
-		return inputPort.logic.evaluate(inputPort.getIncomingSignal()!!)
+		val sig = inputPort.getIncomingSignal()!!
+		return if (inputPort.logic == Logic.POSITIVE) sig else sig.not()
 	}
 
 	/** ---- [AdjustableBitWidth] */

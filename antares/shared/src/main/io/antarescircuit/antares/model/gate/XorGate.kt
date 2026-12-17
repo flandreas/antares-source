@@ -2,7 +2,9 @@ package io.antarescircuit.antares.model.gate
 
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.Bit.Error
+import io.antarescircuit.antares.model.signal.Bit.False
 import io.antarescircuit.antares.model.signal.Bit.True
+import io.antarescircuit.antares.model.signal.DefinedWord
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.jabbah.graph.model.MultiSignalSource
 import io.antarescircuit.jabbah.graph.model.Vertice
@@ -13,6 +15,19 @@ import io.antarescircuit.jabbah.graph.model.Vertice
 object XorCalculator : AbstractLogicGateCalculator() {
 
 	override fun calculateWord(values: List<ULong>): ULong = values.reduce { a, b -> a xor b }
+
+	override fun calculateMultiBitFast(source: MultiSignalSource<DigitalSignal>): DigitalSignal? {
+		val count = source.signalCount
+		if (count == 0) return null
+		val first = source.getSignal(1)
+		var acc = if (first is DefinedWord) first.longValue else (first.toLong() ?: return null)
+		for (i in 2..count) {
+			val sig = source.getSignal(i)
+			val v = if (sig is DefinedWord) sig.longValue else (sig.toLong() ?: return null)
+			acc = acc xor v
+		}
+		return DefinedWord.of(first.bitWidth, acc)
+	}
 
 	override fun calculateBit(input: Collection<DigitalSignal>, bitIndex: Int): Bit {
 		var trueCount = 0
@@ -28,14 +43,20 @@ object XorCalculator : AbstractLogicGateCalculator() {
 	}
 
 	override fun calculateBit(input: MultiSignalSource<DigitalSignal>): Bit {
-		var trueCount = 0
-		for (i in 1..input.signalCount) {
-			when (effectiveGateInputBit(input.getSignal(i).bitAt(0))) {
-				True -> trueCount++
-				Error -> return Error
-				else -> {}
+		var parity = 0
+		val count = input.signalCount
+		for (i in 1..count) {
+			val sig = input.getSignal(i)
+			if (sig is DefinedWord) {
+				parity = parity xor (sig.longValue.toInt() and 1)
+			} else {
+				when (effectiveGateInputBit(sig.bitAt(0))) {
+					True -> parity = parity xor 1
+					Error -> return Error
+					else -> {}
+				}
 			}
 		}
-		return Bit.of(trueCount.rem(2) == 1)
+		return if (parity == 1) True else False
 	}
 }

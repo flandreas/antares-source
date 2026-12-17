@@ -290,7 +290,7 @@ class Counter(
 
 	override fun createActorData(inputPort: InputPort<*>?, force: Boolean, signal: Any?): GraphActorData =
 		if (inputPort == clockInput || inputPort == resetInput) {
-			SampledGraphActorData(inputPort, getInputs(), force)
+			SampledGraphActorData.fromPorts(inputPort, getPorts(), force)
 		} else {
 			super.createActorData(inputPort, force, signal)
 		}

@@ -69,6 +69,9 @@ class WireTap(
 
 	val tapCount: PortCount get() = config.narrowPortCount
 
+	private lateinit var cachedWideSidePort: DigitalPort
+	private var cachedNarrowSidePorts: List<DigitalPort> = emptyList()
+
 	init {
 		propagationDelay = LongValueImpl.ZERO
 		createPorts()
@@ -77,46 +80,69 @@ class WireTap(
 	private fun createPorts() {
 		clearPorts()
 
-		addPort(DigitalPortImpl(PortType.INOUT, bitWidth = bitWidth))
+		val wide = DigitalPortImpl(PortType.INOUT, bitWidth = bitWidth)
+		addPort(wide)
+		cachedWideSidePort = wide
+		val narrowList = ArrayList<DigitalPort>(config.narrowPortCount.count)
 		for (i in 0 until config.narrowPortCount.count) {
 			val port = DigitalPortImpl(PortType.INOUT, bitWidth = narrowSideBitWidth)
 			addPort(port)
+			narrowList.add(port)
 		}
+		cachedNarrowSidePorts = narrowList
 		updatePorts()
 	}
 
 	/** ---- [AbstractSplitter] */
 
-	override val wideSidePort: DigitalPort get() = getPort<DigitalPort>(1) as DigitalPort
+	override val wideSidePort: DigitalPort get() = cachedWideSidePort
 
-	override val narrowSidePorts: List<DigitalPort> get() = getPorts()
-		.filterIndexed { index, _ ->  index > 0}
-		.map { it as DigitalPort }
+	override val narrowSidePorts: List<DigitalPort> get() = cachedNarrowSidePorts
 
 	/** ---- [Vertice] */
 
 	override val requireUniquePortNames: Boolean get() = false
 
 	override fun split(signal: DigitalSignal, signalHandler: SignalHandler) {
-		for (portId in 2 until 2 + tapCount.count) {
-			val port = getOutput<DigitalSignal>(portId)
-			val outputBits = mutableListOf<Bit>()
-			for (bitIndex in 0 until narrowSideBitWidth.width) {
-				outputBits.add(signal.bitAt(config.tapPositions[portId - 2] + bitIndex))
+		val narrowWidth = narrowSideBitWidth
+		val narrowPorts = cachedNarrowSidePorts
+		val positions = config.tapPositions
+		val longVal = if (signal is DefinedWord) signal.longValue else signal.toLong()
+		if (longVal != null) {
+			for (i in 0 until narrowPorts.size) {
+				val pos = positions[i]
+				val sub = if (pos >= 64) 0UL else (longVal shr pos)
+				narrowPorts[i].setOutgoingSignalBuffered(DefinedWord.of(narrowWidth, sub), signalHandler)
 			}
-			(port as DigitalPort).setOutgoingSignalBuffered(DigitalSignalFactory.ofBits(outputBits), signalHandler)
+			return
+		}
+		val nw = narrowWidth.width
+		for (i in 0 until narrowPorts.size) {
+			val pos = positions[i]
+			val outputBits = ArrayList<Bit>(nw)
+			for (bitIndex in 0 until nw) {
+				outputBits.add(signal.bitAt(pos + bitIndex))
+			}
+			narrowPorts[i].setOutgoingSignalBuffered(DigitalSignalFactory.ofBits(outputBits), signalHandler)
 		}
 	}
 
 	override fun concentrate(signalHandler: SignalHandler) {
-		val bits = Word.createListWithBit(bitWidth, Bit.Undefined).toMutableList()
-		for (portId in 2 until 2 + tapCount.count) {
-			val signal = getInput<DigitalSignal>(portId).getIncomingSignal()!!
-			for (bitIndex in 0 until narrowSideBitWidth.width) {
-				bits[config.tapPositions[portId - 2] + bitIndex] = signal.bitAt(bitIndex)
+		val narrowPorts = cachedNarrowSidePorts
+		val nw = narrowSideBitWidth.width
+		val positions = config.tapPositions
+		val bits = ArrayList<Bit>(bitWidth.width)
+		for (i in 0 until bitWidth.width) {
+			bits.add(Bit.Undefined)
+		}
+		for (i in 0 until narrowPorts.size) {
+			val signal = narrowPorts[i].getIncomingSignal()!!
+			val pos = positions[i]
+			for (bitIndex in 0 until nw) {
+				bits[pos + bitIndex] = signal.bitAt(bitIndex)
 			}
 		}
-		(getPort<DigitalSignal>(1) as DigitalPort).setOutgoingSignalBuffered(DigitalSignalFactory.ofBits(bits), signalHandler)
+		cachedWideSidePort.setOutgoingSignalBuffered(DigitalSignalFactory.ofBits(bits), signalHandler)
 	}
 
 	/** ---- [Storable] */
@@ -139,6 +165,7 @@ class WireTap(
 		}
 		super.removePort(port)
 		config = config.withRemovedNarrowPort()
+		rebuildNarrowPortCache()
 	}
 
 	/** ---- [WireTap] */
@@ -161,8 +188,18 @@ class WireTap(
 				ports.add(it)
 			}
 		}
+		rebuildNarrowPortCache()
 		updatePorts()
 		return ports
+	}
+
+	private fun rebuildNarrowPortCache() {
+		val all = getPorts()
+		val narrowList = ArrayList<DigitalPort>((all.size - 1).coerceAtLeast(0))
+		for (i in 1 until all.size) {
+			narrowList.add(all[i] as DigitalPort)
+		}
+		cachedNarrowSidePorts = narrowList
 	}
 
 	private fun updatePorts() {

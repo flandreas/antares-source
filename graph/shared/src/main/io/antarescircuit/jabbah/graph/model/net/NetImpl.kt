@@ -29,6 +29,13 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 	/** Internal representation of the [ports] property.*/
 	private val _ports = mutableListOf<Port<T>>()
 
+	/** Count of connected [OutputPort]s with non-null [OutputPort.weakBehaviour]. */
+	private var weakOutputPortCount: Int = 0
+
+	/** Cached check for whether any connected port has a [WeakOutputPortBehaviour] owner during execution. */
+	private var hasWeakOwnerCache: Boolean = false
+	private var weakOwnerCacheValid: Boolean = false
+
 	private val portPropertyListener = PortPropertyListener()
 
 	/**
@@ -70,6 +77,28 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 	override val weakOutputPorts: Collection<OutputPort<T>>
 		get() = _ports.filterIsInstance<OutputPort<T>>().filter { it.weakBehaviour != null }
 
+	override val hasWeakOutputPorts: Boolean
+		get() = weakOutputPortCount > 0
+
+	internal fun firstWeakOutputPortOrNull(): OutputPort<T>? {
+		if (weakOutputPortCount == 0) return null
+		for (i in 0 until _ports.size) {
+			val port = _ports[i]
+			@Suppress("UNCHECKED_CAST")
+			if (port is OutputPort<*> && port.weakBehaviour != null) return port as OutputPort<T>
+		}
+		return null
+	}
+
+	internal fun revokeInputSignals() {
+		for (i in 0 until _ports.size) {
+			val port = _ports[i]
+			if (port.portType.isInput) (port as InputPort<*>).revokeSignal()
+		}
+	}
+
+	protected fun firstPortOrNull(): Port<T>? = if (_ports.isEmpty()) null else _ports[0]
+
 	override fun canConnectTo(net: Net<*>, graphView: GraphView): Boolean {
 		return _ports.all { it.portType.isInput || (it is OutputPort<*> && it.canConnectToNet(net, graphView)) }
 	}
@@ -78,6 +107,10 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 		check(!_ports.contains(port)) { "Net $id already connected to port ${port.portId} of ${port.owner?.id}" }
 		LOG.trace("connect ${port.portId}")
 		_ports.add(port)
+		if (port is OutputPort<*> && port.weakBehaviour != null) {
+			weakOutputPortCount++
+		}
+		weakOwnerCacheValid = false
 		port.connectTo(this)
 		port.addPropertyChangeListener(portPropertyListener)
 
@@ -90,7 +123,10 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 			LOG.userTrail("### ERROR (Consistency): Net $id not connected to port ${port.portId} of ${port.owner?.id} ###")
 		}
 		LOG.trace("unconnect ${port.portId}")
-		_ports.remove(port)
+		if (_ports.remove(port) && port is OutputPort<*> && port.weakBehaviour != null) {
+			weakOutputPortCount--
+		}
+		weakOwnerCacheValid = false
 		port.disconnect()
 		port.removePropertyChangeListener(portPropertyListener)
 
@@ -137,12 +173,22 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 		super.executionInitialize(signalHandler)
 		_signal = null
 		signalBuffer = null
+		var hasWeakOwner = false
+		for (i in 0 until _ports.size) {
+			if (_ports[i].owner is WeakOutputPortBehaviour<*>) {
+				hasWeakOwner = true
+				break
+			}
+		}
+		hasWeakOwnerCache = hasWeakOwner
+		weakOwnerCacheValid = true
 	}
 
 	override fun executionStopped(signalHandler: SignalHandler) {
 		super.executionStopped(signalHandler)
 		_signal = null
 		signalBuffer = null
+		weakOwnerCacheValid = false
 	}
 
 	override var executionError: ExecutionError?
@@ -162,16 +208,34 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 	override fun actingDone(signalHandler: SignalHandler, data: ActorData?) {
 		super.actingDone(signalHandler, data)
 
-		updateSignal((data as GraphActorData).getSignal(1))
+		val graphData = data as GraphActorData
+		updateSignal(graphData.getSignal(1))
 
 		stateChanged(signalHandler, Net.STATE_CHANGE_SIGNAL)
 
-		// Tuning: Faster this way than with stream, filter and map
-		for (port in _ports) {
-			if (port.portType.isOutput && port.owner is WeakOutputPortBehaviour<*> && (port.owner as WeakOutputPortBehaviour<*>).isWeekOutputPortBehaviour) {
-				(port.owner as WeakOutputPortBehaviour<*>).handleNetChanged(signalHandler)
-			} else if (port.portType.isInput && port !== data.changedPort) {
-				(port as InputPort).setIncomingSignal(signal, signalHandler, data.force)
+		val currentSignal = this.signal
+		val changedPort = graphData.changedPort
+		val force = graphData.force
+		val size = _ports.size
+		if (weakOwnerCacheValid && !hasWeakOwnerCache) {
+			// Tuning: Most nets have no WeakOutputPortBehaviour owners; skip type checks on every port
+			for (i in 0 until size) {
+				val port = _ports[i]
+				if (port.portType.isInput && port !== changedPort) {
+					@Suppress("UNCHECKED_CAST")
+					(port as InputPort<T>).setIncomingSignal(currentSignal, signalHandler, force)
+				}
+			}
+		} else {
+			for (i in 0 until size) {
+				val port = _ports[i]
+				val owner = port.owner
+				if (port.portType.isOutput && owner is WeakOutputPortBehaviour<*> && owner.isWeekOutputPortBehaviour) {
+					owner.handleNetChanged(signalHandler)
+				} else if (port.portType.isInput && port !== changedPort) {
+					@Suppress("UNCHECKED_CAST")
+					(port as InputPort<T>).setIncomingSignal(currentSignal, signalHandler, force)
+				}
 			}
 		}
 	}
@@ -221,6 +285,10 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 			try {
 				val port = vertice.getPort<T>(portId)
 				_ports.add(port)
+				if (port is OutputPort<*> && port.weakBehaviour != null) {
+					weakOutputPortCount++
+				}
+				weakOwnerCacheValid = false
 				port.connectTo(this)
 			} catch (_: NoSuchElementException) {
 				// If vertice has a DesignError, we assume that it is a SubGraphVerticeRef with a broken reference,

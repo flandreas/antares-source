@@ -9,9 +9,9 @@ import io.antarescircuit.jabbah.draw.style.Themes
  * In contrast to the classical binary nature of a bit, an Antares [Bit] can have an undefined state.
  * [Bit] is designed to be immutable.
  */
-enum class Bit(private val value: Int?) {
-	Undefined(null),
-	Error(null),
+enum class Bit(private val value: Int) {
+	Undefined(-1),
+	Error(-2),
 	False(0),
 	True(1);
 
@@ -20,10 +20,10 @@ enum class Bit(private val value: Int?) {
 		const val SOME_UNDEFINED_CHAR = 'z'
 		const val ERROR_CHAR = 'X'
 
-		val WORD_UNDEFINED: DigitalSignal by lazy { Word.of(Undefined) }
-		val WORD_ERROR: DigitalSignal by lazy { Word.of(Error) }
-		val WORD_FALSE: DigitalSignal by lazy { Word.of(False) }
-		val WORD_TRUE: DigitalSignal by lazy { Word.of(True) }
+		val WORD_UNDEFINED: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { Word.of(Undefined) }
+		val WORD_ERROR: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { Word.of(Error) }
+		val WORD_FALSE: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { DefinedWord.of(false) }
+		val WORD_TRUE: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { DefinedWord.of(true) }
 
 		fun of(value: Int): Bit {
 			return when (value) {
@@ -33,9 +33,7 @@ enum class Bit(private val value: Int?) {
 			}
 		}
 
-		fun of(value: Boolean): Bit {
-			return of(if (value) 1 else 0)
-		}
+		fun of(value: Boolean): Bit = if (value) True else False
 
 		fun of(char: Char): Bit {
 			return when(char) {
@@ -59,7 +57,7 @@ enum class Bit(private val value: Int?) {
 	}
 
 	/** Checks whether this [Bit] has a defined value, i.e. whether it is not `null`.*/
-	val isDefined: Boolean get() = value != null
+	val isDefined: Boolean get() = value >= 0
 
 	/** Checks whether this [Bit] is set, i.e. whether it has the value `1`.*/
 	val isSet: Boolean get() = value == 1
@@ -69,9 +67,9 @@ enum class Bit(private val value: Int?) {
 	/**
 	 * Returns the numerical value of this [Bit], i.e. either `0` or `1`.
 	 * This property can only be accessed for defined [Bit]s.
-	 * @throws KotlinNullPointerException if this [Bit] is undefined
+	 * @throws NullPointerException if this [Bit] is undefined
 	 */
-	val numericalValue: Int get() = value!!
+	val numericalValue: Int get() = if (value >= 0) value else throw NullPointerException("Bit $this is not defined")
 
 	val color: CompositeColor
 		get() {
@@ -87,8 +85,8 @@ enum class Bit(private val value: Int?) {
 		when (this) {
 			Undefined -> WORD_UNDEFINED
 			Error -> WORD_ERROR
-			False -> WORD_FALSE
-			True -> WORD_TRUE
+			False -> DefinedWord.of(false)
+			True -> DefinedWord.of(true)
 		}
 
 	/** Returns the inverse of this [Bit].*/

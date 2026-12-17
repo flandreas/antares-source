@@ -50,6 +50,12 @@ interface SignalHandler : ExecutionErrorHandler {
 	val isStateHidden: Boolean get() = false
 
 	/**
+	 * `true` when driven by a deterministic [io.antarescircuit.jabbah.base.time.ControlledTimeService]
+	 * (e.g. testcase and propagation-delay measurement runs).
+	 */
+	val isControlledTime: Boolean get() = false
+
+	/**
 	 * An optional object set by the main object being executed when execution is started.
 	 * [Actors][Actor] to which this [SignalHandler] gets passed in all relevant methods
 	 * can then access this context object.

@@ -167,15 +167,18 @@ abstract class AbstractSplitter(
 	}
 
 	private fun flushNarrowSide(signalHandler: SignalHandler, force: Boolean) {
-		narrowSidePorts.forEach {
-			it.flush(signalHandler, force)
-			(it as PortImpl<*>).syncIncomingSignalWithNegotiatedOutgoingSignal()
+		val ports = narrowSidePorts
+		for (i in 0 until ports.size) {
+			val port = ports[i]
+			port.flush(signalHandler, force)
+			(port as PortImpl<*>).syncIncomingSignalWithNegotiatedOutgoingSignal()
 		}
 	}
 
 	private fun flushWideSide(signalHandler: SignalHandler, force: Boolean) {
-		wideSidePort.flush(signalHandler, force)
-		(wideSidePort as PortImpl<*>).syncIncomingSignalWithNegotiatedOutgoingSignal()
+		val wide = wideSidePort
+		wide.flush(signalHandler, force)
+		(wide as PortImpl<*>).syncIncomingSignalWithNegotiatedOutgoingSignal()
 	}
 
 	/** ---- [AbstractSplitter] */

@@ -44,14 +44,16 @@ abstract class CalculatingVertice(
 	}
 
 	protected open fun flush(signalHandler: SignalHandler, data: ActorData) {
-		// Tuning: Faster than with streams
-		// Tuning: Faster than with (port in getPorts())
+		// Tuning: Faster than with streams or iterators
+		val graphData = data as GraphActorData
+		val changedPort = graphData.changedPort
+		val force = graphData.force
 		val cnt = portsCount
 		for (i in 0 until cnt) {
 			val port = getPortAtIndex<Any>(i)
-			if (port.portType.isOutput && port !== (data as GraphActorData).changedPort) {
+			if (port.portType.isOutput && port !== changedPort) {
 				// Don't flush OutputPorts that triggered execution to avoid shooting back signals
-				(port as OutputPort<*>).flush(signalHandler, data.force)
+				(port as OutputPort<*>).flush(signalHandler, force)
 			}
 		}
 	}

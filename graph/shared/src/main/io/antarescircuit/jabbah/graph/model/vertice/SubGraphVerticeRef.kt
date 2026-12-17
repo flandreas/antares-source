@@ -391,14 +391,27 @@ class SubGraphVerticeRef(
 			if (signalHandler.isLogTrace) signalHandler.logActorTrace(this) {
 				"input port ${input.portId} of SubGraphVertice changed to ${input.getIncomingSignal()}"
 			}
-			graphInput?.setIncomingSignal(
-				graphType.adaptTo<Any, Any>(ensureGraph().type).convertIncomingSignal(input.getIncomingSignal()),
-				signalHandler,
-				force)
+			if (graphInput != null) {
+				val innerGraph = ensureGraph()
+				val incoming = input.getIncomingSignal()
+				val converted = if (graphType === innerGraph.type) {
+					incoming
+				} else {
+					graphType.adaptTo<Any, Any>(innerGraph.type).convertIncomingSignal(incoming)
+				}
+				graphInput.setIncomingSignal(converted, signalHandler, force)
+			}
+			// During interactive deep execution, scheduling acting on SubGraphVerticeRef only drives glow animations
+			// or single-step breakpoints; skip the no-op round-trip when neither can observe it (keep it for controlled
+			// runs so testcase propagation-delay measurements preserve exact queue drain time).
+			if (signalHandler.isStateHidden && !signalHandler.isControlledTime && !hasActiveActorListener() && !signalHandler.isLogTrace) {
+				stateChanged(signalHandler, Vertice.STATE_CHANGE_INPUT)
+				return
+			}
 		} else if (input.samplesInputsOnArrival && !signalHandler.isInitializationEvent) {
 			// Preserve the inputs from this event even if they change before scheduled execution.
 			// Startup events must read settled inputs, not capture transient initialization values.
-			requestActingAfter(signalHandler, propagationDelay.value, SampledGraphActorData(input, getInputs(), force))
+			requestActingAfter(signalHandler, propagationDelay.value, SampledGraphActorData.fromPorts(input, getPorts(), force))
 			stateChanged(signalHandler, Vertice.STATE_CHANGE_INPUT)
 			return
 		}
@@ -512,10 +525,13 @@ class SubGraphVerticeRef(
 	}
 
 	fun isDeepExecution(deepExecution: Boolean): Boolean {
+		val resolved = graphReference.graph
+		if (resolved != null) {
+			return !resolved.purelyScripted && deepExecution || StringUtils.isEmpty(resolved.script)
+		}
 		try {
-			return (graphReference.graph ?: repository.getMetaGraph(graphUUID!!).graph.model!!).let {
-				!it.purelyScripted && deepExecution || StringUtils.isEmpty(it.script)
-			}
+			val model = repository.getMetaGraph(graphUUID!!).graph.model!!
+			return !model.purelyScripted && deepExecution || StringUtils.isEmpty(model.script)
 		} catch (_: IllegalArgumentException) {
 			throw BrokenReferenceException()
 		}

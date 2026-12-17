@@ -34,10 +34,13 @@ class TriStateBufferCalculator : VerticeCalculator<TriStateBufferGate> {
 				}
 			}
 		}
-		vertice.getOutput<DigitalSignal>().setOutgoingSignalBuffered(result, signalHandler)
+		vertice.getOutputPort().setOutgoingSignalBuffered(result, signalHandler)
 	}
 
 	private fun calculateOutputValue(vertice: TriStateBufferGate, inputValue: DigitalSignal): DigitalSignal {
+		if (!inputValue.isPartiallyUndefined) {
+			return inputValue
+		}
 		return DigitalSignalFactory.ofBits(inputValue.bits.map {
 			when (it) {
 				Undefined -> vertice.undefinedInputResult
@@ -154,9 +157,9 @@ open class TriStateBufferGate(
     /** The result [Bit] if the input is [Bit.Undefined]. */
     open val undefinedInputResult: Bit get() = Bit.False
 
-    fun getInputPort(): DigitalPort = getInput<DigitalSignal>(1) as DigitalPort
+    fun getInputPort(): DigitalPort = getPortAtIndex<DigitalSignal>(0) as DigitalPort
 
-    fun getEnablePort(): DigitalPort = getInput<DigitalSignal>(2) as DigitalPort
+    fun getEnablePort(): DigitalPort = getPortAtIndex<DigitalSignal>(1) as DigitalPort
 
-    fun getOutputPort(): DigitalPort = getOutput<DigitalSignal>() as DigitalPort
+    fun getOutputPort(): DigitalPort = getPortAtIndex<DigitalSignal>(2) as DigitalPort
 }

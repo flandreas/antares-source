@@ -19,23 +19,56 @@ class DigitalCombinedNetAccess(
 ) : CombinedNetAccess<DigitalSignal>(port) {
 
 	override val assertedSignal: DigitalSignal?
-		get() = port.getOutgoingSignal()?.getSubword(width, index)
+		get() {
+			val outgoing = port.getOutgoingSignal() ?: return null
+			return if (index == 0 && width.width == outgoing.bitWidth.width) {
+				outgoing
+			} else {
+				outgoing.getSubword(width, index)
+			}
+		}
 
 	override fun isConsistentWith(signal: DigitalSignal?, signalHandler: SignalHandler): Boolean {
-		if (port.isOutputFullyUndefined) {
+		val outgoing = port.getOutgoingSignal()
+		if (outgoing == null || outgoing.isFullyUndefined) {
 			return true
 		}
-		if (signalHandler.executionContext is GraphExecutionContext<*>) {
+		val ctx = signalHandler.executionContext
+		if (ctx is GraphExecutionContext<*>) {
+			val asserted = if (index == 0 && width.width == outgoing.bitWidth.width) {
+				outgoing
+			} else {
+				outgoing.getSubword(width, index)
+			}
 			@Suppress("UNCHECKED_CAST")
-			return (signalHandler.executionContext as GraphExecutionContext<DigitalSignal>)
-				.netSignalApplier.signalsAreConsistent(assertedSignal, signal)
+			return (ctx as GraphExecutionContext<DigitalSignal>)
+				.netSignalApplier.signalsAreConsistent(asserted, signal)
 		}
 		return false
 	}
 
-	override val isFullyUndefined: Boolean get() = assertedSignal?.isFullyUndefined ?: true
+	override fun isSignalFullyUndefined(signal: DigitalSignal?): Boolean = signal == null || signal.isFullyUndefined
 
-	override val isPartiallyUndefined: Boolean get() = assertedSignal?.isPartiallyUndefined ?: true
+	override val isFullyUndefined: Boolean get() {
+		val outgoing = port.getOutgoingSignal() ?: return true
+		if (outgoing.isFullyUndefined) return true
+		if (!outgoing.isPartiallyUndefined) return false
+		return if (index == 0 && width.width == outgoing.bitWidth.width) {
+			outgoing.isFullyUndefined
+		} else {
+			outgoing.getSubword(width, index).isFullyUndefined
+		}
+	}
+
+	override val isPartiallyUndefined: Boolean get() {
+		val outgoing = port.getOutgoingSignal() ?: return true
+		if (!outgoing.isPartiallyUndefined) return false
+		return if (index == 0 && width.width == outgoing.bitWidth.width) {
+			true
+		} else {
+			outgoing.getSubword(width, index).isPartiallyUndefined
+		}
+	}
 
 	override fun replaceUndefinedFrom(origin: DigitalSignal?, replacement: DigitalSignal?, signalHandler: SignalHandler): DigitalSignal? {
 		var signal = origin

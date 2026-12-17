@@ -49,11 +49,13 @@ class Tunnel(
 
 		private class Calculator : VerticeCalculator<Tunnel> {
 			override fun calculate(vertice: Tunnel, data: GraphActorData, signalHandler: SignalHandler) {
-				(vertice.getPort<DigitalSignal>() as DigitalPort).isOutputDominant = true
-				if (data.changedPort === vertice.getPort<DigitalSignal>(1)) {
-					vertice.getOutput<DigitalSignal>(2).setOutgoingSignalBuffered(data.getSignal(1), signalHandler)
-				} else if (data.changedPort === vertice.getPort<DigitalSignal>(2)) {
-					vertice.getOutput<DigitalSignal>(1).setOutgoingSignalBuffered(data.getSignal(2), signalHandler)
+				val p1 = vertice.getPortAtIndex<DigitalSignal>(0) as DigitalPort
+				val p2 = vertice.getPortAtIndex<DigitalSignal>(1) as DigitalPort
+				p1.isOutputDominant = true
+				if (data.changedPort === p1) {
+					p2.setOutgoingSignalBuffered(data.getSignal(1), signalHandler)
+				} else if (data.changedPort === p2) {
+					p1.setOutgoingSignalBuffered(data.getSignal(2), signalHandler)
 				}
 			}
 		}
@@ -100,8 +102,8 @@ class Tunnel(
 			}
 		}
 
-	val visiblePort: DigitalPort get() = getPort<DigitalSignal>(1) as DigitalPort
-	val invisiblePort: DigitalPort get() = getPort<DigitalSignal>(2) as DigitalPort
+	val visiblePort: DigitalPort get() = getPortAtIndex<DigitalSignal>(0) as DigitalPort
+	val invisiblePort: DigitalPort get() = getPortAtIndex<DigitalSignal>(1) as DigitalPort
 
 	/** ---- [GraphElement] */
 
