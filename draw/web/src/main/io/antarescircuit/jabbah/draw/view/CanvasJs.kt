@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.base.geom.Dimension2D
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
 import io.antarescircuit.jabbah.base.logger
+import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.base.util.JsGlobal
 import io.antarescircuit.jabbah.draw.Canvas
 import io.antarescircuit.jabbah.draw.InputEventContext
@@ -171,7 +172,8 @@ class CanvasJs(
 	/** Zooms by [factor] around a point in CSS pixels, like a pinch gesture. */
 	fun zoomAt(factor: Double, x: Double, y: Double) {
 		val navigator = view.navigator
-		if (!navigator.isZoomFactorInValidRange(view.zoomFactor * factor)) return
+		val next = view.zoomFactor * factor
+		if (!navigator.isZoomFactorInValidRange(next) && !(factor > 1.0 && next <= BaseModule.properties.getFloat(View.PROP_MAX_ZOOM_FACTOR).toDouble())) return
 		view.zoomStrategy = ZoomStrategy.NONE
 		val dpr = surface.devicePixelRatio
 		navigator.multiplyZoomFactor(factor, Point2D(x * dpr, y * dpr))

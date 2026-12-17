@@ -10,9 +10,19 @@ import { memoryApi, useMemoryInfo, type MemoryInfo } from './api'
 import { MemoryView } from './MemoryView'
 import './memory.css'
 
-/** Address widths offered for memory items; the simulator addresses at most 2^31 cells. */
-const ADDRESS_WIDTHS = Array.from({ length: 31 }, (_, i) => i + 1)
+/** Address widths offered for new memory items in the browser (up to 16M cells). */
+const MAX_ADDRESS_WIDTH = 24
+const ADDRESS_WIDTHS = Array.from({ length: MAX_ADDRESS_WIDTH }, (_, i) => i + 1)
 const DATA_WIDTHS = Array.from({ length: 64 }, (_, i) => i + 1)
+
+/** Thresholds above which creating or expanding a memory requires explicit confirmation. */
+const LARGE_ADDRESS_WIDTH = 20
+const LARGE_MEMORY_BYTES = 4 * 1024 * 1024
+
+function isLargeMemory(addressWidth: number, dataWidth: number): boolean {
+	const cells = 2 ** addressWidth
+	return addressWidth >= LARGE_ADDRESS_WIDTH || (cells * dataWidth) / 8 >= LARGE_MEMORY_BYTES
+}
 
 /** Describes a memory size, e.g. "256 cells × 8 bit (256 bytes)". */
 function capacity(addressWidth: number, dataWidth: number): string {
@@ -64,7 +74,9 @@ function NewMemoryDialog({
 	const [name, setName] = useState(initial)
 	const [addressWidth, setAddressWidth] = useState(8)
 	const [dataWidth, setDataWidth] = useState(8)
+	const [confirmedLarge, setConfirmedLarge] = useState(false)
 	const [touched, setTouched] = useState(false)
+	const large = isLargeMemory(addressWidth, dataWidth)
 	const error = !name.trim() ? 'Please enter a name.' : names.includes(name.trim()) ? 'An item with this name already exists.' : null
 	return (
 		<DialogFrame title="New memory" onCancel={() => done(null)}>
@@ -72,7 +84,7 @@ function NewMemoryDialog({
 				onSubmit={(e) => {
 					e.preventDefault()
 					setTouched(true)
-					if (!error) done({ name: name.trim(), addressWidth, dataWidth })
+					if (!error && (!large || confirmedLarge)) done({ name: name.trim(), addressWidth, dataWidth })
 				}}
 			>
 				<div className="dialog-body mem-new">
@@ -83,21 +95,49 @@ function NewMemoryDialog({
 					<div className="mem-new-widths">
 						<label className="field">
 							<span className="field-label">Address width</span>
-							<WidthSelect label="Address width" value={addressWidth} widths={ADDRESS_WIDTHS} onChange={setAddressWidth} />
+							<WidthSelect
+								label="Address width"
+								value={addressWidth}
+								widths={ADDRESS_WIDTHS}
+								onChange={(w) => {
+									setAddressWidth(w)
+									setConfirmedLarge(false)
+								}}
+							/>
 						</label>
 						<label className="field">
 							<span className="field-label">Data width</span>
-							<WidthSelect label="Data width" value={dataWidth} widths={DATA_WIDTHS} onChange={setDataWidth} />
+							<WidthSelect
+								label="Data width"
+								value={dataWidth}
+								widths={DATA_WIDTHS}
+								onChange={(w) => {
+									setDataWidth(w)
+									setConfirmedLarge(false)
+								}}
+							/>
 						</label>
 					</div>
 					<div className="mem-capacity">{capacity(addressWidth, dataWidth)}</div>
+					{large && (
+						<div className="mem-warning" role="alert">
+							<strong>Large memory</strong>
+							<span>
+								This size uses {capacity(addressWidth, dataWidth)} and may slow down the browser or exceed storage limits.
+							</span>
+							<label className="mem-warning-confirm">
+								<input type="checkbox" checked={confirmedLarge} onChange={(e) => setConfirmedLarge(e.target.checked)} />
+								<span>Create this large memory anyway</span>
+							</label>
+						</div>
+					)}
 					{touched && error && <div className="field-error">{error}</div>}
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(null)}>
 						Cancel
 					</button>
-					<button type="submit" className="btn btn-primary">
+					<button type="submit" className="btn btn-primary" disabled={large && !confirmedLarge}>
 						Create memory
 					</button>
 				</div>
@@ -144,6 +184,18 @@ function MemoryInspector() {
 				danger: true,
 			})
 			if (!ok) return
+		} else if (w > info.addressWidth && isLargeMemory(w, info.dataWidth)) {
+			const ok = await dialogs.confirm({
+				title: 'Create a large memory?',
+				message: (
+					<>
+						Increasing the address width to <strong>{w} bits</strong> allocates {capacity(w, info.dataWidth)}, which may
+						slow down the browser or exceed storage limits.
+					</>
+				),
+				confirmLabel: 'Increase size',
+			})
+			if (!ok) return
 		}
 		await memoryApi.setAddressWidth(w)
 	}
@@ -161,6 +213,18 @@ function MemoryInspector() {
 				),
 				confirmLabel: 'Shrink',
 				danger: true,
+			})
+			if (!ok) return
+		} else if (w > info.dataWidth && !isLargeMemory(info.addressWidth, info.dataWidth) && isLargeMemory(info.addressWidth, w)) {
+			const ok = await dialogs.confirm({
+				title: 'Create a large memory?',
+				message: (
+					<>
+						Increasing the data width to <strong>{w} bits</strong> allocates {capacity(info.addressWidth, w)}, which may
+						slow down the browser or exceed storage limits.
+					</>
+				),
+				confirmLabel: 'Increase size',
 			})
 			if (!ok) return
 		}

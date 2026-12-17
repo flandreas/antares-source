@@ -154,6 +154,14 @@ internal class WebLibrary(
                     ?.removePrefix(DRAG_TYPE_PREFIX)
                     ?.let { decodeKey(it) }
 
+            private fun snapModel(e: Editor, viewLocation: Point2D): Point2D {
+                val p = e.view.viewToModel(viewLocation)
+                if (!e.snapManager.snapEnabled) return p
+                val r = SnapResult()
+                e.view.grid.snap(p.x, p.y, r)
+                return p.add(r.dx, r.dy)
+            }
+
             override fun onDragEnter(event: WebDragEvent, viewLocation: Point2D) = onDragOver(event, viewLocation)
 
             override fun onDragOver(event: WebDragEvent, viewLocation: Point2D) {
@@ -161,7 +169,8 @@ internal class WebLibrary(
                 if (!canPlace()) return
                 event.preventDefault()
                 val e = editor()
-                if (newKey != key || component == null) {
+                val created = newKey != key || component == null
+                if (created) {
                     key = newKey
                     val element = element(newKey) ?: return
                     if (checkPlaceable(element, e) != null) {
@@ -176,7 +185,13 @@ internal class WebLibrary(
                         null
                     }
                 }
-                component?.let { e.dragManager.setDropComponent(it, e.view.viewToModel(viewLocation)) }
+                component?.let {
+                    if (created) {
+                        // Initialize at a grid-snapped point, then run a drag step so snap-to-port and AutoConnector highlights activate immediately
+                        e.dragManager.setDropComponent(it, snapModel(e, viewLocation))
+                    }
+                    e.dragManager.setDropComponent(it, e.view.viewToModel(viewLocation))
+                }
             }
 
             override fun onDragLeave(event: WebDragEvent) {
@@ -187,6 +202,10 @@ internal class WebLibrary(
 				val k = currentKey(event)
 				val dropped = component
 				val e = editor()
+				if (k != null && canPlace() && dropped != null) {
+					e.dragManager.setDropComponent(dropped, e.view.viewToModel(viewLocation))
+				}
+				val droppedLocation = dropped?.location
 				reset()
 				if (k == null || !canPlace()) return
 				event.preventDefault()
@@ -194,11 +213,7 @@ internal class WebLibrary(
 				checkPlaceable(element, e)?.let {
 					throw IllegalArgumentException(it)
 				}
-				val location = dropped?.location ?: e.view.viewToModel(viewLocation).let { p ->
-					val r = SnapResult()
-					e.view.grid.snap(p.x, p.y, r)
-					p.add(r.dx, r.dy)
-				}
+				val location = droppedLocation ?: snapModel(e, viewLocation)
 				val rotation = if (dropped?.useRotation == true) dropped.rotation else Rotation.R0
 				GraphViewModule.graphViewAppService.addGraphElementViewFromLibrary(element, location, rotation, e)
 				canvas.requestViewFocus()

@@ -75,7 +75,7 @@ internal fun WebPropertyRegistry.registerGraphProperties() {
 	define<AbstractVerticeView<*>>({ isStandardVertice(it) }) {
 		modelId()
 		componentLocation()
-		longValue("propagationDelay", "graph.property.propagationDelay", { it.propagationDelay }, { b, v -> b.propagationDelay = v }, group = WebGroups.SIMULATION)
+		longValue("propagationDelay", "graph.property.propagationDelay", { it.propagationDelay }, { b, v -> b.propagationDelay = v }, min = 0, group = WebGroups.SIMULATION)
 		shadow()
 		customColor()
 		description({ it.description }, { b, v -> b.description = v })
@@ -150,7 +150,16 @@ internal fun WebPropertyRegistry.registerGraphProperties() {
 	// GraphViewImplBeanInfo: the circuit sheet itself
 	define<GraphViewImpl> { gv ->
 		readOnly("type.typeName", "graph.property.type", { it.type?.typeName })
-		translatable("translatableName", "graph.property.GraphViewImpl", { it.translatableName }, { b, v -> b.translatableName = v })
+		translatable("translatableName", "graph.property.GraphViewImpl", { it.translatableName }, { b, v ->
+			val trimmed = io.antarescircuit.jabbah.base.richtext.RichText.stripToPlainText(v.getOptionalTranslation() ?: "").trim()
+			require(trimmed.isNotEmpty()) { "Please enter a name." }
+			val currentUuid = b.graph?.uuid
+			val lib = LibraryModule.libraryHolder.l
+			if (lib != null && hasOtherCircuitNamed(lib, currentUuid, trimmed)) {
+				throw IllegalArgumentException("An item with this name already exists.")
+			}
+			b.translatableName = v
+		})
 		if (gv.graph?.parameterDefinitions?.hasAnyWithSemantic(GraphSemantic.PropagationDelay) != true) {
 			long("effectivePropagationDelay", "graph.property.propagationDelay", { it.effectivePropagationDelay }, { b, v -> b.effectivePropagationDelay = v }, min = 0, group = WebGroups.SIMULATION)
 		}
@@ -217,6 +226,19 @@ internal fun WebPropertyRegistry.registerGraphProperties() {
 	}
 	define<AnalogLEDControlView> {
 		remove("id", "location")
+	}
+}
+
+private fun hasOtherCircuitNamed(
+	dir: io.antarescircuit.jabbah.graph.library.LibraryDirectory,
+	currentUuid: io.antarescircuit.jabbah.base.UUID?,
+	name: String,
+): Boolean = dir.getItems().any { item ->
+	when (item) {
+		is io.antarescircuit.jabbah.graph.library.ContainerLibraryElement ->
+			item.uuid != currentUuid && io.antarescircuit.jabbah.base.richtext.RichText.stripToPlainText(item.name.value).trim() == name
+		is io.antarescircuit.jabbah.graph.library.LibraryDirectory -> hasOtherCircuitNamed(item, currentUuid, name)
+		else -> false
 	}
 }
 

@@ -98,3 +98,10 @@
 .export-message {
 	white-space: pre-line;
 }
+
+@media (max-width: 480px) {
+	.export-row {
+		grid-template-columns: 112px 1fr;
+		gap: var(--space-2);
+	}
+}

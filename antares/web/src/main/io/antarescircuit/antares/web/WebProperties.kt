@@ -95,6 +95,9 @@ internal class WebProperties(
 
 	private fun propertyOf(bean: Any, key: String) = WebPropertyRegistry.propertiesOf(bean).firstOrNull { it.key == key }
 
+	/** Returns the display label of property [key] on the current selection, if present. */
+	fun labelOf(key: String): String? = beans(activeEditor).firstOrNull()?.let { propertyOf(it, key)?.label }
+
 	fun describe(): String {
 		val e = activeEditor
 		val beans = beans(e)

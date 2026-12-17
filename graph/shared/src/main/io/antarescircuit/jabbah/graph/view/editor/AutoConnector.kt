@@ -88,8 +88,8 @@ object AutoConnector : DragManagerPlugin {
 		matchPoints(editor.drawing as GraphView, draggedVerticeView)
 
 		if (points.isNotEmpty() || denyPoints.isNotEmpty()) {
+			highlight.setPoints(points, denyPoints)
 			if (!isHighlightDisplayed) {
-				highlight.setPoints(points, denyPoints)
 				addHighlight(editor.view)
 			}
 		} else {

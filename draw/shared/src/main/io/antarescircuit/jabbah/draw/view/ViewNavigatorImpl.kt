@@ -60,7 +60,7 @@ class ViewNavigatorImpl(
 	override fun setZoomFactor(zoomFactor: Double, zoomLocation: Point2D?) {
 		val effZoomLocation = zoomLocation ?: view.center
 
-		if (!isZoomFactorInValidRange(zoomFactor)) {
+		if (!isZoomFactorInValidRange(zoomFactor) && !(zoomFactor > view.zoomFactor && zoomFactor <= maxZoomFactor)) {
 			return
 		}
 
@@ -84,7 +84,7 @@ class ViewNavigatorImpl(
 
 	override fun multiplyZoomFactor(factor: Double, zoomLocation: Point2D?) {
 		val zoomFactor = view.zoomFactor * factor
-		if (isZoomFactorInValidRange(zoomFactor)) {
+		if (isZoomFactorInValidRange(zoomFactor) || (factor > 1.0 && zoomFactor <= maxZoomFactor)) {
 			setZoomFactor(zoomFactor, zoomLocation)
 		}
 	}
@@ -125,15 +125,17 @@ class ViewNavigatorImpl(
 	}
 
 	override fun fit() {
-		val zoomFactor = calculateFitZoomFactor()
-		if (isZoomFactorInValidRange(zoomFactor)) {
+		val rawZoom = calculateFitZoomFactor()
+		if (rawZoom.isFinite() && rawZoom > 0.0) {
+			val zoomFactor = rawZoom.coerceIn(1e-5, maxZoomFactor)
 			setZoomPan(ZoomPan(view, zoomFactor, calculateContentCenterPan(zoomFactor), view::devicePixelRatio))
 		}
 	}
 
 	override fun fitMaxNormal() {
-		val zoomFactor = calculateFixMaxNormalZoomFactor()
-		if (isZoomFactorInValidRange(zoomFactor)) {
+		val rawZoom = calculateFixMaxNormalZoomFactor()
+		if (rawZoom.isFinite() && rawZoom > 0.0) {
+			val zoomFactor = rawZoom.coerceIn(1e-5, maxZoomFactor)
 			setZoomPan(ZoomPan(view, zoomFactor, calculateContentCenterPan(zoomFactor, fixMaxNormal = true), view::devicePixelRatio))
 		}
 	}

@@ -343,7 +343,9 @@ function SimulationSettingsPopover({
 			}
 			left = Math.max(8, Math.min(left, window.innerWidth - width - 8))
 			top = Math.max(minTop, top)
-			const maxHeight = Math.max(180, window.innerHeight - top - 12)
+			const statusbar = document.querySelector('.statusbar')?.getBoundingClientRect()
+			const bottomReserve = statusbar && statusbar.height > 0 ? Math.ceil(statusbar.height) + 8 : 12
+			const maxHeight = Math.max(180, window.innerHeight - top - bottomReserve)
 			setPos({ left, top, maxHeight })
 		}
 		position()

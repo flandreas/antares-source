@@ -313,10 +313,85 @@ class AntaresWebEditor(
 		CurrentApplicationVersion.dataVersion = AntaresModuleJs.DATA_VERSION
 		LogSystem.level = LogLevel.Info
 
-		// The desktop's light themes select in yellow, which is barely visible on white; the web selects in blue
-		val blue = io.antarescircuit.jabbah.draw.graphics.Color(37, 99, 235)
+		// Higher-contrast light theme colors for the web canvas (keeps the desktop themes and dark theme untouched)
+		val selFg = io.antarescircuit.jabbah.draw.graphics.Color(194, 65, 12)
+		val selBg = io.antarescircuit.jabbah.draw.graphics.Color(255, 237, 213)
+		val selText = io.antarescircuit.jabbah.draw.graphics.Color(154, 52, 18)
 		io.antarescircuit.antares.view.theme.AbstractAntaresLightThemeBuilder.selectionStyle = io.antarescircuit.jabbah.draw.style.BasicStyle(
-			color = io.antarescircuit.jabbah.draw.graphics.CompositeColor(blue, io.antarescircuit.jabbah.draw.graphics.Color(219, 234, 254), blue)
+			color = io.antarescircuit.jabbah.draw.graphics.CompositeColor(selFg, selBg, selText)
+		)
+		io.antarescircuit.antares.view.theme.WinterThemeBuilder.objectColor = io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+			foregroundColor = io.antarescircuit.jabbah.draw.graphics.Color(30, 58, 95),
+			backgroundColor = io.antarescircuit.jabbah.draw.graphics.Color(235, 242, 249),
+			textColor = io.antarescircuit.jabbah.draw.graphics.Color(20, 38, 66)
+		)
+		io.antarescircuit.antares.view.theme.AbstractAntaresLightThemeBuilder.lightOverlay =
+			io.antarescircuit.jabbah.draw.graphics.Color(255, 255, 255, 110)
+		io.antarescircuit.antares.view.theme.AbstractAntaresLightThemeBuilder.lightReferenceColors = listOf(
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+					io.antarescircuit.jabbah.draw.graphics.Color(161, 98, 7),
+					io.antarescircuit.jabbah.draw.graphics.Color(254, 243, 199),
+					io.antarescircuit.jabbah.draw.graphics.Color(113, 63, 18)
+				),
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.YELLOW_ON_DARK
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+					io.antarescircuit.jabbah.draw.graphics.Color(185, 28, 28),
+					io.antarescircuit.jabbah.draw.graphics.Color(254, 226, 226),
+					io.antarescircuit.jabbah.draw.graphics.Color(127, 29, 29)
+				),
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.RED_ON_DARK
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+					io.antarescircuit.jabbah.draw.graphics.Color(3, 105, 161),
+					io.antarescircuit.jabbah.draw.graphics.Color(224, 242, 254),
+					io.antarescircuit.jabbah.draw.graphics.Color(12, 74, 110)
+				),
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.BLUE_ON_DARK
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+					io.antarescircuit.jabbah.draw.graphics.Color(21, 128, 61),
+					io.antarescircuit.jabbah.draw.graphics.Color(220, 252, 231),
+					io.antarescircuit.jabbah.draw.graphics.Color(20, 83, 45)
+				),
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.GREEN_ON_DARK
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+					io.antarescircuit.jabbah.draw.graphics.Color(190, 24, 93),
+					io.antarescircuit.jabbah.draw.graphics.Color(252, 231, 243),
+					io.antarescircuit.jabbah.draw.graphics.Color(131, 24, 67)
+				),
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.PINK_ON_DARK
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+					io.antarescircuit.jabbah.draw.graphics.Color(109, 40, 217),
+					io.antarescircuit.jabbah.draw.graphics.Color(237, 233, 254),
+					io.antarescircuit.jabbah.draw.graphics.Color(76, 29, 149)
+				),
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.VIOLET_ON_DARK
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+					io.antarescircuit.jabbah.draw.graphics.Color(71, 85, 105),
+					io.antarescircuit.jabbah.draw.graphics.Color(226, 232, 240),
+					io.antarescircuit.jabbah.draw.graphics.Color(30, 41, 59)
+				),
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.GRAY.darker()
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.WHITE,
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.WHITE.darker()
+			),
+			io.antarescircuit.jabbah.draw.graphics.ReferenceColor(
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.BLACK,
+				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.BLACK.darker()
+			)
 		)
 		AntaresThemes.install(if (dark) DARK_THEME else LIGHT_THEME)
 
@@ -433,10 +508,47 @@ class AntaresWebEditor(
 		if (event is CommandEvent && event.type in DOCUMENT_CHANGES) {
 			unsaved = true
 			revision++
+			updatePortCoincidenceWarnings()
 			scheduleAutosave()
 		}
 		if (::library.isInitialized) library.handleEvent(event)
 		notifyChanged()
+	}
+
+	/**
+	 * Marks unconnected ports whose connection point coincides with another unconnected port or an open wire
+	 * endpoint (mirroring desktop's PortViewCoincidenceCheck and extending it to open wire endpoints).
+	 */
+	private fun updatePortCoincidenceWarnings() {
+		if (!::frame.isInitialized || isSymbolView) return
+		val graphView = editor.view.drawing as? GraphView ?: return
+		val unconnected = mutableListOf<io.antarescircuit.jabbah.graph.view.port.PortView<*>>()
+		val openEndpoints = mutableListOf<Point2D>()
+		graphView.getEdgeViews().forEach { ev ->
+			if (ev.origin == null) openEndpoints.add(ev.originEndpointView.location)
+			if (ev.destination == null) openEndpoints.add(ev.destinationEndpointView.location)
+		}
+		var changed = false
+		graphView.getVerticeViews().forEach { vv ->
+			vv.getPortViews().forEach { pv ->
+				if (!pv.port.isConnected) {
+					unconnected.add(pv)
+				} else if (pv.coincidenceWarning) {
+					pv.coincidenceWarning = false
+					changed = true
+				}
+			}
+		}
+		unconnected.forEach { pv ->
+			val pt = pv.owner?.getUnconnectedPortConnectionPoint(pv.port)
+			val warn = unconnected.any { it !== pv && it.owner !== pv.owner && pv.coincidesWith(it) } ||
+				(pt != null && openEndpoints.any { it == pt })
+			if (pv.coincidenceWarning != warn) {
+				pv.coincidenceWarning = warn
+				changed = true
+			}
+		}
+		if (changed) graphView.validate()
 	}
 
 	/** ---- Feature modules */
@@ -546,6 +658,7 @@ class AntaresWebEditor(
 		frame.containerPanelController.active = symbol
 		DrawViewModule.viewManager.activeView = if (symbol) frame.containerPanelController.drawingView else editView
 		modeHolder.updateEditorEditability()
+		if (!symbol) updatePortCoincidenceWarnings()
 		notifyChanged()
 	}
 
@@ -672,7 +785,9 @@ class AntaresWebEditor(
 
 	private fun zoomBy(factor: Double) = guarded(Unit) {
 		val view = DrawViewModule.viewManager.activeView?.view ?: editor.view
-		if (view.navigator.isZoomFactorInValidRange(view.zoomFactor * factor)) {
+		val next = view.zoomFactor * factor
+		val maxZoom = BaseModule.properties.getFloat(io.antarescircuit.jabbah.draw.View.PROP_MAX_ZOOM_FACTOR)
+		if (view.navigator.isZoomFactorInValidRange(next) || (factor > 1.0 && next <= maxZoom)) {
 			view.navigator.multiplyZoomFactor(factor)
 			view.zoomStrategy = ZoomStrategy.NONE
 		}
@@ -913,7 +1028,7 @@ class AntaresWebEditor(
 			properties.set(key, jsonElementToKotlin(parseJson(value)))
 		} catch (e: IllegalArgumentException) {
 			// A value the property doesn't accept (e.g. an unsupported bit width) is the user's input, not a failure
-			onMessage("warning", "", e.message ?: Translations.getString("base.error.txt"))
+			onMessage("warning", properties.labelOf(key) ?: "", e.message ?: Translations.getString("base.error.txt"))
 		}
 		notifyChanged()
 	}

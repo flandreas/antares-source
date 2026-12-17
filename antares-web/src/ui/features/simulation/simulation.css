@@ -81,7 +81,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-2);
-	padding: 10px 10px 8px 14px;
+	padding: 8px 10px 7px 14px;
 	border-bottom: 1px solid var(--border);
 	flex: none;
 }
@@ -96,14 +96,14 @@
 	min-height: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: 6px 14px 12px;
+	padding: 4px 14px 10px;
 }
 
 .sim-pop-section {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
-	padding: 8px 0;
+	gap: 4px;
+	padding: 6px 0;
 }
 
 .sim-pop-section + .sim-pop-section {
@@ -157,7 +157,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-3);
-	min-height: 26px;
+	min-height: 24px;
 	cursor: pointer;
 }
 

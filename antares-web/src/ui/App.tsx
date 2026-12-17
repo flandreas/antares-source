@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertTriangle, BookOpen, Bug, ExternalLink, Plus } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
@@ -378,69 +378,77 @@ function Editor({
 	}, [])
 
 	const noProject = !state.project && !restoring
+	const projectsVisible = showProjects || noProject
+	const workspaceRef = useRef<HTMLDivElement>(null)
+
+	useLayoutEffect(() => {
+		if (workspaceRef.current) workspaceRef.current.inert = projectsVisible
+	}, [projectsVisible])
 
 	return (
 		<div className={`app${sidebar ? '' : ' no-sidebar'}${inspector ? '' : ' no-inspector'}${aiOpen ? ' has-ai' : ''}`}>
-			<TopBar
-				state={state}
-				dark={dark}
-				onToggleTheme={onToggleTheme}
-				onShowShortcuts={() => setShowShortcuts(true)}
-				onShowProjects={() => setShowProjects(true)}
-				onShowPreferences={() => setShowPreferences(true)}
-				menuActions={{
-					showProjects: () => setShowProjects(true),
-					toggleSidebar,
-					toggleInspector,
-					toggleTheme: onToggleTheme,
-					showShortcuts: () => setShowShortcuts(true),
-					showPreferences: () => setShowPreferences(true),
-					showAbout: () => void showAbout(),
-				}}
-			/>
-			{sidebar && (
-				<Sidebar
+			<div ref={workspaceRef} className="app-workspace" aria-hidden={projectsVisible || undefined}>
+				<TopBar
 					state={state}
-					tab={sidebarTab}
-					onTabChange={setSidebarTab}
-					onClose={sidebarFloats ? () => setDrawer(null) : undefined}
-					onItemOpen={sidebarFloats ? () => setDrawer(null) : undefined}
-					onInlineCreateState={handleInlineCreateState}
-				/>
-			)}
-			<CanvasArea state={state} />
-			{state.project && !state.circuit && !state.document && !restoring && (
-				<div className="canvas-empty no-circuit-overlay">
-					<div className="canvas-empty-card no-circuit-card">
-						<strong>No circuit open</strong>
-						<span>Select a circuit from the project tree, or create a new one to start building.</span>
-						{state.mode === 'edit' && (
-							<button type="button" className="btn btn-primary btn-sm" onClick={createQuickCircuit}>
-								<Plus size={14} /> New circuit
-							</button>
-						)}
-					</div>
-				</div>
-			)}
-			{aiOpen && <AiChatPanel />}
-			{floatingDrawer && (
-				<div
-					className="drawer-backdrop"
-					aria-hidden="true"
-					onPointerDown={(e) => {
-						e.preventDefault()
-						closeDrawer()
+					dark={dark}
+					onToggleTheme={onToggleTheme}
+					onShowShortcuts={() => setShowShortcuts(true)}
+					onShowProjects={() => setShowProjects(true)}
+					onShowPreferences={() => setShowPreferences(true)}
+					menuActions={{
+						showProjects: () => setShowProjects(true),
+						toggleSidebar,
+						toggleInspector,
+						toggleTheme: onToggleTheme,
+						showShortcuts: () => setShowShortcuts(true),
+						showPreferences: () => setShowPreferences(true),
+						showAbout: () => void showAbout(),
 					}}
 				/>
-			)}
-			{inspector && <Inspector state={state} onClose={inspectorFloats ? closeDrawer : undefined} />}
-			<StatusBar
-				sidebar={sidebar}
-				inspector={inspector}
-				onToggleSidebar={toggleSidebar}
-				onToggleInspector={toggleInspector}
-			/>
-			{(showProjects || noProject) && (
+				{sidebar && (
+					<Sidebar
+						state={state}
+						tab={sidebarTab}
+						onTabChange={setSidebarTab}
+						onClose={sidebarFloats ? () => setDrawer(null) : undefined}
+						onItemOpen={sidebarFloats ? () => setDrawer(null) : undefined}
+						onInlineCreateState={handleInlineCreateState}
+					/>
+				)}
+				<CanvasArea state={state} />
+				{state.project && !state.circuit && !state.document && !restoring && (
+					<div className="canvas-empty no-circuit-overlay">
+						<div className="canvas-empty-card no-circuit-card">
+							<strong>No circuit open</strong>
+							<span>Select a circuit from the project tree, or create a new one to start building.</span>
+							{state.mode === 'edit' && (
+								<button type="button" className="btn btn-primary btn-sm" onClick={createQuickCircuit}>
+									<Plus size={14} /> New circuit
+								</button>
+							)}
+						</div>
+					</div>
+				)}
+				{aiOpen && <AiChatPanel />}
+				{floatingDrawer && (
+					<div
+						className="drawer-backdrop"
+						aria-hidden="true"
+						onPointerDown={(e) => {
+							e.preventDefault()
+							closeDrawer()
+						}}
+					/>
+				)}
+				{inspector && <Inspector state={state} onClose={inspectorFloats ? closeDrawer : undefined} />}
+				<StatusBar
+					sidebar={sidebar}
+					inspector={inspector}
+					onToggleSidebar={toggleSidebar}
+					onToggleInspector={toggleInspector}
+				/>
+			</div>
+			{projectsVisible && (
 				<ProjectsScreen
 					closable={!noProject}
 					dark={dark}

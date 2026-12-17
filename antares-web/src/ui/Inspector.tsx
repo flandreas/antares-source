@@ -253,7 +253,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 					<section key={group} className="prop-group">
 						<h3>{groupLabel(group)}</h3>
 						{props.map((p) => (
-							<PropertyRow key={`${beanKey}|${p.key}`} property={p} editable={editable} />
+							<PropertyRow key={`${beanKey}|${p.key}`} property={p} editable={editable} isCircuit={sheet.isCircuit} />
 						))}
 					</section>
 				))}
@@ -292,7 +292,7 @@ function SymbolHelp() {
 	)
 }
 
-function PropertyRow({ property: p, editable }: { property: PropertyDescriptor; editable: boolean }) {
+function PropertyRow({ property: p, editable, isCircuit }: { property: PropertyDescriptor; editable: boolean; isCircuit: boolean }) {
 	const readOnly = !editable || p.type === 'readonly'
 	const isBool = p.type === 'boolean' || (p.type === 'readonly' && typeof p.value === 'boolean')
 	const isChoice = (p.type === 'choice' || p.type === 'color') && !!p.choices
@@ -343,7 +343,7 @@ function PropertyRow({ property: p, editable }: { property: PropertyDescriptor; 
 			const text = String(p.value ?? '—')
 			return <div className="prop-static">{text}</div>
 		}
-		return <TextField id={id} property={p} readOnly={readOnly} />
+		return <TextField id={id} property={p} readOnly={readOnly} isCircuit={isCircuit} />
 	})()
 
 	return (
@@ -360,8 +360,10 @@ function ColorDot({ choice }: { choice?: PropertyChoice }) {
 	return <span className="color-dot" style={{ background: choice?.color ?? 'transparent' }} />
 }
 
+const MAX_LOCATION = 50_000
+
 /** A text or number field that commits on blur or Enter, and reverts on Escape. */
-function TextField({ id, property: p, readOnly }: { id: string; property: PropertyDescriptor; readOnly: boolean }) {
+function TextField({ id, property: p, readOnly, isCircuit }: { id: string; property: PropertyDescriptor; readOnly: boolean; isCircuit: boolean }) {
 	const external = p.value === null || p.value === undefined ? '' : String(p.value)
 	const [value, setValue] = useState(external)
 	const [focused, setFocused] = useState(false)
@@ -372,6 +374,11 @@ function TextField({ id, property: p, readOnly }: { id: string; property: Proper
 	}, [external, focused])
 
 	const numeric = p.type === 'integer' || p.type === 'number'
+	const rangeText = () => `Please enter a value between ${p.min ?? '−∞'} and ${p.max ?? '∞'}.`
+	const reject = (message: string) => {
+		setValue(external)
+		engine.message('warning', p.label, message)
+	}
 	const commit = () => {
 		if (reverting.current) {
 			reverting.current = false
@@ -379,25 +386,66 @@ function TextField({ id, property: p, readOnly }: { id: string; property: Proper
 			return
 		}
 		if (value === external) return
+		const trimmed = value.trim()
 		// A number field reads as empty while its text isn't a number (e.g. "1e"), which must not clear the value
-		if (numeric && p.optional && value.trim() === '' && !input.current?.validity.badInput) {
+		if (numeric && p.optional && trimmed === '' && !input.current?.validity.badInput) {
 			engine.setProperty(p.key, null)
-		} else if (numeric) {
-			const n = Number(value)
-			if (value.trim() === '' || Number.isNaN(n) || (p.type === 'integer' && !Number.isInteger(n))) {
-				setValue(external)
-				engine.message('warning', p.label, p.type === 'integer' ? 'Please enter a whole number.' : 'Please enter a number.')
+			return
+		}
+		if (numeric) {
+			const n = Number(trimmed)
+			if (trimmed === '' || !Number.isFinite(n) || (p.type === 'integer' && !Number.isInteger(n))) {
+				reject(p.type === 'integer' ? 'Please enter a whole number.' : 'Please enter a number.')
 				return
 			}
-			if ((p.min !== null && n < p.min) || (p.max !== null && n > p.max)) {
-				setValue(external)
-				engine.message('warning', p.label, `Please enter a value between ${p.min ?? '−∞'} and ${p.max ?? '∞'}.`)
+			if ((p.min !== null && n < p.min) || (p.max !== null && n > p.max) || (p.type === 'integer' && !Number.isSafeInteger(n))) {
+				reject(rangeText())
 				return
 			}
 			engine.setProperty(p.key, n)
-		} else {
-			engine.setProperty(p.key, value)
+			return
 		}
+		if (p.key === 'location') {
+			const parts = value.split(',')
+			if (parts.length !== 2) {
+				reject('Please enter coordinates as "x, y".')
+				return
+			}
+			const x = Number(parts[0].trim())
+			const y = Number(parts[1].trim())
+			if (parts[0].trim() === '' || parts[1].trim() === '' || !Number.isFinite(x) || !Number.isFinite(y)) {
+				reject('Please enter coordinates as "x, y".')
+				return
+			}
+			if (Math.abs(x) > MAX_LOCATION || Math.abs(y) > MAX_LOCATION) {
+				reject(`Please enter coordinates between -${MAX_LOCATION} and ${MAX_LOCATION}.`)
+				return
+			}
+			engine.setProperty(p.key, value)
+			return
+		}
+		if (p.type === 'text' && (p.min !== null || p.max !== null) && !trimmed.startsWith('=')) {
+			const n = Number(trimmed)
+			if (trimmed === '' || !Number.isFinite(n) || !Number.isInteger(n)) {
+				reject('Please enter a whole number.')
+				return
+			}
+			if ((p.min !== null && n < p.min) || (p.max !== null && n > p.max) || !Number.isSafeInteger(n)) {
+				reject(rangeText())
+				return
+			}
+		}
+		if (isCircuit && p.key === 'translatableName') {
+			if (!trimmed) {
+				reject('Please enter a name.')
+				return
+			}
+			if (trimmed !== external.trim() && itemNames('circuit').includes(trimmed)) {
+				reject('An item with this name already exists.')
+				return
+			}
+		}
+		engine.setProperty(p.key, value)
 	}
 
 	const common = {

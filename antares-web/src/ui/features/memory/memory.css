@@ -12,15 +12,20 @@
 	display: flex;
 	align-items: center;
 	flex-wrap: nowrap;
-	gap: 6px;
-	padding: var(--space-2) var(--space-3);
+	gap: 4px;
+	padding: var(--space-2);
 	border-bottom: 1px solid var(--border);
 	background: var(--bg-panel);
 	overflow-x: auto;
 }
 
 .mem-toolbar .segmented.small button {
-	padding: 0 8px;
+	padding: 0 6px;
+}
+
+.mem-toolbar .btn-sm {
+	padding: 0 7px;
+	gap: 4px;
 }
 
 .mem-toolbar .btn-sm svg {
@@ -36,7 +41,7 @@
 }
 
 .mem-goto .input {
-	width: 120px;
+	width: 98px;
 	height: 26px;
 	font-family: var(--font-mono);
 	font-size: var(--text-sm);
@@ -304,4 +309,34 @@
 	color: var(--text-faint);
 	font-size: var(--text-sm);
 	font-variant-numeric: tabular-nums;
+}
+
+.mem-warning {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: var(--space-2) var(--space-3);
+	border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--warn) 10%, var(--bg-panel));
+	color: var(--text);
+	font-size: var(--text-sm);
+}
+
+.mem-warning strong {
+	color: var(--warn);
+}
+
+.mem-warning-confirm {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin-top: 2px;
+	cursor: pointer;
+	font-weight: 500;
+}
+
+.mem-warning-confirm input {
+	margin: 0;
+	accent-color: var(--accent);
 }

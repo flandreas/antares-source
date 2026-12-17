@@ -11,5 +11,8 @@ object WinterThemeBuilder : AbstractAntaresLightThemeBuilder("Winter") {
 		backgroundColor = Color(220, 237, 250)
 	)
 
-	override fun build(): AntaresTheme = standardForColor(SKY_BLUE)
+	/** The component color used by the Winter theme (the web editor uses a higher-contrast shade). */
+	var objectColor: CompositeColor = SKY_BLUE
+
+	override fun build(): AntaresTheme = standardForColor(objectColor)
 }

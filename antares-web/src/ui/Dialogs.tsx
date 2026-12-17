@@ -140,7 +140,7 @@ function updateInert() {
 	inerted.clear()
 	for (let node = modals.at(-1)?.el; node?.parentElement && node.parentElement !== document.body; node = node.parentElement) {
 		for (const sibling of node.parentElement.children) {
-			if (sibling === node || sibling.classList.contains('toasts')) continue
+			if (sibling === node || sibling.classList.contains('toasts') || sibling.hasAttribute('inert')) continue
 			sibling.setAttribute('inert', '')
 			inerted.add(sibling)
 		}
