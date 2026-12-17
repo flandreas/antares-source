@@ -1443,6 +1443,10 @@ input[type='range'] {
 	padding: 4px 0;
 }
 
+.prop-row.inline {
+	grid-template-columns: 1fr auto;
+}
+
 .prop-row.inline .prop-control {
 	display: flex;
 	justify-content: flex-end;
