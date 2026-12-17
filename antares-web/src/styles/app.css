@@ -213,7 +213,7 @@ kbd {
 	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 	align-items: center;
 	gap: var(--space-3);
-	padding: 0 var(--space-2) 0 var(--space-3);
+	padding: 0 var(--space-3);
 	background: var(--bg-panel);
 	border-bottom: 1px solid var(--border);
 	min-width: 0;
@@ -224,8 +224,12 @@ kbd {
 	display: flex;
 	align-items: center;
 	gap: 2px;
+	height: 100%;
 	min-width: 0;
-	overflow: hidden;
+	padding: 0 3px;
+	margin: 0 -3px;
+	overflow-x: clip;
+	overflow-y: visible;
 }
 
 .topbar-left > * {
@@ -1069,17 +1073,29 @@ input[type='range'] {
 	padding: 2px 8px 2px 2px;
 	font-size: var(--text-sm);
 	white-space: nowrap;
+	overflow: hidden;
+}
+
+.breadcrumbs > .icon-btn,
+.breadcrumbs > .pill,
+.breadcrumbs > .btn {
+	flex: none;
 }
 
 .crumb {
 	display: inline-flex;
 	align-items: center;
+	flex: 0 1 auto;
 	min-width: 0;
+}
+
+.crumb:not(:last-of-type) {
+	flex-shrink: 2;
 }
 
 .crumb button,
 .crumb .current {
-	max-width: 180px;
+	max-width: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
@@ -1362,8 +1378,8 @@ input[type='range'] {
 /* Gap and padding are mirrored in InspectorTabs, which moves tabs that don't fit into a "More" menu */
 .inspector .inspector-tabs {
 	position: relative;
-	gap: 10px;
-	padding: 0 12px;
+	gap: 8px;
+	padding: 0 10px;
 	overflow: hidden;
 }
 
@@ -2292,6 +2308,52 @@ textarea.input {
 	}
 }
 
+.drawer-backdrop {
+	position: fixed;
+	z-index: 19;
+	top: var(--topbar-h);
+	left: 0;
+	right: 0;
+	bottom: var(--statusbar-h);
+	background: rgba(15, 20, 28, 0.36);
+	animation: fade-in 120ms var(--ease);
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+	:root {
+		--statusbar-h: 44px;
+	}
+
+	.statusbar {
+		padding: 0 var(--space-1);
+		gap: var(--space-2);
+	}
+
+	.status-toggle,
+	.status-issues,
+	.status-action {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 40px;
+		min-width: 44px;
+		padding: 0 12px;
+		font-size: var(--text-sm);
+	}
+
+	.tabs .panel-close,
+	.inspector-tabs-bar .panel-close {
+		width: 36px;
+		height: 36px;
+	}
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+	.menu-item {
+		min-height: 38px;
+	}
+}
+
 @media (max-width: 860px) {
 	/* The inspector floats over the canvas, the sidebar stays in the layout */
 	.app,
@@ -2366,6 +2428,7 @@ textarea.input {
 	}
 
 	.crumb-sep,
+	.topbar-left > .badge,
 	.project-btn .truncate,
 	.project-btn > svg:last-child,
 	.circuit-chevron,
@@ -2414,7 +2477,8 @@ textarea.input {
 	}
 
 	.topbar-left > .circuit-name {
-		min-width: 44px;
+		flex: 0 1 auto;
+		min-width: 0;
 		padding: 0 4px;
 	}
 

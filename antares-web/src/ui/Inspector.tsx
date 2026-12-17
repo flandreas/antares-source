@@ -77,12 +77,12 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 	return <PropertiesInspector state={state} tabs={tabs} />
 }
 
-const TAB_GAP = 10
-const TABS_PADDING = 24
+const TAB_GAP = 8
+const TABS_PADDING = 20
 
 /**
- * The inspector's tabs. Tabs that don't fit go into a "More" menu; the selected tab always stays visible.
- * Widths are measured on a hidden copy of all tabs.
+ * The inspector's tabs. Shows all tabs when they fit; otherwise keeps the leading tabs stable and moves
+ * overflow tabs into a "More" menu, swapping only the last visible slot when a tab from "More" is chosen.
  */
 function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string; label: string }>; selected: string; onSelect: (id: string) => void }) {
 	const row = useRef<HTMLDivElement>(null)
@@ -97,17 +97,29 @@ function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string;
 		const update = () => {
 			const [moreWidth, ...widths] = [...measureEl.children].map((el) => el.getBoundingClientRect().width)
 			const available = rowEl.clientWidth - TABS_PADDING
-			const total = (list: number[]) => list.reduce((sum, w) => sum + w + TAB_GAP, -TAB_GAP)
+			const total = (list: number[]) => (list.length === 0 ? 0 : list.reduce((sum, w) => sum + w + TAB_GAP, -TAB_GAP))
 			let shown = tabs.map((t) => t.id)
 			if (total(widths) > available) {
-				// The selected tab first, then the others in order while they fit next to the "More" button
-				const first = tabs.findIndex((t) => t.id === selected)
-				const order = [first, ...tabs.map((_, i) => i).filter((i) => i !== first)].filter((i) => i >= 0)
-				const kept: number[] = []
-				for (const i of order) {
-					if (kept.length === 0 || total([...kept, i].map((k) => widths[k])) + TAB_GAP + moreWidth <= available) kept.push(i)
+				// Compute the stable prefix of tabs that fit alongside the "More" button
+				const base: number[] = []
+				for (let i = 0; i < tabs.length; i++) {
+					if (base.length === 0 || total([...base, i].map((k) => widths[k])) + TAB_GAP + moreWidth <= available) {
+						base.push(i)
+					} else {
+						break
+					}
 				}
-				shown = tabs.filter((_, i) => kept.includes(i)).map((t) => t.id)
+				const selectedIdx = tabs.findIndex((t) => t.id === selected)
+				let kept = base
+				if (selectedIdx >= 0 && !base.includes(selectedIdx)) {
+					// Swap only the last visible slot for the selected overflow tab (dropping more only if strictly needed)
+					kept = base.length > 1 ? [...base.slice(0, -1), selectedIdx] : [selectedIdx]
+					while (kept.length > 1 && total(kept.map((k) => widths[k])) + TAB_GAP + moreWidth > available) {
+						// Drop the last non-selected tab so leading tabs (e.g. Properties) remain stable
+						kept.splice(kept.length - 2, 1)
+					}
+				}
+				shown = kept.map((i) => tabs[i].id)
 			}
 			setVisible((old) => (old.join('|') === shown.join('|') ? old : shown))
 		}
@@ -121,6 +133,8 @@ function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string;
 	}, [ids, selected])
 
 	const hidden = tabs.filter((t) => !visible.includes(t.id))
+	const byId = new Map(tabs.map((t) => [t.id, t]))
+	const visibleTabs = visible.map((id) => byId.get(id)).filter((t): t is { id: string; label: string } => !!t)
 	const tab = (t: { id: string; label: string }) => (
 		<button
 			key={t.id}
@@ -135,7 +149,7 @@ function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string;
 	)
 	return (
 		<div className="tabs inspector-tabs" role="tablist" ref={row}>
-			{tabs.filter((t) => visible.includes(t.id)).map(tab)}
+			{visibleTabs.map(tab)}
 			{hidden.length > 0 && (
 				<MenuButton
 					className="inspector-more"

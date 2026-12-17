@@ -145,26 +145,31 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null)
 	const sidebar = sidebarFloats ? drawer === 'sidebar' : sidebarDocked
 	const inspector = inspectorFloats ? drawer === 'inspector' : inspectorDocked
+	const floatingDrawer = (sidebarFloats && drawer === 'sidebar') || (inspectorFloats && drawer === 'inspector')
+	const closeDrawer = () => {
+		;(document.activeElement as HTMLElement | null)?.blur()
+		setDrawer(null)
+	}
 	const toggleDrawer = (panel: 'sidebar' | 'inspector') => setDrawer((d) => (d === panel ? null : panel))
 	const toggleSidebar = () => (sidebarFloats ? toggleDrawer('sidebar') : setSidebarDocked(!sidebarDocked))
 	const toggleInspector = () => (inspectorFloats ? toggleDrawer('inspector') : setInspectorDocked(!inspectorDocked))
 
-	// A floating panel closes when the canvas is touched or with Escape
+	// Clear floating drawer state when resizing back to desktop widths
 	useEffect(() => {
-		if (!drawer) return
-		// A field being edited in the panel commits on blur, which must happen before the panel goes away
-		const close = () => {
-			;(document.activeElement as HTMLElement | null)?.blur()
-			setDrawer(null)
-		}
+		if (!floatingDrawer && drawer) setDrawer(null)
+	}, [floatingDrawer, drawer])
+
+	// A floating panel closes when the backdrop/canvas is touched or with Escape
+	useEffect(() => {
+		if (!floatingDrawer) return
 		const onPointer = (e: PointerEvent) => {
-			if ((e.target as Element | null)?.closest('.canvas-area')) close()
+			if ((e.target as Element | null)?.closest('.canvas-area')) closeDrawer()
 		}
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== 'Escape' || isModalOpen() || isTypingTarget(e.target)) return
 			// Only closes the panel, without also leaving a sub-circuit (see the keyboard handler below)
 			e.stopPropagation()
-			close()
+			closeDrawer()
 		}
 		document.addEventListener('pointerdown', onPointer, true)
 		document.addEventListener('keydown', onKey)
@@ -172,7 +177,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			document.removeEventListener('pointerdown', onPointer, true)
 			document.removeEventListener('keydown', onKey)
 		}
-	}, [drawer])
+	}, [floatingDrawer])
 
 	// Switch the sidebar to Components when an empty circuit opens (after any inline naming finishes)
 	useEffect(() => {
@@ -342,7 +347,17 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 					</div>
 				</div>
 			)}
-			{inspector && <Inspector state={state} onClose={inspectorFloats ? () => setDrawer(null) : undefined} />}
+			{floatingDrawer && (
+				<div
+					className="drawer-backdrop"
+					aria-hidden="true"
+					onPointerDown={(e) => {
+						e.preventDefault()
+						closeDrawer()
+					}}
+				/>
+			)}
+			{inspector && <Inspector state={state} onClose={inspectorFloats ? closeDrawer : undefined} />}
 			<StatusBar
 				sidebar={sidebar}
 				inspector={inspector}

@@ -839,10 +839,10 @@ export function ProjectTree({
 					)}
 					<div className="tree-drop-tail" />
 				</div>
-				<p className="hint subtle">
-					Drag circuits onto the canvas to use them as sub-circuits. Drag items onto folders to organize them.
-				</p>
 			</div>
+			<p className="tree-footer">
+				Drag circuits onto the canvas as sub-circuits, or onto folders to organize.
+			</p>
 			{menu && (
 				<Menu
 					entries={menu.entries}
