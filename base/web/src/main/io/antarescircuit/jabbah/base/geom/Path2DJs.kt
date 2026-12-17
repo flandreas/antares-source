@@ -1,7 +1,5 @@
 package io.antarescircuit.jabbah.base.geom
 
-import org.w3c.dom.CanvasRenderingContext2D
-
 interface PathSink {
 	fun moveTo(x: Double, y: Double)
 	fun lineTo(x: Double, y: Double)
@@ -108,7 +106,7 @@ class Path2DJs(
 
     /** ---- [Path2DJs] */
 
-    fun play(ctx: CanvasRenderingContext2D) {
+    fun play(ctx: WebCanvasContext2D) {
         for (entry in entries) {
             entry.play(this, ctx)
         }
@@ -125,14 +123,14 @@ class Path2DJs(
 
     private interface Command {
 	    fun clone(): Command
-        fun play(path: Path2DJs, ctx: CanvasRenderingContext2D)
+        fun play(path: Path2DJs, ctx: WebCanvasContext2D)
         fun play(path: Path2DJs, sink: PathSink)
         fun transform(transform: AffineTransform)
     }
 
     private data class MoveTo(var p: Point2D) : Command {
 	    override fun clone(): Command = MoveTo(p)
-        override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
+        override fun play(path: Path2DJs, ctx: WebCanvasContext2D) {
             ctx.moveTo(p.x, p.y)
         }
         override fun play(path: Path2DJs, sink: PathSink) {
@@ -145,7 +143,7 @@ class Path2DJs(
 
     private data  class LineTo(var p: Point2D): Command {
 	    override fun clone(): Command = LineTo(p)
-        override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
+        override fun play(path: Path2DJs, ctx: WebCanvasContext2D) {
             ctx.lineTo(p.x, p.y)
         }
         override fun play(path: Path2DJs, sink: PathSink) {
@@ -158,7 +156,7 @@ class Path2DJs(
 
     private data  class QuadTo(private var controlPoint: Point2D, private var endPoint: Point2D) : Command {
 	    override fun clone(): Command = QuadTo(controlPoint, endPoint)
-        override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
+        override fun play(path: Path2DJs, ctx: WebCanvasContext2D) {
             ctx.quadraticCurveTo(controlPoint.x, controlPoint.y, endPoint.x, endPoint.y)
         }
         override fun play(path: Path2DJs, sink: PathSink) {
@@ -172,7 +170,7 @@ class Path2DJs(
 
     private data  class CurveTo(private var cp1: Point2D, private var cp2: Point2D, private var endPoint: Point2D) : Command {
 	    override fun clone(): Command = CurveTo(cp1, cp2, endPoint)
-        override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
+        override fun play(path: Path2DJs, ctx: WebCanvasContext2D) {
             ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, endPoint.x, endPoint.y)
         }
         override fun play(path: Path2DJs, sink: PathSink) {
@@ -188,7 +186,7 @@ class Path2DJs(
 
     private class ClosePath : Command {
 	    override fun clone(): Command = ClosePath()
-        override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
+        override fun play(path: Path2DJs, ctx: WebCanvasContext2D) {
             path.lastMoveToEntry()?.let {
                 ctx.lineTo((it.command as MoveTo).p.x, it.command.p.y)
             }
@@ -206,7 +204,7 @@ class Path2DJs(
 
     private data class Entry (val command: Command) {
 
-        fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
+        fun play(path: Path2DJs, ctx: WebCanvasContext2D) {
             command.play(path, ctx)
         }
 

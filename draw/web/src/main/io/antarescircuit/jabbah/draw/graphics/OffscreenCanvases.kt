@@ -1,6 +1,6 @@
 package io.antarescircuit.jabbah.draw.graphics
 
-import org.w3c.dom.CanvasRenderingContext2D
+import io.antarescircuit.jabbah.base.geom.WebCanvasContext2D
 
 /** Canvases that aren't shown, e.g. for exports and measuring text; they work in pages and in workers. */
 object OffscreenCanvases {
@@ -8,10 +8,10 @@ object OffscreenCanvases {
 	/** Creates an `OffscreenCanvas` where available, else a detached `<canvas>`. */
 	fun create(width: Int, height: Int): WebCanvasElement = webCreateOffscreenCanvas(width, height)
 
-	fun context2d(canvas: WebCanvasElement): CanvasRenderingContext2D = webCanvasGetContext2d(canvas)
+	fun context2d(canvas: WebCanvasElement): WebCanvasContext2D = webCanvasGetContext2d(canvas)
 
 	/** Fills the entire [ctx] rectangle with CSS color [color]. */
-	fun fillRect(ctx: CanvasRenderingContext2D, color: String, x: Double, y: Double, width: Double, height: Double) {
+	fun fillRect(ctx: WebCanvasContext2D, color: String, x: Double, y: Double, width: Double, height: Double) {
 		ctxSetFillStyleColor(ctx, color)
 		ctx.fillRect(x, y, width, height)
 	}

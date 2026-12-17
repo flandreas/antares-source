@@ -1,17 +1,15 @@
 package io.antarescircuit.jabbah.draw.graphics
 
 import io.antarescircuit.jabbah.base.geom.*
-import org.w3c.dom.CanvasGradient
-import org.w3c.dom.CanvasRenderingContext2D
 import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * Bridges [Graphics2D] methods to [CanvasRenderingContext2D] functionality on both Kotlin/JS and Kotlin/WasmJs.
+ * Bridges [Graphics2D] methods to [WebCanvasContext2D] functionality on both Kotlin/JS and Kotlin/WasmJs.
  */
 class Graphics2DJs(
-	private val ctx: CanvasRenderingContext2D,
-	private val requestRepaint: () -> Unit = {},
+    private val ctx: WebCanvasContext2D,
+    private val requestRepaint: () -> Unit = {},
 ) : AbstractGraphics2D() {
 
 	/**
@@ -367,14 +365,14 @@ class Graphics2DJs(
 
 	/** ---- [Graphics2DJs] */
 
-	private fun toLinearJsGradient(gradient: LinearColorGradient): CanvasGradient {
-		val jsGradient = ctx.createLinearGradient(gradient.p1.x, gradient.p1.y, gradient.p2.x, gradient.p2.y)
-		jsGradient.addColorStop(0.0, cachedJsColor(gradient.color1))
-		jsGradient.addColorStop(1.0, cachedJsColor(gradient.color2))
-		return jsGradient
-	}
+    private fun toLinearJsGradient(gradient: LinearColorGradient): WebCanvasGradient {
+        val jsGradient = ctx.createLinearGradient(gradient.p1.x, gradient.p1.y, gradient.p2.x, gradient.p2.y)
+        jsGradient.addColorStop(0.0, cachedJsColor(gradient.color1))
+        jsGradient.addColorStop(1.0, cachedJsColor(gradient.color2))
+        return jsGradient
+    }
 
-	private fun toRadialJsGradient(gradient: RadialColorGradient): CanvasGradient {
+    private fun toRadialJsGradient(gradient: RadialColorGradient): WebCanvasGradient {
 		val jsGradient = ctx.createRadialGradient(gradient.center.x, gradient.center.y, 0.0, gradient.center.x, gradient.center.y, gradient.radius.toDouble())
 		jsGradient.addColorStop(0.0, cachedJsColor(gradient.centerColor))
 		jsGradient.addColorStop(1.0, cachedJsColor(gradient.perimeterColor))

@@ -10,6 +10,7 @@ import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.draw.view.CanvasJs
 import io.antarescircuit.jabbah.draw.view.DragTargetHandler
+import io.antarescircuit.jabbah.draw.view.WebDragEvent
 import io.antarescircuit.jabbah.edit.Editor
 import io.antarescircuit.jabbah.edit.module.EditModule
 import io.antarescircuit.jabbah.edit.auth.UserIdentity
@@ -29,7 +30,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.w3c.dom.DragEvent
 
 /**
  * Library-related operations of the web editor: the component palette, placing components,
@@ -149,41 +149,41 @@ internal class WebLibrary(
 			private var key: String? = null
 			private var component: GraphElementView<*>? = null
 
-			private fun currentKey(event: DragEvent): String? =
-				DragTargetHandler.dataTransferTypes(event).firstOrNull { it.startsWith(DRAG_TYPE_PREFIX) }
-					?.removePrefix(DRAG_TYPE_PREFIX)
-					?.let { decodeKey(it) }
+            private fun currentKey(event: WebDragEvent): String? =
+                DragTargetHandler.dataTransferTypes(event).firstOrNull { it.startsWith(DRAG_TYPE_PREFIX) }
+                    ?.removePrefix(DRAG_TYPE_PREFIX)
+                    ?.let { decodeKey(it) }
 
-			override fun onDragEnter(event: DragEvent, viewLocation: Point2D) = onDragOver(event, viewLocation)
+            override fun onDragEnter(event: WebDragEvent, viewLocation: Point2D) = onDragOver(event, viewLocation)
 
-			override fun onDragOver(event: DragEvent, viewLocation: Point2D) {
-				val newKey = currentKey(event) ?: return
-				if (!canPlace()) return
-				event.preventDefault()
-				val e = editor()
-				if (newKey != key || component == null) {
-					key = newKey
-					val element = element(newKey) ?: return
-					if (checkPlaceable(element, e) != null) {
-						component = null
-						return
-					}
-					component = try {
-						element.getNewInstance<io.antarescircuit.jabbah.graph.model.GraphElement>().also {
-							EditModule.drawingAppService.customizeAddedComponent(it, e.view.drawing)
-						}
-					} catch (t: Throwable) {
-						null
-					}
-				}
-				component?.let { e.dragManager.setDropComponent(it, e.view.viewToModel(viewLocation)) }
-			}
+            override fun onDragOver(event: WebDragEvent, viewLocation: Point2D) {
+                val newKey = currentKey(event) ?: return
+                if (!canPlace()) return
+                event.preventDefault()
+                val e = editor()
+                if (newKey != key || component == null) {
+                    key = newKey
+                    val element = element(newKey) ?: return
+                    if (checkPlaceable(element, e) != null) {
+                        component = null
+                        return
+                    }
+                    component = try {
+                        element.getNewInstance<io.antarescircuit.jabbah.graph.model.GraphElement>().also {
+                            EditModule.drawingAppService.customizeAddedComponent(it, e.view.drawing)
+                        }
+                    } catch (t: Throwable) {
+                        null
+                    }
+                }
+                component?.let { e.dragManager.setDropComponent(it, e.view.viewToModel(viewLocation)) }
+            }
 
-			override fun onDragLeave(event: DragEvent) {
-				reset()
-			}
+            override fun onDragLeave(event: WebDragEvent) {
+                reset()
+            }
 
-			override fun onDrop(event: DragEvent, viewLocation: Point2D) {
+            override fun onDrop(event: WebDragEvent, viewLocation: Point2D) {
 				val k = currentKey(event)
 				val dropped = component
 				val e = editor()

@@ -12,7 +12,7 @@ import kotlin.js.unsafeCast
 internal class MouseEventJs(
     override val location: Point2D,
     private val canvas: Any,
-    override val event: org.w3c.dom.events.MouseEvent,
+    override val event: WebMouseEvent,
     private val pressed: Boolean = false
 ) : MouseEvent {
 
@@ -28,7 +28,7 @@ internal class MouseEventJs(
 
     override val wheelRotation: Point2D
         get() = if (event.type == "wheel") {
-            val wheel = event.unsafeCast<org.w3c.dom.events.WheelEvent>()
+            val wheel = event.unsafeCast<WebWheelEvent>()
             Point2D(-wheel.deltaX.toInt(), -wheel.deltaY.toInt())
         } else Point2D.ZERO
 
@@ -105,11 +105,11 @@ internal open class ListenerBridge(
 
 internal class MouseEventBridge(
     target: EventTarget,
-    private val windowToCanvas: (org.w3c.dom.events.MouseEvent) -> Point2D,
+    private val windowToCanvas: (WebMouseEvent) -> Point2D,
     val listener: MouseListener,
     private val canvas: Any
 ) : ListenerBridge(target, listOf("mousedown", "mouseup", "click", "dblclick"), { event ->
-    val me = event.unsafeCast<org.w3c.dom.events.MouseEvent>()
+    val me = event.unsafeCast<WebMouseEvent>()
     val e = MouseEventJs(windowToCanvas.invoke(me), canvas, me)
     when (event.type) {
         "mousedown" -> listener.mousePressed(e)
@@ -121,13 +121,13 @@ internal class MouseEventBridge(
 
 internal class MouseMotionEventBridge(
     target: EventTarget,
-    private val windowToCanvas: (org.w3c.dom.events.MouseEvent) -> Point2D,
+    private val windowToCanvas: (WebMouseEvent) -> Point2D,
     val listener: MouseMotionListener,
     private val canvas: Any
 ) {
     private var pressed: Boolean = false
     private val bridge = ListenerBridge(target, listOf("mousedown", "mouseup", "mousemove")) { event ->
-        val me = event.unsafeCast<org.w3c.dom.events.MouseEvent>()
+        val me = event.unsafeCast<WebMouseEvent>()
         val e = MouseEventJs(windowToCanvas.invoke(me), canvas, me, pressed)
         when (event.type) {
             "mousedown" -> pressed = true
@@ -147,11 +147,11 @@ internal class MouseMotionEventBridge(
 
 internal class MouseWheelEventBridge(
     target: EventTarget,
-    private val windowToCanvas: (org.w3c.dom.events.MouseEvent) -> Point2D,
+    private val windowToCanvas: (WebMouseEvent) -> Point2D,
     val listener: MouseWheelListener,
     private val canvas: Any
 ) : ListenerBridge(target, listOf("wheel"), { event ->
-    val w3cEvent = event.unsafeCast<org.w3c.dom.events.WheelEvent>()
+    val w3cEvent = event.unsafeCast<WebWheelEvent>()
     val e = MouseEventJs(windowToCanvas.invoke(w3cEvent), canvas, w3cEvent)
     listener.mouseWheelRotated(e)
 })
@@ -193,7 +193,7 @@ private val keyboardEventKeyMap = mapOf<String, Int>(
 
 internal class KeyEventJs(
     private val canvas: Any,
-    override val event: org.w3c.dom.events.KeyboardEvent
+    override val event: WebKeyboardEvent
 ) : KeyEvent {
 
     override val type: KeyEventType get() = convertEventType()
@@ -244,7 +244,7 @@ internal class KeyEventBridge(
     val listener: KeyListener,
     val canvas: Any
 ) : ListenerBridge(target, listOf("keydown", "keyup"), { event ->
-    val e = KeyEventJs(canvas, event.unsafeCast<org.w3c.dom.events.KeyboardEvent>())
+    val e = KeyEventJs(canvas, event.unsafeCast<WebKeyboardEvent>())
     when (e.type) {
         KeyEventType.TYPED -> listener.keyTyped(e)
         KeyEventType.PRESSED -> listener.keyPressed(e)

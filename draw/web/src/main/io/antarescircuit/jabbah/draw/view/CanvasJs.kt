@@ -21,7 +21,6 @@ import io.antarescircuit.jabbah.draw.graphics.webCanvasGetContext2d
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
-import org.w3c.dom.DragEvent
 import org.w3c.dom.events.Event
 import kotlin.js.unsafeCast
 import kotlin.math.ceil
@@ -87,17 +86,17 @@ class CanvasJs(
 
 	private val events = surface.events
 
-	private val dragListener: (Event) -> Unit = { event ->
-		dragTargetHandler?.let { handler ->
-			val e = event.unsafeCast<DragEvent>()
-			when (event.type) {
-				"dragenter" -> handler.onDragEnter(e, eventToCanvas(e))
-				"dragover" -> handler.onDragOver(e, eventToCanvas(e))
-				"drop" -> handler.onDrop(e, eventToCanvas(e))
-				"dragleave" -> handler.onDragLeave(e)
-			}
-		}
-	}
+    private val dragListener: (Event) -> Unit = { event ->
+        dragTargetHandler?.let { handler ->
+            val e = event.unsafeCast<WebDragEvent>()
+            when (event.type) {
+                "dragenter" -> handler.onDragEnter(e, eventToCanvas(e))
+                "dragover" -> handler.onDragOver(e, eventToCanvas(e))
+                "drop" -> handler.onDrop(e, eventToCanvas(e))
+                "dragleave" -> handler.onDragLeave(e)
+            }
+        }
+    }
 
 	init {
 		propertyOwner.source = this
@@ -108,7 +107,7 @@ class CanvasJs(
 		surface.onResize = resizeHandler
 		resize()
 
-		events.addEventListener("mousemove", { e -> mouseLocation = eventToCanvas(e.unsafeCast<org.w3c.dom.events.MouseEvent>()) })
+        events.addEventListener("mousemove", { e -> mouseLocation = eventToCanvas(e.unsafeCast<WebMouseEvent>()) })
 		events.addEventListener("mouseleave", { mouseLocation = Point2D(-1, -1) })
 		listOf("dragenter", "dragover", "drop", "dragleave").forEach { events.addEventListener(it, dragListener) }
 		events.addEventListener("antares-zoom", { e -> zoomAt(eventDoubleProp(e, "factor"), eventDoubleProp(e, "offsetX"), eventDoubleProp(e, "offsetY")) })
@@ -388,9 +387,9 @@ class CanvasJs(
 		}
 	}
 
-	/** Converts an event location in CSS pixels relative to the canvas into canvas (device pixel) coordinates. */
-	private fun eventToCanvas(event: org.w3c.dom.events.MouseEvent): Point2D {
-		val dpr = surface.devicePixelRatio
-		return Point2D((event.offsetX * dpr).toInt(), (event.offsetY * dpr).toInt())
-	}
+    /** Converts an event location in CSS pixels relative to the canvas into canvas (device pixel) coordinates. */
+    private fun eventToCanvas(event: WebMouseEvent): Point2D {
+        val dpr = surface.devicePixelRatio
+        return Point2D((event.offsetX * dpr).toInt(), (event.offsetY * dpr).toInt())
+    }
 }

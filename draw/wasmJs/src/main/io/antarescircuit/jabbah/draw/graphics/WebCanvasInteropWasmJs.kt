@@ -1,8 +1,8 @@
 package io.antarescircuit.jabbah.draw.graphics
 
-import org.w3c.dom.CanvasGradient
-import org.w3c.dom.CanvasRenderingContext2D
-import org.w3c.dom.DragEvent
+import io.antarescircuit.jabbah.base.geom.WebCanvasContext2D
+import io.antarescircuit.jabbah.base.geom.WebCanvasGradient
+import io.antarescircuit.jabbah.draw.view.WebDragEvent
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.EventTarget
 import kotlin.js.JsAny
@@ -10,148 +10,147 @@ import kotlin.js.JsArray
 import kotlin.js.JsNumber
 import kotlin.js.JsString
 import kotlin.js.toDouble
-import kotlin.js.toJsNumber
 
-internal actual fun webCanvasGetContext2d(canvas: WebCanvasElement): CanvasRenderingContext2D =
-	js("canvas.getContext('2d')")
+internal actual fun webCanvasGetContext2d(canvas: WebCanvasElement): WebCanvasContext2D =
+    js("canvas.getContext('2d')")
 
 internal actual fun webCreateOffscreenCanvas(width: Int, height: Int): WebCanvasElement =
-	js("(typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(width, height) : (function(){ var c = document.createElement('canvas'); c.width = width; c.height = height; return c; })()")
+    js("(typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(width, height) : (function(){ var c = document.createElement('canvas'); c.width = width; c.height = height; return c; })()")
 
 internal actual fun webCanvasToDataUrl(
-	canvas: WebCanvasElement,
-	type: String,
-	onSuccess: (String) -> Unit,
-	onError: (String) -> Unit,
+    canvas: WebCanvasElement,
+    type: String,
+    onSuccess: (String) -> Unit,
+    onError: (String) -> Unit,
 ): Unit = js(
-	"""
-	if (typeof canvas.toDataURL === 'function') {
-		try { onSuccess(canvas.toDataURL(type)); } catch (e) { onError(String(e)); }
-	} else {
-		var opts = { type: type };
-		if (type === 'image/jpeg') opts.quality = 0.92;
-		canvas.convertToBlob(opts).then(function(blob) {
-			var reader = new FileReader();
-			reader.onload = function() { onSuccess(String(reader.result)); };
-			reader.onerror = function() { onError('Cannot read image'); };
-			reader.readAsDataURL(blob);
-		}, function(e) { onError(String(e)); });
-	}
-	"""
+    """{
+    if (typeof canvas.toDataURL === 'function') {
+        try { onSuccess(canvas.toDataURL(type)); } catch (e) { onError(String(e)); }
+    } else {
+        var opts = { type: type };
+        if (type === 'image/jpeg') opts.quality = 0.92;
+        canvas.convertToBlob(opts).then(function(blob) {
+            var reader = new FileReader();
+            reader.onload = function() { onSuccess(String(reader.result)); };
+            reader.onerror = function() { onError('Cannot read image'); };
+            reader.readAsDataURL(blob);
+        }, function(e) { onError(String(e)); });
+    }
+    }"""
 )
 
 internal actual fun webCanvasToDataUrlSync(canvas: WebCanvasElement, type: String): String? =
-	js("(typeof canvas.toDataURL === 'function') ? canvas.toDataURL(type) : null")
+    js("(typeof canvas.toDataURL === 'function') ? canvas.toDataURL(type) : null")
 
 internal actual fun webDecodeImage(
-	url: String,
-	onSuccess: (WebImageSource) -> Unit,
-	onError: (String) -> Unit,
+    url: String,
+    onSuccess: (WebImageSource) -> Unit,
+    onError: (String) -> Unit,
 ): Unit = js(
-	"""
-	if (typeof globalThis.antaresImageDecoder === 'function') {
-		globalThis.antaresImageDecoder(url).then(
-			function(decoded) { onSuccess(decoded); },
-			function(err) { onError(String(err)); }
-		);
-	} else {
-		var img = new Image();
-		img.crossOrigin = 'anonymous';
-		img.onload = function() { onSuccess(img); };
-		img.onerror = function() { onError('Cannot load image'); };
-		img.src = url;
-	}
-	"""
+    """{
+    if (typeof globalThis.antaresImageDecoder === 'function') {
+        globalThis.antaresImageDecoder(url).then(
+            function(decoded) { onSuccess(decoded); },
+            function(err) { onError(String(err)); }
+        );
+    } else {
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function() { onSuccess(img); };
+        img.onerror = function() { onError('Cannot load image'); };
+        img.src = url;
+    }
+    }"""
 )
 
 internal actual fun webImageNaturalWidth(img: WebImageSource): Int =
-	js("Math.max(1, (img.naturalWidth !== undefined ? img.naturalWidth : img.width) | 0)")
+    js("Math.max(1, (img.naturalWidth !== undefined ? img.naturalWidth : img.width) | 0)")
 
 internal actual fun webImageNaturalHeight(img: WebImageSource): Int =
-	js("Math.max(1, (img.naturalHeight !== undefined ? img.naturalHeight : img.height) | 0)")
+    js("Math.max(1, (img.naturalHeight !== undefined ? img.naturalHeight : img.height) | 0)")
 
-internal actual fun ctxSetFillStyleColor(ctx: CanvasRenderingContext2D, color: String): Unit =
-	js("ctx.fillStyle = color")
+internal actual fun ctxSetFillStyleColor(ctx: WebCanvasContext2D, color: String): Unit =
+    js("ctx.fillStyle = color")
 
-internal actual fun ctxSetColor(ctx: CanvasRenderingContext2D, color: String): Unit =
-	js("{ ctx.fillStyle = color; ctx.strokeStyle = color; }")
+internal actual fun ctxSetColor(ctx: WebCanvasContext2D, color: String): Unit =
+    js("{ ctx.fillStyle = color; ctx.strokeStyle = color; }")
 
-internal actual fun ctxSetGradient(ctx: CanvasRenderingContext2D, gradient: CanvasGradient): Unit =
-	js("{ ctx.fillStyle = gradient; ctx.strokeStyle = gradient; }")
+internal actual fun ctxSetGradient(ctx: WebCanvasContext2D, gradient: WebCanvasGradient): Unit =
+    js("{ ctx.fillStyle = gradient; ctx.strokeStyle = gradient; }")
 
 private fun jsSetStrokeNoDash(
-	ctx: CanvasRenderingContext2D,
-	width: Double,
-	cap: String,
-	join: String,
-	miterLimit: Double,
-	dashOffset: Double,
+    ctx: WebCanvasContext2D,
+    width: Double,
+    cap: String,
+    join: String,
+    miterLimit: Double,
+    dashOffset: Double,
 ): Unit = js("{ ctx.lineWidth = width; ctx.lineCap = cap; ctx.lineJoin = join; ctx.miterLimit = miterLimit; ctx.setLineDash([]); ctx.lineDashOffset = dashOffset; }")
 
 private fun jsSetStrokeWithDash(
-	ctx: CanvasRenderingContext2D,
-	width: Double,
-	cap: String,
-	join: String,
-	miterLimit: Double,
-	dash: JsArray<JsNumber>,
-	dashOffset: Double,
+    ctx: WebCanvasContext2D,
+    width: Double,
+    cap: String,
+    join: String,
+    miterLimit: Double,
+    dash: JsArray<JsNumber>,
+    dashOffset: Double,
 ): Unit = js("{ ctx.lineWidth = width; ctx.lineCap = cap; ctx.lineJoin = join; ctx.miterLimit = miterLimit; ctx.setLineDash(dash); ctx.lineDashOffset = dashOffset; }")
 
 private fun jsNewDashArray(): JsArray<JsNumber> = js("[]")
 private fun jsPushDash(arr: JsArray<JsNumber>, v: Double): Unit = js("arr.push(v)")
 
 internal actual fun ctxSetStroke(
-	ctx: CanvasRenderingContext2D,
-	width: Double,
-	cap: String,
-	join: String,
-	miterLimit: Double,
-	dash: FloatArray?,
-	dashOffset: Double,
+    ctx: WebCanvasContext2D,
+    width: Double,
+    cap: String,
+    join: String,
+    miterLimit: Double,
+    dash: FloatArray?,
+    dashOffset: Double,
 ) {
-	if (dash == null || dash.isEmpty()) {
-		jsSetStrokeNoDash(ctx, width, cap, join, miterLimit, dashOffset)
-	} else {
-		val arr = jsNewDashArray()
-		for (i in dash.indices) jsPushDash(arr, dash[i].toDouble())
-		jsSetStrokeWithDash(ctx, width, cap, join, miterLimit, arr, dashOffset)
-	}
+    if (dash == null || dash.isEmpty()) {
+        jsSetStrokeNoDash(ctx, width, cap, join, miterLimit, dashOffset)
+    } else {
+        val arr = jsNewDashArray()
+        for (i in dash.indices) jsPushDash(arr, dash[i].toDouble())
+        jsSetStrokeWithDash(ctx, width, cap, join, miterLimit, arr, dashOffset)
+    }
 }
 
-internal actual fun ctxGetLineCap(ctx: CanvasRenderingContext2D): String = js("String(ctx.lineCap)")
+internal actual fun ctxGetLineCap(ctx: WebCanvasContext2D): String = js("String(ctx.lineCap)")
 
-internal actual fun ctxGetLineJoin(ctx: CanvasRenderingContext2D): String = js("String(ctx.lineJoin)")
+internal actual fun ctxGetLineJoin(ctx: WebCanvasContext2D): String = js("String(ctx.lineJoin)")
 
-private fun jsGetLineDash(ctx: CanvasRenderingContext2D): JsArray<JsNumber> = js("ctx.getLineDash()")
+private fun jsGetLineDash(ctx: WebCanvasContext2D): JsArray<JsNumber> = js("ctx.getLineDash()")
 
-internal actual fun ctxGetLineDash(ctx: CanvasRenderingContext2D): FloatArray {
-	val arr = jsGetLineDash(ctx)
-	return FloatArray(arr.length) { arr[it]!!.toDouble().toFloat() }
+internal actual fun ctxGetLineDash(ctx: WebCanvasContext2D): FloatArray {
+    val arr = jsGetLineDash(ctx)
+    return FloatArray(arr.length) { arr[it]!!.toDouble().toFloat() }
 }
 
-internal actual fun ctxDrawImage(ctx: CanvasRenderingContext2D, img: WebImageSource, x: Double, y: Double, w: Double, h: Double): Unit =
-	js("ctx.drawImage(img, x, y, w, h)")
+internal actual fun ctxDrawImage(ctx: WebCanvasContext2D, img: WebImageSource, x: Double, y: Double, w: Double, h: Double): Unit =
+    js("ctx.drawImage(img, x, y, w, h)")
 
-internal actual fun ctxDrawCanvas(ctx: CanvasRenderingContext2D, canvas: WebCanvasElement, dx: Double, dy: Double): Unit =
-	js("ctx.drawImage(canvas, dx, dy)")
+internal actual fun ctxDrawCanvas(ctx: WebCanvasContext2D, canvas: WebCanvasElement, dx: Double, dy: Double): Unit =
+    js("ctx.drawImage(canvas, dx, dy)")
 
-internal actual fun ctxDrawLine(ctx: CanvasRenderingContext2D, x1: Double, y1: Double, x2: Double, y2: Double): Unit =
-	js("{ ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.closePath(); }")
+internal actual fun ctxDrawLine(ctx: WebCanvasContext2D, x1: Double, y1: Double, x2: Double, y2: Double): Unit =
+    js("{ ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.closePath(); }")
 
 internal actual fun eventDoubleProp(event: Event, name: String): Double =
-	js("Number(event[name] || 0)")
+    js("Number(event[name] || 0)")
 
-private fun jsDragEventTypes(event: DragEvent): JsArray<JsString>? =
-	js("(event.dataTransfer && event.dataTransfer.types) ? Array.from(event.dataTransfer.types) : null")
+private fun jsDragEventTypes(event: WebDragEvent): JsArray<JsString>? =
+    js("(event.dataTransfer && event.dataTransfer.types) ? Array.from(event.dataTransfer.types) : null")
 
-internal actual fun dragEventTypes(event: DragEvent): List<String> {
-	val arr = jsDragEventTypes(event) ?: return emptyList()
-	return List(arr.length) { arr[it].toString() }
+internal actual fun dragEventTypes(event: WebDragEvent): List<String> {
+    val arr = jsDragEventTypes(event) ?: return emptyList()
+    return List(arr.length) { arr[it].toString() }
 }
 
 internal actual fun addEventListenerHandle(target: EventTarget, type: String, listener: (Event) -> Unit): JsAny =
-	js("(function(){ var fn = function(e) { listener(e); }; target.addEventListener(type, fn); return fn; })()")
+    js("(function(){ var fn = function(e) { listener(e); }; target.addEventListener(type, fn); return fn; })()")
 
 internal actual fun removeEventListenerHandle(target: EventTarget, type: String, handle: JsAny): Unit =
-	js("target.removeEventListener(type, handle)")
+    js("target.removeEventListener(type, handle)")

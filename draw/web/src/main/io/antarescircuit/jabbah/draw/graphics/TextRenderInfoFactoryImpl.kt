@@ -1,7 +1,6 @@
 package io.antarescircuit.jabbah.draw.graphics
 
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
-import org.w3c.dom.CanvasRenderingContext2D
 
 actual object TextRenderInfoFactoryImpl {
 

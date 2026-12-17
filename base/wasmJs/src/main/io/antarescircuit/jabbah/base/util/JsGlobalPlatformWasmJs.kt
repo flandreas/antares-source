@@ -37,4 +37,4 @@ internal actual fun jsConsoleWarn(msg: String): Unit = js("console.warn(msg)")
 internal actual fun jsConsoleError(msg: String): Unit = js("console.error(msg)")
 
 internal actual fun jsWriteClipboard(text: String): Unit =
-	js("try { if (globalThis.antaresWriteClipboard) { globalThis.antaresWriteClipboard(text); } else if (typeof navigator !== 'undefined' && navigator.clipboard) { navigator.clipboard.writeText(text).catch(function() {}); } } catch (_) {}")
+    js("{ try { if (globalThis.antaresWriteClipboard) { globalThis.antaresWriteClipboard(text); } else if (typeof navigator !== 'undefined' && navigator.clipboard) { navigator.clipboard.writeText(text).catch(function() {}); } } catch (_) {} }")
