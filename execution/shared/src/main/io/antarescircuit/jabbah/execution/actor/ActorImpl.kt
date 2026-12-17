@@ -10,8 +10,12 @@ open class ActorImpl(
     propagationDelay: Long = 0
 ) : Actor {
 
-    /** Manages [Actor] behaviour on behalf of this [Actor].*/
-    private val actorSupport: ActorSupport by lazy { ActorSupport(this) }
+    /** Fast inline slot for the common 0-or-1 listener case, avoiding lazy/ActorSupport/Map overhead on every step. */
+    private var singleListener: ActorListener? = null
+    private var singleListenerPending: Boolean = false
+
+    /** Only allocated if more than one [ActorListener] is registered on this [Actor] simultaneously. */
+    private var actorSupport: ActorSupport? = null
 
     protected var executionRunning: Boolean = false
         private set
@@ -37,14 +41,36 @@ open class ActorImpl(
 
     override val state: ActorState get() = _state
 
-    override val isBreakpoint: Boolean get() = actorSupport.hasListeners
+    override val isBreakpoint: Boolean
+        get() = singleListener != null || actorSupport?.hasListeners == true
 
     override fun addActorListener(l: ActorListener) {
-        actorSupport.addListener(l)
+        val support = actorSupport
+        if (support != null) {
+            support.addListener(l)
+            return
+        }
+        val existing = singleListener
+        if (existing == null || existing == l) {
+            singleListener = l
+            return
+        }
+        val newSupport = ActorSupport(this)
+        newSupport.addListener(existing, singleListenerPending)
+        newSupport.addListener(l)
+        singleListener = null
+        singleListenerPending = false
+        actorSupport = newSupport
     }
 
     override fun removeActorListener(l: ActorListener) {
-        actorSupport.removeListener(l)
+        val support = actorSupport
+        if (support != null) {
+            support.removeListener(l)
+        } else if (singleListener == l) {
+            singleListener = null
+            singleListenerPending = false
+        }
     }
 
     override fun executionInitialize(signalHandler: SignalHandler) {
@@ -58,11 +84,28 @@ open class ActorImpl(
 
     override fun act(signalHandler: SignalHandler, data: ActorData) {
         _state = ActorState.Acting
-        actorSupport.notifyActed(signalHandler, data)
+        notifyActed(signalHandler, data)
     }
 
     override fun actingVisualized(signalHandler: SignalHandler, l: ActorListener, data: ActorData?) {
-        actorSupport.actingVisualized(signalHandler, l, data)
+        val support = actorSupport
+        if (support != null) {
+            support.actingVisualized(signalHandler, l, data)
+            return
+        }
+        val existing = singleListener
+        if (existing != null) {
+            if (existing == l) {
+                singleListenerPending = false
+            } else {
+                addActorListener(l)
+                actorSupport!!.actingVisualized(signalHandler, l, data)
+                return
+            }
+        }
+        if (!singleListenerPending) {
+            signalHandler.actingDone(this, data)
+        }
     }
 
     override fun actingDone(signalHandler: SignalHandler, data: ActorData?) {
@@ -82,10 +125,32 @@ open class ActorImpl(
 
     fun requestActingAfter(signalHandler: SignalHandler, delay: Long, data: ActorData) {
         _state = ActorState.Waiting
-        actorSupport.requestActingAfter(signalHandler, delay, data)
+        signalHandler.requestActingAfter(this, delay, data)
+        val support = actorSupport
+        if (support != null) {
+            support.notifyActingRequested(signalHandler, data)
+        } else {
+            singleListenerPending = false
+            val l = singleListener
+            if (l != null && !l.isPassive) {
+                l.actingRequested(this, signalHandler, data)
+            }
+        }
     }
 
     fun notifyActed(signalHandler: SignalHandler, data: ActorData) {
-        actorSupport.notifyActed(signalHandler, data)
+        val support = actorSupport
+        if (support != null) {
+            support.notifyActed(signalHandler, data)
+        } else {
+            val l = singleListener
+            if (l == null || l.isPassive) {
+                singleListenerPending = false
+                signalHandler.actingDone(this, data)
+            } else {
+                singleListenerPending = true
+                l.acted(this, signalHandler, data)
+            }
+        }
     }
 }

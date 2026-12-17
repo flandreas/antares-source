@@ -53,6 +53,9 @@ class GraphViewActorListener(
 		drawingView.removePropertyChangeListener(graphViewExchangeListener)
 	}
 
+	override val isPassive: Boolean
+		get() = currentGraphAnimationType.graphViewAnimationType != GraphViewAnimationType.Animation
+
 	override fun actingRequested(actor: Actor, signalHandler: SignalHandler, data: ActorData) {
 		animatorProxy.actingRequested(actor, signalHandler, data)
 	}

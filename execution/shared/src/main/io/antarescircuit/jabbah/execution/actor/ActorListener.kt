@@ -14,6 +14,13 @@ import io.antarescircuit.jabbah.execution.scheduler.Scheduler
 interface ActorListener {
 
     /**
+     * Returns `true` when this listener currently performs no work in [actingRequested] and completes
+     * [acted] synchronously without visualization, allowing [ActorImpl] to bypass the callback round-trip
+     * on the simulation hot path while still keeping this listener registered (e.g. for breakpoints).
+     */
+    val isPassive: Boolean get() = false
+
+    /**
      * Called by the [Actor] being listened to after the [Actor] has requested acting at the
      * [SignalHandler]. A view-related [ActorListener] might implement this method in order to setup and
      * prepare an execution animation.

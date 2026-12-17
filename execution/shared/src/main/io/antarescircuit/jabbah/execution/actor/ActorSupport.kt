@@ -8,10 +8,9 @@ import io.antarescircuit.jabbah.execution.SignalHandler
 class ActorSupport(private val actor: Actor) {
 
     /**
-     * Maps a registered [ActorListener] to its [Entry] object.
-     * Manual lazy initialization because [hasListeners] property would unnecessarily instantiate a Kotlin lazy delegate.
+     * Holds registered [ActorListener]s in a small list instead of a map to avoid iterator and entry-set allocations.
      */
-    private var entries: MutableMap<ActorListener, Entry>? = null
+    private var entries: ArrayList<Entry>? = null
 
     val hasListeners: Boolean
         get() = entries != null && entries!!.isNotEmpty()
@@ -20,8 +19,18 @@ class ActorSupport(private val actor: Actor) {
         ensureEntry(l)
     }
 
+    internal fun addListener(l: ActorListener, isPending: Boolean) {
+        ensureEntry(l).isPending = isPending
+    }
+
     fun removeListener(l: ActorListener) {
-        entries?.remove(l)
+        val list = entries ?: return
+        for (i in 0 until list.size) {
+            if (list[i].listener == l) {
+                list.removeAt(i)
+                return
+            }
+        }
     }
 
     fun requestActingAfter(signalHandler: SignalHandler, delay: Long, data: ActorData) {
@@ -30,13 +39,30 @@ class ActorSupport(private val actor: Actor) {
     }
 
     fun notifyActed(signalHandler: SignalHandler, data: ActorData) {
-        if (entries != null && entries!!.isNotEmpty()) {
-            entries?.forEach {
-                it.value.isPending = true
-                it.key.acted(actor, signalHandler, data)
+        val list = entries
+        if (list != null && list.isNotEmpty()) {
+            var anyActive = false
+            for (i in 0 until list.size) {
+                val entry = list[i]
+                if (!entry.listener.isPassive) {
+                    anyActive = true
+                    entry.isPending = true
+                } else {
+                    entry.isPending = false
+                }
+            }
+            if (!anyActive) {
+                signalHandler.actingDone(actor, data)
+                return
+            }
+            for (i in 0 until list.size) {
+                val entry = list[i]
+                if (entry.isPending) {
+                    entry.listener.acted(actor, signalHandler, data)
+                }
             }
         } else {
-	        signalHandler.actingDone(actor, data)
+            signalHandler.actingDone(actor, data)
         }
     }
 
@@ -50,26 +76,33 @@ class ActorSupport(private val actor: Actor) {
     }
 
     private fun ensureEntry(l: ActorListener): Entry {
-        if (entries == null) {
-            entries = mutableMapOf()
+        val list = entries ?: ArrayList<Entry>(2).also { entries = it }
+        for (i in 0 until list.size) {
+            val entry = list[i]
+            if (entry.listener == l) return entry
         }
-        return entries!!.getOrPut(l) {Entry(l)}
+        return Entry(l).also { list.add(it) }
     }
 
     private fun allDone(): Boolean {
-        if (entries == null) {
-            return true
+        val list = entries ?: return true
+        for (i in 0 until list.size) {
+            if (list[i].isPending) return false
         }
-        return entries!!.values.all { !it.isPending }
+        return true
     }
 
-    private fun notifyActingRequested(signalHandler: SignalHandler, data: ActorData) {
-        entries?.forEach {
-            it.value.isPending = false
-            it.key.actingRequested(actor, signalHandler, data)
+    internal fun notifyActingRequested(signalHandler: SignalHandler, data: ActorData) {
+        val list = entries ?: return
+        for (i in 0 until list.size) {
+            val entry = list[i]
+            entry.isPending = false
+            if (!entry.listener.isPassive) {
+                entry.listener.actingRequested(actor, signalHandler, data)
+            }
         }
     }
 
     /** Holds a registered [ActorListener] along with the information whether it is currently pending.*/
-    private data class Entry(val listener: ActorListener, var isPending: Boolean = false)
+    private class Entry(val listener: ActorListener, var isPending: Boolean = false)
 }
