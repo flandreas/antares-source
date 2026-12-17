@@ -28,6 +28,8 @@ export interface EditorState {
 	canRedo: boolean
 	undoLabel: string | null
 	redoLabel: string | null
+	/** Increments with every document change (commands, undo, redo), see `AntaresWebEditor.state` */
+	revision: number
 	/** Whether all changes are stored in the browser; see `FileStore.status` */
 	saveStatus: 'saved' | 'saving' | 'failed'
 	/** The open project, or the user library being edited (kind 'library') */

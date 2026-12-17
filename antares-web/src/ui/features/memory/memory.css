@@ -23,10 +23,14 @@
 }
 
 .mem-goto .input {
-	width: 132px;
+	width: 148px;
 	height: 26px;
 	font-family: var(--font-mono);
 	font-size: var(--text-sm);
+}
+
+.mem-goto .input::placeholder {
+	font-family: var(--font-ui);
 }
 
 .mem-spacer {

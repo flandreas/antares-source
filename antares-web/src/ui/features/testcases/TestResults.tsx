@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleCheck, CircleSlash, CircleX, Cpu, FileCode } from 'lucide-react'
+import { CircleCheck, CircleSlash, CircleX, Cpu, FileCode, History } from 'lucide-react'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { engine } from '../../../core/engine'
 import { statusOf, testResults, type TestResult, type TestRun, type TestStatus } from './api'
@@ -11,51 +11,73 @@ export function StatusIcon({ status, size = 14 }: { status: TestStatus | null; s
 	return <span className="test-status none" />
 }
 
-/** "3 passed · 1 failed · 1 ignored" */
-export function summarize(results: TestResult[]): { text: string; failed: number } {
+/**
+ * "3 passed · 1 failed · 1 ignored", and the overall status: passed only if a test ran and none failed,
+ * 'ignored' if no test ran.
+ */
+export function summarize(results: TestResult[]): { text: string; status: TestStatus } {
 	const count = (s: TestStatus) => results.filter((r) => statusOf(r) === s).length
-	const failed = count('failed')
-	const parts = [`${count('passed')} passed`]
-	if (failed) parts.push(`${failed} failed`)
-	if (count('ignored')) parts.push(`${count('ignored')} ignored`)
-	return { text: parts.join(' · '), failed }
+	const [passed, failed, ignored] = [count('passed'), count('failed'), count('ignored')]
+	const parts = [passed && `${passed} passed`, failed && `${failed} failed`, ignored && `${ignored} ignored`].filter(Boolean)
+	return { text: parts.join(' · '), status: failed ? 'failed' : passed ? 'passed' : 'ignored' }
 }
 
-/** Stores the results and reports them: a toast if all passed, the results dialog otherwise. */
-export function reportResults(results: TestResult[], circuitUuid: string | null, alwaysShow = false) {
-	testResults.set({ results, circuitUuid })
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Why a test case failed, e.g. "1 test vector · 1 timing error"; failed vectors and other checks are counted apart. */
+export function failureText(r: TestResult): string {
+	if (r.error) return r.error
+	const vectors = r.runs.reduce((n, run) => n + (run.error ? 0 : run.failedCount), 0)
+	// The only general check compares the measured propagation delay with the configured one
+	const timing = r.general.filter((g) => g.error).length
+	const parts = [vectors && plural(vectors, 'test vector'), timing && plural(timing, 'timing error'), ...r.runs.filter((run) => run.error).map((run) => `${run.label} error`)]
+	return parts.filter(Boolean).join(' · ')
+}
+
+/** Stores the results and reports them: a toast if all passed or none ran, the results dialog otherwise. */
+export function reportResults(results: TestResult[], circuitUuid: string | null) {
+	testResults.set({ results, circuitUuid, revision: engine.state.revision })
 	if (results.length === 0) {
 		engine.message('info', 'No test cases', circuitUuid ? 'This circuit has no test cases yet.' : 'No circuit of this project has test cases.')
 		return
 	}
-	const { text, failed } = summarize(results)
-	if (failed === 0 && !alwaysShow) {
-		engine.message('success', results.length === 1 ? 'Test passed' : 'All tests passed', text)
-	} else {
-		void showResults(results, failed > 0 ? results.find((r) => statusOf(r) === 'failed') : results[0])
-	}
+	const { text, status } = summarize(results)
+	if (status === 'passed') engine.message('success', results.length === 1 ? 'Test passed' : 'All tests passed', text)
+	else if (status === 'ignored') {
+		engine.message('info', 'No tests ran', results.length === 1 ? 'The test case is ignored.' : `All ${results.length} test cases are ignored.`)
+	} else void showResults(results, results.find((r) => statusOf(r) === 'failed'))
 }
 
-export function showResults(results: TestResult[], initial?: TestResult) {
-	return dialogs.custom<null>((done) => <ResultsDialog results={results} initial={initial} onClose={() => done(null)} />)
+/** Shows [results] in a dialog; [stale] if the circuit or its tests were edited since they ran. */
+export function showResults(results: TestResult[], initial?: TestResult, stale = false) {
+	return dialogs.custom<null>((done) => <ResultsDialog results={results} initial={initial} stale={stale} onClose={() => done(null)} />)
 }
+
+/** Explains that results are outdated. */
+export const STALE_TEXT = 'The circuit or its tests were edited since this run. Run the tests again for current results.'
 
 const keyOf = (r: TestResult) => `${r.circuitUuid}:${r.testcaseId}`
 
-function ResultsDialog({ results, initial, onClose }: { results: TestResult[]; initial?: TestResult; onClose: () => void }) {
+function ResultsDialog({ results, initial, stale, onClose }: { results: TestResult[]; initial?: TestResult; stale: boolean; onClose: () => void }) {
 	const [selected, setSelected] = useState(keyOf(initial ?? results[0]))
 	const current = results.find((r) => keyOf(r) === selected) ?? results[0]
 	const circuits = [...new Set(results.map((r) => r.circuitUuid))]
-	const { text, failed } = summarize(results)
+	const { text, status } = summarize(results)
 
 	return (
 		<DialogFrame title="Test results" onCancel={onClose} wide>
 			<div className="test-results">
 				<nav className="test-results-list" aria-label="Test cases">
-					<div className={`test-results-total ${failed ? 'failed' : 'passed'}`}>
-						<StatusIcon status={failed ? 'failed' : 'passed'} />
+					<div className={`test-results-total ${status}${stale ? ' stale' : ''}`}>
+						<StatusIcon status={status} />
 						<span>{text}</span>
 					</div>
+					{stale && (
+						<p className="test-results-stale">
+							<History size={13} />
+							<span>{STALE_TEXT}</span>
+						</p>
+					)}
 					{circuits.map((uuid) => {
 						const group = results.filter((r) => r.circuitUuid === uuid)
 						return (
@@ -87,13 +109,7 @@ function ResultDetails({ result }: { result: TestResult }) {
 	const [runIndex, setRunIndex] = useState(() => Math.max(0, result.runs.findIndex((r) => r.failedCount > 0 || r.error)))
 	const run = result.runs[runIndex] as TestRun | undefined
 	const status = statusOf(result)
-	const summary = result.ignored
-		? 'Ignored'
-		: result.error
-			? result.error
-			: result.failedCount === 0
-				? 'Passed'
-				: `Failed: ${result.failedCount} ${result.failedCount === 1 ? 'test vector' : 'test vectors'}`
+	const summary = result.ignored ? 'Ignored' : result.error ? result.error : status === 'passed' ? 'Passed' : `Failed: ${failureText(result)}`
 
 	return (
 		<div className="test-results-detail">

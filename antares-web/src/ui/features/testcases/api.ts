@@ -150,6 +150,8 @@ export interface ResultsSnapshot {
 	results: TestResult[]
 	/** The circuit whose tests were run, or null for a project-wide run */
 	circuitUuid: string | null
+	/** `EditorState.revision` when the tests ran; results are outdated after later edits */
+	revision: number
 }
 
 let snapshot: ResultsSnapshot | null = null

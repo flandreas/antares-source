@@ -13,6 +13,7 @@ import io.antarescircuit.jabbah.draw.view.FocusDrawablePlayer
 import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.library.OpenContainerLibraryElementRequest
+import io.antarescircuit.jabbah.graph.model.Vertice
 import io.antarescircuit.jabbah.graph.model.element.GraphElementCollector
 import io.antarescircuit.jabbah.graph.model.element.GraphElementCollectorResultEntry
 import io.antarescircuit.jabbah.graph.model.graph.GraphPropagationDelayCalculator
@@ -152,7 +153,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 	/** The logged values as JSON `{columns: [name], rows: [{time, values: [value]}], truncated}` (latest rows only). */
 	fun log(): String = ctx.guarded("null") {
 		val history = panel.logViewController.logEventHistory
-		val columns = (0 until history.eventColumnsCount).map { RichText.stripToPlainText(history.getEventColumnName(it)) }
+		val columns = (0 until history.eventColumnsCount).map { columnName(history.getEventColumnSource(it)) ?: RichText.stripToPlainText(history.getEventColumnName(it)) }
 		val first = (history.rowsCount - MAX_LOG_ROWS).coerceAtLeast(0)
 		val rows = (first until history.rowsCount).map { row ->
 			val time = history.getTime(row).toDouble()
@@ -168,6 +169,13 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			this.rows = rows.toJsArray()
 			this.truncated = truncated
 		})
+	}
+
+	/** Names an unnamed probe of the shown circuit like the properties do ("Probe #4"); null for others. */
+	private fun columnName(source: Vertice): String? {
+		if (!source.name.isNullOrBlank()) return null
+		val view = (ctx.editor.view.drawing as? GraphView)?.getWithModelId(source.id)?.takeIf { it.model === source } ?: return null
+		return "${Translations.getString("library.element.Probe.name")} #${view.id}"
 	}
 
 	fun clearLog() = ctx.guarded(Unit) {

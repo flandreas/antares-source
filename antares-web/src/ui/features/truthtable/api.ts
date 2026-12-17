@@ -19,6 +19,8 @@ export interface TableData {
 	/** Values are only included for the first rows of very large tables */
 	truncated: boolean
 	stateColumnCount: number
+	/** Karnaugh maps are available for tables with up to this many inputs */
+	karnaughMaxInputs: number
 }
 
 export type CellValue = '0' | '1' | 'X'

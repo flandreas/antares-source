@@ -124,6 +124,16 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		if (top + ROW_H < el.scrollTop - bodyH || top > el.scrollTop + 2 * bodyH) el.scrollTop = top - (bodyH - ROW_H) / 2
 		else if (top < el.scrollTop) el.scrollTop = top
 		else if (top + ROW_H > el.scrollTop + bodyH) el.scrollTop = top + ROW_H - bodyH
+		// Columns are revealed by their header cell, right of the sticky address column
+		const head = grid.current?.querySelector('.mem-head')
+		const cell = head?.children[single ? 1 : (address % cols) + 1]
+		if (!head || !cell) return
+		const origin = el.getBoundingClientRect().left + el.clientLeft - el.scrollLeft
+		const left = cell.getBoundingClientRect().left - origin
+		const right = left + cell.getBoundingClientRect().width
+		const sticky = head.children[0].getBoundingClientRect().width
+		if (left - sticky < el.scrollLeft) el.scrollLeft = left - sticky
+		else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth
 	})
 
 	const select = (focus: number, extend: boolean, field: Field = sel.field) => {
@@ -591,9 +601,9 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 						ref={goToInput}
 						className="input"
 						value={goTo}
-						placeholder="Go to address"
-						aria-label="Go to address"
-						title={`Address in the selected format, or 0x… for hex (${isMac ? '⌘' : 'Ctrl+'}G)`}
+						placeholder={`Go to address (${formatLabels[addressFormat].toLowerCase()})`}
+						aria-label={`Go to address (${formatNames[addressFormat]})`}
+						title={`${addressFormat === format ? `Address in ${formatNames[format]}` : `Addresses are ${formatNames[addressFormat]} in ${formatLabels[format]} mode`}${addressFormat === 'hex' ? '' : ', or 0x… for hex'} (${isMac ? '⌘' : 'Ctrl+'}G)`}
 						onChange={(e) => setGoTo(e.target.value)}
 						onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), focusGrid())}
 					/>
@@ -680,6 +690,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		</div>
 	)
 }
+
+const formatNames: Record<ValueFormat, string> = { hex: 'hexadecimal', dec: 'decimal', oct: 'octal', bin: 'binary' }
 
 /** Binary addresses would be unreadably long, so they are shown in hex like in most hex editors. */
 const addressFormatFor = (format: ValueFormat): ValueFormat => (format === 'bin' ? 'hex' : format)

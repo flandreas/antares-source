@@ -5,6 +5,7 @@
 	flex-direction: column;
 	flex: 1;
 	min-height: 0;
+	container: tt-editor / inline-size;
 }
 
 .tt-toolbar {
@@ -21,6 +22,13 @@
 .tt-toolbar .btn-sm svg,
 .tt-analysis-actions .btn svg {
 	margin-right: 2px;
+}
+
+/* Unavailable views stay focusable to explain why in their tooltip */
+.tt-toolbar .segmented button[aria-disabled='true'] {
+	opacity: 0.5;
+	color: var(--text-muted);
+	cursor: default;
 }
 
 .tt-toolbar-group {
@@ -63,6 +71,20 @@
 	border-left: 1px solid var(--border);
 	background: var(--bg-panel);
 	overflow: auto;
+}
+
+/* Narrow editors stack the expressions below the table, which keeps its outputs in view */
+@container tt-editor (max-width: 780px) {
+	.tt-stackable {
+		flex-direction: column;
+	}
+
+	.tt-stackable > .tt-side {
+		width: auto;
+		max-height: 40%;
+		border-top: 1px solid var(--border);
+		border-left: 0;
+	}
 }
 
 .tt-side > .btn {

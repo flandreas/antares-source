@@ -204,6 +204,9 @@ class AntaresWebEditor(
 	 */
 	private var unsaved = false
 
+	/** Counts changes of documents (commands, undo, redo), so the web application can tell results of older versions. */
+	private var revision = 0
+
 	private val editor get() = frame.editor
 	private val modeHolder get() = frame.applicationModeHolder
 	private val scheduler get() = frame.applicationContextHolder.scheduler
@@ -396,6 +399,7 @@ class AntaresWebEditor(
 	private fun handleEvent(event: Any) {
 		if (event is CommandEvent && event.type in DOCUMENT_CHANGES) {
 			unsaved = true
+			revision++
 			scheduleAutosave()
 		}
 		if (::library.isInitialized) library.handleEvent(event)
@@ -534,6 +538,7 @@ class AntaresWebEditor(
 			this.canRedo = commandManager.canRedo()
 			this.undoLabel = commandManager.getUndoDescription()
 			this.redoLabel = commandManager.getRedoDescription()
+			this.revision = revision
 			this.saving = saving || autosaveTimer != null
 			this.project = project?.let { p -> obj { uuid = p.uuid.id; name = p.name.value; kind = projectKind } }
 			this.circuit = if (metaGraph != null && savable != null) obj {

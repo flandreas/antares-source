@@ -5,7 +5,7 @@ import { MenuButton, type MenuEntry } from '../../Menu'
 import type { DocumentEditorProps } from '../registry'
 import { statusOf, testcasesApi, useTestcases, useTestResults, type TestcaseInfo, type TestResult } from './api'
 import { ScriptEditor } from './ScriptEditor'
-import { reportResults, showResults, StatusIcon, summarize } from './TestResults'
+import { failureText, reportResults, showResults, STALE_TEXT, StatusIcon, summarize } from './TestResults'
 import { FieldRow, NumberField, Switch, TextArea } from './fields'
 
 const SCRIPT_HELP = (
@@ -22,6 +22,13 @@ const SCRIPT_HELP = (
 	</>
 )
 
+const EXAMPLE_SCRIPT = 'A  B  Y\n0  0  0\n1  1  1'
+
+const isBlank = (t: TestcaseInfo) => !t.script.trim()
+
+/** Why a test case can't run because it has no test vectors yet. */
+const BLANK_REASON = 'Add test vectors to run this test case'
+
 /** Test cases of the open digital circuit (desktop: "Test cases" pane and test results pane). */
 export function TestsPanel({ state }: DocumentEditorProps) {
 	const list = useTestcases()
@@ -33,6 +40,8 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	// Results of this circuit, from a circuit or project run
 	const results = (snapshot?.results ?? []).filter((r) => r.circuitUuid === circuitUuid)
 	const resultOf = (t: TestcaseInfo) => results.find((r) => r.testcaseId === t.id)
+	// Edits after the run make its results outdated; they stay visible, dimmed
+	const stale = !!snapshot && snapshot.revision !== state.revision
 
 	const items = list?.items ?? []
 	const selected = items.find((t) => t.id === selectedId) ?? items[0] ?? null
@@ -105,7 +114,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	const runOne = (t: TestcaseInfo) => void runTests(() => testcasesApi.run([t.id]), circuitUuid)
 
 	const itemMenu = (t: TestcaseInfo, index: number): MenuEntry[] => [
-		{ label: 'Run', icon: <Play size={14} />, disabled: !canRun, onSelect: () => runOne(t) },
+		{ label: 'Run', icon: <Play size={14} />, disabled: !canRun || isBlank(t), onSelect: () => runOne(t) },
 		'separator',
 		{ label: 'Rename…', icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(t) },
 		{ label: 'Duplicate…', icon: <Copy size={14} />, disabled: !editable, onSelect: () => void duplicate(t) },
@@ -130,7 +139,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 		{
 			label: 'Show last results',
 			disabled: !snapshot || snapshot.results.length === 0,
-			onSelect: () => snapshot && void showResults(snapshot.results),
+			onSelect: () => snapshot && void showResults(snapshot.results, undefined, stale),
 		},
 	]
 
@@ -145,9 +154,9 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 				<button
 					type="button"
 					className="btn btn-sm"
-					disabled={!canRun || items.length === 0 || running}
+					disabled={!canRun || items.length === 0 || items.every(isBlank) || running}
 					onClick={() => void runTests(() => testcasesApi.runAll(), circuitUuid)}
-					title="Run all test cases of this circuit"
+					title={items.length > 0 && items.every(isBlank) ? 'Add test vectors to a test case first' : 'Run all test cases of this circuit'}
 				>
 					{running ? <span className="spinner small" /> : <Play size={13} />} Run all
 				</button>
@@ -162,12 +171,15 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 			{summary && (
 				<button
 					type="button"
-					className={`tests-summary ${summary.failed ? 'failed' : 'passed'}`}
-					onClick={() => void showResults(results)}
-					title="Show the results"
+					className={`tests-summary ${summary.status}${stale ? ' stale' : ''}`}
+					onClick={() => void showResults(results, undefined, stale)}
+					title={stale ? STALE_TEXT : 'Show the results'}
 				>
-					<StatusIcon status={summary.failed ? 'failed' : 'passed'} />
-					<span className="truncate">{summary.text}</span>
+					<StatusIcon status={summary.status} />
+					<span className="tests-summary-text">
+						<span className="truncate">{summary.text}</span>
+						{stale && <span className="truncate tests-summary-stale">Edited since last run</span>}
+					</span>
 					<span className="tests-summary-link">Details</span>
 				</button>
 			)}
@@ -178,7 +190,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 					<p>No test cases yet. A test case lists input values and the outputs the circuit should produce for them.</p>
 				</div>
 			) : (
-				<div className="feature-list" role="listbox" aria-label="Test cases">
+				<div className={`feature-list${stale ? ' tests-stale' : ''}`} role="listbox" aria-label="Test cases">
 					{items.map((t, i) => {
 						const result = resultOf(t)
 						return (
@@ -196,8 +208,9 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 								<button
 									type="button"
 									className="icon-btn small row-action"
-									title="Run"
-									disabled={!canRun || running}
+									title={isBlank(t) ? BLANK_REASON : 'Run'}
+									aria-label="Run"
+									disabled={!canRun || running || isBlank(t)}
 									onClick={(e) => {
 										e.stopPropagation()
 										runOne(t)
@@ -221,6 +234,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 					key={`${circuitUuid}:${selected.id}`}
 					testcase={selected}
 					result={resultOf(selected)}
+					stale={stale}
 					editable={editable}
 				/>
 			)}
@@ -228,7 +242,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	)
 }
 
-function TestcaseDetails({ testcase: t, result, editable }: { testcase: TestcaseInfo; result?: TestResult; editable: boolean }) {
+function TestcaseDetails({ testcase: t, result, stale, editable }: { testcase: TestcaseInfo; result?: TestResult; stale: boolean; editable: boolean }) {
 	const set = (key: string, value: string | boolean | number) => testcasesApi.raw.setProperty(t.id, key, String(value))
 	const check = useCallback((script: string) => testcasesApi.check(t.id, script), [t.id])
 	return (
@@ -241,14 +255,21 @@ function TestcaseDetails({ testcase: t, result, editable }: { testcase: Testcase
 				readOnly={!editable}
 				check={check}
 				onCommit={(s) => set('script', s)}
-				placeholder={'A  B  Y\n0  0  0\n1  1  1'}
+				placeholder={EXAMPLE_SCRIPT}
+				example
 				help={SCRIPT_HELP}
 				rows={9}
 			/>
 			{result && statusOf(result) === 'failed' && (
-				<button type="button" className="test-inline-result" onClick={() => void showResults([result], result)}>
+				<button
+					type="button"
+					className={`test-inline-result${stale ? ' stale' : ''}`}
+					onClick={() => void showResults([result], result, stale)}
+					title={stale ? STALE_TEXT : 'Show the details'}
+				>
 					<StatusIcon status="failed" size={13} />
-					<span className="truncate">{result.error ?? `${result.failedCount} failed – show details`}</span>
+					<span className="truncate">{result.error ?? `Failed: ${failureText(result)}`}</span>
+					{stale && <span className="test-inline-stale">Before edits</span>}
 				</button>
 			)}
 			<FieldRow label="Ignore" inline>

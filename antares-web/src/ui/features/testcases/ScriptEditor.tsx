@@ -14,6 +14,8 @@ interface ScriptEditorProps {
 	/** Visible lines */
 	rows?: number
 	placeholder?: string
+	/** Whether [placeholder] is an example: marked as such, with an action to insert it into an empty script */
+	example?: boolean
 	/** Title of the large editor dialog */
 	title: string
 	/** Help shown below the large editor */
@@ -23,7 +25,7 @@ interface ScriptEditorProps {
 
 /** A monospace script editor with line numbers and live error reporting, committing like other property fields. */
 export function ScriptEditor(props: ScriptEditorProps) {
-	const { value, onCommit, readOnly, title } = props
+	const { value, onCommit, readOnly, title, placeholder } = props
 	const [text, setText] = useState(value)
 	const [focused, setFocused] = useState(false)
 	const reverted = useRef(false)
@@ -48,10 +50,25 @@ export function ScriptEditor(props: ScriptEditorProps) {
 		}
 	}
 
+	const canInsert = props.example && !readOnly && !!placeholder && !text.trim()
+
 	return (
 		<div className="script-field">
 			<div className="script-field-header">
 				{props.label && <span className="prop-label">{props.label}</span>}
+				<span className="script-field-spacer" />
+				{canInsert && (
+					<button
+						type="button"
+						className="link-btn script-insert"
+						onClick={() => {
+							setText(placeholder)
+							commit(placeholder)
+						}}
+					>
+						Insert example
+					</button>
+				)}
 				<button type="button" className="icon-btn small" title={`Open “${title}” in a larger editor`} onClick={() => void openLarge()}>
 					<Maximize2 size={13} />
 				</button>
@@ -62,7 +79,8 @@ export function ScriptEditor(props: ScriptEditorProps) {
 				check={props.check}
 				readOnly={readOnly}
 				rows={props.rows ?? 8}
-				placeholder={props.placeholder}
+				placeholder={placeholder}
+				placeholderTag={props.example ? 'Example' : undefined}
 				onFocus={() => setFocused(true)}
 				onBlur={() => {
 					setFocused(false)
@@ -83,7 +101,16 @@ function LargeScriptEditor(props: ScriptEditorProps & { initial: string; done: (
 	return (
 		<DialogFrame title={props.title} onCancel={() => props.done(null)} wide>
 			<div className="dialog-body script-dialog-body">
-				<CodeArea text={text} onChange={setText} check={props.check} readOnly={props.readOnly} rows={22} placeholder={props.placeholder} autoFocus />
+				<CodeArea
+					text={text}
+					onChange={setText}
+					check={props.check}
+					readOnly={props.readOnly}
+					rows={22}
+					placeholder={props.placeholder}
+					placeholderTag={props.example ? 'Example' : undefined}
+					autoFocus
+				/>
 				{props.help && <div className="script-help">{props.help}</div>}
 			</div>
 			<div className="dialog-actions">
@@ -105,6 +132,8 @@ interface CodeAreaProps {
 	readOnly?: boolean
 	rows: number
 	placeholder?: string
+	/** Labels a shown placeholder, e.g. as example */
+	placeholderTag?: string
 	autoFocus?: boolean
 	onFocus?: () => void
 	onBlur?: () => void
@@ -129,7 +158,7 @@ function useScriptError(check: CodeAreaProps['check'], text: string): ScriptErro
 }
 
 /** A textarea with a line number gutter; marks the line of the first syntax error. */
-function CodeArea({ text, onChange, check, readOnly, rows, placeholder, autoFocus, onFocus, onBlur, onRevert }: CodeAreaProps) {
+function CodeArea({ text, onChange, check, readOnly, rows, placeholder, placeholderTag, autoFocus, onFocus, onBlur, onRevert }: CodeAreaProps) {
 	const area = useRef<HTMLTextAreaElement>(null)
 	const gutter = useRef<HTMLDivElement>(null)
 	const reverting = useRef(false)
@@ -196,6 +225,11 @@ function CodeArea({ text, onChange, check, readOnly, rows, placeholder, autoFocu
 						if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) el.blur()
 					}}
 				/>
+				{placeholderTag && placeholder && !text && (
+					<span className="code-placeholder-tag" aria-hidden="true">
+						{placeholderTag}
+					</span>
+				)}
 			</div>
 			{error && (
 				<button type="button" className="code-error" onClick={goToError} title="Go to error">

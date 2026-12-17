@@ -51,6 +51,9 @@ class LogEventHistory {
 
 	fun getEventColumnName(index: Int): String = eventColumns[index].name
 
+	/** The vertice whose events are shown in column [index]. */
+	fun getEventColumnSource(index: Int): Vertice = eventColumns[index].source
+
 	fun getTime(row: Int): Long = eventRows[row].time
 
 	fun getValue(row: Int, column: Int): String = eventRows[row].getValue(eventColumns[column])

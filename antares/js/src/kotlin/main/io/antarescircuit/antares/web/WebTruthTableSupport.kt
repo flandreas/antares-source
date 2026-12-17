@@ -47,6 +47,7 @@ internal object WebTruthTableJson {
 			this.rows = rowsCount
 			this.truncated = truncated
 			this.stateColumnCount = stateColumnCount
+			this.karnaughMaxInputs = KarnaughMap.MAX_VARIABLES
 		}
 	}
 

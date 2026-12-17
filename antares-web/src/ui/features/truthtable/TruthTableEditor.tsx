@@ -10,12 +10,18 @@ import { TruthTableGrid } from './TruthTableGrid'
 /** The truth table document: table and Karnaugh map views, minimized expressions and synthesis. */
 export function TruthTableEditor({ state }: DocumentEditorProps) {
 	useDocumentUndo()
-	const [view, setView] = useStoredState<'table' | 'karnaugh'>('antares.truthTableView', 'table')
+	const [storedView, setView] = useStoredState<'table' | 'karnaugh'>('antares.truthTableView', 'table')
 	const table = useTable()
 	const expressions = useExpressions()
 	if (!table) return null
 	const editable = !!state.document?.editable
 	const sequential = table.stateColumnCount > 0
+	// Larger tables show the table, keeping the remembered view for others
+	const mapAvailable = table.inputs.length <= table.karnaughMaxInputs
+	const view = mapAvailable ? storedView : 'table'
+	const mapReason = mapAvailable
+		? undefined
+		: `Karnaugh maps are available for up to ${table.karnaughMaxInputs} inputs; this table has ${table.inputs.length}.`
 
 	return (
 		<div className="tt-editor">
@@ -28,8 +34,11 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 						type="button"
 						role="tab"
 						aria-selected={view === 'karnaugh'}
+						// Not `disabled`, so the reason shows as tooltip and the tab stays focusable
+						aria-disabled={!mapAvailable}
+						title={mapReason}
 						className={view === 'karnaugh' ? 'selected' : ''}
-						onClick={() => setView('karnaugh')}
+						onClick={() => mapAvailable && setView('karnaugh')}
 					>
 						<Grid2x2 size={14} /> Karnaugh map
 					</button>
@@ -56,7 +65,7 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 				</button>
 			</div>
 
-			<div className="tt-body">
+			<div className="tt-body tt-stackable">
 				<div className="tt-main">
 					{view === 'table' ? (
 						<>

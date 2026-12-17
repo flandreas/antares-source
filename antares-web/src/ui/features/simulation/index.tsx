@@ -12,10 +12,10 @@ import './simulation.css'
 
 const circuitOpen = (state: EditorState) => !!state.circuit && !state.document
 
-/** A checkable menu entry for a simulation option. */
-function option(sim: SimulationState, id: SimulationOption, label: string): MenuEntry {
+/** A checkable menu entry for a simulation option, toggled by [onSelect]. */
+function option(sim: SimulationState, id: SimulationOption, label: string, onSelect = () => void simulationApi.toggle(id)): MenuEntry {
 	const o = sim.options[id]
-	return { label, checked: o.checked, disabled: !o.enabled, onSelect: () => simulationApi.toggle(id) }
+	return { label, checked: o.checked, disabled: !o.enabled, onSelect }
 }
 
 /** A heading followed by one checkable entry per choice, like a desktop radio button menu. */
@@ -26,6 +26,13 @@ function choices(heading: string, list: Choice[], current: string, select: (id: 
 const noiseLabels: Record<string, string> = {
 	'execution.noiseGenerator.none': 'No noise',
 	'execution.noiseGenerator.random': 'Random noise',
+}
+
+/** Shows or hides the oscilloscope; a shown one is brought into view, as it is wider than most windows. */
+async function toggleOscilloscope(sim: SimulationState) {
+	const show = !sim.options.oscilloscope.checked
+	await simulationApi.toggle('oscilloscope')
+	if (show) engine.zoomToFit()
 }
 
 async function resetExecutionTime() {
@@ -61,7 +68,7 @@ register(appMenuContributions.view, (c) => c.id, {
 		const sim = circuitOpen(state) ? simulationApi.current() : null
 		if (!sim) return []
 		return [
-			option(sim, 'oscilloscope', 'Oscilloscope'),
+			option(sim, 'oscilloscope', 'Oscilloscope', () => void toggleOscilloscope(sim)),
 			option(sim, 'animation', 'Animate signal changes'),
 			{ label: 'Show component IDs…', icon: <Hash size={15} />, disabled: !sim.selectedIds, onSelect: () => void showIds() },
 		]

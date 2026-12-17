@@ -6,6 +6,7 @@ import { engine } from '../../../core/engine'
 import { dialogs } from '../../Dialogs'
 import { download } from '../../projectActions'
 import { projectMenuActions, register } from '../registry'
+import { simulationApi } from '../simulation/api'
 import { exportApi } from './api'
 import { safeFileName } from './ImageExportDialog'
 import './export.css'
@@ -18,7 +19,13 @@ async function exportVcd() {
 	const result = await exportApi.vcd()
 	if (!result) return
 	if ('error' in result) {
-		engine.message('info', 'Export waveforms', result.error)
+		// The only error: no probe recorded digital signals
+		const shown = simulationApi.current()?.options.oscilloscope.checked
+		engine.message(
+			'info',
+			'No waveforms recorded',
+			`${shown ? '' : 'Show the oscilloscope (View → Oscilloscope). '}Drag a numbered marker from the left of the oscilloscope until its tip snaps onto a wire, then simulate and pause before exporting. Stopping the simulation clears the recording.`,
+		)
 		return
 	}
 	const fileName = `${safeFileName(engine.state.circuit?.name ?? '', 'waveforms')}.vcd`

@@ -121,6 +121,11 @@
 	opacity: 1;
 }
 
+.feature-item:hover .row-action:disabled,
+.feature-item.selected .row-action:disabled {
+	opacity: 0.35;
+}
+
 .active-dot {
 	flex: none;
 	width: 7px;
@@ -232,13 +237,36 @@
 	color: var(--fail);
 }
 
+.tests-summary.ignored,
+.tests-summary.stale {
+	background: var(--bg-active);
+	color: var(--text-muted);
+}
+
 .tests-summary:hover {
 	border-color: currentColor;
 }
 
-.tests-summary .truncate {
+.tests-summary-text {
+	display: flex;
+	flex-direction: column;
 	flex: 1;
+	min-width: 0;
 	font-weight: 500;
+}
+
+.tests-summary-stale {
+	color: var(--text-faint);
+	font-size: var(--text-xs);
+	font-weight: 400;
+}
+
+/* Outdated results keep their status, dimmed */
+.tests-summary.stale .test-status,
+.tests-stale .test-status,
+.test-inline-result.stale .test-status,
+.test-results-total.stale .test-status {
+	opacity: 0.5;
 }
 
 .tests-summary-link {
@@ -267,6 +295,18 @@
 	text-decoration: underline;
 }
 
+.test-inline-result.stale {
+	background: var(--bg-active);
+	color: var(--text-muted);
+}
+
+.test-inline-stale {
+	flex: none;
+	margin-left: auto;
+	color: var(--text-faint);
+	font-size: var(--text-xs);
+}
+
 /* ---- Script editor */
 
 .script-field {
@@ -276,8 +316,38 @@
 .script-field-header {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	gap: var(--space-2);
 	min-height: 24px;
+}
+
+.script-field-spacer {
+	flex: 1;
+}
+
+.script-field-header .script-insert {
+	padding: 2px 0;
+	color: var(--accent);
+	font-weight: 500;
+}
+
+.script-field-header .script-insert:hover {
+	color: var(--accent-hover);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.code-placeholder-tag {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	padding: 0 6px;
+	border-radius: 8px;
+	background: var(--bg-active);
+	color: var(--text-faint);
+	font-family: var(--font-ui);
+	font-size: var(--text-xs);
+	line-height: 16px;
+	pointer-events: none;
 }
 
 .code-area {
@@ -287,6 +357,7 @@
 }
 
 .code-editor {
+	position: relative;
 	display: flex;
 	min-height: 0;
 	overflow: hidden;
@@ -444,6 +515,26 @@
 .test-results-total.failed {
 	background: var(--fail-soft);
 	color: var(--fail);
+}
+
+.test-results-total.ignored,
+.test-results-total.stale {
+	background: var(--bg-active);
+	color: var(--text-muted);
+}
+
+.test-results-stale {
+	display: flex;
+	gap: 6px;
+	margin: 0 8px var(--space-2);
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	line-height: 1.4;
+}
+
+.test-results-stale svg {
+	flex: none;
+	margin-top: 1px;
 }
 
 .test-results-item {
