@@ -73,6 +73,7 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 		const url = await render(selected, settings, settings.dpi / MM_PER_INCH)
 		if (!url) return
 		download(fileName, await (await fetch(url)).blob(), 'image/png')
+		engine.message('success', '', `Exported ${fileName}`)
 	}
 
 	const print = async () => {

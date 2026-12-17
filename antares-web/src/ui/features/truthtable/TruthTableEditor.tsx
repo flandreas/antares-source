@@ -2,7 +2,7 @@ import { Columns3, Cpu, FileDown, FileUp, Grid2x2, Sigma, Table2 } from 'lucide-
 import { useStoredState } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
 import { useExpressions, useTable } from './api'
-import { NotationMenu, UndoButtons, useDocumentUndo } from './common'
+import { NotationMenu, useDocumentUndo } from './common'
 import { createCircuit, editColumns, exportCsv, ExpressionList, importCsv, saveAs } from './dialogs'
 import { KarnaughMap } from './KarnaughMap'
 import { TruthTableGrid } from './TruthTableGrid'
@@ -43,7 +43,6 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 						<Grid2x2 size={14} /> Karnaugh map
 					</button>
 				</div>
-				<UndoButtons state={state} />
 				<span className="tt-spacer" />
 				<button
 					type="button"

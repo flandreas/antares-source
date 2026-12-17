@@ -269,7 +269,9 @@ function CsvImportDialog({ done }: { done: (v: boolean | null) => void }) {
 }
 
 export async function exportCsv(name: string) {
-	download(`${safeFileName(name, 'truth-table')}.csv`, await truthTableApi.exportCsv(), 'text/csv')
+	const fileName = `${safeFileName(name, 'truth-table')}.csv`
+	download(fileName, await truthTableApi.exportCsv(), 'text/csv')
+	engine.message('success', '', `Exported ${fileName}`)
 }
 
 /** ---- Synthesis */

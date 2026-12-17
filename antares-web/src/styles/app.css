@@ -2301,6 +2301,13 @@ textarea.input {
 	height: 22px;
 }
 
+.toast-action {
+	height: 24px;
+	padding: 0 8px;
+	align-self: center;
+	flex: none;
+}
+
 /* ---- Splash */
 
 .splash {

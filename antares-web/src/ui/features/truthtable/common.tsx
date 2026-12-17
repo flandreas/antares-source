@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
-import { Redo2, Type, Undo2 } from 'lucide-react'
-import type { EditorState } from '../../../core/types'
-import { formatShortcut, isTypingTarget } from '../../hooks'
+import { Type } from 'lucide-react'
+import { isTypingTarget } from '../../hooks'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import { truthTableApi, useNotation } from './api'
 
@@ -23,35 +22,6 @@ export function useDocumentUndo() {
 		window.addEventListener('keydown', onKey, true)
 		return () => window.removeEventListener('keydown', onKey, true)
 	}, [])
-}
-
-/** Undo and redo buttons for the open document. */
-export function UndoButtons({ state }: { state: EditorState }) {
-	const editable = !!state.document?.editable
-	return (
-		<div className="tt-toolbar-group">
-			<button
-				type="button"
-				className="icon-btn"
-				disabled={!editable || !state.canUndo}
-				onClick={() => truthTableApi.undo()}
-				title={`Undo${state.undoLabel ? ` ${state.undoLabel}` : ''} (${formatShortcut('Mod+Z')})`}
-				aria-label="Undo"
-			>
-				<Undo2 size={16} />
-			</button>
-			<button
-				type="button"
-				className="icon-btn"
-				disabled={!editable || !state.canRedo}
-				onClick={() => truthTableApi.redo()}
-				title={`Redo${state.redoLabel ? ` ${state.redoLabel}` : ''} (${formatShortcut('Mod+Shift+Z')})`}
-				aria-label="Redo"
-			>
-				<Redo2 size={16} />
-			</button>
-		</div>
-	)
 }
 
 /** The notation of generated expressions (the desktop's expression preferences). */

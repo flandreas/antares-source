@@ -298,6 +298,16 @@
 	fill: var(--bg-hover);
 }
 
+.kmap-cell:focus {
+	outline: none;
+}
+
+.kmap-cell:focus-visible rect {
+	stroke: var(--focus);
+	stroke-width: 2.5px;
+	fill: color-mix(in srgb, var(--focus) 14%, var(--bg-raised));
+}
+
 .kmap-value {
 	fill: var(--text);
 	font-size: 17px;

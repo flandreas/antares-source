@@ -11,22 +11,45 @@
 .mem-toolbar {
 	display: flex;
 	align-items: center;
-	flex-wrap: wrap;
-	gap: var(--space-2);
+	flex-wrap: nowrap;
+	gap: 6px;
 	padding: var(--space-2) var(--space-3);
 	border-bottom: 1px solid var(--border);
 	background: var(--bg-panel);
+	overflow-x: auto;
+}
+
+.mem-toolbar .segmented.small button {
+	padding: 0 8px;
 }
 
 .mem-toolbar .btn-sm svg {
-	margin-right: 2px;
+	flex: none;
+}
+
+.mem-overflow-btn {
+	padding: 0 7px;
+}
+
+.mem-export-btn {
+	gap: 4px;
 }
 
 .mem-goto .input {
-	width: 148px;
+	width: 120px;
 	height: 26px;
 	font-family: var(--font-mono);
 	font-size: var(--text-sm);
+}
+
+@media (max-width: 560px) {
+	.mem-toolbar {
+		flex-wrap: wrap;
+	}
+
+	.mem-goto .input {
+		width: 108px;
+	}
 }
 
 .mem-goto .input::placeholder {

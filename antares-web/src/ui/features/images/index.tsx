@@ -71,7 +71,9 @@ async function replaceImage(uuid: string) {
 
 async function downloadImage(info: ImageInfo) {
 	const safe = info.name.replace(/[^\w\- ]+/g, '').trim() || 'image'
-	download(`${safe}.${info.type}`, dataUrlToBytes(info.url), dataUrlMimeType(info.url))
+	const fileName = `${safe}.${info.type}`
+	download(fileName, dataUrlToBytes(info.url), dataUrlMimeType(info.url))
+	engine.message('success', '', `Exported ${fileName}`)
 }
 
 /** The open image; null until it is loaded. */

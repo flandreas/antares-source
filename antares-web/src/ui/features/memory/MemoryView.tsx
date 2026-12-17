@@ -1,12 +1,13 @@
 // The memory contents editor (desktop: AddressableContentsPanel/AddressableDisplayPanel), used for memory items
 // and for the contents of RAM/ROM/lookup table components. Rows are virtualized, so large memories stay fast.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Download, Eraser, Locate, PaintBucket, Upload } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Eraser, Locate, MoreHorizontal, PaintBucket, Upload } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { dialogs, DialogFrame } from '../../Dialogs'
-import { Menu, type MenuEntry } from '../../Menu'
+import { MenuButton, type MenuEntry } from '../../Menu'
 import { download } from '../../projectActions'
-import { isMac, useStoredState } from '../../hooks'
+import { showToast } from '../../Toasts'
+import { isMac, useMediaQuery, useStoredState } from '../../hooks'
 import {
 	formatAddress,
 	formatLabels,
@@ -55,10 +56,34 @@ export function MemoryView({ target, empty, notice }: { target: MemoryTarget; em
 	return <MemoryEditor target={target} info={info} notice={notice?.(info)} />
 }
 
+const COLUMNS_KEY = 'antares.memory.columns'
+
+function readStoredColumns(): number | null {
+	try {
+		const raw = localStorage.getItem(COLUMNS_KEY)
+		if (raw === null) return null
+		const parsed = JSON.parse(raw) as unknown
+		return typeof parsed === 'number' && LAYOUTS.includes(parsed) ? parsed : null
+	} catch {
+		return null
+	}
+}
+
 function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: MemoryInfo; notice: ReactNode }) {
 	const [format, setFormat] = useStoredState<ValueFormat>('antares.memory.format', 'hex')
-	const [layout, setLayout] = useStoredState('antares.memory.columns', 16)
-	const cols = LAYOUTS.includes(layout) ? layout : 16
+	const isPhone = useMediaQuery('(max-width: 560px)')
+	const isNarrow = useMediaQuery('(max-width: 1100px)')
+	const [userLayout, setUserLayout] = useState<number | null>(readStoredColumns)
+	const defaultCols = isPhone ? 4 : isNarrow ? 8 : 16
+	const cols = userLayout ?? defaultCols
+	const setLayout = (n: number) => {
+		setUserLayout(n)
+		try {
+			localStorage.setItem(COLUMNS_KEY, JSON.stringify(n))
+		} catch {
+			// Storage unavailable
+		}
+	}
 	const single = cols === 1
 	const { maxAddress, dataWidth, addressWidth, editable } = info
 	const addressFormat = addressFormatFor(format)
@@ -70,9 +95,10 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	const [page, setPage] = useState(0)
 	const [scrollTop, setScrollTop] = useState(0)
 	const [height, setHeight] = useState(400)
+	const [toolbarWidth, setToolbarWidth] = useState(900)
 	const [goTo, setGoTo] = useState('')
-	const [exportMenu, setExportMenu] = useState<{ x: number; y: number } | null>(null)
 
+	const viewRef = useRef<HTMLDivElement>(null)
 	const scroller = useRef<HTMLDivElement>(null)
 	const grid = useRef<HTMLDivElement>(null)
 	const goToInput = useRef<HTMLInputElement>(null)
@@ -101,9 +127,15 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	useEffect(() => {
 		const el = scroller.current!
-		const observer = new ResizeObserver(() => setHeight(el.clientHeight))
+		const view = viewRef.current
+		const update = () => {
+			setHeight(el.clientHeight)
+			if (view) setToolbarWidth(view.clientWidth)
+		}
+		const observer = new ResizeObserver(update)
 		observer.observe(el)
-		setHeight(el.clientHeight)
+		if (view) observer.observe(view)
+		update()
 		return () => observer.disconnect()
 	}, [])
 
@@ -414,8 +446,17 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		if (info.type === 'ram') {
 			const ok = await dialogs.confirm({ title: 'Clear memory', message: 'Set all cells of this RAM to zero?', confirmLabel: 'Clear', danger: true })
 			if (!ok) return
+			await memoryApi.clear(target)
+			showToast({ type: 'info', text: 'Cleared RAM contents' })
+			return
 		}
-		void memoryApi.clear(target)
+		await memoryApi.clear(target)
+		showToast({
+			type: 'info',
+			text: 'Memory cleared',
+			action: { label: 'Undo', onClick: () => void memoryApi.undo(target, false) },
+			duration: 6000,
+		})
 	}
 
 	const importDump = () => {
@@ -435,14 +476,39 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	const exportDump = async (dumpFormat: DumpFormat) => {
 		const text = await memoryApi.exportDump(target, dumpFormat)
 		const safe = info.title.replace(/[^\w\- ]+/g, '').trim() || 'memory'
-		download(`${safe}.${dumpFormat}`, text, 'text/plain')
+		const fileName = `${safe}.${dumpFormat}`
+		download(fileName, text, 'text/plain')
+		engine.message('success', '', `Exported ${fileName}`)
 	}
 
-	const exportEntries: MenuEntry[] = [
+	const exportEntries = (): MenuEntry[] => [
 		{ label: 'Antares memory dump (.amd)', onSelect: () => void exportDump('amd') },
 		{ label: 'Logisim raw image (.raw)', onSelect: () => void exportDump('raw') },
 		{ label: 'Logisim addressed words (.hex)', onSelect: () => void exportDump('hex') },
 	]
+
+	const overflowEntries = (): MenuEntry[] => [
+		...(info.simulating
+			? ([
+					{
+						label: 'Go to current address',
+						icon: <Locate size={14} />,
+						disabled: current < 0,
+						onSelect: () => {
+							select(current, false, 'value')
+							focusGrid()
+						},
+					},
+					'separator',
+				] as MenuEntry[])
+			: []),
+		{ label: 'Fill…', icon: <PaintBucket size={14} />, disabled: !editable, onSelect: () => void fill() },
+		{ label: 'Clear', icon: <Eraser size={14} />, disabled: !editable, onSelect: () => void clear() },
+		'separator',
+		{ label: 'Import…', icon: <Upload size={14} />, disabled: !editable, onSelect: importDump },
+	]
+
+	const collapseActions = toolbarWidth < (info.simulating ? 880 : 790)
 
 	/** ---- Rendering */
 
@@ -561,7 +627,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 				: 'Read-only'
 
 	return (
-		<div className="memory-view">
+		<div ref={viewRef} className="memory-view">
 			<div className="mem-toolbar">
 				<div className="segmented small" role="radiogroup" aria-label="Cells per row">
 					{LAYOUTS.map((n) => (
@@ -601,14 +667,14 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 						ref={goToInput}
 						className="input"
 						value={goTo}
-						placeholder={`Go to address (${formatLabels[addressFormat].toLowerCase()})`}
+						placeholder={`Address (${formatLabels[addressFormat].toLowerCase()})`}
 						aria-label={`Go to address (${formatNames[addressFormat]})`}
 						title={`${addressFormat === format ? `Address in ${formatNames[format]}` : `Addresses are ${formatNames[addressFormat]} in ${formatLabels[format]} mode`}${addressFormat === 'hex' ? '' : ', or 0x… for hex'} (${isMac ? '⌘' : 'Ctrl+'}G)`}
 						onChange={(e) => setGoTo(e.target.value)}
 						onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), focusGrid())}
 					/>
 				</form>
-				{info.simulating && (
+				{!collapseActions && info.simulating && (
 					<button
 						type="button"
 						className="btn btn-sm"
@@ -623,25 +689,38 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					</button>
 				)}
 				<span className="mem-spacer" />
-				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void fill()} title="Fill a range of cells with a value">
-					<PaintBucket size={14} /> Fill…
-				</button>
-				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void clear()} title="Set all cells to zero and remove comments">
-					<Eraser size={14} /> Clear
-				</button>
-				<button type="button" className="btn btn-sm" disabled={!editable} onClick={importDump} title="Load an Antares or Logisim memory image">
-					<Upload size={14} /> Import…
-				</button>
-				<button
-					type="button"
-					className={`btn btn-sm${exportMenu ? ' pressed' : ''}`}
-					onClick={(e) => {
-						const r = e.currentTarget.getBoundingClientRect()
-						setExportMenu({ x: r.right - 240, y: r.bottom + 4 })
-					}}
+				{!collapseActions ? (
+					<>
+						<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void fill()} title="Fill a range of cells with a value">
+							<PaintBucket size={14} /> Fill…
+						</button>
+						<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void clear()} title="Set all cells to zero and remove comments">
+							<Eraser size={14} /> Clear
+						</button>
+						<button type="button" className="btn btn-sm" disabled={!editable} onClick={importDump} title="Load an Antares or Logisim memory image">
+							<Upload size={14} /> Import…
+						</button>
+					</>
+				) : (
+					<MenuButton
+						entries={overflowEntries}
+						className="btn btn-sm mem-overflow-btn"
+						title="Fill, clear, and import"
+						ariaLabel="More memory actions"
+						align="right"
+					>
+						<MoreHorizontal size={14} />
+					</MenuButton>
+				)}
+				<MenuButton
+					entries={exportEntries}
+					className="btn btn-sm mem-export-btn"
+					title="Export memory dump"
+					ariaLabel="Export memory"
+					align="right"
 				>
-					<Download size={14} /> Export
-				</button>
+					<Download size={14} /> Export <ChevronDown size={13} />
+				</MenuButton>
 			</div>
 			{notice}
 			<div ref={scroller} className="mem-scroller" onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
@@ -686,7 +765,6 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					{(maxAddress + 1).toLocaleString()} × {dataWidth} bit
 				</span>
 			</div>
-			{exportMenu && <Menu entries={exportEntries} x={exportMenu.x} y={exportMenu.y} minWidth={240} onClose={() => setExportMenu(null)} />}
 		</div>
 	)
 }
