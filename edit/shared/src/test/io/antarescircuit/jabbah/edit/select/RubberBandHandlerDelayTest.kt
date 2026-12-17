@@ -1,5 +1,6 @@
 package io.antarescircuit.jabbah.edit.select
 
+import kotlin.test.BeforeTest
 import io.antarescircuit.jabbah.base.time.ControlledTimeService
 import io.antarescircuit.jabbah.base.time.ControlledTimer
 import kotlin.test.Test
@@ -11,6 +12,8 @@ class RubberBandHandlerDelayTest : AbstractRubberBandHandlerTest() {
 
 	private val timeService = ControlledTimeService()
 	private lateinit var timer: ControlledTimer
+
+	@BeforeTest
 
 	override fun setup() {
 		super.setup()

@@ -34,7 +34,16 @@ class StaticTranslationServiceJs(private val baseUrl: String) : TranslationServi
 		val url = "$baseUrl/translations/${name}_${System.currentLanguage().code}.properties"
 		JsGlobal.fetchText(
 			url,
-			onSuccess = { text -> complete(pending, PropertiesFileParser.parse(text)) },
+			onSuccess = { text ->
+				// Every waiter must be completed, or startup waits forever
+				val map = try {
+					PropertiesFileParser.parse(text)
+				} catch (e: Throwable) {
+					LOG.error("Could not parse translations from $url: ${e.message}")
+					emptyMap()
+				}
+				complete(pending, map)
+			},
 			onError = { err ->
 				LOG.error("Could not load translations from $url: $err")
 				complete(pending, emptyMap())

@@ -37,10 +37,10 @@ internal actual fun jsDecodeURIComponent(data: String): String = js("decodeURICo
 internal actual fun jsEncodeURIComponent(data: String): String = js("encodeURIComponent")(data) as String
 
 internal actual fun jsFetchText(url: String, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
+	// Only fetch failures reach [onError]; failures in [onSuccess] must not report the request a second time
 	js("fetch")(url)
-		.then { resp: dynamic -> resp.text() }
-		.then { text: dynamic -> onSuccess(text as String) }
-		.catch { err: dynamic -> onError(err.toString() as String) }
+		.then { resp: dynamic -> if (resp.ok as Boolean) resp.text() else throw Error("HTTP ${resp.status}") }
+		.then({ text: dynamic -> onSuccess(text as String) }, { err: dynamic -> onError(err.toString() as String) })
 }
 
 internal actual fun jsConsoleLog(msg: String) = console.log(msg)

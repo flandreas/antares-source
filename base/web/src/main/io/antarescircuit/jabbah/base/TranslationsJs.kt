@@ -54,7 +54,8 @@ actual object Translations {
 	}
 
 	actual fun getString(key: String, vararg params: Any): String {
-		var value = map.getOrElse(key) { key }
+		// A missing translation still shows its parameters, such as an error message
+		var value = map[key] ?: return if (params.isEmpty()) key else "$key: ${params.joinToString()}"
 		params.forEachIndexed { index, param ->
 			value = value.replace("{$index}", "$param")
 		}

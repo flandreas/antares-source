@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.view.input
 
+import kotlin.test.BeforeTest
 import io.antarescircuit.antares.AbstractCircuitTest
 import io.antarescircuit.antares.TestCircuitBuilder
 import io.antarescircuit.antares.model.inout.DigitalCircuitInOutImpl
@@ -23,6 +24,8 @@ class RealSwitchWithBidiSplitterTest : AbstractCircuitTest() {
 	private lateinit var ledView: LEDView
 
 	override fun getCircuitView(): GraphView = circuitView
+
+	@BeforeTest
 
 	override fun setup() {
 		super.setup()

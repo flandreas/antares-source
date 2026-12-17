@@ -1,5 +1,6 @@
 package io.antarescircuit.jabbah.edit.select
 
+import kotlin.test.BeforeTest
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
 import io.antarescircuit.jabbah.base.time.Timer
 import io.antarescircuit.jabbah.edit.AbstractEditIntegrationTest
@@ -15,6 +16,8 @@ abstract class AbstractRubberBandHandlerTest : AbstractEditIntegrationTest() {
 	protected fun setTimer(timer: Timer?) {
 		editor.selectionTool.rubberBandHandler.delaySelectTimer = timer
 	}
+
+	@BeforeTest
 
 	override fun setup() {
 		super.setup()

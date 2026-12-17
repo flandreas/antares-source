@@ -22,15 +22,16 @@ fun Double.formatRounded(precision: Double = ROUND_PRECISION): String =
 	((this * precision).roundToInt() / precision).toDoubleString()
 
 /**
- * Returns a [String] representation of a [Double] with guaranteed decimal point.
- * On JS platform, 100.0.toString() returns "100" and not "100.0", hence this method.
+ * Returns a [String] representation of a [Double] like the JVM's, with guaranteed decimal point and an `E` exponent,
+ * which every platform can parse. On JS platforms, 100.0.toString() returns "100" and 1e-7.toString() "1e-7".
  */
 fun Double.toDoubleString(): String {
 	val s = toString()
-	if (!s.contains(".")) {
-		return "$s.0"
-	}
-	return s
+	if (!isFinite()) return s
+	val e = s.indexOfFirst { it == 'e' || it == 'E' }
+	val mantissa = if (e < 0) s else s.substring(0, e)
+	val decimal = if ('.' in mantissa) mantissa else "$mantissa.0"
+	return if (e < 0) decimal else "${decimal}E${s.substring(e + 1).removePrefix("+")}"
 }
 
 fun Double.near(value: Double, tolerance: Double): Boolean = abs(this - value) <= tolerance

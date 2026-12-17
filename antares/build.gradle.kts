@@ -128,3 +128,16 @@ tasks.register<JavaExec>("run") {
 	val flatLafNatives = project(":antares-ui").layout.buildDirectory.dir("installer-input").get().asFile
 	jvmArgs("-Dflatlaf.nativeLibraryPath=${flatLafNatives.absolutePath}", "--enable-native-access=ALL-UNNAMED")
 }
+
+// The Wasm optimize step rewrites the .wasm but keeps the .mjs glue it copied on its first run, so after the Kotlin
+// code changes the glue no longer matches the module (a LinkError at startup). Refresh the glue after each run.
+listOf("Development", "Production").forEach { mode ->
+	val library = layout.buildDirectory.dir("compileSync/wasmJs/main/${mode.lowercase()}Library").get().asFile
+	tasks.matching { it.name == "compile${mode}LibraryKotlinWasmJsOptimize" }.configureEach {
+		doLast {
+			library.resolve("kotlin").listFiles { file -> file.extension == "mjs" }?.forEach {
+				it.copyTo(library.resolve("optimized/${it.name}"), overwrite = true)
+			}
+		}
+	}
+}

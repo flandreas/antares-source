@@ -1,5 +1,6 @@
 package io.antarescircuit.jabbah.graph.dsl
 
+import kotlin.test.BeforeTest
 import io.antarescircuit.jabbah.edit.DrawingViewMockBuilder
 import io.antarescircuit.jabbah.edit.model.text.ScriptProperty
 import io.antarescircuit.jabbah.execution.issue.IssueCollector
@@ -25,6 +26,8 @@ class ScenarioExternalFunctionsTest : AbstractGraphViewExecutionTest() {
     private lateinit var testVerticeView: VerticeView<TestVertice>
 
     override fun getGraphView(): GraphView = builder.graphView
+
+    @BeforeTest
 
     override fun setup() {
         super.setup()

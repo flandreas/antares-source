@@ -174,7 +174,7 @@ class TreeXmlTest {
     @Test
     fun shouldRoundTripEmptyAndMultilineTextThroughStoreXml() {
         val typeMap = TypeMapImpl()
-        typeMap.register("doc", TextHolder::class)
+        typeMap.register("doc", TextHolder::class) { TextHolder() }
 
         for (content in listOf("", "Hello", "# Title\n\nLine 2 & <tag> 'q' \"dq\"")) {
             val writer = TreeXmlWriter()

@@ -11,7 +11,7 @@ class MagnitudeValueTest {
 
     init {
         EditTestRule.configure()
-        IOModule.typeMap.register("testStorable", TestStorable::class)
+        IOModule.typeMap.register("testStorable", TestStorable::class) { TestStorable() }
     }
 
     @Test

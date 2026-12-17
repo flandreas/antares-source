@@ -29,7 +29,7 @@ internal actual fun jsDecodeURIComponent(data: String): String = js("decodeURICo
 internal actual fun jsEncodeURIComponent(data: String): String = js("encodeURIComponent(data)")
 
 internal actual fun jsFetchText(url: String, onSuccess: (String) -> Unit, onError: (String) -> Unit): Unit =
-	js("fetch(url).then(function(r) { return r.text(); }).then(function(t) { onSuccess(t); }, function(e) { onError(String(e)); })")
+	js("fetch(url).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function(t) { onSuccess(t); }, function(e) { onError(String(e)); })")
 
 internal actual fun jsConsoleLog(msg: String): Unit = js("console.log(msg)")
 internal actual fun jsConsoleInfo(msg: String): Unit = js("console.info(msg)")

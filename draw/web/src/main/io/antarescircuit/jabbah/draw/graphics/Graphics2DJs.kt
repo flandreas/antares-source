@@ -19,11 +19,18 @@ class Graphics2DJs(
 	var deviceClip: Rectangle2D? = null
 
 	companion object {
+		// Bounded, since simulated colors (e.g. RGB LEDs) and zoomed font sizes can take unlimited values
+		private const val CACHE_LIMIT = 4096
 		private val colorCache = HashMap<Color, String>(64)
 		private val fontCache = HashMap<Font, String>(32)
 
-		fun cachedJsColor(color: Color): String =
-			colorCache.getOrPut(color) { toJsColor(color) }
+		private fun <K> HashMap<K, String>.cached(key: K, create: (K) -> String): String =
+			get(key) ?: create(key).also {
+				if (size >= CACHE_LIMIT) clear()
+				put(key, it)
+			}
+
+		fun cachedJsColor(color: Color): String = colorCache.cached(color) { toJsColor(it) }
 
 		private fun toJsFontStyle(font: Font): String {
 			val sb = StringBuilder()
@@ -44,7 +51,7 @@ class Graphics2DJs(
 		}
 
 		fun toJsFont(font: Font): String =
-			fontCache.getOrPut(font) { "${toJsFontStyle(font)} ${font.size}px ${toJsFontName(font)}" }
+			fontCache.cached(font) { "${toJsFontStyle(it)} ${it.size}px ${toJsFontName(it)}" }
 	}
 
 	init {

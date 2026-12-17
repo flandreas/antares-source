@@ -81,6 +81,13 @@ val wasmCoreProjectNames = setOf(
 	"app",
 	"graph",
 	"antares",
+	// Common tests of the projects above compile for Wasm as well
+	"base-test-util",
+	"draw-test-util",
+	"edit-test-util",
+	"execution-test-util",
+	"app-test-util",
+	"graph-test-util",
 )
 
 subprojects {
@@ -137,8 +144,22 @@ subprojects {
 			if (enableWasm) {
 				@OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
 				wasmJs {
-					browser()
-					nodejs()
+					// Tests run in headless Chrome, which can measure text like the editor (set CHROME_BIN to use a
+					// particular Chrome)
+					browser {
+						testTask {
+							// The graph and antares tests start the app, which waits for translations from a server
+							enabled = projectName !in setOf("graph", "antares")
+							useKarma {
+								useChromeHeadless()
+							}
+						}
+					}
+					nodejs {
+						testTask {
+							enabled = false
+						}
+					}
 					binaries.library()
 				}
 			}

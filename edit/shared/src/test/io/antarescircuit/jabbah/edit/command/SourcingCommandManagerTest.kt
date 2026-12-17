@@ -15,7 +15,7 @@ class SourcingCommandManagerTest {
 	init {
 		Translations.withAnyKey()
 		EditTestRule.configure()
-		IOModule.typeMap.register("storableString", StorableString::class)
+		IOModule.typeMap.register("storableString", StorableString::class) { StorableString() }
 
 		app = ApplicationDummy()
 		cmdManager = SourcingCommandManager()
