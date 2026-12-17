@@ -44,13 +44,25 @@ class DigitalCombinedNetAccess(
 		}
 
 	override fun isConsistentWith(signal: DigitalSignal?, signalHandler: SignalHandler): Boolean {
-		val outgoing = portImpl?.fastOutgoingSignal ?: port.getOutgoingSignal()
-		if (outgoing == null || (outgoing !is DefinedWord && outgoing.isFullyUndefined)) {
-			return true
+		val outgoing: DigitalSignal?
+		val pImpl = portImpl
+		if (pImpl != null) {
+			val fast = pImpl.fastOutgoingSignal
+			if (fast !is DefinedWord && fast.isFullyUndefined) {
+				return true
+			}
+			outgoing = fast
+		} else {
+			if (port.isOutputFullyUndefined) {
+				return true
+			}
+			outgoing = port.getOutgoingSignal()
 		}
 		val ctx = if (signalHandler is SchedulerImpl) signalHandler.executionContext else signalHandler.executionContext
 		if (ctx is GraphExecutionContext<*>) {
-			val asserted = if (outgoing is DefinedWord) {
+			val asserted = if (outgoing == null) {
+				null
+			} else if (outgoing is DefinedWord) {
 				if (index == 0 && widthInt == outgoing.bitWidthWidth) outgoing else outgoing.getSubword(width, index)
 			} else {
 				if (index == 0 && widthInt == outgoing.bitWidth.width) outgoing else outgoing.getSubword(width, index)
@@ -66,13 +78,9 @@ class DigitalCombinedNetAccess(
 		return false
 	}
 
-	override fun isSignalFullyUndefined(signal: DigitalSignal?): Boolean =
-		signal == null || (signal !is DefinedWord && signal.isFullyUndefined)
-
 	override val isFullyUndefined: Boolean get() {
 		val outgoing = portImpl?.fastOutgoingSignal ?: port.getOutgoingSignal() ?: return true
 		if (outgoing is DefinedWord) return false
-		if (outgoing.isFullyUndefined) return true
 		if (!outgoing.isPartiallyUndefined) return false
 		return if (index == 0 && widthInt == outgoing.bitWidth.width) {
 			outgoing.isFullyUndefined

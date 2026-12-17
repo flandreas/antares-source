@@ -58,8 +58,6 @@ open class CombinedNetAccess<T : Any>(
 
 	open val isFullyUndefined: Boolean get() = port.isOutputFullyUndefined
 
-	open fun isSignalFullyUndefined(signal: T?): Boolean = signal == null
-
 	open val isPartiallyUndefined: Boolean get() = port.isOutputPartiallyUndefined
 
 	/**
@@ -223,11 +221,11 @@ class CombinedNet<T : Any> {
 	 * Fast path when the caller already holds the [CombinedNetAccess] for the origin port.
 	 */
 	fun checkAllForConflict(originAccess: CombinedNetAccess<T>, signalHandler: SignalHandler): SignalConflict<T>? {
-		val signal = originAccess.assertedSignal
-		if (signal == null || originAccess.isSignalFullyUndefined(signal)) {
+		if (originAccess.isFullyUndefined) {
 			return null
 		}
 
+		val signal = originAccess.assertedSignal
 		val originPort = originAccess.port
 		for (i in 0 until _accesses.size) {
 			val access = _accesses[i]

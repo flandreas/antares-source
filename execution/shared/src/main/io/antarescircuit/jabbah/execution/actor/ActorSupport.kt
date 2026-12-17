@@ -8,9 +8,10 @@ import io.antarescircuit.jabbah.execution.SignalHandler
 class ActorSupport(private val actor: Actor) {
 
     /**
-     * Holds registered [ActorListener]s in a small list instead of a map to avoid iterator and entry-set allocations.
+     * Maps a registered [ActorListener] to its [Entry] object.
+     * Manual lazy initialization because [hasListeners] property would unnecessarily instantiate a Kotlin lazy delegate.
      */
-    private var entries: ArrayList<Entry>? = null
+    private var entries: MutableMap<ActorListener, Entry>? = null
 
     val hasListeners: Boolean
         get() = entries != null && entries!!.isNotEmpty()
@@ -24,13 +25,7 @@ class ActorSupport(private val actor: Actor) {
     }
 
     fun removeListener(l: ActorListener) {
-        val list = entries ?: return
-        for (i in 0 until list.size) {
-            if (list[i].listener == l) {
-                list.removeAt(i)
-                return
-            }
-        }
+        entries?.remove(l)
     }
 
     fun requestActingAfter(signalHandler: SignalHandler, delay: Long, data: ActorData) {
@@ -39,46 +34,13 @@ class ActorSupport(private val actor: Actor) {
     }
 
     fun notifyActed(signalHandler: SignalHandler, data: ActorData) {
-        val list = entries
-        if (list != null && list.isNotEmpty()) {
-            var activeEntries: ArrayList<Entry>? = null
-            for (i in 0 until list.size) {
-                val entry = list[i]
-                if (!entry.listener.isPassive) {
-                    entry.isPending = true
-                    if (activeEntries == null) activeEntries = ArrayList(list.size)
-                    activeEntries.add(entry)
-                } else {
-                    entry.isPending = false
-                }
-            }
-            if (activeEntries == null) {
-                signalHandler.actingDone(actor, data)
-                return
-            }
-            // Track remaining active listeners to notify in this wave so that an earlier listener calling
-            // requestActingAfter()/actingVisualized() during acted() cannot drop later listeners or finish early.
-            val count = activeEntries.size
-            for (i in 0 until count) {
-                activeEntries[i].pendingNotifyCount++
-            }
-            var nextIdx = 0
-            try {
-                while (nextIdx < count) {
-                    val entry = activeEntries[nextIdx]
-                    nextIdx++
-                    entry.pendingNotifyCount--
-                    entry.isPending = true
-                    entry.listener.acted(actor, signalHandler, data)
-                }
-            } finally {
-                while (nextIdx < count) {
-                    activeEntries[nextIdx].pendingNotifyCount--
-                    nextIdx++
-                }
+        if (entries != null && entries!!.isNotEmpty()) {
+            entries?.forEach {
+                it.value.isPending = true
+                it.key.acted(actor, signalHandler, data)
             }
         } else {
-            signalHandler.actingDone(actor, data)
+	        signalHandler.actingDone(actor, data)
         }
     }
 
@@ -92,34 +54,26 @@ class ActorSupport(private val actor: Actor) {
     }
 
     private fun ensureEntry(l: ActorListener): Entry {
-        val list = entries ?: ArrayList<Entry>(2).also { entries = it }
-        for (i in 0 until list.size) {
-            val entry = list[i]
-            if (entry.listener == l) return entry
+        if (entries == null) {
+            entries = mutableMapOf()
         }
-        return Entry(l).also { list.add(it) }
+        return entries!!.getOrPut(l) {Entry(l)}
     }
 
     private fun allDone(): Boolean {
-        val list = entries ?: return true
-        for (i in 0 until list.size) {
-            val entry = list[i]
-            if (entry.isPending || entry.pendingNotifyCount > 0) return false
+        if (entries == null) {
+            return true
         }
-        return true
+        return entries!!.values.all { !it.isPending }
     }
 
-    internal fun notifyActingRequested(signalHandler: SignalHandler, data: ActorData) {
-        val list = entries ?: return
-        for (i in 0 until list.size) {
-            val entry = list[i]
-            entry.isPending = false
-            if (!entry.listener.isPassive) {
-                entry.listener.actingRequested(actor, signalHandler, data)
-            }
+    private fun notifyActingRequested(signalHandler: SignalHandler, data: ActorData) {
+        entries?.forEach {
+            it.value.isPending = false
+            it.key.actingRequested(actor, signalHandler, data)
         }
     }
 
     /** Holds a registered [ActorListener] along with the information whether it is currently pending.*/
-    private class Entry(val listener: ActorListener, var isPending: Boolean = false, var pendingNotifyCount: Int = 0)
+    private data class Entry(val listener: ActorListener, var isPending: Boolean = false)
 }

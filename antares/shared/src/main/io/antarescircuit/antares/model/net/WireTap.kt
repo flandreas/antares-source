@@ -104,19 +104,9 @@ class WireTap(
 	override val requireUniquePortNames: Boolean get() = false
 
 	override fun split(signal: DigitalSignal, signalHandler: SignalHandler) {
-		val narrowWidth = narrowSideBitWidth
 		val narrowPorts = cachedNarrowSidePorts
 		val positions = config.tapPositions
-		val longVal = if (signal is DefinedWord) signal.longValue else signal.toLong()
-		if (longVal != null) {
-			for (i in 0 until narrowPorts.size) {
-				val pos = positions[i]
-				val sub = if (pos >= 64) 0UL else (longVal shr pos)
-				narrowPorts[i].setOutgoingSignalBuffered(DefinedWord.of(narrowWidth, sub), signalHandler)
-			}
-			return
-		}
-		val nw = narrowWidth.width
+		val nw = narrowSideBitWidth.width
 		for (i in 0 until narrowPorts.size) {
 			val pos = positions[i]
 			val outputBits = ArrayList<Bit>(nw)

@@ -109,4 +109,15 @@ class TriStateBufferGateTest {
 
 		assertEquals(DigitalSignalFactory.of(true), gate.getOutputPort().getOutgoingSignal())
 	}
+
+	@Test
+	fun shouldPreserveWordFormattingForMultiBitDefinedInput() {
+		val bw5 = BitWidth.of(5)
+		val gate = TriStateBufferGate(bw5, Logic.POSITIVE)
+		gate.getEnablePort().setIncomingSignal(DigitalSignalFactory.of(true), signalHandler)
+		gate.getInputPort().setIncomingSignal(DigitalSignalFactory.of(bw5, 16UL), signalHandler)
+
+		val out = gate.getOutputPort().getOutgoingSignal()!!
+		assertEquals("0", out.hexString)
+	}
 }

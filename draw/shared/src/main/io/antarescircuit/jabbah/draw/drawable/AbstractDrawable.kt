@@ -16,9 +16,6 @@ abstract class AbstractDrawable(visible: Boolean = true) : Drawable {
 
 	private var _listeners: MutableList<DrawableListener>? = null
 
-	protected val hasDrawableListeners: Boolean
-		get() = _listeners != null && _listeners!!.isNotEmpty()
-
 	/** ---- [Drawable] interface */
 
 	/** The parent [DrawableContainer] that contains this [Drawable].*/

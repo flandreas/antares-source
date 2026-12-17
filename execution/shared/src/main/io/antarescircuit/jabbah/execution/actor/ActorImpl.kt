@@ -18,6 +18,7 @@ open class ActorImpl(
      */
     @Volatile
     private var listenersState: Any? = null
+    @Volatile
     private var singleListenerPending: Boolean = false
 
     protected var executionRunning: Boolean = false
@@ -141,15 +142,22 @@ open class ActorImpl(
 
     fun requestActingAfter(signalHandler: SignalHandler, delay: Long, data: ActorData) {
         _state = ActorState.Waiting
-        if (signalHandler is SchedulerImpl) {
-            signalHandler.requestActingAfter(this, delay, data)
-        } else {
-            signalHandler.requestActingAfter(this, delay, data)
-        }
         when (val state = listenersState) {
-            null -> singleListenerPending = false
-            is ActorSupport -> state.notifyActingRequested(signalHandler, data)
+            is ActorSupport -> state.requestActingAfter(signalHandler, delay, data)
+            null -> {
+                singleListenerPending = false
+                if (signalHandler is SchedulerImpl) {
+                    signalHandler.requestActingAfter(this, delay, data)
+                } else {
+                    signalHandler.requestActingAfter(this, delay, data)
+                }
+            }
             else -> {
+                if (signalHandler is SchedulerImpl) {
+                    signalHandler.requestActingAfter(this, delay, data)
+                } else {
+                    signalHandler.requestActingAfter(this, delay, data)
+                }
                 singleListenerPending = false
                 val l = state as ActorListener
                 if (!l.isPassive) {

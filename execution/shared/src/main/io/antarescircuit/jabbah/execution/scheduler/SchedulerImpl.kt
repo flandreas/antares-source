@@ -84,11 +84,6 @@ class SchedulerImpl(
 	private val actableBuffer = ArrayList<Request>(16)
 
 	/**
-	 * Cached [SignalHandler.isStateHidden] flag, updated whenever activation, pause, single-step, or speed category changes.
-	 */
-	private var cachedStateHidden: Boolean = false
-
-	/**
 	 * Monotonic lower bound on [getRelativeRealTime] for real-time clocks, avoiding a platform clock call on every step
 	 * while simulation lags behind real time (CPU-bound execution).
 	 */
@@ -167,21 +162,17 @@ class SchedulerImpl(
 	}
 
 	private val pauseEventListener: EventHandler<SystemSpeedPauseEvent> = {
-		if (it.source === currentSystemSpeedCategory.systemSpeed) {
-			updateStateHidden()
-			if (isActive) {
-				if (it.isPaused) {
-					handlePaused()
-				} else {
-					handleResumed()
-				}
+		if (isActive && it.source === currentSystemSpeedCategory.systemSpeed) {
+			if (it.isPaused) {
+				handlePaused()
+			} else {
+				handleResumed()
 			}
 		}
 	}
 
 	private val systemSpeedCategoryHandler: EventHandler<SystemSpeedCategoryEvent> = {
 		if (it.source === currentSystemSpeedCategory) {
-			updateStateHidden()
 			LOG.trace("${StringUtils.formatLong(executionTime)} ns: SpeedCategory changed to '${currentSystemSpeedCategory.systemSpeedCategory.customName}'")
 			if (!displaySimulationTime) {
 				clearSimulationTimeStatus()
@@ -207,7 +198,6 @@ class SchedulerImpl(
 
 	init {
 		task.bind(this)
-		updateStateHidden()
 
 		eventBus.register(IssueCollectorEvent::class, issueCollectorListener)
 		eventBus.register(BreakEvent::class, breakListener)
@@ -254,7 +244,6 @@ class SchedulerImpl(
 		set(value) {
 			if (value != field) {
 				field = value
-				updateStateHidden()
 				eventBus.post(SchedulerSingleStepModeEvent(this))
 				startTaskIfNeeded()
 			}
@@ -368,6 +357,7 @@ class SchedulerImpl(
 			throw IllegalStateException("Cannot reset execution time on non-empty queue")
 		}
 		relativeTime = 0
+		cachedRelativeRealTime = Long.MIN_VALUE
 		//postSchedulerStateEvent()
 	}
 
@@ -381,12 +371,9 @@ class SchedulerImpl(
 
 	override val isLogTrace: Boolean get() = isTraceEnabled
 
-	override val isStateHidden: Boolean get() = cachedStateHidden
-
-	private fun updateStateHidden() {
-		cachedStateHidden = !currentSystemSpeedCategory.systemSpeed.isPaused &&
+	override val isStateHidden: Boolean
+		get() = !currentSystemSpeedCategory.systemSpeed.isPaused &&
 			!(activationState == ACTIVE && (isSingleStepMode || currentSystemSpeedCategory.systemSpeedCategory > SystemSpeedCategory.Use))
-	}
 
 	override fun logTrace(clazz: KClass<*>, id: Int, msg: () -> String) {
 		if (isTraceEnabled) {
@@ -806,7 +793,6 @@ class SchedulerImpl(
 		isInBreakpointPending = false
 		hardBreakpointReceived = false
 		activationState = ACTIVE
-		updateStateHidden()
 		isInitializing = true
 		startTaskIfNeeded()
 		eventBus.post(SchedulerActivationStateEvent(this))
@@ -822,7 +808,6 @@ class SchedulerImpl(
 		LOG.trace("Scheduler stopped")
 		task.stop()
 		activationState = PASSIVE
-		updateStateHidden()
 		isInBreakpoint = false
 		eventBus.post(SchedulerActivationStateEvent(this))
 		reset()

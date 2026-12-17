@@ -20,10 +20,10 @@ enum class Bit(private val value: Int) {
 		const val SOME_UNDEFINED_CHAR = 'z'
 		const val ERROR_CHAR = 'X'
 
-		val WORD_UNDEFINED: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { Word.of(Undefined) }
-		val WORD_ERROR: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { Word.of(Error) }
-		val WORD_FALSE: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { DefinedWord.of(false) }
-		val WORD_TRUE: DigitalSignal by lazy(LazyThreadSafetyMode.NONE) { DefinedWord.of(true) }
+		val WORD_UNDEFINED: DigitalSignal by lazy { Word.of(Undefined) }
+		val WORD_ERROR: DigitalSignal by lazy { Word.of(Error) }
+		val WORD_FALSE: DigitalSignal by lazy { Word.of(False) }
+		val WORD_TRUE: DigitalSignal by lazy { Word.of(True) }
 
 		fun of(value: Int): Bit {
 			return when (value) {
@@ -85,8 +85,8 @@ enum class Bit(private val value: Int) {
 		when (this) {
 			Undefined -> WORD_UNDEFINED
 			Error -> WORD_ERROR
-			False -> DefinedWord.of(false)
-			True -> DefinedWord.of(true)
+			False -> WORD_FALSE
+			True -> WORD_TRUE
 		}
 
 	/** Returns the inverse of this [Bit].*/

@@ -49,13 +49,9 @@ class DigitView(
         verticalAlignment = VerticalAlignment.CENTER,
         location = Point2D(WIDTH / 2, HEIGHT / 2))
 
-    private var signalInitialized: Boolean = false
-
     /** The [DigitalSignal] whose digit at [index] is displayed by this [DigitView]. */
     var signalDigit: DigitalSignal = DigitalSignalFactory.of(false)
         private set(value) {
-            if (signalInitialized && field == value) return
-            signalInitialized = true
             field = value
             label.text = representation.represent(field)
             invalidate()

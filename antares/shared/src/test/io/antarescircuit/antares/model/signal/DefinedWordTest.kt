@@ -197,37 +197,104 @@ class DefinedWordTest {
 	}
 
 	@Test
-	fun shouldShiftToZeroAtOrAboveBitWidthAndKeepUnchangedForNonPositiveShifts() {
-		val bw32 = BitWidth.of(32)
+	fun shouldPreserveBaseShiftAndWordFormattingSemantics() {
+		val bw5 = BitWidth.of(5)
 		val bw64 = BitWidth.of(64)
 
-		val w64 = DigitalSignalFactory.ofBits(listOf(Bit.True) + List(63) { Bit.False })
-		assertEquals(DefinedWord.of(bw64, 0UL), w64.shiftLeft(64))
-		assertEquals(DefinedWord.of(bw64, 0UL), w64.shiftLeft(65))
-		assertEquals(DefinedWord.of(bw64, 0UL), DefinedWord.of(bw64, 1UL shl 63).shiftRight(64))
-		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftLeft(0))
-		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftLeft(-1))
-		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftRight(0))
-		assertEquals(DefinedWord.of(bw64, 1UL), w64.shiftRight(-1))
+		// DefinedWord preserves Kotlin's masked 64-bit shift semantics (exposed via script interpreter)
+		val dw64One = DefinedWord.of(bw64, 1UL)
+		assertEquals(DefinedWord.of(bw64, 1UL), dw64One.shiftLeft(64))
+		assertEquals(DefinedWord.of(bw64, 1UL shl 63), dw64One.shiftLeft(-1))
+		assertEquals(DefinedWord.of(bw64, 1UL shl 63), DefinedWord.of(bw64, 1UL shl 63).shiftRight(64))
+		assertEquals(DefinedWord.of(bw64, 1UL), DefinedWord.of(bw64, 1UL shl 63).shiftRight(-1))
 
-		val w32 = DefinedWord.ofInt(bw32, 1)
-		assertEquals(DefinedWord.ofInt(bw32, 0), w32.shiftLeft(32))
-		assertEquals(DefinedWord.ofInt(bw32, 0), w32.shiftLeft(64))
-		assertEquals(DefinedWord.ofInt(bw32, 0), DefinedWord.ofInt(bw32, Int.MIN_VALUE).shiftRight(32))
-		assertEquals(DefinedWord.ofInt(bw32, 0x40000000), DefinedWord.ofInt(bw32, Int.MIN_VALUE).shiftRight(1))
-		assertEquals(DefinedWord.ofInt(bw32, 1), w32.shiftLeft(0))
-		assertEquals(DefinedWord.ofInt(bw32, 1), w32.shiftLeft(-1))
+		// DigitalSignalFactory.ofBits / of(words) / of(bw, hex) / ofMinimalBitWidth return Word,
+		// preserving 5-bit value 16 formatting as hexString == "0" (not "10")
+		val fiveBitsOf16 = DigitalSignalFactory.ofBits(listOf(Bit.False, Bit.False, Bit.False, Bit.False, Bit.True))
+		assertEquals("0", fiveBitsOf16.hexString)
+		assertEquals("0", DigitalSignalFactory.of(listOf(
+			DigitalSignalFactory.of(BW_4, 0UL),
+			DigitalSignalFactory.of(BW_1, 1UL)
+		)).hexString)
+		assertEquals("0", DigitalSignalFactory.of(bw5, "10").hexString)
+		assertEquals("0", DigitalSignalFactory.ofMinimalBitWidth(16UL).hexString)
+	}
 
-		val w4 = DefinedWord.ofInt(BW_4, 1)
-		assertEquals(DefinedWord.ofInt(BW_4, 0), w4.shiftLeft(4))
-		assertEquals(DefinedWord.ofInt(BW_4, 0), w4.shiftLeft(64))
-		assertEquals(DefinedWord.ofInt(BW_4, 0), DefinedWord.ofInt(BW_4, 8).shiftRight(4))
-		assertEquals(DefinedWord.ofInt(BW_4, 0), DefinedWord.ofInt(BW_4, 8).shiftRight(64))
+	@Test
+	fun shouldMatchBaseBehaviorAcrossGridOfWidthsValuesAndCounts() {
+		val widths = listOf(1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 31, 32, 33, 63, 64)
+		val counts = listOf(-65, -64, -33, -32, -1, 0, 1, 3, 4, 7, 8, 31, 32, 33, 63, 64, 65)
+		val baseMasks = ULongArray(65) { if (it == 64) ULong.MAX_VALUE else (1UL shl it) - 1UL }
 
-		// Out-of-range flip must not wrap via JVM shift masking
-		assertEquals(DefinedWord.of(bw64, 0UL), DefinedWord.of(bw64, 0UL).flip(64))
-		assertEquals(DefinedWord.of(bw64, 0UL), DefinedWord.of(bw64, 0UL).flip(-1))
-		assertEquals(DefinedWord.ofInt(bw32, 0), DefinedWord.ofInt(bw32, 0).flip(32))
-		assertEquals(DefinedWord.ofInt(BW_4, 0), DefinedWord.ofInt(BW_4, 0).flip(64))
+		for (w in widths) {
+			val bw = BitWidth.of(w)
+			val mask = baseMasks[w]
+			val sampleValues = listOf(
+				0UL,
+				1UL,
+				16UL,
+				mask shr 1,
+				mask,
+				0x80000000UL,
+				0x55555555_55555555UL,
+				0xAAAA_AAAA_AAAA_AAAAUL
+			).map { it and mask }.distinct()
+
+			for (v in sampleValues) {
+				val dw = DefinedWord.of(bw, v)
+				assertEquals(v, dw.longValue, "of($w, $v)")
+				assertEquals(v == 0UL, dw.isZero, "isZero($w, $v)")
+				assertEquals(v.toInt(), dw.toInt(), "toInt($w, $v)")
+				assertEquals(v, dw.toLong(), "toLong($w, $v)")
+				assertEquals((v.inv() and mask), dw.not().toLong(), "not($w, $v)")
+				assertEquals(BitOperation.longToHexPadded(v, bw), dw.hexString, "hex($w, $v)")
+				assertEquals(BitOperation.longToBinaryPadded(v, bw), dw.binaryString, "bin($w, $v)")
+
+				if (w <= 32) {
+					val dwInt = DefinedWord.ofInt(bw, v.toInt())
+					assertEquals(dw, dwInt, "ofInt($w, $v)")
+					assertEquals(dw.hashCode(), dwInt.hashCode(), "hashCode($w, $v)")
+				}
+
+				for (v2 in sampleValues) {
+					val dw2 = DefinedWord.of(bw, v2)
+					assertEquals(v == v2, dw == dw2, "equals($w, $v, $v2)")
+					assertEquals(v and v2, dw.and(dw2).toLong(), "and($w, $v, $v2)")
+					assertEquals(v or v2, dw.or(dw2).toLong(), "or($w, $v, $v2)")
+				}
+
+				for (c in counts) {
+					assertEquals(Bit.of(BitOperation.getBitAt(v, c)), dw.bitAt(c), "bitAt($w, $v, $c)")
+
+					val flipMask = 1UL shl c
+					val expectedFlip = (if ((flipMask and v) == 0UL) v or flipMask else v and flipMask.inv()) and mask
+					assertEquals(expectedFlip, dw.flip(c).toLong(), "flip($w, $v, $c)")
+
+					assertEquals((v shl c) and mask, dw.shiftLeft(c).toLong(), "shl($w, $v, $c)")
+					assertEquals((v shr c) and mask, dw.shiftRight(c).toLong(), "shr($w, $v, $c)")
+				}
+
+				for (subW in listOf(1, 2, 4, 8, 16, 32, 63)) {
+					val subBw = BitWidth.of(subW)
+					for (idx in listOf(-2, -1, 0, 1, 2, 3, 7, 8, 31, 32, 64)) {
+						val expectedSub = if (subW == w && idx == 0) {
+							v
+						} else {
+							val m = (BitOperation.power(subW.toByte()) - 1UL).shl(subW * idx)
+							(v.and(m).shr(subW * idx)) and baseMasks[subW]
+						}
+						assertEquals(expectedSub, dw.getSubword(subBw, idx).toLong(), "getSubword($w, $v, $subW, $idx)")
+						assertEquals(expectedSub, dw.getSubwordValue(subBw, idx), "getSubwordValue($w, $v, $subW, $idx)")
+					}
+				}
+
+				for (pos in listOf(-1, 0, 1, 4, 31, 32, 63, 64)) {
+					for (size in listOf(0, 1, 4, 8, 32, 63)) {
+						val expectedBitsAt = v.and((BitOperation.power(size.toByte()) - 1UL).shl(pos)).shr(pos)
+						assertEquals(expectedBitsAt, dw.bitsAt(pos, size), "bitsAt($w, $v, $pos, $size)")
+					}
+				}
+			}
+		}
 	}
 }

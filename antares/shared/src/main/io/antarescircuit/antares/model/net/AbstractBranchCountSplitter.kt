@@ -2,6 +2,7 @@ package io.antarescircuit.antares.model.net
 
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.port.DigitalPortImpl
+import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.BitWidthImpl
 import io.antarescircuit.antares.model.signal.DefinedWord
@@ -92,47 +93,33 @@ abstract class AbstractBranchCountSplitter(
 	override fun concentrate(signalHandler: SignalHandler) {
 		val narrowImpls = cachedNarrowSidePortImpls
 		val wideImpl = cachedWideSidePortImpl
-		val narrowWidth = cachedNarrowSideWidth
-		if (narrowImpls != null && wideImpl != null && cachedBitWidthWidth <= 32) {
-			val count = narrowImpls.size
-			var acc = 0
-			var allDefined = true
-			for (i in 0 until count) {
+		val bits = ArrayList<Bit>(cachedBitWidthWidth)
+		if (narrowImpls != null) {
+			for (i in 0 until narrowImpls.size) {
 				val sig = narrowImpls[i].fastIncomingSignal
 				if (sig is DefinedWord) {
-					acc = acc or (sig.intValue shl (i * narrowWidth))
+					val w = sig.bitWidthWidth
+					if (w <= 32) {
+						val v = sig.intValue
+						for (b in 0 until w) {
+							bits.add(if ((v ushr b) and 1 != 0) Bit.True else Bit.False)
+						}
+					} else {
+						for (b in 0 until w) {
+							bits.add(sig.bitAt(b))
+						}
+					}
 				} else {
-					allDefined = false
-					break
+					bits.addAll(sig.bits)
 				}
 			}
-			if (allDefined) {
-				wideImpl.setOutgoingSignalBuffered(DefinedWord.ofInt(bitWidth, acc), signalHandler)
-				return
-			}
-		}
-		val narrowPorts = cachedNarrowSidePorts
-		val count = narrowPorts.size
-		var acc = 0UL
-		var allDefined = true
-		for (i in 0 until count) {
-			val signal = narrowPorts[i].getIncomingSignal()!!
-			val v = if (signal is DefinedWord) signal.longValue else signal.toLong()
-			if (v == null) {
-				allDefined = false
-				break
-			}
-			acc = acc or (v shl (i * narrowWidth))
-		}
-		val output = if (allDefined) {
-			DefinedWord.of(bitWidth, acc)
 		} else {
-			val words = ArrayList<DigitalSignal>(count)
-			for (i in 0 until count) {
-				words.add(narrowPorts[i].getIncomingSignal()!!)
+			val narrowPorts = cachedNarrowSidePorts
+			for (i in 0 until narrowPorts.size) {
+				bits.addAll(narrowPorts[i].getIncomingSignal()!!.bits)
 			}
-			DigitalSignalFactory.of(words)
 		}
+		val output = DigitalSignalFactory.ofBits(bits)
 		if (wideImpl != null) {
 			wideImpl.setOutgoingSignalBuffered(output, signalHandler)
 		} else {

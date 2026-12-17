@@ -227,7 +227,6 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 
 		stateChanged(signalHandler, Net.STATE_CHANGE_SIGNAL)
 
-		val currentSignal = this.signal
 		val size = _ports.size
 		if (weakOwnerCacheValid && !hasWeakOwnerCache) {
 			// Tuning: Most nets have no WeakOutputPortBehaviour owners; skip type checks on every port
@@ -235,10 +234,10 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 				val port = _ports[i]
 				if (port is PortImpl<*>) {
 					if (port.portType.isInput && port !== changedPort) {
-						(port as PortImpl<T>).setIncomingSignal(currentSignal, signalHandler, force)
+						(port as PortImpl<T>).setIncomingSignal(signal, signalHandler, force)
 					}
 				} else if (port.portType.isInput && port !== changedPort) {
-					(port as InputPort<T>).setIncomingSignal(currentSignal, signalHandler, force)
+					(port as InputPort<T>).setIncomingSignal(signal, signalHandler, force)
 				}
 			}
 		} else {
@@ -250,14 +249,14 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 					if (pt.isOutput && owner is WeakOutputPortBehaviour<*> && owner.isWeekOutputPortBehaviour) {
 						owner.handleNetChanged(signalHandler)
 					} else if (pt.isInput && port !== changedPort) {
-						(port as PortImpl<T>).setIncomingSignal(currentSignal, signalHandler, force)
+						(port as PortImpl<T>).setIncomingSignal(signal, signalHandler, force)
 					}
 				} else {
 					val owner = port.owner
 					if (port.portType.isOutput && owner is WeakOutputPortBehaviour<*> && owner.isWeekOutputPortBehaviour) {
 						owner.handleNetChanged(signalHandler)
 					} else if (port.portType.isInput && port !== changedPort) {
-						(port as InputPort<T>).setIncomingSignal(currentSignal, signalHandler, force)
+						(port as InputPort<T>).setIncomingSignal(signal, signalHandler, force)
 					}
 				}
 			}

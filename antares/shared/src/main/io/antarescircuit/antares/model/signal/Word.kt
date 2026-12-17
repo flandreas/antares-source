@@ -291,8 +291,7 @@ internal data class Word(
 	}
 
 	override fun getSubword(subwordWidth: BitWidth, index: Int): DigitalSignal {
-		val subW = subwordWidth.width
-		if (subW == bitWidth.width && index == 0) {
+		if (subwordWidth == bitWidth && index == 0) {
 			return this
 		}
 		if (allDefined) {
@@ -300,28 +299,10 @@ internal data class Word(
 			return DefinedWord.of(bitWidth, longValue!!).getSubword(subwordWidth, index)
 		}
 
+		val subW = subwordWidth.width
 		val count = min(bitWidth.width, subW)
 		val start = index * subW
 		val bitsSize = bits.size
-		// Fast path: if all extracted bits are defined and full width matches, return a DefinedWord
-		if (count == subW) {
-			var acc = 0UL
-			var defined = true
-			for (offset in 0 until count) {
-				val i = start + offset
-				val b = if (i < bitsSize) bits[i] else Bit.False
-				if (b == Bit.True) {
-					acc = acc or (1UL shl offset)
-				} else if (b != Bit.False) {
-					defined = false
-					break
-				}
-			}
-			if (defined) {
-				return DefinedWord.of(subwordWidth, acc)
-			}
-		}
-
 		val subword = ArrayList<Bit>(count)
 		for (offset in 0 until count) {
 			val i = start + offset

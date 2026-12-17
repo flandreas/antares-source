@@ -126,13 +126,6 @@ class NumberView(
 		validate()
 	}
 
-	/** Updates displayed digits without triggering another invalidation/validation cycle (used right before draw). */
-	internal fun setSignalSilent(signal: DigitalSignal) {
-		for (i in 0 until digitViews.size) {
-			digitViews[i].setSignal(signal)
-		}
-	}
-
 	fun getDigitSignal(digitIndex: Int): DigitalSignal =
 		digitViews[digitIndex].signalDigit
 
