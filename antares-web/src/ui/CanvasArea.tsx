@@ -11,6 +11,7 @@ import { useConnectMethod, wiringHints } from './Preferences'
 import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors } from './features/registry'
 import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
+import { useInlineTextEditor } from './InlineTextEditor'
 
 /**
  * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
@@ -97,6 +98,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 		[bindCircuitCanvas],
 	)
 	useDiveTransition(circuitElement, state.breadcrumbs.length)
+	const textEditor = useInlineTextEditor(state)
 	const symbolCanvas = useEngineCanvas('bindSymbolCanvas', [], { insets })
 
 	const DocumentEditor = state.document ? documentEditors[state.document.kind] : undefined
@@ -164,12 +166,15 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				ref={circuitCanvas}
 				className={`editor-canvas${symbol || documentShown ? ' hidden' : ''}`}
 				aria-label="Circuit editor"
+				onDoubleClick={() => void textEditor.open()}
 			/>
 			<canvas
 				ref={symbolCanvas}
 				className={`editor-canvas${symbol && !documentShown ? '' : ' hidden'}`}
 				aria-label="Symbol editor"
+				onDoubleClick={() => void textEditor.open()}
 			/>
+			{textEditor.editor}
 			{state.document && (
 				<div className="document-host">
 					{DocumentEditor ? (

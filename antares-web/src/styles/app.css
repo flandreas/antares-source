@@ -1071,6 +1071,22 @@ input[type='range'] {
 	}
 }
 
+/* Edits a text component in place on the canvas, see InlineTextEditor */
+.inline-text-editor {
+	position: absolute;
+	z-index: 4;
+	padding: 4px 6px;
+	border: 1px solid var(--accent);
+	border-radius: var(--radius-sm);
+	background: var(--bg-raised);
+	box-shadow: var(--shadow-pop);
+	color: var(--text);
+	font: inherit;
+	line-height: 1.35;
+	resize: none;
+	outline: none;
+}
+
 /* Entering (dive-in) and leaving (dive-out) a sub-circuit, see CanvasArea */
 @keyframes dive-in {
 	from {

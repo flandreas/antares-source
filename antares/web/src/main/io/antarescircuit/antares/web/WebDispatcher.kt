@@ -148,6 +148,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("zoomAt") { a -> e.zoomAt(a.dbl(0), a.dbl(1), a.dbl(2)) }
 	unit("panBy") { a -> e.panBy(a.dbl(0), a.dbl(1)) }
 	str("itemUsages") { a -> e.itemUsages(a.str(0)) }
+	str("selectionBounds") { e.selectionBounds() }
 	unit("selectForContextMenu") { a -> e.selectForContextMenu(a.dbl(0), a.dbl(1)) }
 	unit("zoomToFit") { e.zoomToFit() }
 	unit("zoomToNormal") { e.zoomToNormal() }

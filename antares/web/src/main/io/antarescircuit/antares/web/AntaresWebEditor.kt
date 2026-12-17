@@ -695,6 +695,23 @@ class AntaresWebEditor(
 		notifyChanged()
 	}
 
+	/** The bounds of the single selected component in CSS pixels on its canvas, as JSON, or `null`. */
+	fun selectionBounds(): String = guarded("null") {
+		val e = if (isSymbolView) frame.containerPanelController.editor else editor
+		val view = e.view
+		val component = view.selectionManager.selection.singleOrNull() ?: return@guarded "null"
+		val box = component.boundingBox
+		val dpr = view.devicePixelRatio
+		val p1 = view.modelToView(io.antarescircuit.jabbah.base.geom.Point2D(box.minX, box.minY))
+		val p2 = view.modelToView(io.antarescircuit.jabbah.base.geom.Point2D(box.maxX, box.maxY))
+		toJson(jObj {
+			"x" to p1.x / dpr
+			"y" to p1.y / dpr
+			"width" to (p2.x - p1.x) / dpr
+			"height" to (p2.y - p1.y) / dpr
+		})
+	}
+
 	fun zoomAt(factor: Double, x: Double, y: Double) = guarded(Unit) {
 		activeCanvas?.zoomAt(factor, x, y)
 	}
