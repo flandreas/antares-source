@@ -105,7 +105,7 @@ class WebAi internal constructor(private val ctx: WebEditorContext) {
 				"content" to content
 			}
 		}
-		val circuitId = context.circuitId
+		val circuitId = activeGraphView()?.let { identity(it) } ?: context.circuitId
 		toJson(jObj {
 			"messages" to jArr(messages)
 			"circuitId" to circuitId
@@ -136,7 +136,7 @@ class WebAi internal constructor(private val ctx: WebEditorContext) {
 
 		val graphView = activeGraphView()
 			?: return@guarded fail("antares.ai.error.noCircuitAnymore", emptyArray())
-		if (graphView.graph?.uuid?.id.orEmpty() != circuitId) {
+		if (identity(graphView) != circuitId) {
 			return@guarded fail("antares.ai.error.circuitChanged", emptyArray())
 		}
 		if (!isEditable()) return@guarded fail("antares.ai.error.readOnly", emptyArray())
@@ -165,7 +165,7 @@ class WebAi internal constructor(private val ctx: WebEditorContext) {
 		pending = null
 		when {
 			!confirmed -> result(listOf(entry("info", Translations.getString("antares.ai.notApplied"))))
-			activeGraphView()?.graph?.uuid?.id.orEmpty() != circuitId ->
+			activeGraphView()?.let { identity(it) } != circuitId ->
 				result(listOf(error(Translations.getString("antares.ai.error.circuitChanged"))))
 			!isEditable() -> result(listOf(error(Translations.getString("antares.ai.error.readOnly"))))
 			else -> result(listOf(apply(plan)))
@@ -192,6 +192,10 @@ class WebAi internal constructor(private val ctx: WebEditorContext) {
 			ctx.notifyChanged()
 			error(Translations.getString("antares.ai.error.notApplicable", e.message ?: ""))
 		}
+
+	/** Identifies the circuit across projects: a duplicated project keeps its circuits' UUIDs. */
+	private fun identity(graphView: GraphView): String =
+		"${io.antarescircuit.jabbah.graph.library.LibraryModule.libraryHolder.l?.uuid?.id}/${graphView.graph?.uuid?.id.orEmpty()}"
 
 	private fun activeGraphView(): GraphView? =
 		if (ctx.document() != null) null else ctx.editor.drawing as? GraphView

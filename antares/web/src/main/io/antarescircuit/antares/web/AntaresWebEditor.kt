@@ -953,10 +953,10 @@ class AntaresWebEditor(
 	/** Imports the bundled sample project [uuid] as a new, editable project and returns its UUID. */
 	fun importSample(uuid: String): String = guarded("") { library.importSample(UUID(uuid)) }
 
-	/** Exports the open project with all its circuits as JSON. */
-	fun exportProject(): String = guarded("") {
+	/** Exports project [uuid] (open or not) with all its circuits as JSON. */
+	fun exportProject(uuid: String): String = guarded("") {
 		saveNow()
-		library.exportProject(LibraryModule.libraryHolder.l as Project)
+		library.exportProject(UUID(uuid))
 	}
 
 	/** ---- Libraries used by the open project */

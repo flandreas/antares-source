@@ -62,18 +62,20 @@ export class TabLock {
 	private request(options: LockOptions): Promise<boolean> {
 		if (!navigator.locks) return Promise.resolve(true)
 		return new Promise((resolve) => {
+			let granted = false
 			navigator.locks
 				.request(LOCK, options, (lock) => {
 					if (!lock) return resolve(false)
+					granted = true
 					resolve(true)
 					// Hold the lock until released
 					return new Promise<void>((r) => (this.release = r))
 				})
 				.catch(() => {
-					// Cancelled by this tab before it got the lock
-					if (options.signal?.aborted) return resolve(false)
-					// Otherwise another tab stole the lock
-					this.lost(true)
+					// Another tab stole the lock this tab held (aborting the signal afterwards changes nothing)
+					if (granted) this.lost(true)
+					// Otherwise this tab cancelled the request before it got the lock
+					else resolve(false)
 				})
 		})
 	}

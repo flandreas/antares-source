@@ -39,7 +39,7 @@ export function failureText(r: TestResult): string {
 
 /** Stores the results and reports them: a toast if all passed or none ran, the results dialog otherwise. */
 export function reportResults(results: TestResult[], circuitUuid: string | null) {
-	testResults.set({ results, circuitUuid, revision: engine.state.revision })
+	testResults.set({ results, projectUuid: engine.state.project?.uuid ?? null, circuitUuid, revision: engine.state.revision })
 	if (results.length === 0) {
 		engine.message('info', 'No test cases', circuitUuid ? 'This circuit has no test cases yet.' : 'No circuit of this project has test cases.')
 		return

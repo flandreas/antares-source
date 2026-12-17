@@ -75,6 +75,15 @@ function useOverlayInsets(area: MutableRefObject<HTMLElement | null>) {
 	}, [area])
 }
 
+/** Turns off the soft and scenario breakpoints that are on, then resumes. */
+async function continueWithoutBreakpoints() {
+	const options = simulationApi.current()?.options
+	for (const id of ['softBreakpoints', 'scenarioBreakpoints'] as const) {
+		if (options?.[id].checked) await simulationApi.toggle(id)
+	}
+	engine.togglePause()
+}
+
 export function CanvasArea({ state }: { state: EditorState }) {
 	const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 	const [dragOver, setDragOver] = useState(false)
@@ -277,7 +286,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										<button
 											type="button"
 											className="btn btn-ghost small"
-											onClick={() => void simulationApi.toggle('softBreakpoints').then(() => engine.togglePause())}
+											onClick={() => void continueWithoutBreakpoints()}
 										>
 											Continue without breakpoints
 										</button>

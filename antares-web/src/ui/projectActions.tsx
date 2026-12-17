@@ -81,14 +81,11 @@ export function download(filename: string, content: BlobPart, type: string) {
 	window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** Downloads [target] (by default the open project) as .acp file, without opening it. */
 export async function exportProject(target?: { uuid: string; name: string }) {
-	// TODO: exportProject(uuid) engine API would avoid opening a closed project first
-	if (target && engine.state.project?.uuid !== target.uuid) {
-		await engine.openProject(target.uuid)
-	}
-	const project = engine.state.project
+	const project = target ?? engine.state.project
 	if (!project) return
-	const json = await engine.exportProject()
+	const json = await engine.exportProject(project.uuid)
 	if (!json) return
 	const safe = project.name.replace(/[^\w\- ]+/g, '').trim() || 'project'
 	const fileName = `${safe}.acp`

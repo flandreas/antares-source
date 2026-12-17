@@ -172,7 +172,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	str("duplicateProject") { a -> e.duplicateProject(a.str(0), a.str(1)) }
 	str("importProject") { a -> e.importProject(a.str(0)) }
 	str("importSample") { a -> e.importSample(a.str(0)) }
-	str("exportProject") { e.exportProject() }
+	str("exportProject") { a -> e.exportProject(a.str(0)) }
 	str("libraries") { e.libraries() }
 	unit("addLibrary") { a -> e.addLibrary(a.str(0)) }
 	unit("removeLibrary") { a -> e.removeLibrary(a.str(0)) }

@@ -269,15 +269,18 @@ internal class WebLibrary(
 			}
 		}
 
-	fun exportProject(project: Project): String {
-		val prefix = "${WebPersistence.PROJECTS}/${project.uuid.id}/"
+	/** Exports the stored project [uuid] with all its files as JSON (the open project must be saved first). */
+	fun exportProject(uuid: UUID): String {
+		val prefix = "${WebPersistence.PROJECTS}/${uuid.id}/"
+		val xml = store.read("${prefix}library.xml") ?: throw IllegalArgumentException("Unknown project ${uuid.id}")
+		val project = StoreXmlReader(TreeXmlReader(xml)).readStorable() as Library
 		val files = jObj {
 			filesOf(prefix).forEach { path -> set(path.removePrefix(prefix), store.read(path)) }
 		}
 		return toJson(jObj {
 			"format" to EXPORT_FORMAT
 			"version" to 1
-			"uuid" to project.uuid.id
+			"uuid" to uuid.id
 			"name" to project.name.value
 			"files" to files
 		})

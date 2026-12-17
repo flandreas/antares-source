@@ -148,6 +148,8 @@ export const scenariosApi = {
 
 export interface ResultsSnapshot {
 	results: TestResult[]
+	/** The project whose tests were run; a duplicated project has the same circuit UUIDs */
+	projectUuid: string | null
 	/** The circuit whose tests were run, or null for a project-wide run */
 	circuitUuid: string | null
 	/** `EditorState.revision` when the tests ran; results are outdated after later edits */
@@ -169,6 +171,8 @@ export const testResults = {
 	},
 }
 
+/** The last test results, if they are of the open project. */
 export function useTestResults(): ResultsSnapshot | null {
-	return useSyncExternalStore(testResults.subscribe, testResults.get)
+	const results = useSyncExternalStore(testResults.subscribe, testResults.get)
+	return results?.projectUuid === (engine.state.project?.uuid ?? null) ? results : null
 }

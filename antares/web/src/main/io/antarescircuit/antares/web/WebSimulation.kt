@@ -113,7 +113,10 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		val minSpeed = CurrentFlowAnimationSpeed.MIN_SPEED
 		val maxSpeed = CurrentFlowAnimationSpeed.MAX_SPEED
 		// Computed here instead of the desktop's status text, which isn't updated at the highest speeds
-		val time = if (ctx.frame().applicationModeHolder.currentMode.isExecute()) shownTime() else null
+		val executing = ctx.frame().applicationModeHolder.currentMode.isExecute()
+		// The next simulation starts at 0 again
+		if (!executing) timeOrigin = 0
+		val time = if (executing) shownTime() else null
 		val canResetTime = scheduler.isActive
 		val ids = selectedIds()
 		toJson(jObj {
@@ -177,29 +180,22 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	/**
-	 * Resets the simulation time to 0, like the desktop's `ResetExecutionTimeAction`.
-	 * Returns an error message if that isn't possible (pending events), otherwise an empty string.
+	 * Resets the shown simulation time to 0, like the desktop's `ResetExecutionTimeAction`. Only the shown time is
+	 * rebased: the scheduler's own time stays, since pending events (e.g. of a clock) and its real-time pacing rely on
+	 * it. Returns an error message if that isn't possible, otherwise an empty string.
 	 */
 	fun resetExecutionTime(): String = ctx.guarded("") {
 		if (!scheduler.isActive) return@guarded ""
-		if (scheduler.isQueueEmpty) {
-			scheduler.resetExecutionTime()
-			timeOrigin = 0
-		} else {
-			// Pending events (e.g. of a clock) keep their times, so the shown time starts counting from here instead
-			timeOrigin = scheduler.executionTime
-		}
+		timeOrigin = scheduler.executionTime
 		ctx.notifyChanged()
 		""
 	}
 
-	/** The simulation time shown as 0 after [resetExecutionTime] while events were pending. */
+	/** The scheduler time shown as 0 since [resetExecutionTime]. */
 	private var timeOrigin = 0L
 
 	private fun shownTime(): String {
 		val now = scheduler.executionTime
-		// A new simulation starts at 0 again
-		if (now < timeOrigin) timeOrigin = 0
 		return "${io.antarescircuit.jabbah.base.StringUtils.formatLong(now - timeOrigin)} ns"
 	}
 

@@ -7,7 +7,7 @@ import { dialogs, DialogFrame } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import { download } from '../../projectActions'
 import { showToast } from '../../Toasts'
-import { isMac, useMediaQuery, useStoredState } from '../../hooks'
+import { formatShortcut, isMac, useMediaQuery, useStoredState } from '../../hooks'
 import {
 	formatAddress,
 	formatLabels,
@@ -451,12 +451,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 			return
 		}
 		await memoryApi.clear(target)
-		showToast({
-			type: 'info',
-			text: 'Memory cleared',
-			action: { label: 'Undo', onClick: () => void memoryApi.undo(target, false) },
-			duration: 6000,
-		})
+		// No undo button: it would undo whatever was changed last by the time it is clicked, not this
+		showToast({ type: 'info', text: `Memory cleared · ${formatShortcut('Mod+Z')} undoes it`, duration: 6000 })
 	}
 
 	const importDump = () => {
