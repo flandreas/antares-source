@@ -25,6 +25,7 @@ internal class Transaction {
         for (command in commands) {
             try {
                 command.execute()
+                CommandExecutionObserver.executed?.invoke(command)
                 command.validate()
             } catch (failure: Throwable) {
                 replayLog?.write(command, failed = true)

@@ -3,7 +3,7 @@ package io.antarescircuit.jabbah.edit.auth
 import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.UUID
 import kotlinx.serialization.Serializable
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 /**
  * Unique identification of a [User].
@@ -11,7 +11,7 @@ import kotlin.js.JsExport
  * Cannot be [UUID] because [User] identities can also be created by third-party
  * identity providers like Auth0.
  */
-@JsExport
+@JsExportable
 @Serializable
 data class UserIdentity(val id: String) {
 

@@ -1,0 +1,446 @@
+package io.antarescircuit.jabbah.draw.view
+
+import io.antarescircuit.jabbah.base.event.*
+import io.antarescircuit.jabbah.base.geom.Dimension2D
+import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.base.geom.Rectangle2D
+import io.antarescircuit.jabbah.base.logger
+import io.antarescircuit.jabbah.base.module.BaseModule
+import io.antarescircuit.jabbah.base.util.JsGlobal
+import io.antarescircuit.jabbah.draw.Canvas
+import io.antarescircuit.jabbah.draw.InputEventContext
+import io.antarescircuit.jabbah.draw.View
+import io.antarescircuit.jabbah.draw.ZoomStrategy
+import io.antarescircuit.jabbah.draw.graphics.Color
+import io.antarescircuit.jabbah.draw.graphics.Cursor
+import io.antarescircuit.jabbah.draw.graphics.Graphics2DJs
+import io.antarescircuit.jabbah.draw.graphics.OffscreenCanvases
+import io.antarescircuit.jabbah.base.geom.WebCanvasContext2D
+import io.antarescircuit.jabbah.draw.graphics.WebCanvasElement
+import io.antarescircuit.jabbah.draw.graphics.ctxDrawCanvas
+import io.antarescircuit.jabbah.draw.graphics.ctxSetFillStyleColor
+import io.antarescircuit.jabbah.draw.graphics.eventDoubleProp
+import io.antarescircuit.jabbah.draw.graphics.webCanvasGetContext2d
+import io.antarescircuit.jabbah.draw.style.DrawStyleModule
+import io.antarescircuit.jabbah.draw.style.StyleProvider
+import io.antarescircuit.jabbah.draw.style.StyleType
+import org.w3c.dom.events.Event
+import kotlin.js.unsafeCast
+import kotlin.math.ceil
+
+/**
+ * Displays a [View] on a [CanvasSurface] (a `<canvas>` on the page, or an `OffscreenCanvas` in a worker)
+ * and feeds the surface's input events to the view.
+ */
+class CanvasJs(
+	private val surface: CanvasSurface,
+	override val view: View<out InputEventContext>,
+	styleProvider: StyleProvider = DrawStyleModule.styleProvider,
+	private val propertyOwner: PropertyOwner<Any> = PropertyOwnerImpl()
+) : Canvas, PropertyOwner<Any> by propertyOwner {
+
+	companion object {
+		private val LOG by logger(CanvasJs::class)
+
+		/** Device pixels repainted around partial areas, covering antialiased edges. */
+		private const val AA_MARGIN = 2.0
+
+		/** More separate areas than this are repainted at once. */
+		private const val MAX_AREAS = 48
+	}
+
+	private val element: WebCanvasElement = surface.canvas
+
+	private val ctx = webCanvasGetContext2d(element)
+
+	private val g = Graphics2DJs(ctx, ::repaint)
+
+	private var initializing: Boolean = true
+
+	private var disposed = false
+
+	private val mouseListeners: MutableList<MouseEventBridge> by lazy { mutableListOf() }
+	private val mouseMotionListeners: MutableList<MouseMotionEventBridge> by lazy { mutableListOf() }
+	private val mouseWheelListeners: MutableList<MouseWheelEventBridge> by lazy { mutableListOf() }
+	private val keyListeners: MutableList<KeyEventBridge> by lazy { mutableListOf() }
+
+	/** ---- [Canvas] interface */
+
+	override val devicePixelRatio: Double get() = surface.devicePixelRatio
+
+	override val dimension: Dimension2D get() = Dimension2D(element.width, element.height)
+
+	override var backgroundColor: Color = styleProvider.getStyle(StyleType.BACKGROUND).color.backgroundColor
+
+	/** The last known mouse location in canvas (device pixel) coordinates. */
+	override var mouseLocation: Point2D = Point2D(-1, -1)
+		private set
+
+	override val initialLayout: Boolean get() = true
+
+	override val hasFocus: Boolean get() = surface.hasFocus
+
+	/** Accepts drag and drop onto the canvas, e.g. of palette items. */
+	var dragTargetHandler: DragTargetHandler? = null
+
+	private var lastDevicePixelRatio = surface.devicePixelRatio
+
+	private val resizeHandler: () -> Unit = { handleResize() }
+
+	private val events = surface.events
+
+    private val dragListener: (Event) -> Unit = { event ->
+        dragTargetHandler?.let { handler ->
+            val e = event.unsafeCast<WebDragEvent>()
+            when (event.type) {
+                "dragenter" -> handler.onDragEnter(e, eventToCanvas(e))
+                "dragover" -> handler.onDragOver(e, eventToCanvas(e))
+                "drop" -> handler.onDrop(e, eventToCanvas(e))
+                "dragleave" -> handler.onDragLeave(e)
+            }
+        }
+    }
+
+	/** The insets applied to the view's space, in device pixels (declared before `init`, which applies them first). */
+	private var appliedTopInset = 0
+	private var appliedLeftInset = 0
+
+	init {
+		propertyOwner.source = this
+		view.canvas = this
+		view.initialize()
+		initializing = false
+
+		surface.onResize = resizeHandler
+		applyInsets()
+		resize()
+
+        events.addEventListener("mousemove", { e -> mouseLocation = eventToCanvas(e.unsafeCast<WebMouseEvent>()) })
+		events.addEventListener("mouseleave", { mouseLocation = Point2D(-1, -1) })
+		listOf("dragenter", "dragover", "drop", "dragleave").forEach { events.addEventListener(it, dragListener) }
+		events.addEventListener("antares-zoom", { e -> zoomAt(eventDoubleProp(e, "factor"), eventDoubleProp(e, "offsetX"), eventDoubleProp(e, "offsetY")) })
+		events.addEventListener("antares-pan", { e -> panBy(eventDoubleProp(e, "dx"), eventDoubleProp(e, "dy")) })
+	}
+
+	/** Stops drawing. Call when the canvas is discarded. */
+	fun dispose() {
+		disposed = true
+		if (surface.onResize === resizeHandler) surface.onResize = null
+	}
+
+	private fun handleResize() {
+		applyInsets()
+		resize()
+		val dpr = surface.devicePixelRatio
+		if (dpr != lastDevicePixelRatio) {
+			val old = lastDevicePixelRatio
+			lastDevicePixelRatio = dpr
+			propertyOwner.fire(Canvas.PROP_DEVICE_PIXEL_RATIO, old, dpr)
+		}
+	}
+
+	/** Excludes the parts covered by page controls from the view's space, so zooming to fit keeps content visible. */
+	private fun applyInsets() {
+		val dpr = surface.devicePixelRatio
+		val top = ceil(surface.topInset * dpr).toInt().coerceAtLeast(0)
+		val left = ceil(surface.leftInset * dpr).toInt().coerceAtLeast(0)
+		if (top != appliedTopInset) {
+			if (appliedTopInset > 0) view.space.removeTopReduction(appliedTopInset)
+			if (top > 0) view.space.reduceTop(top)
+			appliedTopInset = top
+		}
+		if (left != appliedLeftInset) {
+			if (appliedLeftInset > 0) view.space.removeLeftReduction(appliedLeftInset)
+			if (left > 0) view.space.reduceLeft(left)
+			appliedLeftInset = left
+		}
+	}
+
+	private fun resize() {
+		val oldDimension = dimension
+		val dpr = surface.devicePixelRatio
+		val width = ceil(surface.cssWidth * dpr).toInt()
+		val height = ceil(surface.cssHeight * dpr).toInt()
+		if (width == oldDimension.width.toInt() && height == oldDimension.height.toInt()) return
+		LOG.debug("Resize CanvasJs w=$width, h=$height")
+		element.width = width
+		element.height = height
+		repaint()
+		propertyOwner.fire(Canvas.PROP_DIMENSION, oldDimension, dimension)
+	}
+
+	/** Zooms by [factor] around a point in CSS pixels, like a pinch gesture. */
+	fun zoomAt(factor: Double, x: Double, y: Double) {
+		val navigator = view.navigator
+		val next = view.zoomFactor * factor
+		if (!navigator.isZoomFactorInValidRange(next) && !(factor > 1.0 && next <= BaseModule.properties.getFloat(View.PROP_MAX_ZOOM_FACTOR).toDouble())) return
+		view.zoomStrategy = ZoomStrategy.NONE
+		val dpr = surface.devicePixelRatio
+		navigator.multiplyZoomFactor(factor, Point2D(x * dpr, y * dpr))
+	}
+
+	/** Pans by CSS pixels, like scrolling. The previous frame is scrolled, so only the uncovered strips get painted. */
+	fun panBy(dx: Double, dy: Double) {
+		val dpr = surface.devicePixelRatio
+		val x = (dx * dpr).toInt()
+		val y = (dy * dpr).toInt()
+		if (x == 0 && y == 0) return
+		view.zoomStrategy = ZoomStrategy.NONE
+		panning = true
+		try {
+			view.navigator.panBy(x, y)
+		} finally {
+			panning = false
+		}
+		scrollX += x
+		scrollY += y
+		// Areas waiting to be repainted move with the scrolled pixels
+		dirty.forEach { it.moveBy(Point2D(x, y)) }
+		scheduleFrame()
+	}
+
+	override fun requestViewFocus() {
+		surface.focus()
+	}
+
+	override fun setCursor(cursor: Cursor) {
+		surface.setCursor(
+			when (cursor) {
+				Cursor.DEFAULT -> "default"
+				Cursor.WAIT -> "wait"
+				Cursor.CLICK -> "pointer"
+				Cursor.MOVE -> "move"
+				Cursor.CROSSHAIR -> "crosshair"
+				Cursor.NW_RESIZE -> "nw-resize"
+				Cursor.N_RESIZE -> "n-resize"
+				Cursor.NE_RESIZE -> "ne-resize"
+				Cursor.E_RESIZE -> "e-resize"
+				Cursor.SE_RESIZE -> "se-resize"
+				Cursor.S_RESIZE -> "s-resize"
+				Cursor.SW_RESIZE -> "sw-resize"
+				Cursor.W_RESIZE -> "w-resize"
+				Cursor.TEXT -> "text"
+			}
+		)
+	}
+
+	/** ---- Painting: each frame repaints the union of the dirty areas, scrolls after pans, or repaints all. */
+
+	/** Set while [panBy] moves the view: the full repaint that the view requests then is replaced by scrolling. */
+	private var panning = false
+	private var fullRepaint = true
+	private var scrollX = 0
+	private var scrollY = 0
+	/** The areas to repaint in device pixels, merged where they overlap. */
+	private val dirty = mutableListOf<Rectangle2D>()
+	private var frameRequested = false
+	private val stats = RenderStats()
+
+	override fun repaint() {
+		if (!panning) fullRepaint = true
+		scheduleFrame()
+	}
+
+	override fun repaint(x: Int, y: Int, width: Int, height: Int) {
+		if (width <= 0 || height <= 0) return
+		val w = element.width
+		val h = element.height
+		if (x <= 0 && y <= 0 && x + width >= w && y + height >= h) {
+			repaint()
+			return
+		}
+		var area = Rectangle2D(x.toDouble(), y.toDouble(), width.toDouble(), height.toDouble())
+		var i = 0
+		while (i < dirty.size) {
+			if (dirty[i].intersects(area)) {
+				area = area.add(dirty.removeAt(i)) as Rectangle2D
+				i = 0
+			} else {
+				i++
+			}
+		}
+		dirty.add(area)
+		scheduleFrame()
+	}
+
+	private fun scheduleFrame() {
+		if (frameRequested || disposed) return
+		frameRequested = true
+		JsGlobal.requestAnimationFrame {
+			frameRequested = false
+			if (!disposed) paintFrame()
+		}
+	}
+
+	private fun paintFrame() {
+		val w = element.width.toDouble()
+		val h = element.height.toDouble()
+		if (w <= 0 || h <= 0 || initializing) return
+		val start = JsGlobal.performanceNow()
+		val dx = scrollX
+		val dy = scrollY
+		val areas = dirty.toList()
+		val full = fullRepaint || (dx != 0 || dy != 0) && (kotlin.math.abs(dx) >= w || kotlin.math.abs(dy) >= h) ||
+			areas.sumOf { it.width * it.height } > 0.5 * w * h || areas.size > MAX_AREAS
+		fullRepaint = false
+		scrollX = 0
+		scrollY = 0
+		dirty.clear()
+		g.resetAppliedState()
+		val kind = when {
+			full -> {
+				paintArea(0.0, 0.0, w, h, clipped = false)
+				RenderStats.Kind.FULL
+			}
+			dx != 0 || dy != 0 -> {
+				scroll(dx, dy, w, h)
+				areas.forEach { paintArea(it.x, it.y, it.width, it.height, clipped = true) }
+				RenderStats.Kind.SCROLL
+			}
+			areas.isNotEmpty() -> {
+				areas.forEach { paintArea(it.x, it.y, it.width, it.height, clipped = true) }
+				RenderStats.Kind.PARTIAL
+			}
+			else -> return
+		}
+		stats.record(kind, JsGlobal.performanceNow() - start)
+	}
+
+	/**
+	 * Holds a copy of the previous frame while scrolling. Drawing a canvas onto itself works in software rendering, but
+	 * smears with GPU-backed canvases (duplicated grid lines after panning).
+	 */
+	private var scrollBuffer: WebCanvasElement? = null
+	private var scrollBufferCtx: WebCanvasContext2D? = null
+
+	/** Moves the previous frame by ([dx], [dy]) device pixels and paints the uncovered strips. */
+	private fun scroll(dx: Int, dy: Int, w: Double, h: Double) {
+		val buffer = scrollBuffer ?: OffscreenCanvases.create(element.width, element.height).also {
+			scrollBuffer = it
+			scrollBufferCtx = OffscreenCanvases.context2d(it)
+		}
+		// Setting the size clears the buffer (and resizes it after the canvas was resized)
+		buffer.width = element.width
+		buffer.height = element.height
+		ctxDrawCanvas(scrollBufferCtx!!, element, 0.0, 0.0)
+		ctx.save()
+		ctx.setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+		ctxDrawCanvas(ctx, buffer, dx.toDouble(), dy.toDouble())
+		ctx.restore()
+		if (dx > 0) paintArea(0.0, 0.0, dx.toDouble(), h, clipped = true)
+		if (dx < 0) paintArea(w + dx, 0.0, -dx.toDouble(), h, clipped = true)
+		if (dy > 0) paintArea(0.0, 0.0, w, dy.toDouble(), clipped = true)
+		if (dy < 0) paintArea(0.0, h + dy, w, -dy.toDouble(), clipped = true)
+	}
+
+	/**
+	 * Clears and paints an area given in device pixels. Partial areas are widened to whole pixels plus a margin for
+	 * antialiasing, so that the repainted pixels are computed completely and no seams remain at their border.
+	 */
+	private fun paintArea(x: Double, y: Double, width: Double, height: Double, clipped: Boolean) {
+		val w = element.width.toDouble()
+		val h = element.height.toDouble()
+		val x1 = kotlin.math.max(0.0, kotlin.math.floor(x) - AA_MARGIN)
+		val y1 = kotlin.math.max(0.0, kotlin.math.floor(y) - AA_MARGIN)
+		val x2 = kotlin.math.min(w, kotlin.math.ceil(x + width) + AA_MARGIN)
+		val y2 = kotlin.math.min(h, kotlin.math.ceil(y + height) + AA_MARGIN)
+		if (x2 <= x1 || y2 <= y1) return
+
+		ctx.save()
+		ctx.setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+		if (clipped) {
+			ctx.beginPath()
+			ctx.rect(x1, y1, x2 - x1, y2 - y1)
+			ctx.clip()
+		}
+		ctxSetFillStyleColor(ctx, Graphics2DJs.cachedJsColor(backgroundColor))
+		ctx.fillRect(x1, y1, x2 - x1, y2 - y1)
+
+		g.deviceClip = if (clipped) Rectangle2D(x1, y1, x2 - x1, y2 - y1) else null
+		g.resetAppliedState()
+		val dpr = devicePixelRatio
+		ctx.scale(dpr, dpr)
+		try {
+			paint()
+		} finally {
+			g.deviceClip = null
+			ctx.restore()
+		}
+	}
+
+	/** Paint counts and times, for measuring the editor's performance (see AntaresWebEditor.renderStats). */
+	fun renderStats(): String = stats.toJson()
+
+	override fun addMouseListener(l: MouseListener) {
+		if (mouseListeners.any { it.listener === l }) return
+		mouseListeners.add(MouseEventBridge(events, ::eventToCanvas, l, this))
+	}
+
+	override fun removeMouseListener(l: MouseListener) {
+		val bridge = mouseListeners.firstOrNull { it.listener === l } ?: return
+		bridge.detach()
+		mouseListeners.remove(bridge)
+	}
+
+	override fun addMouseMotionListener(l: MouseMotionListener) {
+		if (mouseMotionListeners.any { it.listener === l }) return
+		mouseMotionListeners.add(MouseMotionEventBridge(events, ::eventToCanvas, l, this))
+	}
+
+	override fun removeMouseMotionListener(l: MouseMotionListener) {
+		val bridge = mouseMotionListeners.firstOrNull { it.listener === l } ?: return
+		bridge.detach()
+		mouseMotionListeners.remove(bridge)
+	}
+
+	override fun addMouseWheelListener(l: MouseWheelListener) {
+		if (mouseWheelListeners.any { it.listener === l }) return
+		mouseWheelListeners.add(MouseWheelEventBridge(events, ::eventToCanvas, l, this))
+	}
+
+	override fun removeMouseWheelListener(l: MouseWheelListener) {
+		val bridge = mouseWheelListeners.firstOrNull { it.listener === l } ?: return
+		bridge.detach()
+		mouseWheelListeners.remove(bridge)
+	}
+
+	override fun addKeyListener(l: KeyListener) {
+		if (keyListeners.any { it.listener === l }) return
+		keyListeners.add(KeyEventBridge(events, l, this))
+	}
+
+	override fun removeKeyListener(l: KeyListener) {
+		val bridge = keyListeners.firstOrNull { it.listener === l } ?: return
+		bridge.detach()
+		keyListeners.remove(bridge)
+	}
+
+	override fun setToolTipText(text: String?) { }
+
+	/** Delivers a synthetic event, e.g. a click or key press played back by a use case, to the listeners. */
+	override fun dispatchEvent(e: InputEvent) {
+		when {
+			e is MouseEvent && e.type == MouseEventType.PRESSED -> mouseListeners.toList().forEach { it.listener.mousePressed(e) }
+			e is MouseEvent && e.type == MouseEventType.RELEASED -> mouseListeners.toList().forEach { it.listener.mouseReleased(e) }
+			e is KeyEvent && e.type == KeyEventType.PRESSED -> keyListeners.toList().forEach { it.listener.keyPressed(e) }
+			e is KeyEvent && e.type == KeyEventType.RELEASED -> keyListeners.toList().forEach { it.listener.keyReleased(e) }
+			else -> LOG.warn("dispatchEvent: ${e::class.simpleName} not supported")
+		}
+	}
+
+	override fun fire(name: String, oldValue: Any?, newValue: Any?) { }
+
+	/** ---- [CanvasJs] */
+
+	private fun paint() {
+		if (!initializing) {
+			view.paint(g)
+		}
+	}
+
+    /** Converts an event location in CSS pixels relative to the canvas into canvas (device pixel) coordinates. */
+    private fun eventToCanvas(event: WebMouseEvent): Point2D {
+        val dpr = surface.devicePixelRatio
+        return Point2D((event.offsetX * dpr).toInt(), (event.offsetY * dpr).toInt())
+    }
+}

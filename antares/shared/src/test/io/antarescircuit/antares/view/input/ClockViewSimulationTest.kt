@@ -24,7 +24,8 @@ class ClockViewSimulationTest : AbstractCircuitTest() {
 	}
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		val builder = TestCircuitBuilder("test", styleProvider, eventBus)
 		clockView = builder.addVerticeView(ClockView(styleProvider))
 		clockView.model.periodOrFrequency = MagnitudeValue(100, Magnitude.Milli, SIUnit.Second)

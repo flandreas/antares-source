@@ -29,7 +29,8 @@ class TunnelViewIntegrationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = circuitView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = GraphViewBuilder("test")
 		inOutView = builder.addVerticeView(DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(portType = PortType.INOUT)))
 		tunnelView1 = builder.addVerticeView(TunnelView(model = Tunnel("A")))

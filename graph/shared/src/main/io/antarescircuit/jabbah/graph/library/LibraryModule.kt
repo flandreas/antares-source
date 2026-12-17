@@ -47,12 +47,12 @@ object LibraryModule : AbstractModule() {
 	override fun resetDependencies() {}
 
 	private fun configureTypeMap(typeMap: TypeMap) {
-		typeMap.register("library", LibraryImpl::class)
-		typeMap.register("baseLibraryElement", BaseLibraryElement::class)
-		typeMap.register("libraryFolder", LibraryFolder::class)
-		typeMap.register("containerLibraryElement", ContainerLibraryElement::class)
-		typeMap.register("libraryDictionary", LibraryDictionary::class)
-		typeMap.register("libraryDictionaryEntry", LibraryDictionaryEntry::class)
-		typeMap.register("imageLibraryElement", ImageLibraryElement::class)
+		typeMap.register("library", LibraryImpl::class) { LibraryImpl() }
+		typeMap.register("baseLibraryElement", BaseLibraryElement::class) { BaseLibraryElement() }
+		typeMap.register("libraryFolder", LibraryFolder::class) { LibraryFolder() }
+		typeMap.register("containerLibraryElement", ContainerLibraryElement::class) { ContainerLibraryElement() }
+		typeMap.register("libraryDictionary", LibraryDictionary::class) { LibraryDictionary() }
+		typeMap.register("libraryDictionaryEntry", LibraryDictionaryEntry::class) { LibraryDictionaryEntry() }
+		typeMap.register("imageLibraryElement", ImageLibraryElement::class) { ImageLibraryElement() }
 	}
 }

@@ -1,0 +1,447 @@
+// Runs the Kotlin editor (WasmJs by default, with automatic JS fallback) in the engine worker
+// and serves the page's requests (see protocol.ts).
+import { FileStore } from './fileStore'
+import type { CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
+
+interface DataIndex {
+	system: Array<{ uuid: string; circuits: string[] }>
+	samples: Array<{ uuid: string; circuits: string[] }>
+}
+
+/** The `CanvasSurface` the Kotlin `CanvasJs` draws on: an OffscreenCanvas fed with input from the page. */
+export interface Surface extends CanvasMetrics {
+	canvas: OffscreenCanvas
+	events: EventTarget
+	hasFocus: boolean
+	devicePixelRatio: number
+	onResize: (() => void) | null
+	setCursor(cursor: string): void
+	focus(): void
+}
+
+/** Uniform dispatcher interface exported by both the Kotlin/WasmJs and Kotlin/JS builds. */
+export interface EngineBackend {
+	readonly kind: EngineKind
+	createAntaresEditor(
+		readFile: (path: string) => string | null,
+		writeFile: (path: string, content: string) => void,
+		removeFile: (path: string) => void,
+		dataUrl: string,
+		onChange: () => void,
+		onMessage: (type: string, title: string, text: string) => void,
+		onConfirm: (question: string, answer: (yes: boolean) => void) => void,
+	): void
+	startAntaresEditor(dark: boolean, onDone: () => void, onError: (error: string) => void): void
+	callAntares(path: string, argsJson: string): string
+	callAntaresAsync(
+		path: string,
+		argsJson: string,
+		onSuccess: (result: string) => void,
+		onError: (error: string) => void,
+	): void
+	bindAntaresCanvas(path: string, argsJson: string, surface: Surface): void
+}
+
+interface Watch {
+	pathStr: string
+	argsJson: string
+	/** The last value sent to the page */
+	last?: string
+	/** Why the query failed last time, if it did */
+	error?: string
+}
+
+type Post = (message: FromWorker, transfer?: Transferable[]) => void
+
+// Minimal Wasm feature probes for Kotlin/Wasm (WasmGC + Exception Handling).
+// `(module (type (struct)))`
+const WASM_GC_PROBE = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x03, 0x01, 0x5f, 0x00])
+// `(module (type (func)) (tag (type 0)) (func (type 0) try_table end))`
+const WASM_EH_PROBE = new Uint8Array([
+	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+	0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
+	0x03, 0x02, 0x01, 0x00,
+	0x0d, 0x03, 0x01, 0x00, 0x00,
+	0x0a, 0x08, 0x01, 0x06, 0x00, 0x1f, 0x40, 0x00, 0x0b, 0x0b,
+])
+// Legacy EH fallback probe (`try` / `end`)
+const WASM_EH_LEGACY_PROBE = new Uint8Array([
+	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+	0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
+	0x03, 0x02, 0x01, 0x00,
+	0x0d, 0x03, 0x01, 0x00, 0x00,
+	0x0a, 0x07, 0x01, 0x05, 0x00, 0x06, 0x40, 0x0b, 0x0b,
+])
+
+function supportsKotlinWasm(): boolean {
+	if (typeof WebAssembly !== 'object' || typeof WebAssembly.validate !== 'function') return false
+	try {
+		return (
+			WebAssembly.validate(WASM_GC_PROBE) &&
+			(WebAssembly.validate(WASM_EH_PROBE) || WebAssembly.validate(WASM_EH_LEGACY_PROBE))
+		)
+	} catch {
+		return false
+	}
+}
+
+async function loadWasmBackend(wasmUrl: string): Promise<EngineBackend> {
+	const mod = (await import(/* @vite-ignore */ wasmUrl)) as Omit<EngineBackend, 'kind'>
+	return {
+		kind: 'wasm',
+		createAntaresEditor: mod.createAntaresEditor,
+		startAntaresEditor: mod.startAntaresEditor,
+		callAntares: mod.callAntares,
+		callAntaresAsync: mod.callAntaresAsync,
+		bindAntaresCanvas: mod.bindAntaresCanvas,
+	}
+}
+
+async function loadJsBackend(): Promise<EngineBackend> {
+	const { createJsBackend } = await import('./jsBackend')
+	return createJsBackend()
+}
+
+async function loadBackend(choice: EngineChoice, wasmUrl: string): Promise<EngineBackend> {
+	if (choice === 'js') return loadJsBackend()
+	if (choice === 'wasm') return loadWasmBackend(wasmUrl)
+	if (supportsKotlinWasm()) {
+		try {
+			return await loadWasmBackend(wasmUrl)
+		} catch (e) {
+			console.warn('Kotlin/Wasm engine unavailable, falling back to Kotlin/JS:', e)
+		}
+	}
+	return loadJsBackend()
+}
+
+function decodeWire(raw: string): unknown {
+	if (raw === 'U') return undefined
+	if (raw.startsWith('S')) return raw.slice(1)
+	if (raw.startsWith('J')) return JSON.parse(raw.slice(1))
+	return raw
+}
+
+function decodeWatchWire(raw: string): string {
+	if (raw === 'U') return 'null'
+	if (raw.startsWith('S') || raw.startsWith('J')) return raw.slice(1)
+	return raw
+}
+
+export class EngineHost {
+	private readonly files = new FileStore()
+	private backend: EngineBackend | null = null
+	private index!: DataIndex
+	private dataUrl = ''
+	private readonly watches = new Map<string, Watch>()
+	private readonly surfaces = new Map<number, Surface>()
+	private readonly pending = new Map<number, (value: unknown) => void>()
+	private requestId = 0
+	private updateScheduled = false
+	/** Calls finished since the last update, which must be followed by an update even if nothing changed. */
+	private callsPending = false
+	private updateSeq = 0
+	private lastSaveStatus = ''
+
+	constructor(private readonly post: Post) {}
+
+	handle = (message: ToWorker) => {
+		switch (message.t) {
+			case 'start':
+				this.start(message.dark, message.dataUrl, message.wasmUrl, message.engine).then(
+					(engine) => this.post({ t: 'started', engine }),
+					(e: unknown) => this.post({ t: 'started', error: errorText(e) }),
+				)
+				break
+			case 'call':
+				void this.call(message.id, message.path, message.args)
+				break
+			case 'watch':
+				this.watches.set(message.key, {
+					pathStr: message.path.join('.'),
+					argsJson: message.args.length ? JSON.stringify(message.args) : '[]',
+				})
+				this.scheduleUpdate()
+				break
+			case 'unwatch':
+				this.watches.delete(message.key)
+				break
+			case 'canvas':
+				this.bindCanvas(message)
+				break
+			case 'resize': {
+				const surface = this.surfaces.get(message.id)
+				if (!surface) break
+				surface.cssWidth = message.cssWidth
+				surface.cssHeight = message.cssHeight
+				surface.topInset = message.topInset
+				surface.leftInset = message.leftInset
+				surface.devicePixelRatio = surface.dpr = message.dpr
+				this.guard(() => surface.onResize?.())
+				break
+			}
+			case 'input':
+				this.dispatchInput(message.id, message.event)
+				break
+			case 'focus': {
+				const surface = this.surfaces.get(message.id)
+				if (!surface) break
+				surface.hasFocus = message.focused
+				this.dispatchInput(message.id, { type: message.focused ? 'focus' : 'blur' })
+				break
+			}
+			case 'disposeCanvas':
+				this.surfaces.delete(message.id)
+				break
+			case 'confirmed':
+			case 'imageDecoded':
+				this.resolve(message.id, message)
+				break
+			case 'flush':
+				this.guard(() => this.backend?.callAntares('saveNow', '[]'))
+				void this.files.flush().then(() => this.post({ t: 'result', id: message.id }))
+				break
+			case 'suspendFiles':
+				this.files.suspend()
+				break
+		}
+	}
+
+	private async start(dark: boolean, dataUrl: string, wasmUrl: string, choice: EngineChoice): Promise<EngineKind> {
+		this.dataUrl = dataUrl
+		const json = async <T,>(name: string) => (await (await fetch(`${dataUrl}/${name}`)).json()) as T
+		const [index, system, backend] = await Promise.all([
+			json<DataIndex>('index.json'),
+			json<Record<string, string>>('system.json'),
+			loadBackend(choice, wasmUrl),
+			this.files.open(),
+		])
+		this.index = index
+		this.files.addStatic(system)
+
+		const g = globalThis as unknown as Record<string, unknown>
+		// Workers can't decode SVGs or write the clipboard; the page does (see Kotlin ImageDecoding and Clipboard)
+		g.antaresImageDecoder = (url: string) => this.decodeImage(url)
+		g.antaresWriteClipboard = (text: string) => this.post({ t: 'clipboard', text })
+
+		this.backend = backend
+		backend.createAntaresEditor(
+			this.files.read,
+			this.files.write,
+			this.files.remove,
+			dataUrl,
+			() => this.scheduleUpdate(),
+			(type, title, text) => this.post({ t: 'message', type: type as 'info', title, text }),
+			(question, answer) => {
+				const id = ++this.requestId
+				this.pending.set(id, (m) => answer((m as { yes: boolean }).yes))
+				this.post({ t: 'confirm', id, question })
+			},
+		)
+		await new Promise<void>((resolve, reject) => {
+			backend.startAntaresEditor(
+				dark,
+				() => resolve(),
+				(err) => reject(new Error(err)),
+			)
+		})
+		this.files.onStatusChange(() => this.scheduleUpdate())
+		return backend.kind
+	}
+
+	/** ---- Requests */
+
+	/** Host methods, called with the path `['$host', name]`. */
+	private readonly hostMethods: Record<string, (...args: never[]) => unknown> = {
+		/** Does nothing; the update after every call re-evaluates the watched queries. */
+		noop: () => undefined,
+		/** Returns and clears the worker's debug log (`globalThis.antaresDebugLog`). */
+		takeDebugLog: () => {
+			const g = globalThis as Record<string, unknown>
+			const log = (g.antaresDebugLog as unknown[] | undefined) ?? []
+			g.antaresDebugLog = []
+			return log
+		},
+		/** Sets a global flag in the worker, for debugging (e.g. `antaresTraceRepaints`). */
+		setDebugFlag: (name: string, value: unknown) => {
+			;(globalThis as Record<string, unknown>)[name] = value
+		},
+		/** Fetches a bundled sample project and imports it as an editable project; returns the project UUID. */
+		importSample: async (uuid: string) => {
+			const sample = this.index.samples.find((s) => s.uuid === uuid)
+			if (!sample) throw new Error('Unknown sample')
+			const base = `${this.dataUrl}/samples/${uuid}`
+			await this.files.preload([
+				[`samples/${uuid}/library.xml`, `${base}/library.xml`],
+				...sample.circuits.map((c): [string, string] => [`samples/${uuid}/${c}.cir`, `${base}/${c}.cir`]),
+			])
+			return decodeWire(this.backend!.callAntares('importSample', JSON.stringify([uuid])))
+		},
+	}
+
+	private async call(id: number, path: string[], args: unknown[]) {
+		try {
+			let value: unknown
+			if (path[0] === '$host') {
+				const method = this.hostMethods[path[1]] as (...a: unknown[]) => unknown
+				value = await method(...args)
+			} else {
+				value = await this.invokeAsync(path, args)
+			}
+			this.post({ t: 'result', id, value, after: this.nextUpdate() })
+		} catch (e) {
+			this.post({ t: 'result', id, error: errorText(e), after: this.nextUpdate() })
+		}
+	}
+
+	/**
+	 * Schedules the update that publishes a call's effects and returns its number. The page resolves the call only
+	 * after applying that update, so it sees the new state; calls in a burst share one update.
+	 */
+	private nextUpdate(): number {
+		this.callsPending = true
+		this.scheduleUpdate()
+		return this.updateSeq + 1
+	}
+
+	private invokeAsync(path: string[], args: unknown[]): Promise<unknown> {
+		const backend = this.backend
+		if (!backend) return Promise.reject(new Error('Engine not started'))
+		const pathStr = path.join('.')
+		const argsJson = args.length ? JSON.stringify(args) : '[]'
+		return new Promise((resolve, reject) => {
+			backend.callAntaresAsync(
+				pathStr,
+				argsJson,
+				(raw) => {
+					try {
+						resolve(decodeWire(raw))
+					} catch (e) {
+						reject(e)
+					}
+				},
+				(err) => reject(new Error(err)),
+			)
+		})
+	}
+
+	/** Coalesces change notifications and calls into one evaluation of the watched queries. */
+	private scheduleUpdate() {
+		if (this.updateScheduled || !this.backend) return
+		this.updateScheduled = true
+		setTimeout(() => {
+			this.updateScheduled = false
+			this.sendUpdate()
+		}, 0)
+	}
+
+	private sendUpdate() {
+		const backend = this.backend
+		if (!backend) return
+		const force = this.callsPending
+		this.callsPending = false
+		const values: Record<string, string> = {}
+		let changed = false
+		for (const [key, watch] of this.watches) {
+			let value: string
+			try {
+				value = decodeWatchWire(backend.callAntares(watch.pathStr, watch.argsJson))
+			} catch (e) {
+				// Reported once per failure, not with every update
+				const error = errorText(e)
+				if (watch.error !== error) {
+					console.error(`Query ${key} failed`, e)
+					this.post({ t: 'queryFailed', key, error })
+				}
+				watch.error = error
+				continue
+			}
+			watch.error = undefined
+			if (value !== watch.last) {
+				watch.last = value
+				values[key] = value
+				changed = true
+			}
+		}
+		const saveStatus = this.files.status
+		const saveError = this.files.errorMessage ?? null
+		const statusKey = `${saveStatus}:${saveError}`
+		if (changed || force || statusKey !== this.lastSaveStatus) {
+			this.lastSaveStatus = statusKey
+			this.post({ t: 'update', seq: ++this.updateSeq, values, saveStatus, saveError })
+		}
+	}
+
+	/** ---- Canvases */
+
+	private bindCanvas(message: Extract<ToWorker, { t: 'canvas' }>) {
+		const { id, canvas, binding } = message
+		const post = this.post
+		const surface: Surface = {
+			canvas,
+			events: new EventTarget(),
+			cssWidth: message.cssWidth,
+			cssHeight: message.cssHeight,
+			topInset: message.topInset,
+			leftInset: message.leftInset,
+			dpr: message.dpr,
+			devicePixelRatio: message.dpr,
+			hasFocus: false,
+			onResize: null,
+			setCursor: (cursor) => post({ t: 'cursor', id, cursor }),
+			focus: () => post({ t: 'focusCanvas', id }),
+		}
+		this.surfaces.set(id, surface)
+		const pathStr = binding.path.join('.')
+		const argsJson = binding.args.length ? JSON.stringify(binding.args) : '[]'
+		this.guard(() => this.backend?.bindAntaresCanvas(pathStr, argsJson, surface))
+		this.scheduleUpdate()
+	}
+
+	private dispatchInput(id: number, input: InputEvent) {
+		const surface = this.surfaces.get(id)
+		if (!surface) return
+		const event = new Event(input.type, { cancelable: true })
+		for (const [k, v] of Object.entries(input)) {
+			if (k !== 'type') Object.defineProperty(event, k, { value: v })
+		}
+		this.guard(() => surface.events.dispatchEvent(event))
+	}
+
+	/** ---- Requests to the page */
+
+	private decodeImage(url: string): Promise<ImageBitmap> {
+		return new Promise((resolve, reject) => {
+			const id = ++this.requestId
+			this.pending.set(id, (m) => {
+				const { bitmap, error } = m as { bitmap?: ImageBitmap; error?: string }
+				if (bitmap) resolve(bitmap)
+				else reject(new Error(error ?? 'Cannot decode image'))
+			})
+			this.post({ t: 'decodeImage', id, url })
+		})
+	}
+
+	private resolve(id: number, value: unknown) {
+		const callback = this.pending.get(id)
+		this.pending.delete(id)
+		this.guard(() => callback?.(value))
+		this.scheduleUpdate()
+	}
+
+	private guard(f: () => void) {
+		try {
+			f()
+		} catch (e) {
+			console.error(e)
+		}
+	}
+}
+
+function errorText(e: unknown): string {
+	if (e instanceof Error) {
+		console.error(e)
+		return e.message
+	}
+	return String(e)
+}

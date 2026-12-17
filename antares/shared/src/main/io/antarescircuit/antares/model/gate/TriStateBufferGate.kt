@@ -11,6 +11,7 @@ import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.Actor
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.model.Graph
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.GraphElement
@@ -34,10 +35,13 @@ class TriStateBufferCalculator : VerticeCalculator<TriStateBufferGate> {
 				}
 			}
 		}
-		vertice.getOutput<DigitalSignal>().setOutgoingSignalBuffered(result, signalHandler)
+		vertice.getOutputPort().setOutgoingSignalBuffered(result, signalHandler)
 	}
 
 	private fun calculateOutputValue(vertice: TriStateBufferGate, inputValue: DigitalSignal): DigitalSignal {
+		if (inputValue is DefinedWord) {
+			return Word.of(inputValue.bitWidth, inputValue.longValue)
+		}
 		return DigitalSignalFactory.ofBits(inputValue.bits.map {
 			when (it) {
 				Undefined -> vertice.undefinedInputResult
@@ -66,13 +70,62 @@ open class TriStateBufferGate(
 		return controlBit?.let { enableLogic.evaluate(it.isSet) } ?: false
 	}
 
+	private val inputPortImpl: DigitalPortImpl
+	private val enablePortImpl: DigitalPortImpl
+	private val outputPortImpl: DigitalPortImpl
+
     init {
         propagationDelay = AbstractLogicGate.DEFAULT_PROPAGATION_DELAY
 
-        addPort(DigitalPortImpl.createInput(Logic.POSITIVE, null, bitWidth))
-        addPort(DigitalPortImpl.createInput(enableLogic, ENABLE_PORT_NAME, BitWidth.BW_1))
-	    addPort(DigitalPortImpl.createTriStateOutput(Logic.POSITIVE, null, bitWidth))
+		inputPortImpl = DigitalPortImpl.createInput(Logic.POSITIVE, null, bitWidth) as DigitalPortImpl
+		enablePortImpl = DigitalPortImpl.createInput(enableLogic, ENABLE_PORT_NAME, BitWidth.BW_1) as DigitalPortImpl
+		outputPortImpl = DigitalPortImpl.createTriStateOutput(Logic.POSITIVE, null, bitWidth) as DigitalPortImpl
+
+        addPort(inputPortImpl)
+        addPort(enablePortImpl)
+	    addPort(outputPortImpl)
     }
+
+	override fun actImpl(signalHandler: SignalHandler, data: ActorData) {
+		if (!isActualPortValueData(data)) {
+			super.actImpl(signalHandler, data)
+			return
+		}
+		val enableSig = enablePortImpl.fastIncomingSignal
+		val result = if (enableSig is DefinedWord) {
+			val enabled = if (enableLogic == Logic.POSITIVE) (enableSig.intValue and 1) != 0 else (enableSig.intValue and 1) == 0
+			if (enabled) {
+				val inputVal = inputPortImpl.fastIncomingSignal
+				if (inputVal is DefinedWord) {
+					Word.of(inputVal.bitWidth, inputVal.longValue)
+				} else {
+					DigitalSignalFactory.ofBits(inputVal.bits.map { if (it == Undefined) undefinedInputResult else it })
+				}
+			} else {
+				DigitalSignalFactory.undefined(bitWidth)
+			}
+		} else {
+			val control = effectiveGateInputBit(enableSig.bitAt(0))
+			when (control) {
+				Error -> DigitalSignalFactory.error(bitWidth)
+				else -> if (enableLogic.evaluate(control.isSet)) {
+					val inputVal = inputPortImpl.fastIncomingSignal
+					if (inputVal is DefinedWord) {
+						Word.of(inputVal.bitWidth, inputVal.longValue)
+					} else {
+						DigitalSignalFactory.ofBits(inputVal.bits.map { if (it == Undefined) undefinedInputResult else it })
+					}
+				} else {
+					DigitalSignalFactory.undefined(bitWidth)
+				}
+			}
+		}
+		outputPortImpl.setOutgoingSignalBuffered(result, signalHandler)
+		if (outputPortImpl !== extractChangedPort(data)) {
+			outputPortImpl.flush(signalHandler, extractForce(data))
+		}
+		stateChanged(signalHandler)
+	}
 
 	override val type: String get() = TYPE
 	override val typeDesc: String? get() = TYPE_DESC
@@ -154,9 +207,9 @@ open class TriStateBufferGate(
     /** The result [Bit] if the input is [Bit.Undefined]. */
     open val undefinedInputResult: Bit get() = Bit.False
 
-    fun getInputPort(): DigitalPort = getInput<DigitalSignal>(1) as DigitalPort
+    fun getInputPort(): DigitalPort = getPortAtIndex<DigitalSignal>(0) as DigitalPort
 
-    fun getEnablePort(): DigitalPort = getInput<DigitalSignal>(2) as DigitalPort
+    fun getEnablePort(): DigitalPort = getPortAtIndex<DigitalSignal>(1) as DigitalPort
 
-    fun getOutputPort(): DigitalPort = getOutput<DigitalSignal>() as DigitalPort
+    fun getOutputPort(): DigitalPort = getPortAtIndex<DigitalSignal>(2) as DigitalPort
 }

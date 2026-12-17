@@ -12,6 +12,8 @@ import io.antarescircuit.jabbah.graph.model.*
  */
 object WiredOrNetSignalApplier : DefaultNetSignalApplier<DigitalSignal>() {
 
+	override val onlyReplacesUndefinedOnCombinedNets: Boolean get() = false
+
 	override fun signalsAreConsistent(a: DigitalSignal?, b: DigitalSignal?): Boolean {
 		if (a == null || b == null) {
 			return true

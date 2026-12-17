@@ -104,12 +104,13 @@ internal class LongKeyMap<V : Any> {
 	}
 
 	private fun indexOf(key: Long): Int {
-		val hash = key * GOLDEN_RATIO
-		return (hash xor (hash ushr 32)).toInt() and mask
+		// 32-bit integer mixing avoids 64-bit BigInt multiplication in Kotlin/JS while keeping good distribution.
+		val folded = key.toInt() xor (key ushr 32).toInt()
+		val hash = folded * -1640531527
+		return (hash xor (hash ushr 16)) and mask
 	}
 
 	private companion object {
 		const val INITIAL_CAPACITY = 64
-		const val GOLDEN_RATIO = -7046029254386353131L
 	}
 }

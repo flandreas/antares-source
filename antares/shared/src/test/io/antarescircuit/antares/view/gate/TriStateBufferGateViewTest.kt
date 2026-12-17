@@ -21,7 +21,8 @@ class TriStateBufferGateViewTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = builder.graphView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = GraphViewBuilder("test")
 		gateView = builder.addVerticeView(TriStateBufferGateView())
 		edgeView = builder.connectOutputOpen(gateView, Point2D(100, 0))

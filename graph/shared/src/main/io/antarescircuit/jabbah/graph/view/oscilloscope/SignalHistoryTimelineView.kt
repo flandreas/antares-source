@@ -133,8 +133,11 @@ class SignalHistoryTimelineViewImpl(
 			return
 		}
 
-		context.g.color = Themes.get<GraphTheme>().annotation.color.foregroundColor
-		context.g.font = Themes.get<GraphTheme>().annotation.font
+		val theme = Themes.get<GraphTheme>()
+		context.g.color = theme.annotation.color.foregroundColor
+		context.g.font = theme.annotation.font
+		label.color = theme.annotation.color.textColor
+		label.font = theme.annotation.font
 
 		val triggerTime = timeline!!.getTime(rightBorder - triggerX)
 		val drawnLabelBounds = mutableListOf<Pair<Double, Double>>()
@@ -157,10 +160,12 @@ class SignalHistoryTimelineViewImpl(
 			label.location = Point2D(x, LINE_LENGTH + LABEL_INSET)
 
 			val labelBounds = label.boundingBox
+			// Keep labels inside the timeline area so the rightmost label never overlaps the clear button
+			val fitsInTimeline = labelBounds.minX >= leftBorder && labelBounds.maxX <= rightBorder - 4.0
 			val overlapsExistingLabel = drawnLabelBounds.any { (minX, maxX) ->
 				labelBounds.minX < maxX + MIN_LABEL_GAP && labelBounds.maxX > minX - MIN_LABEL_GAP
 			}
-			if (!overlapsExistingLabel) {
+			if (fitsInTimeline && !overlapsExistingLabel) {
 				if (division == 0) {
 					context.translated(x, 0.0) {
 						it.g.fill(TRIGGER_ANNOTATION)

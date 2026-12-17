@@ -1,0 +1,211 @@
+import { useRef, useState } from 'react'
+import { ArrowLeft, Menu as MenuIcon, Search } from 'lucide-react'
+import type { EditorState } from '../core/types'
+import { command } from './commands'
+import { appMenuContributions, type AppMenuId } from './features/registry'
+import { showCommandPalette } from './features/find/CommandPalette'
+import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
+import { exportMenuEntries } from './projectMenu'
+
+export interface MenuBarActions {
+	showProjects: () => void
+	toggleSidebar: () => void
+	toggleInspector: () => void
+	toggleTheme: () => void
+	showShortcuts: () => void
+	showPreferences: () => void
+	showAbout: () => void
+}
+
+const titles: Record<AppMenuId, string> = {
+	edit: 'Edit',
+	view: 'View',
+	simulate: 'Simulation',
+	tools: 'Tools',
+	help: 'Help',
+}
+
+/** Turns a command into a menu entry for the current state. */
+const entry = (state: EditorState, id: string, label?: string): MenuEntry => {
+	const c = command(id)
+	return { label: label ?? c.label, shortcut: c.shortcut, disabled: !c.enabled(state), onSelect: c.run }
+}
+
+function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): MenuEntry[] {
+	switch (menu) {
+		case 'edit':
+			return [
+				entry(state, 'undo'),
+				entry(state, 'redo'),
+				'separator',
+				entry(state, 'cut'),
+				entry(state, 'copy'),
+				entry(state, 'paste'),
+				entry(state, 'duplicate'),
+				entry(state, 'delete'),
+				'separator',
+				entry(state, 'selectAll'),
+				'separator',
+				entry(state, 'rotateRight'),
+				entry(state, 'rotateLeft'),
+				entry(state, 'toFront'),
+				entry(state, 'toBack'),
+				entry(state, 'group'),
+				entry(state, 'ungroup'),
+			]
+		case 'view':
+			return [
+				entry(state, 'zoomIn'),
+				entry(state, 'zoomOut'),
+				entry(state, 'zoomFit'),
+				entry(state, 'zoomNormal'),
+				'separator',
+				entry(state, 'toggleSymbol', state.view === 'symbol' ? 'Show circuit' : 'Show symbol'),
+				'separator',
+				{ label: 'Toggle sidebar', shortcut: 'Mod+\\', onSelect: actions.toggleSidebar },
+				{ label: 'Toggle inspector', onSelect: actions.toggleInspector },
+				{ label: 'Toggle dark theme', onSelect: actions.toggleTheme },
+			]
+		case 'simulate':
+			return [
+				entry(state, 'simulate', state.mode === 'simulate' ? 'Stop simulation' : 'Start simulation'),
+				entry(state, 'pause', state.paused ? 'Resume' : 'Pause'),
+				entry(state, 'step'),
+			]
+		case 'tools':
+			return [{ label: 'Preferences…', onSelect: actions.showPreferences }]
+		case 'help':
+			return [
+				{ label: 'Keyboard shortcuts', shortcut: '?', onSelect: actions.showShortcuts },
+				{ label: 'Antares website', onSelect: () => window.open('https://www.antarescircuit.io', '_blank', 'noopener') },
+				'separator',
+				{ label: 'About Antares', onSelect: actions.showAbout },
+			]
+	}
+}
+
+/** Combines built-in entries with feature contributions (separators are normalized by [Menu]). */
+export function menuEntries(menu: AppMenuId, state: EditorState, actions: MenuBarActions): MenuEntry[] {
+	const groups = [builtIn(menu, state, actions), ...appMenuContributions[menu].map((c) => c.entries(state))]
+	const result: MenuEntry[] = []
+	for (const group of groups) {
+		if (group.length === 0) continue
+		if (result.length > 0) result.push('separator')
+		result.push(...group)
+	}
+	return result
+}
+
+let currentActions: MenuBarActions | null = null
+
+/** The actions of the mounted menu bar, for features that list all menu entries (e.g. the command search). */
+export const menuBarActions = (): MenuBarActions | null => currentActions
+
+/**
+ * Compact application menu containing Edit, View, Simulation, Tools, and Help submenus.
+ * Keeps the top bar uncluttered across desktop, tablet, and phone widths.
+ */
+export function MenuBar({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
+	currentActions = actions
+	const [open, setOpen] = useState<{ id: AppMenuId | 'all' | 'export'; x: number; y: number } | null>(null)
+	const buttonRef = useRef<HTMLButtonElement | null>(null)
+	const ids = Object.keys(titles) as AppMenuId[]
+
+	const toggle = () => {
+		if (open) {
+			setOpen(null)
+			return
+		}
+		const r = buttonRef.current!.getBoundingClientRect()
+		setOpen({ id: 'all', x: r.left, y: r.bottom + 4 })
+	}
+
+	const entries = ({ id, x, y }: { id: AppMenuId | 'all' | 'export'; x: number; y: number }): MenuEntry[] => {
+		if (id === 'all') {
+			return [
+				{ label: 'Find command…', icon: <Search size={15} />, shortcut: 'Mod+K', onSelect: showCommandPalette },
+				'separator',
+				...ids.map(
+					(menu): MenuEntry => ({
+						label: titles[menu],
+						submenu: true,
+						keepOpen: true,
+						onSelect: () => setOpen({ id: menu, x, y }),
+					}),
+				),
+				...(state.project
+					? ([
+							'separator',
+							{
+								label: 'Export',
+								submenu: true,
+								keepOpen: true,
+								onSelect: () => setOpen({ id: 'export', x, y }),
+							},
+						] as MenuEntry[])
+					: []),
+			]
+		}
+		if (id === 'export') {
+			return [
+				{
+					label: 'Back',
+					icon: <ArrowLeft size={15} />,
+					back: true,
+					keepOpen: true,
+					onSelect: () => setOpen({ id: 'all', x, y }),
+				},
+				'separator',
+				...exportMenuEntries(state),
+			]
+		}
+		return [
+			{
+				label: 'Back',
+				icon: <ArrowLeft size={15} />,
+				back: true,
+				keepOpen: true,
+				onSelect: () => setOpen({ id: 'all', x, y }),
+			},
+			'separator',
+			{ heading: titles[id] },
+			...menuEntries(id, state, actions),
+		]
+	}
+
+	return (
+		<nav className="menubar" aria-label="Main menu">
+			<button
+				ref={buttonRef}
+				type="button"
+				className={`icon-btn menubar-trigger${open ? ' pressed' : ''}`}
+				aria-label="Menu"
+				title="Menu"
+				aria-haspopup="menu"
+				aria-expanded={!!open}
+				onClick={toggle}
+			>
+				<MenuIcon size={17} />
+			</button>
+			{open && (
+				<Menu
+					key={`menu-${open.id}`}
+					entries={entries(open)}
+					x={open.x}
+					y={open.y}
+					minWidth={230}
+					triggerRef={buttonRef}
+					onBack={open.id !== 'all' ? () => setOpen({ id: 'all', x: open.x, y: open.y }) : undefined}
+					onClose={(reason) => {
+						setOpen(null)
+						if (reason === 'escape' || reason === 'tab') {
+							buttonRef.current?.focus({ preventScroll: true })
+						} else if (reason === 'select') {
+							focusActiveCanvas()
+						}
+					}}
+				/>
+			)}
+		</nav>
+	)
+}

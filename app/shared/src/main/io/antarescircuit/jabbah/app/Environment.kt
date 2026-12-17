@@ -2,7 +2,7 @@ package io.antarescircuit.jabbah.app
 
 import io.antarescircuit.jabbah.base.Module
 import io.antarescircuit.jabbah.base.Properties
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 /**
  * Defines the environments in which an [Application] runs.
@@ -11,7 +11,7 @@ import kotlin.js.JsExport
  *
  * @property names the possible names to be used as command line argument value
  */
-@JsExport
+@JsExportable
 enum class Environment(
 	private val names: Set<String>
 ) {

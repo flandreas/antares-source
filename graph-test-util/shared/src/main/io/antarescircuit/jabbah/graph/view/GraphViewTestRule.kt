@@ -47,16 +47,16 @@ object GraphViewTestRule {
 
 		InvocationHandler.Companion.implementation = SynchronousInvocationHandler()
 
-		IOModule.typeMap.register("testVertice", TestVertice::class)
-		IOModule.typeMap.register("testVerticeView", TestVerticeView::class)
-		IOModule.typeMap.register("testControl", TestControlVertice::class)
-		IOModule.typeMap.register("testControlView", TestControlVerticeView::class)
-		IOModule.typeMap.register("testGraphPortView", TestGraphPortView::class)
-		IOModule.typeMap.register("testPortView", TestPortView::class)
-		IOModule.typeMap.register("graphInputImpl", GraphInputImpl::class)
-		IOModule.typeMap.register("graphOutputImpl", GraphOutputImpl::class)
-		IOModule.typeMap.register("portViewComponent", PortViewComponent::class)
-		IOModule.typeMap.register("subGraphPortImpl", SubGraphPortImpl::class)
+		IOModule.typeMap.register("testVertice", TestVertice::class) { TestVertice() }
+		IOModule.typeMap.register("testVerticeView", TestVerticeView::class) { TestVerticeView() }
+		IOModule.typeMap.register("testControl", TestControlVertice::class) { TestControlVertice() }
+		IOModule.typeMap.register("testControlView", TestControlVerticeView::class) { TestControlVerticeView() }
+		IOModule.typeMap.register("testGraphPortView", TestGraphPortView::class) { TestGraphPortView<Any>() }
+		IOModule.typeMap.register("testPortView", TestPortView::class) { TestPortView<Any>() }
+		IOModule.typeMap.register("graphInputImpl", GraphInputImpl::class) { GraphInputImpl<Any>() }
+		IOModule.typeMap.register("graphOutputImpl", GraphOutputImpl::class) { GraphOutputImpl<Any>() }
+		IOModule.typeMap.register("portViewComponent", PortViewComponent::class) { PortViewComponent() }
+		IOModule.typeMap.register("subGraphPortImpl", SubGraphPortImpl::class) { SubGraphPortImpl<Any>() }
 
 		EditSelectModule.selectionModelFactory.register(SelectionDrawingStrategy.REPLACE, TestVerticeView::class, selectedColorSelectionModelFactory)
 

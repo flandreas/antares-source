@@ -13,6 +13,12 @@ data class GraphExecutionContext<T: Any>(
 interface NetSignalApplier<T : Any> {
 
 	/**
+	 * Whether [replaceOwnUndefinedSignals] always returns `SignalReplacement(outgoingSignal, outputPort)`
+	 * unchanged when `outputPort.combinedNets` is empty or `!outputPort.isOutputPartiallyUndefined`.
+	 */
+	val onlyReplacesUndefinedOnCombinedNets: Boolean get() = false
+
+	/**
 	 * Returns `true` if signals [a] and [b] can be applied onto the same [Net]
 	 * by different [OutputPorts][OutputPort] at the same time.
 	 */
@@ -23,6 +29,8 @@ interface NetSignalApplier<T : Any> {
 
 open class DefaultNetSignalApplier<T : Any> : NetSignalApplier<T> {
 
+	override val onlyReplacesUndefinedOnCombinedNets: Boolean get() = true
+
 	override fun signalsAreConsistent(a: T?, b: T?): Boolean =
 		SignalUtil.equals(a, b)
 
@@ -31,43 +39,44 @@ open class DefaultNetSignalApplier<T : Any> : NetSignalApplier<T> {
 		outgoingSignal: T?,
 		signalHandler: SignalHandler
 	): SignalReplacement<T> {
+		val combinedNets = outputPort.combinedNets
+		val combinedCount = combinedNets.size
+		if (combinedCount == 0 || !outputPort.isOutputPartiallyUndefined) {
+			return SignalReplacement(outgoingSignal, outputPort)
+		}
 
-		var replacement = SignalReplacement(outgoingSignal, outputPort)
+		val portImpl = outputPort as? io.antarescircuit.jabbah.graph.model.port.PortImpl<T>
+		var currentSignal = outgoingSignal
+		var originPort = outputPort
 
 		// First replace undefined signal with signals from other consistent accesses
-		// Tuning: Index loops and no collected lists, because this runs for every forwarded signal
-		val combinedNets = outputPort.combinedNets
-		for (n in 0 until combinedNets.size) {
+		// Tuning: Index loops and cached accesses avoid allocating iterators or scanning accesses repeatedly
+		for (n in 0 until combinedCount) {
 			val combinedNet = combinedNets[n]
-			val thisAccess = combinedNet.accessOf(outputPort)!!
+			val thisAccess = portImpl?.ownAccessAt(n) ?: combinedNet.accessOf(outputPort)!!
 			if (thisAccess.isPartiallyUndefined) {
 				combinedNet.getConsistentAccess(signalHandler)?.let { consistentAccess ->
-					//signalHandler.logTrace(System.getClass(this), outputPort.portId) { "withdrawing signal and using signal of consistent Port" }
-					replacement = SignalReplacement(
-						thisAccess.replaceUndefinedFrom(replacement.signal, consistentAccess.assertedSignal, signalHandler),
-						consistentAccess.port)
+					currentSignal = thisAccess.replaceUndefinedFrom(currentSignal, consistentAccess.assertedSignal, signalHandler)
+					originPort = consistentAccess.port
 				}
 				combinedNet.revokeSignal()
 			}
 		}
 
 		// Then replace undefined signals with signals from other weak accesses
-		for (n in 0 until combinedNets.size) {
+		for (n in 0 until combinedCount) {
 			val combinedNet = combinedNets[n]
-			val thisAccess = combinedNet.accessOf(outputPort)!!
+			val thisAccess = portImpl?.ownAccessAt(n) ?: combinedNet.accessOf(outputPort)!!
 			if (thisAccess.isPartiallyUndefined) {
 				combinedNet.firstWeakOutputPort?.let { weakPortToActivate ->
-					//signalHandler.logTrace(System.getClass(this), outputPort.portId) { "forwarding weak signal into net '${outputPort.net!!.id}'" }
 					val weakSignal = weakPortToActivate.weakBehaviour!!.activateWeakOutput(thisAccess.assertedSignal, weakPortToActivate, signalHandler)
-					replacement = SignalReplacement(
-						thisAccess.replaceUndefinedFrom(replacement.signal, weakSignal, signalHandler),
-						weakPortToActivate
-					)
+					currentSignal = thisAccess.replaceUndefinedFrom(currentSignal, weakSignal, signalHandler)
+					originPort = weakPortToActivate
 				}
 				combinedNet.revokeSignal()
 			}
 		}
 
-		return replacement
+		return SignalReplacement(currentSignal, originPort)
 	}
 }

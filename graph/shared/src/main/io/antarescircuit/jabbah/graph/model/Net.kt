@@ -37,6 +37,9 @@ interface Net<T: Any> : GraphElement {
     /** Returns all [Port]s of [ports] with [WeakOutputPortBehaviour]*/
     val weakOutputPorts: Collection<OutputPort<T>>
 
+    /** Fast check for whether [weakOutputPorts] is non-empty without collecting them. */
+    val hasWeakOutputPorts: Boolean get() = weakOutputPorts.isNotEmpty()
+
 	val hasConflictingOutputs: Boolean
 
 	fun canConnectTo(net: Net<*>, graphView: GraphView): Boolean

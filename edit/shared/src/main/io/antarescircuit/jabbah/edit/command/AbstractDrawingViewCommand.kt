@@ -11,6 +11,9 @@ abstract class AbstractDrawingViewCommand(
     protected val view: DrawingView<*,*>
 ) : AbstractCommand(descriptionKey) {
 
+    /** The [Drawing] this [Command] changes. */
+    val targetDrawing get() = view.drawing
+
     override fun validate() {
         view.drawing.validate()
     }

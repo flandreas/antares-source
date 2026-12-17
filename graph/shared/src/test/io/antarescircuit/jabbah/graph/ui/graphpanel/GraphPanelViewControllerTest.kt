@@ -1,6 +1,8 @@
 package io.antarescircuit.jabbah.graph.ui.graphpanel
 
 import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
 import dev.mokkery.mock
 import io.antarescircuit.jabbah.app.ApplicationData
 import io.antarescircuit.jabbah.app.ApplicationDataContentEvent
@@ -11,6 +13,7 @@ import io.antarescircuit.jabbah.base.time.SystemSpeed
 import io.antarescircuit.jabbah.draw.CanvasMockBuilder
 import io.antarescircuit.jabbah.edit.Drawing
 import io.antarescircuit.jabbah.edit.Editor
+import io.antarescircuit.jabbah.edit.model.text.description.Name
 import io.antarescircuit.jabbah.edit.view.DrawingViewImpl
 import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
 import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
@@ -21,6 +24,7 @@ import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.app.ApplicationMode
 import io.antarescircuit.jabbah.graph.app.ApplicationModeHolderImpl
 import io.antarescircuit.jabbah.graph.container.ContainerDrawing
+import io.antarescircuit.jabbah.graph.library.Library
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.ui.GraphPanelViewMockBuilder
 import io.antarescircuit.jabbah.graph.view.GraphElementView
@@ -56,7 +60,8 @@ class GraphPanelViewControllerTest {
 		}
 
 		drawingView.canvas = CanvasMockBuilder().build()
-		LibraryModule.libraryHolder.l = mock(MockMode.autofill)
+		// Autofill can't make a Name on Kotlin/Wasm
+		LibraryModule.libraryHolder.l = mock<Library>(MockMode.autofill) { every { name } returns Name("Library") }
 
 		controller = GraphPanelViewController(drawingView, editor, mock(MockMode.autofill), applicationContextHolder, applicationModeHolder, eventBus = eventBus)
 		GraphPanelViewMockBuilder(controller)

@@ -41,6 +41,7 @@ class LibraryPreferences : Properties(), Storable {
     /** ---- [Storable] */
 
     override var isReading: Boolean = false
+    override var cachedIdentityHash: Int = 0
 
     override fun resolve(reference: Reference, referenceResolver: ReferenceResolver) {}
 

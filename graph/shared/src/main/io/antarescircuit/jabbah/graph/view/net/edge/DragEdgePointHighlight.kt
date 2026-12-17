@@ -51,7 +51,8 @@ class DragEdgePointHighlight(private val edgeView: EdgeView<*>) : AbstractDrawab
 	override val boundingBox: RectangularShape
 		get() {
 			val zf = zoomPan?.zoomFactor ?: 1.0
-			val size = DrawModule.properties.getInt(PROP_HALF_SIZE) / zf
+			val ratio = zoomPan?.devicePixelRatio?.invoke() ?: 1.0
+			val size = DrawModule.properties.getInt(PROP_HALF_SIZE) * ratio / zf
 			val bbox = edgeView.boundingBox
 			return Rectangle2D(bbox).expandBy(size + STROKE.width) as Rectangle2D
 		}
@@ -63,7 +64,8 @@ class DragEdgePointHighlight(private val edgeView: EdgeView<*>) : AbstractDrawab
 		val size = DrawModule.properties.getInt(PROP_HALF_SIZE)
 
 		for (i in 1..edgeView.segmentPointCount - 2) {
-			val p = zoomPan!!.transform.modelToView(edgeView.getSegmentPoint(i))
+			// The view transform maps to device pixels; unzoomables draw in pixels of the canvas (1 on the desktop)
+			val p = zoomPan!!.transform.modelToView(edgeView.getSegmentPoint(i)).divide(zoomPan!!.devicePixelRatio())
 			context.g.drawRect(p.x.toInt() - size, p.y.toInt() - size, 2 * size, 2 * size)
 		}
 		context.g.color = oldColor

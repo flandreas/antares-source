@@ -117,15 +117,15 @@ object AntaresModelModule : AbstractModule() {
 	}
 
 	private fun configureTypeMap(typeMap: TypeMap) {
-		typeMap.register("graph", DigitalGraph::class)
-		typeMap.register("testcase", Testcase::class)
-		typeMap.register("testcases", Testcases::class)
+		typeMap.register("graph", DigitalGraph::class) { DigitalGraph() }
+		typeMap.register("testcase", Testcase::class) { Testcase() }
+		typeMap.register("testcases", Testcases::class) { Testcases() }
 
-		typeMap.register("circuitInOut", DigitalCircuitInOutImpl::class)
-		typeMap.register("subCircuitPort", SubCircuitPort::class)
-		typeMap.register("digitalNet", DigitalNet::class)
+		typeMap.register("circuitInOut", DigitalCircuitInOutImpl::class) { DigitalCircuitInOutImpl() }
+		typeMap.register("subCircuitPort", SubCircuitPort::class) { SubCircuitPort() }
+		typeMap.register("digitalNet", DigitalNet::class) { DigitalNet() }
 
-		typeMap.register("triStateBufferGate", TriStateBufferGate::class)
+		typeMap.register("triStateBufferGate", TriStateBufferGate::class) { TriStateBufferGate() }
 
 		typeMap.register("notGate", { it is UnaryLogicGate && it.gateType == Not }) { UnaryLogicGate.notGate() }
 		typeMap.register("bufferGate", { it is UnaryLogicGate && it.gateType == Buffer }) { UnaryLogicGate.bufferGate() }
@@ -137,85 +137,85 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("xorGate", { it is NonUnaryLogicGate && it.gateType == Xor }) { NonUnaryLogicGate.xorGate() }
 		typeMap.register("xnorGate", { it is NonUnaryLogicGate && it.gateType == Xnor }) { NonUnaryLogicGate.xnorGate() }
 
-		typeMap.register("switch", Switch::class)
-		typeMap.register("dipSwitch", DipSwitch::class)
-		typeMap.register("clock", Clock::class)
-		typeMap.register("led", LED::class)
-		typeMap.register("rgbLed", RgbLED::class)
-		typeMap.register("sevenSegmentDisplay", SevenSegmentDisplay::class)
-		typeMap.register("sixteenSegmentDisplay", SixteenSegmentDisplay::class)
-		typeMap.register("bidirectionalSplitter", BidirectionalSplitter::class)
-		typeMap.register("splitter", Splitter::class)
-		typeMap.register("concentrator", Concentrator::class)
-		typeMap.register("constant", Constant::class)
-		typeMap.register("probe", Probe::class)
-		typeMap.register("ram", RAM::class)
-        typeMap.register("synchronousRam", SynchronousRAM::class)
-        typeMap.register("asynchronousRam", AsynchronousRAM::class)
-		typeMap.register("rom", ROM::class)
-		typeMap.register("delay", DelayGate::class)
-		typeMap.register("tunnel", Tunnel::class)
-		typeMap.register("ledMatrix", LEDMatrix::class)
-		typeMap.register("random", Random::class)
-		typeMap.register("keyboard", Keyboard::class)
-		typeMap.register("terminal", Terminal::class)
-		typeMap.register("break", Break::class)
-		typeMap.register("pullResistor", PullResistor::class)
-		typeMap.register("transistor", Transistor::class)
-		typeMap.register("ground", Ground::class)
-		typeMap.register("power", Power::class)
-		typeMap.register("joystick", Joystick::class)
-		typeMap.register("realSwitch", RealSwitch::class)
-		typeMap.register("bitExtender", BitExtender::class)
-		typeMap.register("buzzer", Buzzer::class)
-		typeMap.register("doubleThrowSwitch", DoubleThrowSwitch::class)
-		typeMap.register("lookupTable", LookupTable::class)
-		typeMap.register("wireTap", WireTap::class)
-		typeMap.register("wireTapConfig", WireTapConfig::class)
-		typeMap.register("fixedPointConfig", FixedPointConfig::class)
-		typeMap.register("powerOnReset", PowerOnReset::class)
-		typeMap.register("counter", Counter::class)
+		typeMap.register("switch", Switch::class) { Switch() }
+		typeMap.register("dipSwitch", DipSwitch::class) { DipSwitch() }
+		typeMap.register("clock", Clock::class) { Clock() }
+		typeMap.register("led", LED::class) { LED() }
+		typeMap.register("rgbLed", RgbLED::class) { RgbLED() }
+		typeMap.register("sevenSegmentDisplay", SevenSegmentDisplay::class) { SevenSegmentDisplay() }
+		typeMap.register("sixteenSegmentDisplay", SixteenSegmentDisplay::class) { SixteenSegmentDisplay() }
+		typeMap.register("bidirectionalSplitter", BidirectionalSplitter::class) { BidirectionalSplitter() }
+		typeMap.register("splitter", Splitter::class) { Splitter() }
+		typeMap.register("concentrator", Concentrator::class) { Concentrator() }
+		typeMap.register("constant", Constant::class) { Constant() }
+		typeMap.register("probe", Probe::class) { Probe() }
+		typeMap.register("ram", RAM::class) { RAM() }
+        typeMap.register("synchronousRam", SynchronousRAM::class) { SynchronousRAM() }
+        typeMap.register("asynchronousRam", AsynchronousRAM::class) { AsynchronousRAM() }
+		typeMap.register("rom", ROM::class) { ROM() }
+		typeMap.register("delay", DelayGate::class) { DelayGate() }
+		typeMap.register("tunnel", Tunnel::class) { Tunnel() }
+		typeMap.register("ledMatrix", LEDMatrix::class) { LEDMatrix() }
+		typeMap.register("random", Random::class) { Random() }
+		typeMap.register("keyboard", Keyboard::class) { Keyboard() }
+		typeMap.register("terminal", Terminal::class) { Terminal() }
+		typeMap.register("break", Break::class) { Break() }
+		typeMap.register("pullResistor", PullResistor::class) { PullResistor() }
+		typeMap.register("transistor", Transistor::class) { Transistor() }
+		typeMap.register("ground", Ground::class) { Ground() }
+		typeMap.register("power", Power::class) { Power() }
+		typeMap.register("joystick", Joystick::class) { Joystick() }
+		typeMap.register("realSwitch", RealSwitch::class) { RealSwitch() }
+		typeMap.register("bitExtender", BitExtender::class) { BitExtender() }
+		typeMap.register("buzzer", Buzzer::class) { Buzzer() }
+		typeMap.register("doubleThrowSwitch", DoubleThrowSwitch::class) { DoubleThrowSwitch() }
+		typeMap.register("lookupTable", LookupTable::class) { LookupTable() }
+		typeMap.register("wireTap", WireTap::class) { WireTap() }
+		typeMap.register("wireTapConfig", WireTapConfig::class) { WireTapConfig() }
+		typeMap.register("fixedPointConfig", FixedPointConfig::class) { FixedPointConfig() }
+		typeMap.register("powerOnReset", PowerOnReset::class) { PowerOnReset() }
+		typeMap.register("counter", Counter::class) { Counter() }
 
-		typeMap.register("truthTable", TruthTable::class)
-		typeMap.register("truthTableInputColumn", TruthTableInputColumn::class)
-		typeMap.register("truthTableOutputColumn", TruthTableOutputColumn::class)
-		typeMap.register("truthTableLibraryItem", TruthTableLibraryItem::class)
-		typeMap.register("expression", BooleanExpressionStorable::class)
-		typeMap.register("expressionLibraryItem", BooleanExpressionLibraryItem::class)
-		typeMap.register("memory", MemoryStorable::class)
-		typeMap.register("memoryLibraryItem", MemoryLibraryItem::class)
+		typeMap.register("truthTable", TruthTable::class) { TruthTable() }
+		typeMap.register("truthTableInputColumn", TruthTableInputColumn::class) { TruthTableInputColumn() }
+		typeMap.register("truthTableOutputColumn", TruthTableOutputColumn::class) { TruthTableOutputColumn() }
+		typeMap.register("truthTableLibraryItem", TruthTableLibraryItem::class) { TruthTableLibraryItem() }
+		typeMap.register("expression", BooleanExpressionStorable::class) { BooleanExpressionStorable() }
+		typeMap.register("expressionLibraryItem", BooleanExpressionLibraryItem::class) { BooleanExpressionLibraryItem() }
+		typeMap.register("memory", MemoryStorable::class) { MemoryStorable() }
+		typeMap.register("memoryLibraryItem", MemoryLibraryItem::class) { MemoryLibraryItem() }
 
-		typeMap.register("fsmDrawing", FSMDrawing::class)
-		typeMap.register("fsmLibraryItem", FSMLibraryItem::class)
-		typeMap.register("fsmState", FSMState::class)
-		typeMap.register("fsmTransition", FSMTransition::class)
+		typeMap.register("fsmDrawing", FSMDrawing::class) { FSMDrawing() }
+		typeMap.register("fsmLibraryItem", FSMLibraryItem::class) { FSMLibraryItem() }
+		typeMap.register("fsmState", FSMState::class) { FSMState() }
+		typeMap.register("fsmTransition", FSMTransition::class) { FSMTransition() }
 
-		typeMap.register("srFlipFlop", SRFlipFlop::class)
-		typeMap.register("dFlipFlop", DFlipFlop::class)
-		typeMap.register("jkFlipFlop", JKFlipFlop::class)
-		typeMap.register("tFlipFlop", TFlipFlop::class)
+		typeMap.register("srFlipFlop", SRFlipFlop::class) { SRFlipFlop() }
+		typeMap.register("dFlipFlop", DFlipFlop::class) { DFlipFlop() }
+		typeMap.register("jkFlipFlop", JKFlipFlop::class) { JKFlipFlop() }
+		typeMap.register("tFlipFlop", TFlipFlop::class) { TFlipFlop() }
 
 		// Analog
-		typeMap.register("analogGraph", AnalogGraph::class)
-		typeMap.register("analogNet", AnalogNet::class)
-		typeMap.register("lightBulb", LightBulb::class)
-		typeMap.register("battery", Battery::class)
-		typeMap.register("currentSource", CurrentSource::class)
-		typeMap.register("resistor", Resistor::class)
-		typeMap.register("capacitor", Capacitor::class)
-		typeMap.register("analogSwitch", AnalogSwitch::class)
-		typeMap.register("analogGround", AnalogGround::class)
-		typeMap.register("analogTransistor", AnalogTransistor::class)
-		typeMap.register("analogInOut", AnalogCircuitInOut::class)
-		typeMap.register("analogPower", AnalogPower::class)
-		typeMap.register("analogOscilloscopeProbe", AnalogOscilloscopeProbeVertice::class)
-		typeMap.register("inductor", Inductor::class)
-		typeMap.register("analogDTS", AnalogDoubleThrowSwitch::class)
-		typeMap.register("analogRelay", AnalogRelay::class)
-		typeMap.register("diode", Diode::class)
-		typeMap.register("analogLED", AnalogLED::class)
-		typeMap.register("acVoltageSource", ACVoltageSource::class)
-		typeMap.register("opAmp", OpAmp::class)
+		typeMap.register("analogGraph", AnalogGraph::class) { AnalogGraph() }
+		typeMap.register("analogNet", AnalogNet::class) { AnalogNet() }
+		typeMap.register("lightBulb", LightBulb::class) { LightBulb() }
+		typeMap.register("battery", Battery::class) { Battery() }
+		typeMap.register("currentSource", CurrentSource::class) { CurrentSource() }
+		typeMap.register("resistor", Resistor::class) { Resistor() }
+		typeMap.register("capacitor", Capacitor::class) { Capacitor() }
+		typeMap.register("analogSwitch", AnalogSwitch::class) { AnalogSwitch() }
+		typeMap.register("analogGround", AnalogGround::class) { AnalogGround() }
+		typeMap.register("analogTransistor", AnalogTransistor::class) { AnalogTransistor() }
+		typeMap.register("analogInOut", AnalogCircuitInOut::class) { AnalogCircuitInOut() }
+		typeMap.register("analogPower", AnalogPower::class) { AnalogPower() }
+		typeMap.register("analogOscilloscopeProbe", AnalogOscilloscopeProbeVertice::class) { AnalogOscilloscopeProbeVertice() }
+		typeMap.register("inductor", Inductor::class) { Inductor() }
+		typeMap.register("analogDTS", AnalogDoubleThrowSwitch::class) { AnalogDoubleThrowSwitch() }
+		typeMap.register("analogRelay", AnalogRelay::class) { AnalogRelay() }
+		typeMap.register("diode", Diode::class) { Diode() }
+		typeMap.register("analogLED", AnalogLED::class) { AnalogLED() }
+		typeMap.register("acVoltageSource", ACVoltageSource::class) { ACVoltageSource() }
+		typeMap.register("opAmp", OpAmp::class) { OpAmp() }
 	}
 
 	private fun registerGraphParamTypes() {

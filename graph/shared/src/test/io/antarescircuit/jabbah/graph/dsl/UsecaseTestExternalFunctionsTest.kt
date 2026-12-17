@@ -1,5 +1,6 @@
 package io.antarescircuit.jabbah.graph.dsl
 
+import kotlin.test.BeforeTest
 import io.antarescircuit.jabbah.execution.issue.IssueCollector
 import io.antarescircuit.jabbah.graph.AbstractGraphViewExecutionTest
 import io.antarescircuit.jabbah.graph.model.vertice.GraphInputImpl
@@ -22,6 +23,7 @@ class UsecaseTestExternalFunctionsTest : AbstractGraphViewExecutionTest() {
 	private lateinit var input: TestGraphPortView<Long>
 	private lateinit var output: TestGraphPortView<Long>
 
+	@BeforeTest
 	override fun setup() {
 		super.setup()
 

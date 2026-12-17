@@ -24,7 +24,8 @@ class WiredOrIntegrationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = builder.graphView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = GraphViewBuilder("test")
 		switchViewA = builder.addVerticeView(SwitchView())
 		switchViewA.location = Point2D.ZERO

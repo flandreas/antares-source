@@ -237,7 +237,8 @@ open class GraphImpl(
 					name = Translations.getString("graph.designError.name"),
 					description = it.designError?.description,
 					origin = "${it.type} (${it.id})",
-					context = name.value
+					context = name.value,
+					data = uuid
 				)
 			}
 		issues.forEach { eventBus.post(it) }

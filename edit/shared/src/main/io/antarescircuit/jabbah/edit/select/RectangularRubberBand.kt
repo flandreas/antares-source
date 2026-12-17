@@ -35,8 +35,10 @@ class RectangularRubberBand : AbstractRectangle(Rectangle2D()), RubberBand {
 
 	override fun draw(context: DrawContext) {
 		if (zoomPan != null) {
-			val p1 = zoomPan!!.transform.modelToView(Point2D(x, y))
-			val p2 = zoomPan!!.transform.modelToView(Point2D(x + width, y + height))
+			// The view transform maps to device pixels; unzoomables draw in pixels of the canvas (1 on the desktop)
+			val ratio = zoomPan!!.devicePixelRatio()
+			val p1 = zoomPan!!.transform.modelToView(Point2D(x, y)).divide(ratio)
+			val p2 = zoomPan!!.transform.modelToView(Point2D(x + width, y + height)).divide(ratio)
 			drawRectangle(
 				context,
 				p1.x, p1.y, p2.x - p1.x, p2.y - p1.y,

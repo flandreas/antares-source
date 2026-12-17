@@ -9,8 +9,10 @@ import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.graph.model.Net
 import io.antarescircuit.jabbah.graph.model.Port
 import io.antarescircuit.jabbah.graph.model.net.NetImpl
+import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.NetView
 import io.antarescircuit.jabbah.graph.view.NetViewElement
+import io.antarescircuit.jabbah.graph.view.net.node.NodeView
 import io.antarescircuit.jabbah.io.*
 import kotlin.reflect.KClass
 
@@ -105,14 +107,41 @@ class NetViewImpl<T : Any>(
 	override fun splitOff(ports: Set<Port<T>>): NetView<T> {
 		val newNet = net.splitOff(ports)
 		val newNetView = NetViewImpl(newNet, style, customColor, styleProvider)
+		val connected = connectedWithAnyPort(ports)
 		elements.toList().forEach {
-			if (it.isConnectedWithAnyPort(ports)) {
+			if (connected(it)) {
 				it.net = newNet
 				it.netView?.remove(it)
 				newNetView.add(it)
 			}
 		}
 		return newNetView
+	}
+
+	/**
+	 * Tells for each element whether it is connected with any of [ports], like [NetViewElement.isConnectedWithAnyPort],
+	 * but traverses each connected part of this net only once instead of once per element.
+	 */
+	private fun connectedWithAnyPort(ports: Set<Port<T>>): (NetViewElement<T>) -> Boolean {
+		val visited = mutableSetOf<EdgeView<T>>()
+		val connectedEdges = mutableSetOf<EdgeView<T>>()
+		var nodeEdges: NodeEdgeIndex? = null
+		for (edge in elements.filterIsInstance<EdgeView<T>>()) {
+			if (edge in visited) continue
+			val traversal = NetViewTraversal<T>(nodeEdges = nodeEdges)
+			edge.traverse(traversal)
+			nodeEdges = traversal.nodeEdges
+			visited.addAll(traversal.edgeViews)
+			if (traversal.ports.any { it in ports }) connectedEdges.addAll(traversal.edgeViews)
+		}
+		return { element ->
+			when (element) {
+				is EdgeView<T> -> element in connectedEdges
+				// Nodes are connected through their edges, which the traversals indexed if there are any
+				is NodeView<T> -> nodeEdges?.get(element)?.any { it in connectedEdges } ?: false
+				else -> element.isConnectedWithAnyPort(ports)
+			}
+		}
 	}
 
 	override fun combine(other: NetView<T>) {

@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.view.input
 
+import kotlin.test.BeforeTest
 import io.antarescircuit.antares.AbstractCircuitTest
 import io.antarescircuit.antares.TestCircuitBuilder
 import io.antarescircuit.antares.model.signal.BitWidth
@@ -22,6 +23,7 @@ class DoubleThrowSwitchSplittingSimulationTest : AbstractCircuitTest() {
 
 	override fun getCircuitView(): GraphView = circuitView
 
+	@BeforeTest
 	override fun setup() {
 		super.setup()
 		val builder = TestCircuitBuilder("test", styleProvider, eventBus)

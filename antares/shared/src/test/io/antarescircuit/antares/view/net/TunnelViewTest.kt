@@ -27,7 +27,8 @@ class TunnelViewTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = circuitView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		builder = TestCircuitBuilder("test", styleProvider, eventBus)
 		sender = builder.addVerticeView(TunnelView("A"))
 		receiver = builder.addVerticeView(TunnelView("A"))

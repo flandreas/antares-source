@@ -20,6 +20,7 @@ class DoubleThrowSwitchConcentratingSimulationTest : AbstractCircuitTest() {
 
 	override fun getCircuitView(): GraphView = circuitView
 
+	@BeforeTest
 	override fun setup() {
 		super.setup()
 		val builder = TestCircuitBuilder("test", styleProvider, eventBus)

@@ -1,11 +1,11 @@
 package io.antarescircuit.jabbah.base.event
 
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 /**
  * A [PropertyChangeEvent] gets delivered to [PropertyChangeListener]s when a bound property of a bean changes.
  */
-@JsExport
+@JsExportable
 data class PropertyChangeEvent<out T> (
 	val source: Any,
 	val name: String,
@@ -15,7 +15,7 @@ data class PropertyChangeEvent<out T> (
 /**
  * Listens to [PropertyChangeEvent]s from beans.
  */
-@JsExport
+@JsExportable
 fun interface PropertyChangeListener<in T: Any> {
     fun propertyChanged(e: PropertyChangeEvent<T>)
 }

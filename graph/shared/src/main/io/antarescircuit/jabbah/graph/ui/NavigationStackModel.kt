@@ -127,6 +127,8 @@ class NavigationStack<T : GraphView>(
 		while (entries[entries.size - 1] != entry) {
 			removedEntries.add(0, removeHead())
 		}
+		// Already the head: nothing changed (listeners expect the entries that were left)
+		if (removedEntries.isEmpty()) return
 		postNavigationStackEvent(isExpansion = false, entries = removedEntries, quickMode = quickMode)
 	}
 

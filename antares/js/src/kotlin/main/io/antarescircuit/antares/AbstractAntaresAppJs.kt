@@ -18,7 +18,7 @@ import io.antarescircuit.jabbah.graph.library.AbstractAkrab2RestLibraryPersisten
 import io.antarescircuit.jabbah.graph.library.Library
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.project.ProjectModule
-import io.antarescircuit.jabbah.io.DomXmlReader
+import io.antarescircuit.jabbah.io.TreeXmlReader
 import io.antarescircuit.jabbah.io.StoreXmlReader
 import kotlinx.browser.window
 import org.w3c.fetch.Headers
@@ -38,8 +38,9 @@ abstract class AbstractAntaresAppJs(
         private val LOG by logger(AbstractAntaresAppJs::class)
 
         // TODO: Find a way to make this dynamic, i.e. read from version.txt also on JS platform
-        private val CODE_VERSION = ApplicationVersion("2.6.0")
-        private val DATA_VERSION = ApplicationVersion("2.5.0")
+        // Also used by the web editor (AntaresWebEditor)
+        internal val CODE_VERSION = ApplicationVersion("2.6.0")
+        internal val DATA_VERSION = ApplicationVersion("2.5.0")
     }
 
     private val isUserAuthenticated: Boolean get() =
@@ -113,7 +114,7 @@ abstract class AbstractAntaresAppJs(
                 if (status != 200) {
                     throw Error(it)
                 }
-                val library = StoreXmlReader(DomXmlReader(it)
+                val library = StoreXmlReader(TreeXmlReader(it)
                 ).readStorable() as Library
                 library.bindLibraryItems()
                 LibraryModule.libraryHolder.l = library

@@ -12,8 +12,11 @@ object SignalUtil {
      * @return `true` if both signals are equal.
      */
     fun equals(a: Any?, b: Any?): Boolean {
-        if (a == null && b == null) {
+        if (a === b) {
             return true
+        }
+        if (a == null || b == null) {
+            return false
         }
         return b == a
     }

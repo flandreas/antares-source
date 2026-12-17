@@ -12,11 +12,23 @@ object BidirectionalRelay {
 	fun forwardsChangedSide(changedSide: List<DigitalPort>, otherSide: List<DigitalPort>): Boolean =
 		!(isReleased(changedSide) && isDrivenByOthers(otherSide))
 
-	private fun isReleased(ports: List<DigitalPort>): Boolean = ports.all { it.getIncomingSignal()?.isFullyUndefined != false }
+	private fun isReleased(ports: List<DigitalPort>): Boolean {
+		for (i in 0 until ports.size) {
+			val incoming = ports[i].getIncomingSignal()
+			if (incoming != null && !incoming.isFullyUndefined) return false
+		}
+		return true
+	}
 
 	/** Returns `true` if any of [ports] receives a defined signal other than the one the relay sends. */
-	private fun isDrivenByOthers(ports: List<DigitalPort>): Boolean = ports.any {
-		val incoming = it.getIncomingSignal()
-		incoming != null && !incoming.isFullyUndefined && incoming != it.getOutgoingSignal()
+	private fun isDrivenByOthers(ports: List<DigitalPort>): Boolean {
+		for (i in 0 until ports.size) {
+			val p = ports[i]
+			val incoming = p.getIncomingSignal()
+			if (incoming != null && !incoming.isFullyUndefined && incoming != p.getOutgoingSignal()) {
+				return true
+			}
+		}
+		return false
 	}
 }

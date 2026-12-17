@@ -44,6 +44,12 @@ interface SignalHandler : ExecutionErrorHandler {
 	val isLogTrace: Boolean
 
 	/**
+	 * `true` when this handler hides intermediate simulation state (e.g. running unpaused at Use speed),
+	 * allowing models to skip creating view notification events that all listeners ignore.
+	 */
+	val isStateHidden: Boolean get() = false
+
+	/**
 	 * An optional object set by the main object being executed when execution is started.
 	 * [Actors][Actor] to which this [SignalHandler] gets passed in all relevant methods
 	 * can then access this context object.

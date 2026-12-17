@@ -22,6 +22,8 @@ class UndoRedoMoveSegmentTest : AbstractGraphViewEditingTest(snapshotSize = 10) 
 	private lateinit var ev12: EdgeView<Boolean>
 
 	override fun setupCircuit() {
+		// Connecting by dragging, independent of what earlier tests left set
+		CurrentConnectMethod.defaultMethod = ConnectMethod.AutoLayout
 		vv1 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("vv1", 0, 0))
 		vv2 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("vv2", 100, 0))
 		ev12 = builder.connect(vv1, vv2)

@@ -22,7 +22,8 @@ class JoystickViewSimulationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = circuitView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		val builder = TestCircuitBuilder("test", styleProvider, eventBus)
 		joystickView = builder.addVerticeView(JoystickView())
 		joystickView.moveBy(-joystickView.bounds.centerX, -joystickView.bounds.centerY)

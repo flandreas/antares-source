@@ -122,5 +122,10 @@ class TruthTableService(
 	): String =
 		StandardBooleanExpressionWriter
 			.ofNotation(notation)
-			.write(truthTable, DnfToBooleanExpression(truthTable, dnf).build(), column)
+			.write(
+				truthTable, DnfToBooleanExpression(truthTable, dnf).build(), column,
+				// The verbose notation's words would run together ("ANOT B") without their AND
+				omitAndForSingleCharacterVariables = notation != BooleanExpressionNotation.VERBOSE &&
+					io.antarescircuit.jabbah.base.module.BaseModule.properties.getBoolean(BooleanExpressionNotation.PROP_OMIT_AND),
+			)
 }

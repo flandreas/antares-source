@@ -8,6 +8,7 @@ import io.antarescircuit.jabbah.base.event.EventBusImpl
 import io.antarescircuit.jabbah.base.time.ControlledTimeService
 import io.antarescircuit.jabbah.base.time.ControlledTimer
 import io.antarescircuit.jabbah.base.time.SystemSpeed
+import io.antarescircuit.jabbah.base.time.TimeService
 import io.antarescircuit.jabbah.execution.ExecutionError
 import io.antarescircuit.jabbah.execution.ExecutionTestRule
 import io.antarescircuit.jabbah.execution.SignalHandler
@@ -600,6 +601,61 @@ class SchedulerImplTest {
 		assertEquals(2, calls)
 		assertTrue(manual.isQueueEmpty)
 		manual.dispose()
+	}
+
+	@Test
+	fun shouldWaitWhenNonMonotonicClockStepsBackward() {
+		var nowMs = 0L
+		val nonMonotonicTimeService = object : TimeService {
+			override fun nowMillis(): Long = nowMs
+			override fun nowNanos(): Long = nowMs * MILLION
+		}
+		val localSpeed = CurrentSystemSpeedCategory(SystemSpeed(SystemSpeed.MAX_SPEED, eventBus), eventBus)
+		val nonMonotonicScheduler = SchedulerImpl(
+			localSpeed,
+			nonMonotonicTimeService,
+			eventBus,
+			NoiseGeneratorHolder(NoNoiseGenerator()),
+			ManualSchedulerTask()
+		)
+		val acted = mutableListOf<String>()
+		val actor1 = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				acted.add("10ms@${signalHandler.executionTime}")
+				signalHandler.actingDone(this, data)
+			}
+		}
+		val actor2 = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				acted.add("20ms@${signalHandler.executionTime}")
+				signalHandler.actingDone(this, data)
+			}
+		}
+
+		nonMonotonicScheduler.isActive = true
+		nonMonotonicScheduler.requestActingAfter(actor1, 10L * MILLION, createActorData())
+		nonMonotonicScheduler.requestActingAfter(actor2, 20L * MILLION, createActorData())
+
+		nowMs = 100L
+		val first = nonMonotonicScheduler.execute()
+		assertTrue(first.recalculated)
+		assertEquals(listOf("10ms@${10L * MILLION}"), acted)
+
+		// Clock jumps backward from 100ms to 12ms: 20ms slot must wait instead of running immediately.
+		nowMs = 12L
+		val second = nonMonotonicScheduler.execute()
+		assertFalse(second.recalculated)
+		assertEquals(1, nonMonotonicScheduler.numberOfRemainingSlots)
+		assertEquals(listOf("10ms@${10L * MILLION}"), acted)
+
+		// Once clock reaches 20ms, the second slot executes.
+		nowMs = 20L
+		val third = nonMonotonicScheduler.execute()
+		assertTrue(third.recalculated)
+		assertEquals(listOf("10ms@${10L * MILLION}", "20ms@${20L * MILLION}"), acted)
+
+		nonMonotonicScheduler.dispose()
+		localSpeed.dispose()
 	}
 
 	@Test

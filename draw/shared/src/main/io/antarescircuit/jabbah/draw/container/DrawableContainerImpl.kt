@@ -152,8 +152,9 @@ open class DrawableContainerImpl<T : Drawable>(
 
 			drawablesInDrawingOrder().forEach {
 				if (it.visible) {
-					// Clipping
-					if (clip == null || it.intersects(clip)) {
+					// Clipping by the painted bounds: intersects() may test just the shape (for hit testing),
+					// leaving out strokes, shadows and labels that a partial repaint must redraw too
+					if (clip == null || it.boundingBox.intersects(clip)) {
 						drawer.process(context, it)
 					}
 				}

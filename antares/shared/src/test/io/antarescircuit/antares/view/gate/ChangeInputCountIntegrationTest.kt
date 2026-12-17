@@ -40,7 +40,8 @@ class ChangeInputCountIntegrationTest : AbstractCircuitTest() {
 	private val drawingView: DrawingView<GraphElementView<*>, GraphView> get() = drawingViewBuilder.build()
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		val model = NonUnaryLogicGate(And, PortCount.THREE)
 		builder = TestCircuitBuilder("test", styleProvider, eventBus)
 		andGateView = builder.addVerticeView(LogicGateView(gate = model))

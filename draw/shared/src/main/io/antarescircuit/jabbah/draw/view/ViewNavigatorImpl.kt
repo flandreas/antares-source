@@ -60,7 +60,7 @@ class ViewNavigatorImpl(
 	override fun setZoomFactor(zoomFactor: Double, zoomLocation: Point2D?) {
 		val effZoomLocation = zoomLocation ?: view.center
 
-		if (!isZoomFactorInValidRange(zoomFactor)) {
+		if (!isZoomFactorInValidRange(zoomFactor) && !(zoomFactor > view.zoomFactor && zoomFactor <= maxZoomFactor)) {
 			return
 		}
 
@@ -84,7 +84,7 @@ class ViewNavigatorImpl(
 
 	override fun multiplyZoomFactor(factor: Double, zoomLocation: Point2D?) {
 		val zoomFactor = view.zoomFactor * factor
-		if (isZoomFactorInValidRange(zoomFactor)) {
+		if (isZoomFactorInValidRange(zoomFactor) || (factor > 1.0 && zoomFactor <= maxZoomFactor)) {
 			setZoomFactor(zoomFactor, zoomLocation)
 		}
 	}
@@ -125,15 +125,17 @@ class ViewNavigatorImpl(
 	}
 
 	override fun fit() {
-		val zoomFactor = calculateFitZoomFactor()
-		if (isZoomFactorInValidRange(zoomFactor)) {
+		val rawZoom = calculateFitZoomFactor()
+		if (rawZoom.isFinite() && rawZoom > 0.0) {
+			val zoomFactor = rawZoom.coerceIn(1e-5, maxZoomFactor)
 			setZoomPan(ZoomPan(view, zoomFactor, calculateContentCenterPan(zoomFactor), view::devicePixelRatio))
 		}
 	}
 
 	override fun fitMaxNormal() {
-		val zoomFactor = calculateFixMaxNormalZoomFactor()
-		if (isZoomFactorInValidRange(zoomFactor)) {
+		val rawZoom = calculateFixMaxNormalZoomFactor()
+		if (rawZoom.isFinite() && rawZoom > 0.0) {
+			val zoomFactor = rawZoom.coerceIn(1e-5, maxZoomFactor)
 			setZoomPan(ZoomPan(view, zoomFactor, calculateContentCenterPan(zoomFactor, fixMaxNormal = true), view::devicePixelRatio))
 		}
 	}
@@ -150,17 +152,23 @@ class ViewNavigatorImpl(
 		val bounds = view.contentBounds
 		var newCenter = view
 			.modelToView(Point2D(bounds.main.centerX, bounds.main.centerY), zoomFactor)
+		// Centered in the space not covered by overlays
+		val area = view.space.area
+		val targetX = area.minX + area.width / 2.0
+		val targetY = area.minY + area.height / 2.0
 
 		if (fixMaxNormal) {
-			val overlapY = view.space.area.minY + FIT_ZOOM_INSET - view.modelToView(Point2D(0.0, bounds.main.minY), zoomFactor).y
+			// Content taller than the space starts at its top instead (where the content's top is once centered)
+			val centeredTop = view.modelToView(Point2D(0.0, bounds.main.minY), zoomFactor).y - newCenter.y + targetY
+			val overlapY = area.minY + FIT_ZOOM_INSET - centeredTop
 			if (overlapY > 0) {
 				newCenter = newCenter.subtract(Point2D(0.0, overlapY))
 			}
 		}
 
 		val result = Point2D(
-			view.zoomPan.panOrigin.x + (newCenter.x - view.space.viewDimension.width / 2.0) / zoomFactor,
-			view.zoomPan.panOrigin.y + (newCenter.y - view.space.viewDimension.height / 2.0) / zoomFactor)
+			view.zoomPan.panOrigin.x + (newCenter.x - targetX) / zoomFactor,
+			view.zoomPan.panOrigin.y + (newCenter.y - targetY) / zoomFactor)
 
 		LOG.trace("center Pan for content $bounds in view ${view.canvas.dimension} is $result")
 

@@ -7,10 +7,10 @@ object DigitalSignalFactory {
 	fun of(bit: Bit): DigitalSignal = if (bit.isDefined) DefinedWord.of(bit.isSet) else Word.of(bit)
 
 	fun of(bitWidth: BitWidth, value: Long?): DigitalSignal =
-		if (value != null) DefinedWord.of(bitWidth, value.toULong()) else Word.of(bitWidth, value)
+		if (value != null) DefinedWord.of(bitWidth, value.toULong()) else Word.undefined(bitWidth)
 
 	fun of(bitWidth: BitWidth, value: ULong?): DigitalSignal =
-		if (value != null) DefinedWord.of(bitWidth, value) else Word.of(bitWidth, value)
+		if (value != null) DefinedWord.of(bitWidth, value) else Word.undefined(bitWidth)
 
 	fun of(words: List<DigitalSignal>): DigitalSignal = Word.of(words)
 

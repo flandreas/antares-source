@@ -46,7 +46,7 @@ class RichTextDrawableTest {
 
 	@Test
 	fun shouldCreateSingleLineDrawable() {
-		RichTextDrawable.of("Abc", FONT)
+		RichTextDrawable.of("Abc", FONT, textMeasurer())
 	}
 
 	/** ---- Multiline tests */

@@ -4,9 +4,22 @@ package io.antarescircuit.jabbah.base.collection
  * Classes and extension function that support immutable projections of collection classes.
  */
 
-class ImmutableList<out T>(private val inner:List<T>) : List<T> by inner
-class ImmutableMap<K, out V>(private val inner:Map<K,V>) : Map<K,V> by inner
-class ImmutableSet<out T>(private val inner:Set<T>) : Set<T> by inner
+// Delegation doesn't cover equals, hashCode and toString, which must behave like the inner collection's
+class ImmutableList<out T>(private val inner:List<T>) : List<T> by inner {
+	override fun equals(other: Any?) = inner == other
+	override fun hashCode() = inner.hashCode()
+	override fun toString() = inner.toString()
+}
+class ImmutableMap<K, out V>(private val inner:Map<K,V>) : Map<K,V> by inner {
+	override fun equals(other: Any?) = inner == other
+	override fun hashCode() = inner.hashCode()
+	override fun toString() = inner.toString()
+}
+class ImmutableSet<out T>(private val inner:Set<T>) : Set<T> by inner {
+	override fun equals(other: Any?) = inner == other
+	override fun hashCode() = inner.hashCode()
+	override fun toString() = inner.toString()
+}
 
 /** Creates an immutable projection of a [List].*/
 fun <T> List<T>.toImmutableList(): ImmutableList<T> {

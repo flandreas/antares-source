@@ -11,19 +11,19 @@ import io.antarescircuit.jabbah.base.time.SystemSpeedPauseEvent
 import io.antarescircuit.jabbah.execution.scheduler.BreakpointEvent
 import io.antarescircuit.jabbah.execution.scheduler.Scheduler
 import io.antarescircuit.jabbah.execution.scheduler.SchedulerActivationStateEvent
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 import kotlin.properties.Delegates
 
 /**
  * Pauses the running [Scheduler], or resumes it if already paused.
  * Fires a [PropertyChangeEvent] with name [PROP_PAUSE_OR_RESUME_ACTION_IN_BREAKPOINT] when [inBreakpoint] changes.
  */
-@JsExport
+@JsExportable
 interface PauseOrResumeAction : Action {
     val inBreakpoint: Boolean
 }
 
-@JsExport
+@JsExportable
 const val PROP_PAUSE_OR_RESUME_ACTION_IN_BREAKPOINT = "inBreakpoint"
 
 class PauseOrResumeActionImpl(

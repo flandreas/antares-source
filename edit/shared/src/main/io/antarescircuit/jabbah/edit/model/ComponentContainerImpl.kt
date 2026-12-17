@@ -71,6 +71,7 @@ open class ComponentContainerImpl<T: Component> : DrawableContainerImpl<T>(), Co
     /** ---- [Storable] interface */
 
     override var isReading: Boolean = false
+    override var cachedIdentityHash: Int = 0
 
     override fun write(writer: StoreWriter) {
         writer.writeStorables("components", backToFrontIterator())

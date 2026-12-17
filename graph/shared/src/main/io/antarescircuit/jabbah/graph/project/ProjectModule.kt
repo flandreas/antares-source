@@ -36,6 +36,6 @@ object ProjectModule : AbstractModule() {
 	override fun resetDependencies() {}
 
 	private fun configureTypeMap(typeMap: TypeMap) {
-		typeMap.register("project", ProjectImpl::class)
+		typeMap.register("project", ProjectImpl::class) { ProjectImpl() }
 	}
 }

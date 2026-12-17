@@ -1,8 +1,8 @@
 package io.antarescircuit.jabbah.base.event
 
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
-@JsExport
+@JsExportable
 class ActionEvent(
 	override val event: Any?,
 	override val source: Any,
@@ -18,7 +18,7 @@ class ActionEvent(
 	override fun isEventConsumed(): Boolean = false
 }
 
-@JsExport
+@JsExportable
 interface ActionListener {
 	fun actionPerformed(event: ActionEvent)
 }

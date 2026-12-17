@@ -512,10 +512,13 @@ class SubGraphVerticeRef(
 	}
 
 	fun isDeepExecution(deepExecution: Boolean): Boolean {
+		val resolved = graphReference.graph
+		if (resolved != null) {
+			return !resolved.purelyScripted && deepExecution || StringUtils.isEmpty(resolved.script)
+		}
 		try {
-			return (graphReference.graph ?: repository.getMetaGraph(graphUUID!!).graph.model!!).let {
-				!it.purelyScripted && deepExecution || StringUtils.isEmpty(it.script)
-			}
+			val model = repository.getMetaGraph(graphUUID!!).graph.model!!
+			return !model.purelyScripted && deepExecution || StringUtils.isEmpty(model.script)
 		} catch (_: IllegalArgumentException) {
 			throw BrokenReferenceException()
 		}

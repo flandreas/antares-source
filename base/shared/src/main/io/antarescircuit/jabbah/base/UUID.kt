@@ -1,11 +1,11 @@
 package io.antarescircuit.jabbah.base
 
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 /**
  * Universal unique ID.
  */
-@JsExport
+@JsExportable
 data class UUID(val id: String) {
     override fun toString() = id
 }

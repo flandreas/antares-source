@@ -25,7 +25,8 @@ locations:
 - `antares/shared/rsc/codeVersion.txt`
 - `antares/shared/rsc/dataVersion.txt` (if persistent data structures have changed)
 - `Info.plist`
-- `io.antarescircuit.antares.AbstractAntaresAppJs.VERSION`
+- `io.antarescircuit.antares.AbstractAntaresAppJs` CODE_VERSION and DATA_VERSION (also used by the web editor)
+- `antares-web/package.json` version
 
 Commit and push to remote repository.
 

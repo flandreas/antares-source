@@ -1,10 +1,10 @@
 package io.antarescircuit.jabbah.graph.project
 
 import kotlinx.serialization.Serializable
-import kotlin.js.JsExport
+import io.antarescircuit.jabbah.base.JsExportable
 
 @Serializable
-@JsExport
+@JsExportable
 data class AkrabApiError(
 	val type: String,
 	val msg: String? = null
@@ -18,5 +18,5 @@ data class AkrabApiError(
 	}
 }
 
-@JsExport
+@JsExportable
 class AkrabApiException(val error: AkrabApiError) : Exception()

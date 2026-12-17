@@ -14,7 +14,7 @@ object GraphModelTestRule {
 
 	    BaseModule.require()
 	    IOModule.require()
-        IOModule.typeMap.register("testVertice", TestVertice::class)
+        IOModule.typeMap.register("testVertice", TestVertice::class) { TestVertice() }
         GraphModelModule.require()
     }
 }

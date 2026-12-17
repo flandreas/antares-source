@@ -21,6 +21,11 @@ class TypeMapImpl : TypeMap {
 	    class2Type[clazz] = type
     }
 
+    override fun <T : Any> register(type: String, clazz: KClass<T>, factory: () -> T) {
+        typeToStorable[type] = factory
+        class2Type[clazz] = type
+    }
+
 	override fun <T : Any> register(
 		type: String,
 		condition: (Any) -> Boolean,

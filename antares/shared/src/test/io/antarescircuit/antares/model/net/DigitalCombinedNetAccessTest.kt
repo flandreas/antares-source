@@ -1,10 +1,20 @@
 package io.antarescircuit.antares.model.net
 
+import io.antarescircuit.antares.AntaresTestRule
+import io.antarescircuit.antares.model.Logic
+import io.antarescircuit.antares.model.port.DigitalPortImpl
+import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_1
 import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_2
 import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_4
+import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_5
 import io.antarescircuit.antares.model.signal.BitWidth.Companion.BW_8
+import io.antarescircuit.antares.model.signal.BitWidthExpression
 import io.antarescircuit.antares.model.signal.DigitalSignal
+import io.antarescircuit.antares.model.signal.DigitalSignalFactory
+import io.antarescircuit.jabbah.base.time.SystemSpeed
+import io.antarescircuit.jabbah.execution.ForwardSignalHandler
+import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
 import io.antarescircuit.jabbah.graph.model.OutputPort
 import dev.mokkery.mock
 import kotlin.test.*
@@ -64,5 +74,18 @@ class DigitalCombinedNetAccessTest {
 		val lowerAccess = DigitalCombinedNetAccess(port, BW_4, 0)
 		assertFalse(lowerAccess.contains(DigitalCombinedNetAccess(port, BW_8, 0)))
 		assertFalse(lowerAccess.contains(DigitalCombinedNetAccess(port, BW_8, 1)))
+	}
+
+	@Test
+	fun shouldFormatParameterizedFiveBitDefinedWordViaGetSubword() {
+		AntaresTestRule.configure()
+		val handler = ForwardSignalHandler(CurrentSystemSpeedCategory(SystemSpeed()))
+		val paramBw = BitWidthExpression("W", BW_5)
+		val outPort = DigitalPortImpl.createOutput(Logic.POSITIVE, "P", paramBw)
+		val definedWordAsBits = DigitalSignalFactory.ofBits(listOf(Bit.False, Bit.False, Bit.False, Bit.False, Bit.True))
+		outPort.setOutgoingSignal(definedWordAsBits, handler)
+
+		val access = DigitalCombinedNetAccess(outPort, paramBw, 0)
+		assertEquals("10", access.assertedSignal!!.hexString)
 	}
 }

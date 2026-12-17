@@ -1,7 +1,9 @@
 package io.antarescircuit.antares.model.gate
 
+import io.antarescircuit.antares.model.port.DigitalPortImpl
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.BitWidth
+import io.antarescircuit.antares.model.signal.DefinedWord
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.jabbah.execution.SignalHandler
@@ -41,24 +43,39 @@ abstract class AbstractLogicGateCalculator : VerticeCalculator<AbstractLogicGate
 	 */
 	open fun calculateWord(values: List<ULong>): ULong? = null
 
+	/**
+	 * Allocation-free fast path for multi-bit gates when all inputs are fully defined.
+	 * Returns `null` if any input has undefined/error bits, falling back to [calculateMultiBit].
+	 */
+	open fun calculateMultiBitFast(source: MultiSignalSource<DigitalSignal>): DigitalSignal? = null
+
+	/**
+	 * Zero-interface-dispatch, 32-bit Int fast path for gates with concrete [DigitalPortImpl] inputs
+	 * and `bitWidth.width <= 32`. Returns `null` if any input is not a [DefinedWord], falling back to [calculate].
+	 */
+	internal open fun calculateGateFast(inputs: Array<DigitalPortImpl>, bitWidth: BitWidth): DigitalSignal? = null
+
 	/** The fast lane for multi-bit inputs without undefined or error bits: plain long arithmetic. */
 	private fun calculateDefinedWord(inputs: List<DigitalSignal>): DigitalSignal? {
 		val values = ArrayList<ULong>(inputs.size)
-		for (input in inputs) {
-			values.add(input.toLong() ?: return null)
+		for (i in 0 until inputs.size) {
+			val input = inputs[i]
+			val v = if (input is DefinedWord) input.longValue else (input.toLong() ?: return null)
+			values.add(v)
 		}
-		return calculateWord(values)?.let { DigitalSignalFactory.of(inputs.first().bitWidth, it) }
+		return calculateWord(values)?.let { DefinedWord.of(inputs[0].bitWidth, it) }
 	}
 
 	/** The fast lane for BitWidth 1 inputs.*/
 	abstract fun calculateBit(input: MultiSignalSource<DigitalSignal>): Bit
 
 	override fun calculate(vertice: AbstractLogicGate, data: GraphActorData, signalHandler: SignalHandler) {
-		if (vertice.bitWidth.width == BitWidth.BW_1.width) {
-			vertice.getOutput<DigitalSignal>().setOutgoingSignalBuffered(DigitalSignalFactory.of(calculateBit(vertice)), signalHandler)
+		val result = if (vertice.bitWidth.width == BitWidth.BW_1.width) {
+			DigitalSignalFactory.of(calculateBit(vertice))
 		} else {
-			vertice.getOutput<DigitalSignal>().setOutgoingSignalBuffered(calculateMultiBit(vertice), signalHandler)
+			calculateMultiBitFast(vertice) ?: calculateMultiBit(vertice)
 		}
+		vertice.outputPort.setOutgoingSignalBuffered(result, signalHandler)
 	}
 }
 

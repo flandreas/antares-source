@@ -1,9 +1,11 @@
 package io.antarescircuit.jabbah.io
 
+import io.antarescircuit.jabbah.base.HasIdentityHash
+
 /**
  * A [Storable] is an object that can be written to and read from persistent store.
  */
-interface Storable {
+interface Storable : HasIdentityHash {
 
 	/**
 	 * Determines whether a global ID is generated and written when this [Storable] gets stored.
@@ -69,4 +71,5 @@ interface Storable {
 
 abstract class AbstractStorable : Storable {
 	override var isReading: Boolean = false
+	override var cachedIdentityHash: Int = 0
 }

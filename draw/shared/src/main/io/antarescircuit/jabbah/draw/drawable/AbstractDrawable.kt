@@ -14,7 +14,7 @@ import io.antarescircuit.jabbah.draw.graphics.Stroke
  */
 abstract class AbstractDrawable(visible: Boolean = true) : Drawable {
 
-	private val listeners: MutableList<DrawableListener> by lazy { mutableListOf() }
+	private var _listeners: MutableList<DrawableListener>? = null
 
 	/** ---- [Drawable] interface */
 
@@ -46,13 +46,14 @@ abstract class AbstractDrawable(visible: Boolean = true) : Drawable {
 	}
 
 	final override fun addDrawableListener(listener: DrawableListener) {
-		if (!listeners.contains(listener)) {
-			listeners.add(listener)
+		val list = _listeners ?: ArrayList<DrawableListener>(2).also { _listeners = it }
+		if (!list.contains(listener)) {
+			list.add(listener)
 		}
 	}
 
 	final override fun removeDrawableListener(listener: DrawableListener) {
-		listeners.remove(listener)
+		_listeners?.remove(listener)
 	}
 
 	override fun invalidate() {
@@ -61,9 +62,12 @@ abstract class AbstractDrawable(visible: Boolean = true) : Drawable {
 
 	override fun invalidate(region: RectangularShape) {
 		parent?.handleDrawableInvalidated(this, region)
-		if (listeners.isNotEmpty()) {
+		val list = _listeners
+		if (list != null && list.isNotEmpty()) {
 			val event = DrawableEvent(this, region)
-			listeners.forEach { it.drawableInvalidated(event) }
+			for (i in 0 until list.size) {
+				list[i].drawableInvalidated(event)
+			}
 		}
 	}
 
@@ -92,9 +96,12 @@ abstract class AbstractDrawable(visible: Boolean = true) : Drawable {
 	 */
 	override fun update() {
 		parent?.handleDrawableUpdated(this)
-		if (listeners.isNotEmpty()) {
+		val list = _listeners
+		if (list != null && list.isNotEmpty()) {
 			val event = DrawableEvent(this)
-			listeners.forEach { it.drawableUpdated(event) }
+			for (i in 0 until list.size) {
+				list[i].drawableUpdated(event)
+			}
 		}
 	}
 
@@ -104,9 +111,12 @@ abstract class AbstractDrawable(visible: Boolean = true) : Drawable {
 	 */
 	protected open fun requestRedraw() {
 		parent?.handleDrawableRequestRedraw(this)
-		if (listeners.isNotEmpty()) {
+		val list = _listeners
+		if (list != null && list.isNotEmpty()) {
 			val event = DrawableEvent(this)
-			listeners.forEach { it.drawableRequestRedraw(event) }
+			for (i in 0 until list.size) {
+				list[i].drawableRequestRedraw(event)
+			}
 		}
 	}
 

@@ -143,6 +143,9 @@ class SourcingCommandManager(
 
 	override fun hasChanges(): Boolean = canUndo() || state.historyDiscarded
 
+	/** `true` if the oldest commands were dropped from the history, which then no longer reaches back to the start. */
+	val isHistoryDiscarded: Boolean get() = state.historyDiscarded
+
 	override fun canRedo(): Boolean {
 		return state.transactionLevel == 0 && !state.snapshots.empty && state.snapshots.peek().canRedo || !state.redoSnapshots.empty
 	}
@@ -166,6 +169,8 @@ class SourcingCommandManager(
 		} else {
 			command.setTags(*state.tags.toTypedArray())
 			state.transaction!!.add(command)
+			// Registered commands have run already (e.g. a drag); they count as executed now
+			CommandExecutionObserver.executed?.invoke(command)
 			command.validate()
 		}
 	}
@@ -188,6 +193,7 @@ class SourcingCommandManager(
 	private fun tryCommandExecution(command: Command) {
 		try {
 			command.execute()
+			CommandExecutionObserver.executed?.invoke(command)
 		} catch (e: Throwable) {
 			/** [AbstractPropertyCommand]s throw [IllegalArgumentException] intentionally. No need to log them. */
 			if (command !is AbstractPropertyCommand<*>) {
@@ -266,6 +272,8 @@ class SourcingCommandManager(
 			if (!register) {
 				tryCommandExecution(command)
 				command.validate()
+			} else {
+				CommandExecutionObserver.executed?.invoke(command)
 			}
 		}
 	}

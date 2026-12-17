@@ -38,13 +38,18 @@ class NetViewPartitioner(val netView: NetView<Any>) {
 
 	private fun calculateReachability(): Set<Set<Port<Any>>> {
 		val result = mutableSetOf<MutableSet<Port<Any>>>()
+		// Edges reached by an earlier traversal belong to its part already; all traversals share one index
+		val visited = mutableSetOf<EdgeView<Any>>()
+		var nodeEdges: NodeEdgeIndex? = null
 
 		netView
 			.getElements()
 			.filterIsInstance<EdgeView<Any>>()
 			.forEach { element ->
-				val traversal = NetViewTraversal<Any>()
+				if (element in visited) return@forEach
+				val traversal = NetViewTraversal(edgeViews = visited, nodeEdges = nodeEdges)
 				element.traverse(traversal)
+				nodeEdges = traversal.nodeEdges
 				val match = result.firstOrNull { it.intersect(traversal.ports).isNotEmpty() }
 				if (match != null) {
 					match.addAll(traversal.ports)

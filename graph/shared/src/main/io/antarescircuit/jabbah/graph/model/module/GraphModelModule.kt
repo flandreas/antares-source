@@ -114,33 +114,33 @@ object GraphModelModule : AbstractModule() {
 	}
 
 	private fun configureTypeMap(typeMap: TypeMap) {
-		typeMap.register("graph", GraphImpl::class)
-		typeMap.register("graphParamDef", GraphParamDefinition::class)
-		typeMap.register("graphParamDefs", GraphParamDefinitions::class)
-		typeMap.register("graphParam", GraphParamValue::class)
-		typeMap.register("graphParams", GraphParamValues::class)
-		typeMap.register("metaGraph", MetaGraph::class)
-		typeMap.register("metaGraphBundle", MetaGraphBundle::class)
-		typeMap.register("graphStorable", GraphStorable::class)
-		typeMap.register("net", NetImpl::class)
-		typeMap.register("netPortRef", NetImpl.PortRef::class)
-		typeMap.register("subGraphVertice", SubGraphVerticeImpl::class)
-		typeMap.register("subGraphVerticeRef", SubGraphVerticeRef::class)
-		typeMap.register("oscilloscope", Oscilloscope::class)
-		typeMap.register("oscilloscopeProbe", OscilloscopeProbeVertice::class)
-		typeMap.register("document", Document::class)
+		typeMap.register("graph", GraphImpl::class) { GraphImpl() }
+		typeMap.register("graphParamDef", GraphParamDefinition::class) { GraphParamDefinition<Any>() }
+		typeMap.register("graphParamDefs", GraphParamDefinitions::class) { GraphParamDefinitions() }
+		typeMap.register("graphParam", GraphParamValue::class) { GraphParamValue<Any>() }
+		typeMap.register("graphParams", GraphParamValues::class) { GraphParamValues() }
+		typeMap.register("metaGraph", MetaGraph::class) { MetaGraph() }
+		typeMap.register("metaGraphBundle", MetaGraphBundle::class) { MetaGraphBundle() }
+		typeMap.register("graphStorable", GraphStorable::class) { GraphStorable() }
+		typeMap.register("net", NetImpl::class) { NetImpl<Any>() }
+		typeMap.register("netPortRef", NetImpl.PortRef::class) { NetImpl.PortRef() }
+		typeMap.register("subGraphVertice", SubGraphVerticeImpl::class) { SubGraphVerticeImpl() }
+		typeMap.register("subGraphVerticeRef", SubGraphVerticeRef::class) { SubGraphVerticeRef() }
+		typeMap.register("oscilloscope", Oscilloscope::class) { Oscilloscope() }
+		typeMap.register("oscilloscopeProbe", OscilloscopeProbeVertice::class) { OscilloscopeProbeVertice<Any>() }
+		typeMap.register("document", Document::class) { Document() }
 
-		typeMap.register("scenarios", ScenariosImpl::class)
-		typeMap.register("scenario", ScenarioImpl::class)
-		typeMap.register("scenarioStep", ScenarioStepImpl::class)
+		typeMap.register("scenarios", ScenariosImpl::class) { ScenariosImpl() }
+		typeMap.register("scenario", ScenarioImpl::class) { ScenarioImpl() }
+		typeMap.register("scenarioStep", ScenarioStepImpl::class) { ScenarioStepImpl() }
 
-		typeMap.register("usecases", UsecasesImpl::class)
-		typeMap.register("usecase", UsecaseImpl::class)
+		typeMap.register("usecases", UsecasesImpl::class) { UsecasesImpl() }
+		typeMap.register("usecase", UsecaseImpl::class) { UsecaseImpl() }
 
-		typeMap.register("imageIdentification", ImageIdentification::class)
+		typeMap.register("imageIdentification", ImageIdentification::class) { ImageIdentification() }
 
-		typeMap.register("nonVolatile", NonVolatileStorable::class)
-		typeMap.register("libraryPrefs", LibraryPreferences::class)
+		typeMap.register("nonVolatile", NonVolatileStorable::class) { NonVolatileStorable() }
+		typeMap.register("libraryPrefs", LibraryPreferences::class) { LibraryPreferences() }
 	}
 
 	private fun fillProperties(properties: Properties) {

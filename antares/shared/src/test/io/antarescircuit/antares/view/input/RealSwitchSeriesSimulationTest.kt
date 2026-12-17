@@ -22,7 +22,8 @@ class RealSwitchSeriesSimulationTest : AbstractCircuitTest() {
 	override fun getCircuitView(): GraphView = circuitView
 
 	@BeforeTest
-	fun setupCircuit() {
+	override fun setup() {
+		super.setup()
 		val builder = TestCircuitBuilder("test", styleProvider, eventBus)
 		buttonView =  builder.addVerticeView(SwitchView())
 		switch1 = builder.addVerticeView(RealSwitchView())
