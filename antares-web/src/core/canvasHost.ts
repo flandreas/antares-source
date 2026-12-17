@@ -1,9 +1,9 @@
 // Shows a canvas drawn by the engine worker and forwards its input (see Kotlin CanvasSurface).
-import type { CanvasBinding, InputEvent } from './protocol'
+import type { CanvasBinding, CanvasMetrics, InputEvent } from './protocol'
 
 export interface CanvasPort {
-	attach(canvas: OffscreenCanvas, binding: CanvasBinding, metrics: { cssWidth: number; cssHeight: number; dpr: number }): number
-	resize(id: number, metrics: { cssWidth: number; cssHeight: number; dpr: number }): void
+	attach(canvas: OffscreenCanvas, binding: CanvasBinding, metrics: CanvasMetrics): number
+	resize(id: number, metrics: CanvasMetrics): void
 	input(id: number, event: InputEvent): void
 	focus(id: number, focused: boolean): void
 	detach(id: number): void
@@ -14,6 +14,15 @@ export interface CanvasPort {
 export interface AttachOptions {
 	/** Whether a drag with HTML drag data [types] may be dropped, e.g. palette items onto an editable circuit. */
 	acceptDrop?: (types: string[]) => boolean
+	/** CSS pixels at the top and left of the canvas covered by page controls; call [remeasureCanvases] when they change. */
+	insets?: () => { top: number; left: number }
+}
+
+const remeasures = new Set<() => void>()
+
+/** Sends fresh metrics of all attached canvases, e.g. after page controls over them changed size. */
+export function remeasureCanvases() {
+	remeasures.forEach((r) => r())
 }
 
 /** Keys whose browser default (scrolling, navigating back) must not happen while the canvas has the focus. */
@@ -41,7 +50,8 @@ function modifiers(e: MouseEvent | KeyboardEvent) {
 export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, binding: CanvasBinding, options: AttachOptions = {}): () => void {
 	const metrics = () => {
 		const rect = element.getBoundingClientRect()
-		return { cssWidth: rect.width, cssHeight: rect.height, dpr: window.devicePixelRatio || 1 }
+		const insets = options.insets?.() ?? { top: 0, left: 0 }
+		return { cssWidth: rect.width, cssHeight: rect.height, dpr: window.devicePixelRatio || 1, topInset: insets.top, leftInset: insets.left }
 	}
 	const id = port.attach(element.transferControlToOffscreen(), binding, metrics())
 	if (element.tabIndex < 0) element.tabIndex = 0
@@ -142,6 +152,7 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 		cancelAnimationFrame(resizeFrame)
 		resizeFrame = requestAnimationFrame(() => port.resize(id, metrics()))
 	}
+	remeasures.add(resize)
 	const observer = new ResizeObserver(resize)
 	observer.observe(element)
 	// Moving the window to a screen with another pixel ratio changes the canvas resolution
@@ -158,6 +169,7 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 	watchRatio()
 
 	return () => {
+		remeasures.delete(resize)
 		observer.disconnect()
 		media?.removeEventListener('change', onRatio)
 		cancelAnimationFrame(moveFrame)

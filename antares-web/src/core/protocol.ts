@@ -38,6 +38,9 @@ export interface CanvasBinding {
 export interface CanvasMetrics {
 	cssWidth: number
 	cssHeight: number
+	/** CSS pixels at the top and left covered by page controls (kept clear when zooming to fit) */
+	topInset: number
+	leftInset: number
 	dpr: number
 }
 

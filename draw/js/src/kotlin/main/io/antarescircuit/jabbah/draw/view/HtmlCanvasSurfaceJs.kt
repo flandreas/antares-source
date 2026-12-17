@@ -12,6 +12,8 @@ fun htmlCanvasSurface(element: HTMLCanvasElement): CanvasSurface {
 	surface.canvas = element
 	surface.events = element
 	surface.onResize = null
+	surface.topInset = 0.0
+	surface.leftInset = 0.0
 	defineGetter(surface, "cssWidth") { element.getBoundingClientRect().width }
 	defineGetter(surface, "cssHeight") { element.getBoundingClientRect().height }
 	defineGetter(surface, "devicePixelRatio") { window.devicePixelRatio }

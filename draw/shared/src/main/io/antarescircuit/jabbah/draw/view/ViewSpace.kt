@@ -16,9 +16,7 @@ import io.antarescircuit.jabbah.draw.View
  *
  * All coordinates and sizes are expressed in the [View] coordinate system.
  *
- * Currently only supports top reductions. Reductions at the other three sides can be
- * added accordingly when needed. Reacting the changes of [viewDimension] is not needed
- * until reductions at the right right and bottom edge are supported.
+ * Supports reductions at the top and left edges.
  */
 class ViewSpace(
 	viewDimension: Dimension2D,
@@ -30,6 +28,7 @@ class ViewSpace(
 	}
 
 	private var topReductions = mutableListOf<Int>()
+	private var leftReductions = mutableListOf<Int>()
 
 	/**
 	 * Reflects the size of the [View] (e.g. the [Canvas]). Must be updated whenever
@@ -71,10 +70,23 @@ class ViewSpace(
 		updateArea()
 	}
 
+	/** Reduce the current [area] by [width] at the left of this [ViewSpace].*/
+	fun reduceLeft(width: Int) {
+		leftReductions.add(width)
+		updateArea()
+	}
+
+	/** Removes a reduction previously added by [reduceLeft]. */
+	fun removeLeftReduction(width: Int) {
+		leftReductions.indexOfFirstOrNull { it == width }?.let { leftReductions.removeAt(it) }
+		updateArea()
+	}
+
 	private fun updateArea() {
 		val oldValue = area
 		val topReduction = topReductions.maxOrNull() ?: 0
-		area = Rectangle2D(0, topReduction, viewDimension.widthInt, viewDimension.heightInt - topReduction)
+		val leftReduction = leftReductions.maxOrNull() ?: 0
+		area = Rectangle2D(leftReduction, topReduction, viewDimension.widthInt - leftReduction, viewDimension.heightInt - topReduction)
 		fire(PROP_AREA, oldValue, area)
 	}
 }

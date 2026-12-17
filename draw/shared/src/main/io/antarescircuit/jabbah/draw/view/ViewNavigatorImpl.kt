@@ -158,9 +158,11 @@ class ViewNavigatorImpl(
 			}
 		}
 
+		// Centered in the space not covered by overlays
+		val area = view.space.area
 		val result = Point2D(
-			view.zoomPan.panOrigin.x + (newCenter.x - view.space.viewDimension.width / 2.0) / zoomFactor,
-			view.zoomPan.panOrigin.y + (newCenter.y - view.space.viewDimension.height / 2.0) / zoomFactor)
+			view.zoomPan.panOrigin.x + (newCenter.x - (area.minX + area.width / 2.0)) / zoomFactor,
+			view.zoomPan.panOrigin.y + (newCenter.y - (area.minY + area.height / 2.0)) / zoomFactor)
 
 		LOG.trace("center Pan for content $bounds in view ${view.canvas.dimension} is $result")
 

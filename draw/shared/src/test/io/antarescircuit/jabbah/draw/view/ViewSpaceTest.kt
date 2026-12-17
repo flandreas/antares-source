@@ -23,6 +23,16 @@ class ViewSpaceTest {
 	}
 
 	@Test
+	fun shouldCombineTopAndLeftReductions() {
+		val viewSpace = ViewSpace(Dimension2D(200, 100))
+		viewSpace.reduceTop(20)
+		viewSpace.reduceLeft(30)
+		assertEquals(Rectangle2D(30, 20, 170, 80), viewSpace.area)
+		viewSpace.removeLeftReduction(30)
+		assertEquals(Rectangle2D(0, 20, 200, 80), viewSpace.area)
+	}
+
+	@Test
 	fun shouldFirePropertyEvent() {
 		val viewSpace = ViewSpace(Dimension2D(200, 100))
 		var area: Rectangle2D? = null

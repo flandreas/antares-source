@@ -172,6 +172,8 @@ export class EngineHost {
 				if (!surface) break
 				surface.cssWidth = message.cssWidth
 				surface.cssHeight = message.cssHeight
+				surface.topInset = message.topInset
+				surface.leftInset = message.leftInset
 				surface.devicePixelRatio = surface.dpr = message.dpr
 				this.guard(() => surface.onResize?.())
 				break
@@ -371,6 +373,8 @@ export class EngineHost {
 			events: new EventTarget(),
 			cssWidth: message.cssWidth,
 			cssHeight: message.cssHeight,
+			topInset: message.topInset,
+			leftInset: message.leftInset,
 			dpr: message.dpr,
 			devicePixelRatio: message.dpr,
 			hasFocus: false,

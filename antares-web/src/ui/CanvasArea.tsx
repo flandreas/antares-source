@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { type MutableRefObject, useCallback, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, SkipForward, Square } from 'lucide-react'
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
+import { remeasureCanvases } from '../core/canvasHost'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
 import { formatShortcut, useEngineCanvas } from './hooks'
@@ -11,13 +12,59 @@ import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors }
 import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
 
+/** Controls floating over the canvas that zooming to fit keeps the circuit clear of, and the space kept to them */
+const INSET_OVERLAYS = { top: '.canvas-top', left: '.tools-overlay' }
+const INSET_MARGIN = 8
+
+/** CSS pixels at the top and left of [area] covered by the [INSET_OVERLAYS]. */
+function overlayInsets(area: HTMLElement): { top: number; left: number } {
+	const bounds = area.getBoundingClientRect()
+	const edge = (selector: string, side: 'bottom' | 'right') => {
+		const overlay = area.querySelector(`:scope > ${selector}`)
+		if (!overlay) return 0
+		const rect = overlay.getBoundingClientRect()
+		return Math.max(0, (side === 'bottom' ? rect.bottom - bounds.top : rect.right - bounds.left) + INSET_MARGIN)
+	}
+	return { top: edge(INSET_OVERLAYS.top, 'bottom'), left: edge(INSET_OVERLAYS.left, 'right') }
+}
+
+/** Returns a ref for the canvas area that re-measures the canvases whenever the inset overlays appear, go or resize. */
+function useOverlayInsets(area: MutableRefObject<HTMLElement | null>) {
+	const cleanup = useRef<(() => void) | null>(null)
+	return useCallback((element: HTMLElement | null) => {
+		cleanup.current?.()
+		cleanup.current = null
+		area.current = element
+		if (!element) return
+		const resizes = new ResizeObserver(remeasureCanvases)
+		const observeOverlays = () => {
+			resizes.disconnect()
+			for (const selector of Object.values(INSET_OVERLAYS)) {
+				const overlay = element.querySelector(`:scope > ${selector}`)
+				if (overlay) resizes.observe(overlay)
+			}
+			remeasureCanvases()
+		}
+		const children = new MutationObserver(observeOverlays)
+		children.observe(element, { childList: true })
+		observeOverlays()
+		cleanup.current = () => {
+			children.disconnect()
+			resizes.disconnect()
+		}
+	}, [area])
+}
+
 export function CanvasArea({ state }: { state: EditorState }) {
 	const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 	const [dragOver, setDragOver] = useState(false)
 	// Palette items can be dropped while editing; the editor checks the rest (e.g. read-only sub-circuits)
 	const acceptDrop = (types: string[]) => engine.state.mode === 'edit' && types.some((t) => t.startsWith(DRAG_TYPE_PREFIX))
-	const circuitCanvas = useEngineCanvas('bindCanvas', [], { acceptDrop })
-	const symbolCanvas = useEngineCanvas('bindSymbolCanvas')
+	const area = useRef<HTMLElement | null>(null)
+	const areaRef = useOverlayInsets(area)
+	const insets = () => (area.current ? overlayInsets(area.current) : { top: 0, left: 0 })
+	const circuitCanvas = useEngineCanvas('bindCanvas', [], { acceptDrop, insets })
+	const symbolCanvas = useEngineCanvas('bindSymbolCanvas', [], { insets })
 
 	const DocumentEditor = state.document ? documentEditors[state.document.kind] : undefined
 	const documentShown = state.document !== null
@@ -60,6 +107,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 
 	return (
 		<main
+			ref={areaRef}
 			className={`canvas-area${simulating ? ' simulating' : ''}${dragOver ? ' drag-over' : ''}${state.sideViews.length > 0 && !documentShown ? ' has-side' : ''}`}
 			onContextMenu={(e) => {
 				if (!state.circuit) return

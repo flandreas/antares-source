@@ -27,6 +27,14 @@ external interface CanvasSurface : JsAny {
 
 	val devicePixelRatio: Double
 
+	/**
+	 * CSS pixels at the top and left of the canvas covered by controls on the page (e.g. toolbars); zooming to fit
+	 * keeps the content clear of them.
+	 */
+	val topInset: Double
+
+	val leftInset: Double
+
 	val hasFocus: Boolean
 
 	/** Called by the surface after [cssWidth], [cssHeight] or [devicePixelRatio] changed. */

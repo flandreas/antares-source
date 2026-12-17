@@ -3,7 +3,7 @@
 import type * as lib from 'jabbah-antares'
 import { attachCanvas, type AttachOptions, type CanvasPort } from './canvasHost'
 import type { SaveStatus } from './fileStore'
-import type { CanvasBinding, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
+import type { CanvasBinding, CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
 import { TabLock } from './tabLock'
 import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet } from './types'
 
@@ -386,13 +386,13 @@ export class Engine implements CanvasPort {
 		return attachCanvas(this, canvas, { path, args }, options)
 	}
 
-	attach(canvas: OffscreenCanvas, binding: CanvasBinding, metrics: { cssWidth: number; cssHeight: number; dpr: number }): number {
+	attach(canvas: OffscreenCanvas, binding: CanvasBinding, metrics: CanvasMetrics): number {
 		const id = ++this.canvasId
 		this.send({ t: 'canvas', id, canvas, binding, ...metrics }, [canvas])
 		return id
 	}
 
-	resize(id: number, metrics: { cssWidth: number; cssHeight: number; dpr: number }) {
+	resize(id: number, metrics: CanvasMetrics) {
 		this.send({ t: 'resize', id, ...metrics })
 	}
 

@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { readFileSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 // The Kotlin/JS build is a set of UMD modules linked as `jabbah-antares`.
 // They must be pre-bundled (CommonJS -> ESM) in dev and transformed in production builds.
@@ -27,6 +28,29 @@ const kotlinBuild = (() => {
 		return 'missing'
 	}
 })()
+
+/**
+ * Copies the Kotlin/Wasm engine into `public/wasm`, where dev and production builds serve it. Runs on every build and
+ * dev server (re)start, so a Kotlin rebuild reaches the browser.
+ */
+function wasmEngine(): Plugin {
+	return {
+		name: 'antares-wasm-engine',
+		buildStart() {
+			const source = dirname(WASM_LIBRARY)
+			const out = fileURLToPath(new URL('./public/wasm', import.meta.url))
+			rmSync(out, { recursive: true, force: true })
+			if (!existsSync(source)) {
+				this.warn(`Kotlin/Wasm library not found at ${source}; the editor falls back to the JS engine`)
+				return
+			}
+			mkdirSync(out, { recursive: true })
+			for (const file of readdirSync(source).filter((f) => f.endsWith('.mjs') || f.endsWith('.wasm'))) {
+				cpSync(join(source, file), join(out, file))
+			}
+		},
+	}
+}
 
 /** Restarts the dev server when the Kotlin library is rebuilt, so that it is pre-bundled again. */
 function reloadOnKotlinBuild(): Plugin {
@@ -109,7 +133,7 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-	plugins: [react(), kotlinOptimizations(), contentSecurityPolicy(), reloadOnKotlinBuild()],
+	plugins: [react(), kotlinOptimizations(), contentSecurityPolicy(), wasmEngine(), reloadOnKotlinBuild()],
 	define: { __APP_VERSION__: JSON.stringify(version) },
 	resolve: kotlinDev
 		? {

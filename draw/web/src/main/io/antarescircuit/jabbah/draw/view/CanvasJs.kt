@@ -105,6 +105,7 @@ class CanvasJs(
 		initializing = false
 
 		surface.onResize = resizeHandler
+		applyInsets()
 		resize()
 
         events.addEventListener("mousemove", { e -> mouseLocation = eventToCanvas(e.unsafeCast<WebMouseEvent>()) })
@@ -121,12 +122,34 @@ class CanvasJs(
 	}
 
 	private fun handleResize() {
+		applyInsets()
 		resize()
 		val dpr = surface.devicePixelRatio
 		if (dpr != lastDevicePixelRatio) {
 			val old = lastDevicePixelRatio
 			lastDevicePixelRatio = dpr
 			propertyOwner.fire(Canvas.PROP_DEVICE_PIXEL_RATIO, old, dpr)
+		}
+	}
+
+	/** The insets applied to the view's space, in device pixels. */
+	private var appliedTopInset = 0
+	private var appliedLeftInset = 0
+
+	/** Excludes the parts covered by page controls from the view's space, so zooming to fit keeps content visible. */
+	private fun applyInsets() {
+		val dpr = surface.devicePixelRatio
+		val top = ceil(surface.topInset * dpr).toInt().coerceAtLeast(0)
+		val left = ceil(surface.leftInset * dpr).toInt().coerceAtLeast(0)
+		if (top != appliedTopInset) {
+			if (appliedTopInset > 0) view.space.removeTopReduction(appliedTopInset)
+			if (top > 0) view.space.reduceTop(top)
+			appliedTopInset = top
+		}
+		if (left != appliedLeftInset) {
+			if (appliedLeftInset > 0) view.space.removeLeftReduction(appliedLeftInset)
+			if (left > 0) view.space.reduceLeft(left)
+			appliedLeftInset = left
 		}
 	}
 
