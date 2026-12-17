@@ -98,6 +98,10 @@ class CanvasJs(
         }
     }
 
+	/** The insets applied to the view's space, in device pixels (declared before `init`, which applies them first). */
+	private var appliedTopInset = 0
+	private var appliedLeftInset = 0
+
 	init {
 		propertyOwner.source = this
 		view.canvas = this
@@ -131,10 +135,6 @@ class CanvasJs(
 			propertyOwner.fire(Canvas.PROP_DEVICE_PIXEL_RATIO, old, dpr)
 		}
 	}
-
-	/** The insets applied to the view's space, in device pixels. */
-	private var appliedTopInset = 0
-	private var appliedLeftInset = 0
 
 	/** Excludes the parts covered by page controls from the view's space, so zooming to fit keeps content visible. */
 	private fun applyInsets() {

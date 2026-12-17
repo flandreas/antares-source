@@ -281,6 +281,7 @@ function TextField({ id, property: p, readOnly }: { id: string; property: Proper
 	const [value, setValue] = useState(external)
 	const [focused, setFocused] = useState(false)
 	const reverting = useRef(false)
+	const input = useRef<HTMLInputElement | null>(null)
 	useEffect(() => {
 		if (!focused) setValue(external)
 	}, [external, focused])
@@ -293,7 +294,8 @@ function TextField({ id, property: p, readOnly }: { id: string; property: Proper
 			return
 		}
 		if (value === external) return
-		if (numeric && p.optional && value.trim() === '') {
+		// A number field reads as empty while its text isn't a number (e.g. "1e"), which must not clear the value
+		if (numeric && p.optional && value.trim() === '' && !input.current?.validity.badInput) {
 			engine.setProperty(p.key, null)
 		} else if (numeric) {
 			const n = Number(value)
@@ -344,6 +346,7 @@ function TextField({ id, property: p, readOnly }: { id: string; property: Proper
 	return (
 		<input
 			{...common}
+			ref={input}
 			type={numeric ? 'number' : 'text'}
 			min={p.min ?? undefined}
 			max={p.max ?? undefined}

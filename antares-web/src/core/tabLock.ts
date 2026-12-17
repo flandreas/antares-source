@@ -23,6 +23,11 @@ export class TabLock {
 		}
 	}
 
+	/** Whether this tab holds the lock (and may edit). */
+	get held(): boolean {
+		return this.release !== null || !navigator.locks
+	}
+
 	/** Takes the lock if no other tab holds it. Browsers without Web Locks always get it. */
 	tryAcquire(): Promise<boolean> {
 		return this.request({ ifAvailable: true })

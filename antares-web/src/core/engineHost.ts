@@ -47,6 +47,8 @@ interface Watch {
 	argsJson: string
 	/** The last value sent to the page */
 	last?: string
+	/** Why the query failed last time, if it did */
+	error?: string
 }
 
 type Post = (message: FromWorker, transfer?: Transferable[]) => void
@@ -345,9 +347,16 @@ export class EngineHost {
 			try {
 				value = decodeWatchWire(backend.callAntares(watch.pathStr, watch.argsJson))
 			} catch (e) {
-				console.error(`Query ${key} failed`, e)
+				// Reported once per failure, not with every update
+				const error = errorText(e)
+				if (watch.error !== error) {
+					console.error(`Query ${key} failed`, e)
+					this.post({ t: 'queryFailed', key, error })
+				}
+				watch.error = error
 				continue
 			}
+			watch.error = undefined
 			if (value !== watch.last) {
 				watch.last = value
 				values[key] = value

@@ -124,14 +124,25 @@ export class Engine implements CanvasPort {
 		if (typeof OffscreenCanvas === 'undefined' || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) {
 			throw new Error('This browser is too old for Antares. Please update it, or use a current Chrome, Edge, Firefox or Safari.')
 		}
+		// Another tab takes over: save, then leave the stored files to it. While starting there is nothing to save,
+		// so starting stops (the page shows that the editor moved to the other tab).
+		let movedAway = false
+		this.tabLock.onTakeover = async () => {
+			if (!this.started) {
+				movedAway = true
+				this.startFailed?.(new Error('The editor moved to another tab'))
+				return
+			}
+			await this.flush()
+			this.send({ t: 'suspendFiles' })
+		}
 		const choice = selectedEngine()
 		try {
 			await this.launch(dark, choice)
 		} catch (e) {
 			// Anything going wrong on Wasm before the editor is up gets a second chance with a clean JS engine
-			if (choice !== 'auto' || this.engineKind === 'js') throw e
+			if (movedAway || choice !== 'auto' || this.engineKind === 'js') throw e
 			console.warn('The Kotlin/Wasm engine failed to start, using Kotlin/JS:', e)
-			this.worker.terminate()
 			this.raw.clear()
 			this.parsed.clear()
 			this.lastUpdate = 0
@@ -139,33 +150,40 @@ export class Engine implements CanvasPort {
 			await this.launch(dark, 'js')
 		}
 		this.started = true
-		this.startFailed = null
 		this.worker.onerror = (e) => this.fail(e.message || 'The editor engine stopped unexpectedly')
 		this.worker.onmessageerror = () => this.fail('The editor engine sent an unreadable message')
-		// Another tab takes over: save, then leave the stored files to it
-		this.tabLock.onTakeover = async () => {
-			await this.flush()
-			this.send({ t: 'suspendFiles' })
-		}
 	}
 
-	/** Starts a worker with the [choice] of engine and waits for the editor's first state. */
+	/**
+	 * Starts a worker with the [choice] of engine and waits for the editor's first state. A failed launch ends its
+	 * worker, so a retry starts clean.
+	 */
 	private async launch(dark: boolean, choice: EngineChoice): Promise<void> {
-		this.worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module', name: 'antares-engine' })
-		const failed = new Promise<never>((_, reject) => {
-			this.startFailed = reject
-			this.worker.onerror = (e) => reject(new Error(e.message || 'The engine could not be started'))
-			this.worker.onmessageerror = () => reject(new Error('The engine sent an unreadable message'))
-		})
-		const started = new Promise<void>((resolve, reject) => {
-			this.onStarted = (error) => (error ? reject(new Error(error)) : resolve())
-		})
-		this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
-		this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmUrl: WASM_URL, engine: choice })
-		await Promise.race([started, failed])
-		const firstState = new Promise<void>((resolve) => (this.onFirstState = resolve))
-		for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
-		await Promise.race([firstState, failed])
+		const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module', name: 'antares-engine' })
+		this.worker = worker
+		try {
+			const failed = new Promise<never>((_, reject) => {
+				this.startFailed = reject
+				worker.onerror = (e) => reject(new Error(e.message || 'The engine could not be started'))
+				worker.onmessageerror = () => reject(new Error('The engine sent an unreadable message'))
+			})
+			const started = new Promise<void>((resolve, reject) => {
+				this.onStarted = (error) => (error ? reject(new Error(error)) : resolve())
+			})
+			worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
+			this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmUrl: WASM_URL, engine: choice })
+			await Promise.race([started, failed])
+			const firstState = new Promise<void>((resolve) => (this.onFirstState = resolve))
+			for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
+			await Promise.race([firstState, failed])
+		} catch (e) {
+			worker.terminate()
+			throw e
+		} finally {
+			this.startFailed = null
+			this.onStarted = null
+			this.onFirstState = null
+		}
 	}
 
 	/** Rejects the running [launch]; crashes before the editor is up are start failures. */
@@ -209,13 +227,19 @@ export class Engine implements CanvasPort {
 				this.saveStatus = m.saveStatus
 				this.saveError = m.saveError
 				if (this.raw.has('state') && this.onFirstState) {
-					this.onFirstState()
+					// The editor answers with an empty object if it can't describe its state
+					if (this.raw.get('state') === '{}') this.startFailed?.(new Error('The editor state could not be read'))
+					else this.onFirstState()
 					this.onFirstState = null
 				}
 				this.changed()
 				for (let i = this.settling.length - 1; i >= 0; i--) {
 					if (this.settling[i].after <= m.seq) this.settling.splice(i, 1)[0].settle()
 				}
+				break
+			case 'queryFailed':
+				// Without the base queries there is no editor to show
+				if (!this.started && m.key in BASE_QUERIES) this.startFailed?.(new Error(`The editor could not read its ${m.key}: ${m.error}`))
 				break
 			case 'message':
 				this.message(m.type, m.title, m.text)

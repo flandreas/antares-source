@@ -68,6 +68,8 @@ export type FromWorker =
 	| { t: 'result'; id: number; value?: unknown; error?: string; after?: number }
 	/** Changed results of watched queries (JSON strings as returned by Kotlin), and the save status; numbered */
 	| { t: 'update'; seq: number; values: Record<string, string>; saveStatus: SaveStatus; saveError: string | null }
+	/** A watched query threw; it's left out of updates until it succeeds again */
+	| { t: 'queryFailed'; key: string; error: string }
 	| { t: 'message'; type: 'info' | 'success' | 'warning' | 'error'; title: string; text: string }
 	| { t: 'confirm'; id: number; question: string }
 	| { t: 'cursor'; id: number; cursor: string }

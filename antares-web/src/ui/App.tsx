@@ -37,6 +37,8 @@ export function App() {
 	const start = () =>
 		engine.start(dark).then(
 			() => {
+				// Another tab took over while starting: this tab already shows that
+				if (!engine.tabLock.held) return
 				engine.setConnectMethod(storedConnectMethod())
 				engine.onFatal((message) => {
 					setError(message)
@@ -45,6 +47,7 @@ export function App() {
 				setStatus('ready')
 			},
 			(e: unknown) => {
+				if (!engine.tabLock.held) return
 				console.error(e)
 				setError(e instanceof Error ? e.message : String(e))
 				setStatus('failed')
@@ -145,11 +148,19 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	// A floating panel closes when the canvas is touched or with Escape
 	useEffect(() => {
 		if (!drawer) return
+		// A field being edited in the panel commits on blur, which must happen before the panel goes away
+		const close = () => {
+			;(document.activeElement as HTMLElement | null)?.blur()
+			setDrawer(null)
+		}
 		const onPointer = (e: PointerEvent) => {
-			if ((e.target as Element | null)?.closest('.canvas-area')) setDrawer(null)
+			if ((e.target as Element | null)?.closest('.canvas-area')) close()
 		}
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape' && !isModalOpen() && !isTypingTarget(e.target)) setDrawer(null)
+			if (e.key !== 'Escape' || isModalOpen() || isTypingTarget(e.target)) return
+			// Only closes the panel, without also leaving a sub-circuit (see the keyboard handler below)
+			e.stopPropagation()
+			close()
 		}
 		document.addEventListener('pointerdown', onPointer, true)
 		document.addEventListener('keydown', onKey)
