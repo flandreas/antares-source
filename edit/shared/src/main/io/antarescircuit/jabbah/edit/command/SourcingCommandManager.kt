@@ -188,6 +188,7 @@ class SourcingCommandManager(
 	private fun tryCommandExecution(command: Command) {
 		try {
 			command.execute()
+			CommandExecutionObserver.executed?.invoke(command)
 		} catch (e: Throwable) {
 			/** [AbstractPropertyCommand]s throw [IllegalArgumentException] intentionally. No need to log them. */
 			if (command !is AbstractPropertyCommand<*>) {

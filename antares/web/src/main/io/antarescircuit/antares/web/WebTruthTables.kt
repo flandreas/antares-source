@@ -491,7 +491,9 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 				val ast = io.antarescircuit.antares.model.quinemccluskey.DnfToBooleanExpression(table, truthTableService.generateDnf(table, column)).build()
 				writer.write(table, ast, column, omitAndForSingleCharacterVariables = false) + "\n"
 			}
+			// The verbose notation writes constants as words, which the parser reads as names
 			val text = withIdentifierNames(table, generated)
+				.replace(Regex("\\btrue\\b"), "1").replace(Regex("\\bfalse\\b"), "0")
 			BooleanExpressionLibraryItem(TranslatableText(name), text, false).let { it to it.uuid.id }
 		}
 		add(item, sourceItem(source))

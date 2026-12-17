@@ -26,6 +26,8 @@ export interface EditorState {
 	speed: number
 	speedCategory: string
 	view: 'circuit' | 'symbol'
+	/** In the symbol view: the circuit's inputs and outputs without a pin on the symbol */
+	missingPins: string[]
 	canUndo: boolean
 	canRedo: boolean
 	undoLabel: string | null

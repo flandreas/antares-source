@@ -52,11 +52,11 @@ object GraphPortName {
 	 * containing D0..D3 yields D4, D5. Clashes that cannot be resolved this way are left to [createPastedName].
 	 */
 	fun renumberPasted(graphPorts: List<GraphPort<*>>, graph: Graph) {
-		val existingStructures = graph.graphPorts.mapNotNull { it.name }.map { createStructure(it) }
+		// A name without a number counts as number 1, so that e.g. "I" and "I2" pasted together become "I3" and "I4"
+		val existingStructures = graph.graphPorts.mapNotNull { it.name }.map { numbered(createStructure(it)) }
 
 		graphPorts
-			.mapNotNull { port -> port.name?.let { port to createStructure(it) } }
-			.filter { (_, structure) -> structure.number >= 0 }
+			.mapNotNull { port -> port.name?.let { port to numbered(createStructure(it)) } }
 			.groupBy { (_, structure) -> structure.text }
 			.forEach { (stem, group) ->
 				if (group.none { (port, _) -> isTaken(port.name!!, graph) }) {
@@ -73,6 +73,9 @@ object GraphPortName {
 				}
 			}
 	}
+
+	private fun numbered(structure: GraphPortNameStructure): GraphPortNameStructure =
+		if (structure.number >= 0) structure else GraphPortNameStructure(structure.text, 1)
 
 	/** Splits [name] into its text and its trailing number, which is -1 if there is none. */
 	fun createStructure(name: String): GraphPortNameStructure {

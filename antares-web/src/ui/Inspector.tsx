@@ -248,6 +248,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 			</header>
 			<div className="panel-scroll inspector-body">
 				{state.mode === 'simulate' && <div className="hint">Stop the simulation to change properties.</div>}
+				{isSymbol && state.missingPins.length > 0 && <MissingPins names={state.missingPins} editable={state.mode === 'edit'} />}
 				{ordered.length === 0 && <div className="empty-small">{emptyMessage}</div>}
 				{[...groups].map(([group, props]) => (
 					<section key={group} className="prop-group">
@@ -275,6 +276,23 @@ function CircuitHelp() {
 				<li>Select several parts with a selection rectangle or Shift-click.</li>
 			</ul>
 		</section>
+	)
+}
+
+/** Inputs and outputs without a pin on an edited symbol, which can't be connected until they get one. */
+function MissingPins({ names, editable }: { names: string[]; editable: boolean }) {
+	return (
+		<div className="hint missing-pins">
+			<span>
+				{names.length === 1 ? 'Not on the symbol yet: ' : 'Not on the symbol yet, so they can’t be connected: '}
+				<strong>{names.join(', ')}</strong>
+			</span>
+			{editable && (
+				<button type="button" className="btn btn-sm" onClick={() => void engine.api.addMissingSymbolPins()}>
+					<Plus size={14} /> Add {names.length === 1 ? 'pin' : 'pins'}
+				</button>
+			)}
+		</div>
 	)
 }
 

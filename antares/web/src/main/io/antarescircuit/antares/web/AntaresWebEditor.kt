@@ -403,6 +403,14 @@ class AntaresWebEditor(
 		Translations.addKey("web.import.invalid", "The file is not an exported Antares project")
 
 		dataController = GraphDataViewController()
+		// A symbol is edited by hand from the first symbol edit on. Set as the commands run, also when undo replays
+		// them, so that the flag (which decides whether the symbol is laid out automatically) matches every point
+		// of the history, and replaying it lays out the symbol exactly where editing did.
+		io.antarescircuit.jabbah.edit.command.CommandExecutionObserver.executed = { command ->
+			if (command.hasTag(GraphFrameController.EDIT_CONTAINER_TAG)) {
+				(dataController.data?.content as? MetaGraph)?.isManualContainer = true
+			}
+		}
 		dataController.view = WebApplicationDataView(::notifyChanged, onMessage)
 
 		frame = io.antarescircuit.antares.view.AntaresFrameController(dataController)
@@ -662,6 +670,44 @@ class AntaresWebEditor(
 		isSymbolView || editor.view.drawing !is GraphView ||
 			editor.view.selectionManager.selection.all { it is io.antarescircuit.jabbah.graph.view.GraphElementViewWrapper }
 
+	/** The circuit's inputs and outputs that have no pin on its symbol, e.g. added after the symbol was edited by hand. */
+	private fun portsWithoutPins(): List<io.antarescircuit.jabbah.graph.view.GraphPortView<*>> {
+		val c = frame.containerPanelController
+		val drawing = c.containerDrawing ?: return emptyList()
+		val graphView = c.graphView ?: return emptyList()
+		return graphView.getGraphPortViews().filter { v -> v.model.name.let { it != null && drawing.getPortViewComponent(it) == null } }
+	}
+
+	/**
+	 * Adds pins for [portsWithoutPins] to the symbol, below the pins of their side, as symbol edits (so they can be
+	 * undone and are replayed by undo). The desktop lists such ports in a tree to place them by hand.
+	 */
+	fun addMissingSymbolPins() = guarded(Unit) {
+		val c = frame.containerPanelController
+		val drawing = c.containerDrawing ?: return@guarded
+		val graph = c.graphView?.graph ?: return@guarded
+		if (!isSymbolView || !c.editable) return@guarded
+		val pins = drawing.drawables.filterIsInstance<io.antarescircuit.jabbah.graph.container.PortViewComponent>()
+		val box = drawing.drawables.filter { it !is io.antarescircuit.jabbah.graph.container.OriginIndicator }
+			.map { it.boundingBox }.reduceOrNull { a, b -> io.antarescircuit.jabbah.base.geom.Rectangle2D(a).add(b) }
+		val dist = io.antarescircuit.jabbah.graph.container.AbstractContainerDrawingFiller.PIN_DIST.toDouble()
+		val missing = portsWithoutPins()
+		for (input in listOf(true, false)) {
+			val side = pins.filter { it.port.portType.isInput == input }
+			val x = side.firstOrNull()?.location?.x ?: (if (input) box?.minX else box?.maxX) ?: 0.0
+			var y = side.maxOfOrNull { it.location.y }?.plus(dist) ?: box?.minY ?: 0.0
+			for (portView in missing.filter { it.model.portType.isInput == input }) {
+				val port = io.antarescircuit.jabbah.graph.model.module.GraphModelModule.portFactory.createSubGraphPort(portView.model, graph.type)
+				val direction = if (input) io.antarescircuit.jabbah.base.geom.Direction.WEST else io.antarescircuit.jabbah.base.geom.Direction.EAST
+				val view = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortView(port, direction)
+				val pin = io.antarescircuit.jabbah.graph.view.module.GraphViewModule.portViewFactory.createPortViewComponent(view)
+				pin.location = Point2D(x, y)
+				c.editor.commandManager.execute(io.antarescircuit.jabbah.edit.editor.AddCommand(c.editor, pin))
+				y += dist
+			}
+		}
+	}
+
 	private val isSymbolView get() = frame.displayedView == GraphFrameController.DisplayedView.Container
 
 	private fun handleDisplayedViewChanged() {
@@ -703,6 +749,7 @@ class AntaresWebEditor(
 			"speed" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed
 			"speedCategory" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeedCategory.toString()
 			"view" to (if (isSymbolView) "symbol" else "circuit")
+			"missingPins" to jArrStr(if (isSymbolView) portsWithoutPins().mapNotNull { it.model.name } else emptyList())
 			"canUndo" to commandManager.canUndo()
 			"canRedo" to commandManager.canRedo()
 			"undoLabel" to commandManager.getUndoDescription()
