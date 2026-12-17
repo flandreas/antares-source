@@ -111,6 +111,7 @@
             <baseLibraryElement _id='77' id='AsynchronousRAM'/>
             <baseLibraryElement _id='32' id='ROM'/>
             <baseLibraryElement _id='56' id='LUT'/>
+            <baseLibraryElement _id='84' id='Register'/>
             <libraryFolder _id='78'>
               <name>
                 <translation lang='en' text='Deprecated'/>

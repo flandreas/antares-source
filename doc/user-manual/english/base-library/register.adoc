@@ -1,0 +1,42 @@
+= Register
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/register
+
+== Appearance
+
+image:user-manual/base-library/register-edit.png[Register (edit), 200]
+image:user-manual/base-library/register-sim.png[Register (simulation), 200]
+
+== Behavior
+
+The Register stores one value and starts at 0. On each active clock edge, it loads D if WE is asserted. Otherwise, it keeps the stored value. CLR takes priority over writing.
+
+During simulation, the Register displays the currently stored value inside the symbol, but only if there is enough space. Space depends on the "Bit "Width" and "Representation" property value.
+
+== Pins
+
+D:: Data input on the left.
+
+C:: Clock input. The rising edge is active by default.
+
+WE:: Write enable. By default, 0 allows writing and 1 holds the stored value.
+
+OE:: Optional output enable. By default, 0 enables the output and 1 sets it to high impedance. Writing and clearing remain active.
+
+CLR:: Clear. By default, 1 immediately resets the stored value to 0, independent of C and WE.
+
+O:: Data output on the right. It supplies the stored value while enabled.
+
+== Properties
+
+Bit Width:: Number of bits stored, from 1 to 64. Defaults to 8.
+
+Representation:: Number format used to display the output during simulation.
+
+Clock logic:: Positive logic selects the rising edge and negative logic the falling edge.
+
+Write enable logic, Output enable logic, Clear logic:: Positive logic makes the corresponding input active at 1 and negative logic at 0.
+
+Use 'Output enable' input:: Adds the OE pin. If unchecked, the output is always enabled.
+
+Master/slave:: Samples D on the active clock edge if WE is asserted and transfers the sample on the opposite edge, even if WE changes in between. CLR clears both stages immediately.

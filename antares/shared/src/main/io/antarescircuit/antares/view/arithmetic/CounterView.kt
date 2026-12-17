@@ -22,6 +22,7 @@ import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
+import io.antarescircuit.jabbah.draw.style.StyleType
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.edit.model.text.HorizontalAlignment
@@ -65,7 +66,7 @@ class CounterView(
 	}
 
 	internal val label = Label(
-		font = font,
+		font = styleProvider.getStyle(StyleType.TEXT).font,
 		text = "CTR",
 		rotationDisplayStrategy = RotationDisplayStrategy.ROTATE_HALF,
 		horizontalAlignment = HorizontalAlignment.CENTER,

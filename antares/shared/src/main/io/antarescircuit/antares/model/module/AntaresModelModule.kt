@@ -28,6 +28,7 @@ import io.antarescircuit.antares.model.net.*
 import io.antarescircuit.antares.model.output.*
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.port.SubCircuitPort
+import io.antarescircuit.antares.model.register.Register
 import io.antarescircuit.antares.model.signal.BitWidthGraphParamType
 import io.antarescircuit.antares.model.signal.DigitalSignalColor
 import io.antarescircuit.antares.model.signal.DigitalSignalRepresentation
@@ -175,6 +176,7 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("fixedPointConfig", FixedPointConfig::class)
 		typeMap.register("powerOnReset", PowerOnReset::class)
 		typeMap.register("counter", Counter::class)
+		typeMap.register("register", Register::class)
 
 		typeMap.register("truthTable", TruthTable::class)
 		typeMap.register("truthTableInputColumn", TruthTableInputColumn::class)

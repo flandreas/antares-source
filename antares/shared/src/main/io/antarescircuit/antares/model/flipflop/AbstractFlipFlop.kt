@@ -182,11 +182,11 @@ abstract class AbstractFlipFlop(
             }
         }
 
-    override val qOutput: DigitalPort get() = getPort<DigitalPort>(1) as DigitalPort
-    override val qNegOutput: DigitalPort get() = getPort<DigitalPort>(2) as DigitalPort
-    override val presetInput: DigitalPort get() = getPort<DigitalPort>(3) as DigitalPort
-    override val clearInput: DigitalPort get() = getPort<DigitalPort>(4) as DigitalPort
-    override val triggerInput: DigitalPort get() = getPort<DigitalPort>(5) as DigitalPort
+    override val qOutput: DigitalPort get() = getPort<DigitalSignal>(1) as DigitalPort
+    override val qNegOutput: DigitalPort get() = getPort<DigitalSignal>(2) as DigitalPort
+    override val presetInput: DigitalPort get() = getPort<DigitalSignal>(3) as DigitalPort
+    override val clearInput: DigitalPort get() = getPort<DigitalSignal>(4) as DigitalPort
+    override val triggerInput: DigitalPort get() = getPort<DigitalSignal>(5) as DigitalPort
 
     /** ---- Life cycle */
 
