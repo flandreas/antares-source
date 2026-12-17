@@ -112,8 +112,8 @@ function PropertiesDialog({
 				) : (
 					<div className="dialog-body library-form">
 						<p className="subtle library-intro">
-							These settings are stored with the {noun.toLowerCase()} and override your own preferences, so the
-							circuits simulate the same everywhere.
+							These settings are stored with the {noun.toLowerCase()}, so its circuits simulate the same wherever
+							it is opened, including in the desktop app.
 						</p>
 						{properties.preferences.map((p) => (
 							<label key={p.key} className="field">

@@ -170,7 +170,8 @@ private fun WebPropertyRegistry.registerDigitalBase() {
 			"defaultLightColor", "element.property.DigitalGraphView.lightColor", WebPropertyType.Color,
 			get = { it.defaultLightColor },
 			choices = {
-				listOf(WebChoice<LightColor?>("", Translations.getString("$SIGNAL_REPRESENTATION.none"), null)) +
+				// The browser has no system settings, so the fallback names the default it applies
+				listOf(WebChoice<LightColor?>("", "Default (${LightColor.getSystemDefault()})", null)) +
 					LightColor.PREDEFINED.map { WebChoice<LightColor?>(it.customName, it.toString(), it, it.onColor.toCss()) }
 			},
 			group = WebGroups.APPEARANCE,
@@ -192,7 +193,7 @@ private fun WebPropertyRegistry.registerDigitalBase() {
 		optionalEnum(
 			"defaultSignalRepresentation", "element.property.DigitalGraphView.signalRepresentation", DigitalSignalRepresentation.entries,
 			{ it.defaultSignalRepresentation }, { b, v -> b.defaultSignalRepresentation = v },
-			nullLabel = Translations.getString("$SIGNAL_REPRESENTATION.none"),
+			nullLabel = "Default (${DigitalSignalRepresentation.getSystemDefault()})",
 		)
 		enum("netSignalApplierStrategy", "element.property.netSignalApplierStrategy", NetSignalApplierStrategy.entries, { it.netSignalApplierStrategy }, { b, v -> b.netSignalApplierStrategy = v }, group = WebGroups.SIMULATION)
 		size({ it.defaultLogicGateSize }, { b, v -> b.defaultLogicGateSize = v }, baseKey = "element.property.defaultLogicGateSize", key = "defaultLogicGateSize")
