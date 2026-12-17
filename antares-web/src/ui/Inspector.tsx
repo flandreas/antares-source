@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, Plus, X } from 'lucide-react'
 import { engine } from '../core/engine'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MenuButton, type MenuEntry } from './Menu'
 import { circuitPanels, documentInspectors } from './features/registry'
 import { useStoredState } from './hooks'
-import { kindTitle } from './projectActions'
+import { itemNames, kindTitle } from './projectActions'
 import { useConnectMethod, wiringHints } from './Preferences'
 import type { EditorState, PropertyChoice, PropertyDescriptor } from '../core/types'
 
@@ -162,10 +162,34 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 	const sheet = state.circuit ? engine.properties : null
 
 	if (!sheet) {
+		const createQuickCircuit = () => {
+			const existing = itemNames('circuit')
+			let name = 'Circuit'
+			if (existing.includes(name)) {
+				let i = 2
+				while (existing.includes(`Circuit ${i}`)) i++
+				name = `Circuit ${i}`
+			}
+			engine.createCircuit(name, 'digital')
+		}
 		return (
 			<aside className="inspector">
 				{tabs}
-				<div className="inspector-empty">Select a component to edit its properties.</div>
+				<div className="inspector-empty">
+					{!state.circuit && state.project ? (
+						<div className="inspector-empty-state">
+							<strong>No circuit open</strong>
+							<span>Choose a circuit from the project tree or create a new one.</span>
+							{state.mode === 'edit' && (
+								<button type="button" className="btn btn-sm" onClick={createQuickCircuit}>
+									<Plus size={14} /> New circuit
+								</button>
+							)}
+						</div>
+					) : (
+						'Select a component to edit its properties.'
+					)}
+				</div>
 			</aside>
 		)
 	}

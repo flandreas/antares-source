@@ -29,7 +29,7 @@ export const PALETTE_ENTRY_LABEL = 'Find command…'
 const MENUS: Array<[AppMenuId, string]> = [
 	['edit', 'Edit'],
 	['view', 'View'],
-	['simulate', 'Simulate'],
+	['simulate', 'Simulation'],
 	['tools', 'Tools'],
 	['help', 'Help'],
 ]
@@ -41,7 +41,10 @@ function collect(state: EditorState): PaletteCommand[] {
 	const add = (id: string, title: string, entries: MenuEntry[]) => {
 		let heading = ''
 		for (const e of entries) {
-			if (e === 'separator') continue
+			if (e === 'separator') {
+				heading = ''
+				continue
+			}
 			if ('heading' in e) {
 				heading = e.heading
 				continue

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Plus } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
@@ -11,13 +11,13 @@ import { Inspector } from './Inspector'
 import { PreferencesDialog, storedConnectMethod, useConnectMethod, wiringHints } from './Preferences'
 import { ProjectsScreen } from './Projects'
 import { ShortcutsDialog } from './Shortcuts'
-import { Sidebar } from './Sidebar'
+import { Sidebar, type SidebarTab } from './Sidebar'
 import { Toasts } from './Toasts'
 import { dialogViews } from './features/registry'
 import { showIssues } from './features/analysis'
 import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEngineVersion, useMediaQuery, useStoredState } from './hooks'
-import { kindLabel } from './projectActions'
+import { itemNames, kindLabel } from './projectActions'
 import { exportOpen } from './projectMenu'
 
 engine.confirmHandler = (question) =>
@@ -136,6 +136,10 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	const [restoring, setRestoring] = useState(() => engine.lastProject !== null)
 	const [sidebarDocked, setSidebarDocked] = useStoredState('antares.showSidebar', true)
 	const [inspectorDocked, setInspectorDocked] = useStoredState('antares.showInspector', true)
+	const [sidebarTab, setSidebarTab] = useStoredState<SidebarTab>('antares.sidebarTab', 'components')
+	const inlineCreatingRef = useRef(false)
+	const pendingComponentsTabRef = useRef(false)
+	const lastCircuitUuidRef = useRef<string | null>(null)
 	// On narrow screens the panels float over the canvas (see app.css): they start closed and open one at a time
 	const sidebarFloats = useMediaQuery('(max-width: 560px)')
 	const inspectorFloats = useMediaQuery('(max-width: 860px)')
@@ -170,6 +174,47 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			document.removeEventListener('keydown', onKey)
 		}
 	}, [drawer])
+
+	// Switch the sidebar to Components when an empty circuit opens (after any inline naming finishes)
+	useEffect(() => {
+		const uuid = state.circuit?.uuid ?? null
+		if (uuid === lastCircuitUuidRef.current) return
+		lastCircuitUuidRef.current = uuid
+		if (uuid && state.componentCount === 0 && state.mode === 'edit' && !state.document && state.view === 'circuit') {
+			if (inlineCreatingRef.current) pendingComponentsTabRef.current = true
+			else setSidebarTab('components')
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [state.circuit?.uuid, state.componentCount, state.mode, state.document, state.view])
+
+	const handleInlineCreateState = (phase: 'start' | 'done') => {
+		if (phase === 'start') {
+			inlineCreatingRef.current = true
+		} else {
+			inlineCreatingRef.current = false
+			if (
+				pendingComponentsTabRef.current &&
+				engine.state.circuit &&
+				engine.state.componentCount === 0 &&
+				engine.state.mode === 'edit' &&
+				!engine.state.document
+			) {
+				setSidebarTab('components')
+			}
+			pendingComponentsTabRef.current = false
+		}
+	}
+
+	const createQuickCircuit = () => {
+		const existing = itemNames('circuit')
+		let name = 'Circuit'
+		if (existing.includes(name)) {
+			let i = 2
+			while (existing.includes(`Circuit ${i}`)) i++
+			name = `Circuit ${i}`
+		}
+		engine.createCircuit(name, 'digital')
+	}
 
 	// Reopen the most recent project. Runs after CanvasArea has bound the canvases (child effects run first).
 	useEffect(() => {
@@ -281,11 +326,27 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 			{sidebar && (
 				<Sidebar
 					state={state}
+					tab={sidebarTab}
+					onTabChange={setSidebarTab}
 					onClose={sidebarFloats ? () => setDrawer(null) : undefined}
 					onItemOpen={sidebarFloats ? () => setDrawer(null) : undefined}
+					onInlineCreateState={handleInlineCreateState}
 				/>
 			)}
 			<CanvasArea state={state} />
+			{state.project && !state.circuit && !state.document && !restoring && (
+				<div className="canvas-empty no-circuit-overlay">
+					<div className="canvas-empty-card no-circuit-card">
+						<strong>No circuit open</strong>
+						<span>Select a circuit from the project tree, or create a new one to start building.</span>
+						{state.mode === 'edit' && (
+							<button type="button" className="btn btn-primary btn-sm" onClick={createQuickCircuit}>
+								<Plus size={14} /> New circuit
+							</button>
+						)}
+					</div>
+				</div>
+			)}
 			{inspector && <Inspector state={state} onClose={inspectorFloats ? () => setDrawer(null) : undefined} />}
 			<StatusBar
 				sidebar={sidebar}

@@ -3,7 +3,7 @@ import { engine } from '../core/engine'
 import { dialogs } from './Dialogs'
 import { showImageExport } from './features/export/ImageExportDialog'
 import { acpToProject, projectToAcp } from '../core/projectFile'
-import type { ItemKind, ProjectNode } from '../core/types'
+import type { ItemKind, ProjectItem, ProjectNode } from '../core/types'
 
 function uniqueName(base: string, existing: string[]): string {
 	if (!existing.includes(base)) return base
@@ -171,6 +171,11 @@ export async function renameItem(item: { uuid: string; name: string; kind: ItemK
 	if (name && name !== item.name) engine.renameItem(item.uuid, name)
 }
 
+function flattenProjectItems(nodes: ProjectNode[] | null, into: ProjectItem[] = []): ProjectItem[] {
+	nodes?.forEach((n) => (n.kind === 'folder' ? flattenProjectItems(n.children, into) : into.push(n)))
+	return into
+}
+
 export async function deleteItem(item: { uuid: string; name: string; kind: ItemKind }): Promise<void> {
 	const ok = await dialogs.confirm({
 		title: `Delete ${kindLabel(item.kind)}`,
@@ -182,7 +187,22 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 		confirmLabel: 'Delete',
 		danger: true,
 	})
-	if (ok) engine.deleteItem(item.uuid)
+	if (!ok) return
+	const wasOpen = engine.state.circuit?.uuid === item.uuid || engine.state.document?.uuid === item.uuid
+	let fallbackUuid: string | null = null
+	if (wasOpen) {
+		const all = flattenProjectItems(engine.items)
+		const index = all.findIndex((x) => x.uuid === item.uuid)
+		const remaining = all.filter((x) => x.uuid !== item.uuid)
+		const remainingCircuits = remaining.filter((x) => x.kind === 'circuit')
+		const defaultCircuit = remainingCircuits.find((x) => x.isDefault)
+		const neighbor =
+			(index >= 0 ? all.slice(index + 1).find((x) => x.kind === 'circuit') : undefined) ??
+			(index > 0 ? [...all.slice(0, index)].reverse().find((x) => x.kind === 'circuit') : undefined)
+		fallbackUuid = (defaultCircuit ?? neighbor ?? remainingCircuits[0] ?? remaining[0])?.uuid ?? null
+	}
+	await engine.api.deleteItem(item.uuid)
+	if (wasOpen && fallbackUuid) engine.openItem(fallbackUuid)
 }
 
 /** Like [kindLabel], capitalized for headings and badges. */
