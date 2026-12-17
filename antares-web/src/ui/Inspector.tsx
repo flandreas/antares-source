@@ -211,9 +211,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 	const headerTitle =
 		sheet.isCircuit && isSymbol
 			? state.circuit?.name || sheet.title
-			: state.selectionCount > 1
-				? `${state.selectionCount} items`
-				: sheet.title
+			: sheet.title
 	const emptyMessage = sheet.isCircuit
 		? isSymbol
 			? 'Select a shape or pin to edit its properties.'

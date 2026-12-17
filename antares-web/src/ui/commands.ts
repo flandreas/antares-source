@@ -119,7 +119,8 @@ export const commands: Command[] = [
 		id: 'pause',
 		label: 'Pause / resume',
 		group: 'Simulation',
-		shortcut: 'P',
+		// Not a plain letter: while simulating, letters also go to keyboard components in the circuit
+		shortcut: 'Mod+P',
 		enabled: (s) => s.mode === 'simulate',
 		run: () => engine.togglePause(),
 	},

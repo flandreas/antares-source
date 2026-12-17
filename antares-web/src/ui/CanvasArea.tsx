@@ -269,7 +269,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										type="button"
 										className="icon-btn"
 										onClick={() => engine.togglePause()}
-										title={`${state.paused ? 'Resume' : 'Pause'} (${formatShortcut('Mod+P')})`}
+										title={`${state.paused ? 'Resume' : 'Pause'} (${formatShortcut(command('pause').shortcut ?? '')})`}
 									>
 										{state.paused ? <Play size={16} /> : <Pause size={16} />}
 									</button>
@@ -336,7 +336,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 						type="button"
 						className="zoom-value"
 						onClick={() => engine.zoomToNormal()}
-						title={`Reset to 100% (${formatShortcut('Mod+1')})`}
+						title={`Reset to 100% (${formatShortcut(command('zoomNormal').shortcut ?? '')})`}
 					>
 						{Math.round((state.zoom * 100) / (window.devicePixelRatio || 1))}%
 					</button>
