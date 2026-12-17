@@ -41,7 +41,7 @@ register(
 )
 
 function onKeyDown(e: KeyboardEvent) {
-	if (document.querySelector('.dialog-backdrop, .projects-home')) return
+	if (!engine.started || document.querySelector('.dialog-backdrop, .projects-home')) return
 	if (matches(e, FIND_SHORTCUT)) {
 		// Keep the browser's own find for documents and the project screen
 		if (!canFind(engine.state)) return
@@ -60,6 +60,7 @@ function onKeyDown(e: KeyboardEvent) {
 // Close the find bar when switching projects, switching circuits, or opening a non-circuit document
 let lastScope: string | null = null
 const unsubscribeEngine = engine.subscribe(() => {
+	if (!engine.started) return
 	const s = engine.state
 	const scope = s.project && s.circuit && !s.document ? `${s.project.uuid}:${s.circuit.uuid}` : null
 	if (lastScope !== null && scope !== lastScope) findBar.hide()
