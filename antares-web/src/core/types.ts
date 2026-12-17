@@ -128,6 +128,8 @@ export interface PropertyDescriptor {
 	choices: PropertyChoice[] | null
 	min: number | null
 	max: number | null
+	/** Whether the value may be left empty (null) */
+	optional: boolean
 }
 
 export interface PropertySheet {

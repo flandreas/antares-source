@@ -293,7 +293,9 @@ function TextField({ id, property: p, readOnly }: { id: string; property: Proper
 			return
 		}
 		if (value === external) return
-		if (numeric) {
+		if (numeric && p.optional && value.trim() === '') {
+			engine.setProperty(p.key, null)
+		} else if (numeric) {
 			const n = Number(value)
 			if (value.trim() === '' || Number.isNaN(n) || (p.type === 'integer' && !Number.isInteger(n))) {
 				setValue(external)
@@ -346,6 +348,7 @@ function TextField({ id, property: p, readOnly }: { id: string; property: Proper
 			min={p.min ?? undefined}
 			max={p.max ?? undefined}
 			step={p.type === 'integer' ? 1 : 'any'}
+			placeholder={numeric && p.optional ? 'None' : undefined}
 			inputMode={numeric ? 'decimal' : undefined}
 			onChange={(e) => setValue(e.target.value)}
 			onKeyDown={(e) => {

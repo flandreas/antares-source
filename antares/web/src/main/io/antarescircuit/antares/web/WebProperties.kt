@@ -40,6 +40,7 @@ internal fun <B : Any, V> WebProperty<B, V>.describe(bean: B, allowedChoiceIds: 
 		"choices" to choiceList?.let { jArr(it) }
 		"min" to property.min
 		"max" to property.max
+		"optional" to property.optional
 	}
 }
 

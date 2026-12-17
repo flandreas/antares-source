@@ -125,6 +125,7 @@ internal class WebPropertyBuilder<B : Any> {
 		min = min?.toDouble(),
 		toJs = { it?.toDouble() },
 		fromJs = { jsNumber(it)?.let { d -> checkRange(d, min?.toDouble(), null).toLong() } },
+		optional = true,
 	))
 
 	fun double(

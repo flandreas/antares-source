@@ -36,6 +36,7 @@ internal class WebChoice<V>(val id: String, val label: String, val value: V, val
  * @param choices the selectable values of [WebPropertyType.Choice] properties
  * @param evaluate optionally evaluates a parsed value in the context of the edited circuit (e.g. expressions)
  * @param apply optional custom application instead of an undoable property command, see [runPropertyCommand]
+ * @param optional whether the value may be left empty (`null`), e.g. an optional number
  */
 internal class WebProperty<B : Any, V>(
 	val key: String,
@@ -53,6 +54,7 @@ internal class WebProperty<B : Any, V>(
 	val fromJs: (Any?) -> V? = { it as V? },
 	val evaluate: ((V, Editor) -> V)? = null,
 	val apply: ((B, V?, Editor) -> Unit)? = null,
+	val optional: Boolean = false,
 ) {
 	val label: String get() = Translations.getOptionalString("$baseKey.name")?.let { formatParams(it) } ?: key
 
