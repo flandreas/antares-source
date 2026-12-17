@@ -244,6 +244,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		val graphType = if (type == "analog") AntaresGraphTypes.Analog else AntaresGraphTypes.Digital
 		MetaGraph.validateName(TranslatableText(name))
 		ctx.saveNow()
+		if (graphType == AntaresGraphTypes.Analog) useAnalogComponents(library)
 		val element = library.libraryService.addContainerLibraryElement(library, MetaGraph.create(TranslatableText(name), graphType), directory)
 		ctx.openItem(element.uuid.id)
 		element.uuid.id
@@ -614,4 +615,11 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			)
 		}
 	}
+}
+
+/** Makes the analog components available in [library] (a project or user library); they aren't used by default. */
+internal fun useAnalogComponents(library: Library) {
+	io.antarescircuit.antares.AntaresApplication.ANALOG_LIBRARY_IDS.map { io.antarescircuit.jabbah.base.UUID(it) }
+		.filter { !library.expandedImports.contains(it) }
+		.forEach { library.libraryService.addImport(library, it) }
 }

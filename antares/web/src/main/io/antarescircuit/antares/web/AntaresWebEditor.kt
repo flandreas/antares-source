@@ -1097,12 +1097,7 @@ class AntaresWebEditor(
 		MetaGraph.validateName(TranslatableText(name))
 		saveNow()
 		val metaGraph = MetaGraph.create(TranslatableText(name), graphType)
-		// Analog circuits need the analog components, which projects don't use by default
-		if (graphType == AntaresGraphTypes.Analog && project is Project) {
-			io.antarescircuit.antares.AntaresApplication.ANALOG_LIBRARY_IDS.map(::UUID)
-				.filter { !project.expandedImports.contains(it) }
-				.forEach { project.libraryService.addImport(project, it) }
-		}
+		if (graphType == AntaresGraphTypes.Analog) useAnalogComponents(project)
 		val element = project.libraryService.addContainerLibraryElement(project, metaGraph, project)
 		openItem(element.uuid.id)
 	}
