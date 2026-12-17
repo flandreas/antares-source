@@ -185,11 +185,34 @@ internal class WebGraphDesktopView(
 internal class WebContainerPanelView(
 	private val notify: Notify,
 	private val controller: () -> io.antarescircuit.jabbah.graph.ui.container.ContainerPanelController?,
-	/** The data of the circuit whose symbol is shown, for its stored "manual symbol" flag and for saving repairs. */
+	/** The data of the circuit whose symbol is shown, for its stored "manual symbol" flag. */
 	private val data: () -> io.antarescircuit.jabbah.app.ApplicationDataViewController? = { null },
+	/** Marks the circuit as changed, so that a symbol completed on opening is saved with the next autosave. */
+	private val markChanged: () -> Unit = {},
 	private val eventBus: io.antarescircuit.jabbah.base.event.EventBus = io.antarescircuit.jabbah.base.module.BaseModule.eventBus,
 ) : ContainerPanelView {
 	private var isManualContainer = false
+
+	/** The last change came from undo or redo, which restore the symbol along with the circuit. */
+	private var undoing = false
+	private var layoutPending = false
+
+	private val commandHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.edit.CommandEvent> = {
+		undoing = it.type == io.antarescircuit.jabbah.edit.CommandEventType.UNDO || it.type == io.antarescircuit.jabbah.edit.CommandEventType.REDO
+	}
+
+	/**
+	 * Lays out the symbol after the current change, unless that was an undo or redo: replaying a snapshot restores the
+	 * symbol it had, and regenerating it then could discard a symbol edited by hand.
+	 */
+	private fun scheduleLayout() {
+		if (layoutPending) return
+		layoutPending = true
+		io.antarescircuit.jabbah.base.System.invokeLater {
+			layoutPending = false
+			if (!undoing && requiresAutoLayout) generateContainerDrawing()
+		}
+	}
 
 	/**
 	 * The symbol is generated, not edited by hand. Besides the controller's flag (which follows the undo history and
@@ -204,16 +227,16 @@ internal class WebContainerPanelView(
 		get() = (data()?.data?.content as? io.antarescircuit.jabbah.graph.MetaGraph)?.isManualContainer == true
 
 	private val portViewHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.view.editor.GraphPortViewEvent> = {
-		if (requiresAutoLayout) generateContainerDrawing()
+		if (requiresAutoLayout) scheduleLayout()
 	}
 	private val portNameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.model.GraphPortNameChanged<*>> = {
-		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
+		if (requiresAutoLayout && ownsPort(it.graphPort)) scheduleLayout()
 	}
 	private val portTypeHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.model.GraphPortTypeChanged<*>> = {
-		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
+		if (requiresAutoLayout && ownsPort(it.graphPort)) scheduleLayout()
 	}
 	private val nameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent> = {
-		if (requiresAutoLayout && it.owner === controller()?.graphView?.graph) generateContainerDrawing()
+		if (requiresAutoLayout && it.owner === controller()?.graphView?.graph) scheduleLayout()
 	}
 
 	init {
@@ -221,6 +244,7 @@ internal class WebContainerPanelView(
 		eventBus.register(io.antarescircuit.jabbah.graph.model.GraphPortNameChanged::class, portNameHandler)
 		eventBus.register(io.antarescircuit.jabbah.graph.model.GraphPortTypeChanged::class, portTypeHandler)
 		eventBus.register(io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent::class, nameHandler)
+		eventBus.register(io.antarescircuit.jabbah.edit.CommandEvent::class, commandHandler)
 	}
 
 	private fun ownsPort(port: Any): Boolean = controller()?.graphView?.graph?.graphPorts?.contains(port) == true
@@ -228,15 +252,15 @@ internal class WebContainerPanelView(
 	override val rightSidebarOpen: Boolean = false
 	override fun dataChanged() {
 		// Generated symbols saved without some of their pins (e.g. by earlier versions of the web editor) get them now
+		undoing = false
 		val c = controller()
 		val drawing = c?.containerDrawing
 		val ports = c?.graphView?.graph?.graphPorts
-		if (requiresAutoLayout && drawing != null && ports != null &&
-			ports.any { port -> port.name.let { it != null && drawing.getPortViewComponent(it) == null } }
-		) {
+		val missingPins = { drawing != null && ports != null && ports.any { port -> port.name.let { it != null && drawing.getPortViewComponent(it) == null } } }
+		if (requiresAutoLayout && missingPins()) {
 			generateContainerDrawing()
-			// Store the completed symbol, also if the circuit isn't edited further
-			if (c?.editable == true) data()?.let { d -> io.antarescircuit.jabbah.base.System.invokeLater { if (d.data != null) d.save() } }
+			// Saved with the next autosave (keeping the undo history), if the pins could be added
+			if (c?.editable == true && !missingPins()) markChanged()
 		}
 		notify()
 	}
@@ -258,6 +282,7 @@ internal class WebContainerPanelView(
 		eventBus.unregister(portNameHandler)
 		eventBus.unregister(portTypeHandler)
 		eventBus.unregister(nameHandler)
+		eventBus.unregister(commandHandler)
 	}
 }
 

@@ -438,7 +438,13 @@ class AntaresWebEditor(
 		panel.graphHierarchyController.view = passive
 		panel.view = WebGraphPanelView(editView, ::notifyChanged)
 
-		frame.containerPanelController.view = WebContainerPanelView(::notifyChanged, { frame.containerPanelController }, { dataController })
+		frame.containerPanelController.view = WebContainerPanelView(
+			::notifyChanged, { frame.containerPanelController }, { dataController },
+			markChanged = {
+				unsaved = true
+				scheduleAutosave()
+			},
+		)
 		frame.containerPanelController.propertyPanelController.view = passive
 		frame.containerPanelController.symbolComparatorController.view = passive
 		frame.containerPanelController.symbolComparatorController.libraryTreeViewController.view = WebLibraryViews {}
@@ -505,6 +511,10 @@ class AntaresWebEditor(
 	/** ---- Events */
 
 	private fun handleEvent(event: Any) {
+		// However a simulation ends (stopped, another item, project or library opened), the next one starts running
+		if (event is io.antarescircuit.jabbah.graph.app.ApplicationModeEvent && ::frame.isInitialized && !modeHolder.currentMode.isExecute()) {
+			resetStepping()
+		}
 		if (event is CommandEvent && event.type in DOCUMENT_CHANGES) {
 			unsaved = true
 			revision++
@@ -867,7 +877,6 @@ class AntaresWebEditor(
 		if (simulating && dataController.data == null) return@guarded
 		if (simulating) saveNow()
 		modeHolder.setMode(if (simulating) ApplicationMode.EXECUTE else ApplicationMode.EDIT) {}
-		if (!simulating) resetStepping()
 	}
 
 	/** Lets the next simulation start running, also when the last one was paused or stepped. */
@@ -1056,7 +1065,6 @@ class AntaresWebEditor(
 		if (LibraryModule.libraryHolder.l?.uuid?.id == uuid) return@guarded
 		saveNow()
 		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
-		resetStepping()
 		editor.commandManager.reset()
 		dataController.openProject(LibraryIdentification(UUID(uuid), LOCAL_USER))
 	}
@@ -1150,7 +1158,6 @@ class AntaresWebEditor(
 		if (openItemUuid == uuid) return@guarded
 		saveNow()
 		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
-		resetStepping()
 		editor.commandManager.reset()
 		// Another item opens with its contents, not with the symbol the previous circuit showed
 		if (isSymbolView) frame.viewDesktopAction.execute(actionEvent("circuit"))

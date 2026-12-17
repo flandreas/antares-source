@@ -484,8 +484,17 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 			copy.name = Name(name)
 			TruthTableLibraryItem(copy).let { it to it.uuid.id }
 		} else {
-			val text = withIdentifierNames(table, truthTableService.generateExpressions(table, BooleanExpressionNotation.fromProperties()))
-			BooleanExpressionLibraryItem(TranslatableText(name), text, table.allNamesAreSingleChar).let { it to it.uuid.id }
+			// AND may only be omitted if the expressions are read back with single-character names, which requires
+			// all names (outputs too) to be single characters
+			val singleChar = table.allNamesAreSingleChar
+			val omitAnd = singleChar && BaseModule.properties.getBoolean(BooleanExpressionNotation.PROP_OMIT_AND)
+			val writer = io.antarescircuit.antares.model.expression.StandardBooleanExpressionWriter.ofNotation(BooleanExpressionNotation.fromProperties())
+			val generated = (table.inputColumnCount until table.columnCount).joinToString("") { column ->
+				val ast = io.antarescircuit.antares.model.quinemccluskey.DnfToBooleanExpression(table, truthTableService.generateDnf(table, column)).build()
+				writer.write(table, ast, column, omitAnd) + "\n"
+			}
+			val text = withIdentifierNames(table, generated)
+			BooleanExpressionLibraryItem(TranslatableText(name), text, singleChar).let { it to it.uuid.id }
 		}
 		add(item, sourceItem(source))
 		if (open) ctx.openItem(uuid)
