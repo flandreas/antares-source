@@ -77,26 +77,29 @@ kbd {
 /* ---- Layout */
 
 .app {
+	--side-col: var(--sidebar-w);
+	--ai-col: 0px;
+	--inspector-col: var(--inspector-w);
 	display: grid;
 	height: 100%;
 	grid-template-rows: var(--topbar-h) 1fr var(--statusbar-h);
-	grid-template-columns: var(--sidebar-w) 1fr var(--inspector-w);
+	grid-template-columns: var(--side-col) minmax(0, 1fr) var(--ai-col) var(--inspector-col);
 	grid-template-areas:
-		'top top top'
-		'side main inspector'
-		'status status status';
+		'top top top top'
+		'side main ai inspector'
+		'status status status status';
 }
 
 .app.no-sidebar {
-	grid-template-columns: 0 1fr var(--inspector-w);
+	--side-col: 0px;
+}
+
+.app.has-ai {
+	--ai-col: min(340px, 34vw);
 }
 
 .app.no-inspector {
-	grid-template-columns: var(--sidebar-w) 1fr 0;
-}
-
-.app.no-sidebar.no-inspector {
-	grid-template-columns: 0 1fr 0;
+	--inspector-col: 0px;
 }
 
 /* ---- Buttons */
@@ -2153,7 +2156,7 @@ textarea.input {
 /* At the canvas's bottom right, above the zoom controls (34px), so they don't cover the inspector or the controls */
 .toasts {
 	position: fixed;
-	right: calc(var(--inspector-w) + var(--space-3));
+	right: calc(var(--inspector-col) + var(--ai-col) + var(--space-3));
 	bottom: calc(var(--statusbar-h) + var(--space-3) + 34px + var(--space-2));
 	z-index: 120;
 	display: flex;
@@ -2174,10 +2177,6 @@ textarea.input {
 	box-shadow: var(--shadow-pop);
 	pointer-events: auto;
 	animation: toast-in 180ms var(--ease);
-}
-
-.app.no-inspector .toasts {
-	right: var(--space-3);
 }
 
 /* Over a dialog: in the corner of the dimmed backdrop */
@@ -2355,15 +2354,10 @@ textarea.input {
 }
 
 @media (max-width: 860px) {
-	/* The inspector floats over the canvas, the sidebar stays in the layout */
-	.app,
-	.app.no-inspector {
-		grid-template-columns: var(--sidebar-w) 1fr 0;
-	}
-
-	.app.no-sidebar,
-	.app.no-sidebar.no-inspector {
-		grid-template-columns: 0 1fr 0;
+	/* The inspector and AI panel float over the canvas, the sidebar stays in the layout */
+	.app {
+		--inspector-col: 0px;
+		--ai-col: 0px;
 	}
 
 	.toasts {
@@ -2407,10 +2401,8 @@ textarea.input {
 }
 
 @media (max-width: 560px) {
-	.app,
-	.app.no-inspector,
-	.app.no-sidebar {
-		grid-template-columns: 0 1fr 0;
+	.app {
+		--side-col: 0px;
 	}
 
 	.sidebar {

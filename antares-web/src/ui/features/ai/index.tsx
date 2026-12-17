@@ -1,18 +1,16 @@
-// The AI circuit assistant (desktop: ShowAiChatAction, AiChatPanelSwing): a chat panel next to the circuit,
+// The AI circuit assistant (desktop: ShowAiChatAction, AiChatPanelSwing): a chat panel docked next to the circuit,
 // toggled from the Tools menu or with Mod+Alt+A.
 import { MessageSquareText } from 'lucide-react'
 import { matches } from '../../commands'
-import { appMenuContributions, canvasOverlays, register, shortcutDocs } from '../registry'
+import { appMenuContributions, register, shortcutDocs } from '../registry'
 import { AiChatPanel } from './AiChatPanel'
 import { chat, useChat } from './chat'
 import './ai.css'
 
 const SHORTCUT = 'Mod+Alt+A'
 
-function AiOverlay() {
-	const { open } = useChat()
-	return open ? <AiChatPanel /> : null
-}
+export { AiChatPanel }
+export const useAiOpen = () => useChat().open
 
 register(appMenuContributions.tools, (c) => c.id, {
 	id: 'ai',
@@ -26,10 +24,8 @@ register(appMenuContributions.tools, (c) => c.id, {
 	],
 })
 
-register(canvasOverlays, (o) => o.id, { id: 'ai', component: AiOverlay })
-
 const onKey = (e: KeyboardEvent) => {
-	if (matches(e, SHORTCUT) && !document.querySelector('.dialog-backdrop')) {
+	if (matches(e, SHORTCUT) && !document.querySelector('.dialog-backdrop, .projects-home')) {
 		e.preventDefault()
 		chat.toggle()
 	}

@@ -3,6 +3,7 @@ import { Search, TextSearch } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { matches } from '../../commands'
+import { closeAllMenus } from '../../Menu'
 import { appMenuContributions, canvasTopItems, register, shortcutDocs } from '../registry'
 import { PALETTE_ENTRY_LABEL, showCommandPalette } from './CommandPalette'
 import { FindBar } from './FindBar'
@@ -45,12 +46,29 @@ function onKeyDown(e: KeyboardEvent) {
 		// Keep the browser's own find for documents and the project screen
 		if (!canFind(engine.state)) return
 		e.preventDefault()
+		e.stopPropagation()
+		closeAllMenus()
 		findBar.show()
 	} else if (matches(e, PALETTE_SHORTCUT) || matches(e, PALETTE_ALT_SHORTCUT)) {
 		e.preventDefault()
+		e.stopPropagation()
+		closeAllMenus()
 		showCommandPalette()
 	}
 }
 
-window.addEventListener('keydown', onKeyDown)
-import.meta.hot?.dispose(() => window.removeEventListener('keydown', onKeyDown))
+// Close the find bar when switching projects, switching circuits, or opening a non-circuit document
+let lastScope: string | null = null
+const unsubscribeEngine = engine.subscribe(() => {
+	const s = engine.state
+	const scope = s.project && s.circuit && !s.document ? `${s.project.uuid}:${s.circuit.uuid}` : null
+	if (lastScope !== null && scope !== lastScope) findBar.hide()
+	lastScope = scope
+})
+
+// Capture phase so Mod+F / Mod+K work even when focus is inside the sidebar or another control
+window.addEventListener('keydown', onKeyDown, true)
+import.meta.hot?.dispose(() => {
+	window.removeEventListener('keydown', onKeyDown, true)
+	unsubscribeEngine()
+})

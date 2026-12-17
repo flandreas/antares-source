@@ -14,6 +14,7 @@ import { ShortcutsDialog } from './Shortcuts'
 import { Sidebar, type SidebarTab } from './Sidebar'
 import { Toasts } from './Toasts'
 import { dialogViews } from './features/registry'
+import { AiChatPanel, useAiOpen } from './features/ai'
 import { showIssues } from './features/analysis'
 import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEngineVersion, useMediaQuery, useStoredState } from './hooks'
@@ -142,6 +143,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	// On narrow screens the panels float over the canvas (see app.css): they start closed and open one at a time
 	const sidebarFloats = useMediaQuery('(max-width: 560px)')
 	const inspectorFloats = useMediaQuery('(max-width: 860px)')
+	const aiOpen = useAiOpen() && !!state.circuit && !state.document
 	const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null)
 	const sidebar = sidebarFloats ? drawer === 'sidebar' : sidebarDocked
 	const inspector = inspectorFloats ? drawer === 'inspector' : inspectorDocked
@@ -305,7 +307,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 	const noProject = !state.project && !restoring
 
 	return (
-		<div className={`app${sidebar ? '' : ' no-sidebar'}${inspector ? '' : ' no-inspector'}`}>
+		<div className={`app${sidebar ? '' : ' no-sidebar'}${inspector ? '' : ' no-inspector'}${aiOpen ? ' has-ai' : ''}`}>
 			<TopBar
 				state={state}
 				dark={dark}
@@ -347,6 +349,7 @@ function Editor({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => v
 					</div>
 				</div>
 			)}
+			{aiOpen && <AiChatPanel />}
 			{floatingDrawer && (
 				<div
 					className="drawer-backdrop"

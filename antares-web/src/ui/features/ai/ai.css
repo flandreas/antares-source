@@ -1,38 +1,26 @@
-/* ---- AI assistant panel, docked at the right of the canvas (left of side views), which gets narrower */
-
-.canvas-area {
-	--ai-w: min(340px, 45%);
-	--ai-offset: 0px;
-}
-
-.canvas-area.has-side {
-	--ai-offset: var(--side-w);
-}
-
-.canvas-area.canvas-area:has(> .ai-panel) .editor-canvas {
-	right: calc(var(--ai-offset) + var(--ai-w));
-	width: auto;
-}
-
-.canvas-area.canvas-area:has(> .ai-panel) .canvas-overlay.bottom-right {
-	right: calc(var(--ai-offset) + var(--ai-w) + var(--space-3));
-}
-
-.canvas-area.canvas-area:has(> .ai-panel) .canvas-top {
-	right: calc(var(--ai-offset) + var(--ai-w) + var(--space-3));
-}
+/* ---- AI assistant panel, docked next to the canvas in the app grid so the canvas shrinks */
 
 .ai-panel {
-	position: absolute;
-	z-index: 3;
-	top: 0;
-	right: var(--ai-offset);
-	bottom: 0;
-	width: var(--ai-w);
+	grid-area: ai;
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
 	background: var(--bg-raised);
 	border-left: 1px solid var(--border);
+}
+
+@media (max-width: 860px) {
+	.ai-panel {
+		position: fixed;
+		z-index: 20;
+		top: var(--topbar-h);
+		right: 0;
+		bottom: var(--statusbar-h);
+		width: min(340px, 90vw);
+		box-shadow: var(--shadow-pop);
+	}
 }
 
 .ai-header {
