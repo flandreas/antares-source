@@ -52,6 +52,37 @@ function wasmEngine(): Plugin {
 	}
 }
 
+/**
+ * Emits the service worker (`sw-template.js`) with the files the editor needs to start offline: all build assets,
+ * the Wasm engine, translations and the system library. Sample projects are cached once they were opened.
+ */
+function serviceWorker(): Plugin {
+	return {
+		name: 'antares-service-worker',
+		apply: 'build',
+		generateBundle(_options, bundle) {
+			const publicDir = fileURLToPath(new URL('./public', import.meta.url))
+			const publicFiles = (dir: string) =>
+				existsSync(join(publicDir, dir)) ? readdirSync(join(publicDir, dir)).map((f) => `/${dir}/${f}`) : []
+			const precache = [
+				'/',
+				'/favicon.svg',
+				'/data/index.json',
+				'/data/system.json',
+				...publicFiles('wasm'),
+				...publicFiles('data/translations'),
+				...Object.keys(bundle)
+					.filter((f) => !f.endsWith('.map') && f !== 'index.html')
+					.map((f) => `/${f}`),
+			]
+			const source = readFileSync(fileURLToPath(new URL('./sw-template.js', import.meta.url)), 'utf8')
+				.replace('__VERSION__', `${version}-${Date.now().toString(36)}`)
+				.replace('__PRECACHE__', JSON.stringify(precache, null, '\t'))
+			this.emitFile({ type: 'asset', fileName: 'sw.js', source })
+		},
+	}
+}
+
 /** Restarts the dev server when the Kotlin library is rebuilt, so that it is pre-bundled again. */
 function reloadOnKotlinBuild(): Plugin {
 	return {
@@ -133,7 +164,7 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-	plugins: [react(), kotlinOptimizations(), contentSecurityPolicy(), wasmEngine(), reloadOnKotlinBuild()],
+	plugins: [react(), kotlinOptimizations(), contentSecurityPolicy(), wasmEngine(), serviceWorker(), reloadOnKotlinBuild()],
 	define: { __APP_VERSION__: JSON.stringify(version) },
 	resolve: kotlinDev
 		? {

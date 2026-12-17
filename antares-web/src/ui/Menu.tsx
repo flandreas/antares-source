@@ -235,7 +235,8 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 							itemRefs.current[i] = el
 						}}
 						type="button"
-						role="menuitem"
+						role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+						aria-checked={entry.checked}
 						tabIndex={active === i ? 0 : -1}
 						className={`menu-item${entry.danger ? ' danger' : ''}${entry.back ? ' menu-back' : ''}${active === i ? ' active' : ''}`}
 						disabled={entry.disabled}

@@ -10,3 +10,10 @@ createRoot(document.getElementById('root')!).render(
 		<App />
 	</StrictMode>,
 )
+
+// Lets the editor start offline once it was loaded (not in development, where files change all the time)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+	window.addEventListener('load', () => {
+		navigator.serviceWorker.register('/sw.js').catch((e: unknown) => console.warn('Offline support is unavailable:', e))
+	})
+}

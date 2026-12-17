@@ -79,6 +79,15 @@ function choices(heading: string, list: Choice[], current: string, select: (id: 
 	return ['separator', { heading }, ...list.map((c): MenuEntry => ({ label: label(c), checked: c.id === current, onSelect: () => select(c.id) }))]
 }
 
+/** The engine's speed categories under the names of the speed slider. */
+const speedNames: Record<string, string> = { Explore: 'slow', Observe: 'normal', Use: 'fast' }
+
+/** "With speed 'Observe' or slower" in the slider's terms: "At normal speed or slower". */
+function scenarioModeLabel(c: Choice): string {
+	const category = /'(\w+)'/.exec(c.label)?.[1]
+	return c.id === 'speedLimitOrSlower' && category ? `At ${speedNames[category] ?? category} speed or slower` : c.label
+}
+
 const noiseLabels: Record<string, string> = {
 	'execution.noiseGenerator.none': 'No noise',
 	'execution.noiseGenerator.random': 'Random noise',
@@ -109,7 +118,7 @@ export function simulationPaletteEntries(state: EditorState): MenuEntry[] {
 		'separator',
 		{ heading: 'Display' },
 		option(sim, 'simulationTime', 'Show simulation time'),
-		...choices('Show scenario texts', sim.scenarioModes, sim.scenarioMode, simulationApi.setScenarioMode),
+		...choices('Show scenario texts', sim.scenarioModes, sim.scenarioMode, simulationApi.setScenarioMode, scenarioModeLabel),
 		'separator',
 		{ heading: 'Breakpoints' },
 		option(sim, 'pauseOnIssue', 'Pause on issue'),
@@ -477,7 +486,7 @@ function SimulationSettingsPopover({
 						>
 							{sim.scenarioModes.map((c) => (
 								<option key={c.id} value={c.id}>
-									{c.label}
+									{scenarioModeLabel(c)}
 								</option>
 							))}
 						</select>

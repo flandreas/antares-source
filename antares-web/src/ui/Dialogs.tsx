@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { closeAllMenus } from './Menu'
+import { closeAllMenus, focusActiveCanvas } from './Menu'
 
 // A small promise-based dialog system: `await dialogs.prompt(...)` from anywhere.
 
@@ -215,9 +215,10 @@ export function useModal<T extends HTMLElement>(onCancel: () => void) {
 			// Once the dialog is removed (it stays when React re-runs effects in development), unless focus moved on
 			queueMicrotask(() => {
 				const focusLost = !document.activeElement || document.activeElement === document.body
-				if (!el.isConnected && focusLost && opener instanceof HTMLElement && opener.isConnected && !opener.closest('[inert]')) {
-					opener.focus({ preventScroll: true })
-				}
+				if (el.isConnected || !focusLost) return
+				// The opener may be gone, e.g. a menu item; the canvas then takes the keyboard again
+				if (opener instanceof HTMLElement && opener.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true })
+				else if (modals.length === 0) focusActiveCanvas()
 			})
 		}
 	}, [opener])

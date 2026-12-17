@@ -140,7 +140,12 @@ export async function openSample(uuid: string): Promise<void> {
 		const projectUuid = await engine.importSample(uuid)
 		if (projectUuid) await engine.openProject(projectUuid)
 	} catch (e) {
-		engine.message('error', 'Could not open example', String(e))
+		const text = navigator.onLine
+			? e instanceof Error
+				? e.message
+				: String(e)
+			: "You're offline. Examples you haven't opened before need an internet connection."
+		engine.message('error', 'Could not open example', text)
 	}
 }
 
