@@ -9,4 +9,8 @@ export default {
 	cantCreateCircuit: 'Schaltung kann nicht erzeugt werden',
 	cantCreateTruthTable: 'Wahrheitstabelle kann nicht erzeugt werden',
 	createTruthTable: 'Wahrheitstabelle erzeugen',
+	shortcutSelect: 'Auswählen und verschieben',
+	shortcutState: 'Zustände hinzufügen',
+	shortcutTransition: 'Übergänge hinzufügen',
+	shortcutBackToSelect: 'Zurück zum Auswählen',
 } satisfies Translation<typeof en>

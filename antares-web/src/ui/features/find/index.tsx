@@ -1,4 +1,5 @@
-// Find in the circuit (Mod+F, find bar over the canvas) and command search (Mod+K, desktop: Mod+Shift+A).
+// Find in the circuit (Mod+F, find bar over the canvas) and command search (Mod+K; the desktop's Mod+Shift+A is the
+// browsers' tab search and add-ons manager).
 import { Search } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
@@ -13,7 +14,6 @@ import './find.css'
 
 const FIND_SHORTCUT = 'Mod+F'
 const PALETTE_SHORTCUT = 'Mod+K'
-const PALETTE_ALT_SHORTCUT = 'Mod+Shift+A'
 
 /** Find needs a drawing: a circuit (or its symbol) shown instead of a document. */
 const canFind = (s: EditorState) => !!s.circuit && !s.document
@@ -55,7 +55,7 @@ function onKeyDown(e: KeyboardEvent) {
 		e.stopPropagation()
 		closeAllMenus()
 		findBar.show()
-	} else if (matches(e, PALETTE_SHORTCUT) || matches(e, PALETTE_ALT_SHORTCUT)) {
+	} else if (matches(e, PALETTE_SHORTCUT)) {
 		e.preventDefault()
 		e.stopPropagation()
 		closeAllMenus()

@@ -35,6 +35,8 @@ const GROUP_NAMES = {
 	Canvas: 'groupCanvas',
 	Tools: 'groupTools',
 	'Drawing tools': 'groupDrawingTools',
+	'State machine': 'groupStateMachine',
+	'Truth table': 'groupTruthTable',
 } as const
 
 /** The translated name of shortcut [group]; groups given already translated are kept. */

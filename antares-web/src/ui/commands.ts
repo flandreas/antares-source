@@ -140,7 +140,8 @@ export const commands: Command[] = [
 		},
 		group: 'Simulation',
 		shortcut: 'Mod+Enter',
-		altShortcuts: ['Ctrl+R'],
+		// The desktop's Ctrl+R, on Macs only: elsewhere it is the browsers' reload
+		altShortcuts: isMac ? ['Ctrl+R'] : [],
 		enabled: (s) => !!s.circuit,
 		run: () => (engine.state.mode === 'simulate' ? void engine.setSimulating(false) : void startSimulation()),
 	},

@@ -68,8 +68,9 @@ function useSimulationSettingsOpen(): boolean {
 	)
 }
 
-const OSCILLOSCOPE_SHORTCUT = 'Mod+Shift+O'
-const SOFT_BREAKPOINTS_SHORTCUT = 'Mod+Shift+B'
+// Not Mod+Shift+O/B: those open the bookmarks manager and bar in Chrome, Firefox and Safari
+const OSCILLOSCOPE_SHORTCUT = 'Alt+Shift+O'
+const SOFT_BREAKPOINTS_SHORTCUT = 'Alt+Shift+B'
 
 /** A checkable menu entry for a simulation option, toggled by [onSelect]. */
 function option(

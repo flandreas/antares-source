@@ -44,6 +44,8 @@ export const en = {
 	groupCanvas: 'Canvas',
 	groupTools: 'Tools',
 	groupDrawingTools: 'Drawing tools',
+	groupStateMachine: 'State machine',
+	groupTruthTable: 'Truth table',
 
 	// Keyboard shortcuts dialog
 	shortcuts: 'Keyboard shortcuts',
