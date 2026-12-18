@@ -1018,7 +1018,8 @@ class AntaresWebEditor(
 			"zoom" to (if (isSymbolView) frame.containerPanelController.drawingView else editor.view).zoomFactor
 			"actions" to jObj {
 				for ((name, action) in actions) {
-					name to (action.enabled && (name != "group" || canGroupSelection()))
+					// Paste needs something copied in this tab (content from elsewhere arrives with the browser's paste event)
+					name to (action.enabled && (name != "group" || canGroupSelection()) && (name != "paste" || Clipboard.getStringContents() != null))
 				}
 			}
 			"issues" to (frame.graphPanelViewController.view.issuesSummary?.issuesCount ?: 0)
@@ -1062,6 +1063,8 @@ class AntaresWebEditor(
 		val action = actions[name] ?: return@guarded false
 		if (!action.enabled) return@guarded false
 		action.execute(actionEvent(name))
+		// Copying changes nothing else, but enables Paste
+		if (name == "copy") notifyChanged()
 		true
 	}
 

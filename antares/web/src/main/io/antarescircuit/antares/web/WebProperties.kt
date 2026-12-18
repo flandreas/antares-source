@@ -9,10 +9,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Describes this property of [bean] as JSON object for the web application. */
-internal fun <B : Any, V> WebProperty<B, V>.describe(bean: B, allowedChoiceIds: Set<String>? = null): JsonObject {
+/**
+ * Describes this property of [bean] as JSON object for the web application. A [mixed] property (whose value differs
+ * between the selected beans) has no value.
+ */
+internal fun <B : Any, V> WebProperty<B, V>.describe(bean: B, allowedChoiceIds: Set<String>? = null, mixed: Boolean = false): JsonObject {
 	val property = this
-	val value = get(bean)
+	val value = if (mixed) null else get(bean)
 	val choices = choices?.invoke(bean)
 	val choice = choices?.firstOrNull { it.value == value }
 	val readOnly = isReadOnly
@@ -37,6 +40,7 @@ internal fun <B : Any, V> WebProperty<B, V>.describe(bean: B, allowedChoiceIds: 
 		"type" to typeId
 		"group" to property.group
 		putAny("value", jsValue)
+		"mixed" to mixed
 		"choices" to choiceList?.let { jArr(it) }
 		"min" to property.min
 		"max" to property.max
@@ -111,7 +115,9 @@ internal class WebProperties(
 			"properties" to jArr(props.mapNotNull {
 				try {
 					val ids = if (beans.size > 1 && it.choices != null) commonChoiceIds(beans, it.key) ?: emptySet() else null
-					it.describe(first, ids)
+					val value = it.get(first)
+					val mixed = beans.size > 1 && beans.any { bean -> propertyOf(bean, it.key)?.get?.invoke(bean) != value }
+					it.describe(first, ids, mixed)
 				} catch (t: Throwable) {
 					LOG.debug("Cannot describe property ${it.key}: ${t.message}")
 					null

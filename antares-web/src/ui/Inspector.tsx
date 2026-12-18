@@ -31,7 +31,7 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 	if (state.document) {
 		const DocumentInspector = documentInspectors[state.document.kind]
 		return (
-			<aside className="inspector">
+			<aside className="inspector" aria-label="Inspector">
 				<header className="inspector-header inspector-header-row">
 					<div className="inspector-header-main">
 						<div className="inspector-kind">{kindTitle(state.document.kind)}</div>
@@ -66,7 +66,7 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 	if (panel) {
 		const Panel = panel.component
 		return (
-			<aside className="inspector">
+			<aside className="inspector" aria-label="Inspector">
 				{tabs}
 				<ErrorBoundary key={`${panel.id}:${state.circuit?.uuid}`} label={`The ${panel.label} panel`}>
 					<Panel state={state} />
@@ -189,7 +189,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 			engine.createCircuit(name, 'digital')
 		}
 		return (
-			<aside className="inspector">
+			<aside className="inspector" aria-label="Inspector">
 				{tabs}
 				<div className="inspector-empty">
 					{!state.circuit && state.project ? (
@@ -239,7 +239,7 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 				: 'This item has no editable properties.'
 
 	return (
-		<aside className="inspector">
+		<aside className="inspector" aria-label="Inspector">
 			{tabs}
 			<header className="inspector-header">
 				<div className="inspector-kind">{headerKind}</div>
@@ -255,14 +255,18 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 				)}
 				{isSymbol && state.missingPins.length > 0 && <MissingPins names={state.missingPins} editable={state.mode === 'edit'} />}
 				{ordered.length === 0 && <div className="empty-small">{emptyMessage}</div>}
-				{[...groups].map(([group, props]) => (
-					<section key={group} className="prop-group">
-						<h3>{groupLabel(group)}</h3>
-						{props.map((p) => (
-							<PropertyRow key={`${beanKey}|${p.key}`} property={p} editable={editable} isCircuit={sheet.isCircuit} />
-						))}
-					</section>
-				))}
+				{[...groups].map(([group, props]) => {
+					// The fields of a group share one layout, so labels and controls line up
+					const stacked = props.some(needsStacking)
+					return (
+						<section key={group} className="prop-group">
+							<h3>{groupLabel(group)}</h3>
+							{props.map((p) => (
+								<PropertyRow key={`${beanKey}|${p.key}`} property={p} editable={editable} isCircuit={sheet.isCircuit} stacked={stacked} />
+							))}
+						</section>
+					)
+				})}
 				{sheet.isCircuit && (isSymbol ? <SymbolHelp manual={state.symbolManual && state.mode === 'edit' && editable} /> : <CircuitHelp />)}
 			</div>
 		</aside>
@@ -335,14 +339,29 @@ function SymbolHelp({ manual }: { manual: boolean }) {
 	)
 }
 
-function PropertyRow({ property: p, editable, isCircuit }: { property: PropertyDescriptor; editable: boolean; isCircuit: boolean }) {
+const isBoolean = (p: PropertyDescriptor) => p.type === 'boolean' || (p.type === 'readonly' && typeof p.value === 'boolean')
+
+/** Whether [p] needs its label above the control: a multi-line field, or a label or choices too long for one row. */
+const needsStacking = (p: PropertyDescriptor) =>
+	p.type === 'multiline' ||
+	(!!p.choices && (p.type === 'choice' || p.type === 'color') && (p.label.length > 14 || p.choices.some((c) => c.label.length > 14))) ||
+	(!isBoolean(p) && p.label.length > 20)
+
+function PropertyRow({
+	property: p,
+	editable,
+	isCircuit,
+	stacked,
+}: {
+	property: PropertyDescriptor
+	editable: boolean
+	isCircuit: boolean
+	/** Label above the control, like the other fields of its group (switches always stay in one row) */
+	stacked: boolean
+}) {
 	const readOnly = !editable || p.type === 'readonly'
-	const isBool = p.type === 'boolean' || (p.type === 'readonly' && typeof p.value === 'boolean')
+	const isBool = isBoolean(p)
 	const isChoice = (p.type === 'choice' || p.type === 'color') && !!p.choices
-	const stacked =
-		p.type === 'multiline' ||
-		(isChoice && (p.label.length > 14 || p.choices!.some((c) => c.label.length > 14))) ||
-		(!isBool && p.label.length > 20)
 	const id = `prop-${p.key}`
 	const control = (() => {
 		if (isBool) {
@@ -350,6 +369,9 @@ function PropertyRow({ property: p, editable, isCircuit }: { property: PropertyD
 				<label className="switch">
 					<input
 						id={id}
+						ref={(el) => {
+							if (el) el.indeterminate = !!p.mixed
+						}}
 						type="checkbox"
 						checked={p.value === true}
 						disabled={readOnly}
@@ -367,12 +389,18 @@ function PropertyRow({ property: p, editable, isCircuit }: { property: PropertyD
 					<select
 						id={id}
 						className="input select"
-						value={p.value === null ? '' : String(p.value)}
+						value={p.mixed ? MIXED : p.value === null ? '' : String(p.value)}
 						title={selectedChoice?.label}
 						disabled={readOnly}
 						onChange={(e) => engine.setProperty(p.key, e.target.value)}
 					>
-						{p.value === null && !p.choices.some((c) => c.id === '') && <option value="">Default</option>}
+						{p.mixed ? (
+							<option value={MIXED} disabled>
+								Mixed
+							</option>
+						) : (
+							p.value === null && !p.choices.some((c) => c.id === '') && <option value="">Default</option>
+						)}
 						{p.choices.map((c) => (
 							<option key={c.id} value={c.id}>
 								{c.label}
@@ -390,7 +418,7 @@ function PropertyRow({ property: p, editable, isCircuit }: { property: PropertyD
 	})()
 
 	return (
-		<div className={`prop-row${stacked ? ' stacked' : ''}${isBool ? ' inline' : ''}`}>
+		<div className={`prop-row${stacked && !isBool ? ' stacked' : ''}${isBool ? ' inline' : ''}`}>
 			<label htmlFor={id} className="prop-label" title={p.label}>
 				{p.label}
 			</label>
@@ -398,6 +426,9 @@ function PropertyRow({ property: p, editable, isCircuit }: { property: PropertyD
 		</div>
 	)
 }
+
+/** The value of a choice whose selected items have different values. */
+const MIXED = '\u0000mixed'
 
 function ColorDot({ choice }: { choice?: PropertyChoice }) {
 	return <span className="color-dot" style={{ background: choice?.color ?? 'transparent' }} />
@@ -535,6 +566,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			<textarea
 				{...common}
 				rows={3}
+				placeholder={p.mixed ? 'Mixed' : undefined}
 				onChange={(e) => setValue(e.target.value)}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') {
@@ -554,7 +586,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			min={p.min ?? undefined}
 			max={p.max ?? undefined}
 			step={p.type === 'integer' ? 1 : 'any'}
-			placeholder={numeric && p.optional ? 'None' : undefined}
+			placeholder={p.mixed ? 'Mixed' : numeric && p.optional ? 'None' : undefined}
 			inputMode={numeric ? 'decimal' : undefined}
 			onChange={(e) => setValue(e.target.value)}
 			onKeyDown={(e) => {
