@@ -20,7 +20,7 @@ class EdgeViewLayoutImplTest {
 	/** Regression test for GitHub #143. */
 	@Test
 	fun shouldLayoutDestinationAdjustedNone() {
-		val v1 = builder.addVerticeView(createVerticeView(100, 100, Direction.EAST))
+		val v1 = builder.addVerticeView(createVerticeView(100, 100, Direction.WEST))
 		val v2 = builder.addVerticeView(createVerticeView(200, 200, Direction.WEST))
 		val ev = builder.connect(v1, v2)
 

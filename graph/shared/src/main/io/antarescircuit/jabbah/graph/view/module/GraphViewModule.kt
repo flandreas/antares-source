@@ -58,6 +58,7 @@ import io.antarescircuit.jabbah.graph.view.editor.GraphEditor
 import io.antarescircuit.jabbah.graph.view.graph.GraphViewImpl
 import io.antarescircuit.jabbah.graph.view.metagraph.MetaGraphService
 import io.antarescircuit.jabbah.graph.view.net.edge.*
+import io.antarescircuit.jabbah.draw.drawable.Movable
 import io.antarescircuit.jabbah.graph.view.net.netview.GraphNetViewElementColorProvider
 import io.antarescircuit.jabbah.graph.view.net.netview.NetViewElementColorProvider
 import io.antarescircuit.jabbah.graph.view.net.netview.NetViewImpl
@@ -172,6 +173,7 @@ object GraphViewModule : AbstractModule() {
             }
 		}
 		EditModule.drawingService = GraphViewServiceImpl()
+		Movable.moveScope = EdgeLayoutBatch::run
 		EditModule.drawingAppService = graphViewAppService
 
 		GraphAuthorizations.define()

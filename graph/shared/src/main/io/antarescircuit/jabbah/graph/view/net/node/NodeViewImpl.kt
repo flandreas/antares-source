@@ -133,16 +133,15 @@ open class NodeViewImpl<T : Any>(
 	}
 
 	override fun getEdgeViews(): List<EdgeView<T>> {
-		if (parent == null) {
-			return emptyList()
-		}
-		val edgeViews = (parent as GraphView).getEdgeViews()
-		return edgeViews
-			.filter { it.origin?.connectableView === this || it.destination?.connectableView === this }
-			.map {
+		val graphView = parent as? GraphView ?: return emptyList()
+		val result = ArrayList<EdgeView<T>>(4)
+		for (drawable in graphView.getEdgeViews()) {
+			if (drawable.origin?.connectableView === this || drawable.destination?.connectableView === this) {
 				@Suppress("UNCHECKED_CAST") // all connected EdgeViews must carry the same type of signal
-				it as EdgeView<T>
+				result.add(drawable as EdgeView<T>)
 			}
+		}
+		return result
 	}
 
 	override fun getEdgeView(direction: Direction): EdgeView<T>? {
@@ -265,11 +264,14 @@ open class NodeViewImpl<T : Any>(
 	}
 
 	override fun <G : Any> handleConnect(edgeView: EdgeView<G>, port: Port<G>?, geometry: EdgeViewConnectionGeometry) {
-		// empty
+		connectedEdgeViews.add(edgeView)
 	}
 
 	override fun <G : Any> handleUnconnect(edgeView: EdgeView<G>, port: Port<G>?, lockEndpoint: Boolean) {
-		// empty
+		// Still connected at its other end, e.g. a loop
+		if (edgeView.origin?.connectableView !== this || edgeView.destination?.connectableView !== this) {
+			connectedEdgeViews.remove(edgeView)
+		}
 	}
 
 	override fun <G : Any> getPortView(port: Port<G>): PortView<G>? {
@@ -285,11 +287,17 @@ open class NodeViewImpl<T : Any>(
 		update()
 	}
 
+	/**
+	 * The [EdgeView]s that connected to this [NodeViewImpl], a superset of the connected ones: a quick alternative
+	 * to [getEdgeViews], which searches the whole [GraphView], where order doesn't matter.
+	 */
+	private val connectedEdgeViews = LinkedHashSet<EdgeView<*>>()
+
 	/** Collects valid outgoing directions by checking all connected [EdgeView] excluding a particular one. */
 	private fun directionsOfEdgeViewsOtherThan(excludedEdgeView: EdgeView<*>): Set<Direction> {
 		val directions = mutableSetOf<Direction>()
-		for (ev in getEdgeViews()) {
-			if (ev !== excludedEdgeView) {
+		for (ev in connectedEdgeViews) {
+			if (ev !== excludedEdgeView && ev.parent === parent && (ev.origin?.connectableView === this || ev.destination?.connectableView === this)) {
 				if (ev.origin?.connectableView === this) {
 					// Outgoing
 					val segmentDirection = ev.getSegmentDirection(0)

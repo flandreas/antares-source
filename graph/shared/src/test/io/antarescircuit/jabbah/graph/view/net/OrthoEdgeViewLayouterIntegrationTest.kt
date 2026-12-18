@@ -45,7 +45,7 @@ class OrthoEdgeViewLayouterIntegrationTest {
 
 	@Test
 	fun shouldSplitEdgeViewAtCorner() {
-		val v1 = builder.addVerticeView(createVerticeView(100, 100, EAST))
+		val v1 = builder.addVerticeView(createVerticeView(100, 100, WEST))
 		val v2 = builder.addVerticeView(createVerticeView(200, 100, WEST))
 		val v3 = builder.addVerticeView(createVerticeView(200, 200, WEST))
 		val origEdgeView = builder.connect(v1, v3)
@@ -150,7 +150,7 @@ class OrthoEdgeViewLayouterIntegrationTest {
 	/** Regression test for GitHub issue #213.*/
 	@Test
 	fun shouldNotDistortLayoutWhenSplittingUpwards() {
-		val v1 = builder.addVerticeView(createVerticeView(100, 300, EAST))
+		val v1 = builder.addVerticeView(createVerticeView(100, 300, WEST))
 		val v2 = builder.addVerticeView(createVerticeView(200, 200, SOUTH))
 		val v3 = builder.addVerticeView(createVerticeView(200, 100, SOUTH))
 		val v4 = builder.addVerticeView(createVerticeView(200, 0, SOUTH))
@@ -170,24 +170,49 @@ class OrthoEdgeViewLayouterIntegrationTest {
 		assertEquals(Point2D(150, 300), ev13.newEdgeView.polyline.getPointAt(0))
 		assertEquals(Point2D(150, 200), ev13.newEdgeView.polyline.getPointAt(1))
 
-		// Layout of new EdgeView
-		assertEquals(3, ev14.newEdgeView.segmentPointCount)
-		assertEquals(Point2D(150, 200), ev14.newEdgeView.polyline.getPointAt(0))
-		assertEquals(Point2D(200, 200), ev14.newEdgeView.polyline.getPointAt(1))
-		assertEquals(Point2D(200, 0), ev14.newEdgeView.polyline.getPointAt(2))
+		// Layout of new EdgeView: not over the ends of v2 and v3, which would look connected
+		val points = ev14.newEdgeView.polyline.getPointList()
+		assertEquals(Point2D(150, 200), points.first())
+		assertEquals(Point2D(200, 0), points.last())
+		assertFalse(passesThrough(points, Point2D(200, 200)))
+		assertFalse(passesThrough(points, Point2D(200, 100)))
 	}
+
+	/** A wire must never run over a pin end, where it would look connected (and in the web editor did connect). */
+	@Test
+	fun shouldNotRouteOverPinEnd() {
+		val v1 = builder.addVerticeView(createVerticeView(100, 100, WEST))
+		val v2 = builder.addVerticeView(createVerticeView(300, 200, WEST))
+		val ev = builder.connect(v1, v2)
+		val middle = ev.polyline.getPointList().first { it.x > 120 && it.x < 280 }
+		builder.graphView.remove(ev)
+
+		// A pin pointing up, ending on the middle segment of the route without it
+		val pinEnd = Point2D(middle.x, 150.0)
+		val v3 = builder.addVerticeView(createVerticeView(pinEnd.xInt, pinEnd.yInt + 20, NORTH, outDir = SOUTH))
+		assertEquals(pinEnd, v3.getPortConnectionPoint(v3.model.getInput<Boolean>()))
+
+		val points = builder.connect(v1, v2).polyline.getPointList()
+		assertFalse(passesThrough(points, pinEnd), "$points")
+	}
+
+	private fun passesThrough(points: List<Point2D>, p: Point2D): Boolean =
+		(0 until points.size - 1).any { i ->
+			p.x in minOf(points[i].x, points[i + 1].x)..maxOf(points[i].x, points[i + 1].x)
+				&& p.y in minOf(points[i].y, points[i + 1].y)..maxOf(points[i].y, points[i + 1].y)
+		}
 
 	@Test
 	fun shouldNotOverlapEdgeViewsVertically() {
-		val v1 = builder.addVerticeView(createVerticeView(0, 300, EAST))
+		val v1 = builder.addVerticeView(createVerticeView(0, 300, WEST))
 		val v2 = builder.addVerticeView(createVerticeView(100, 0, WEST))
-		val v3 = builder.addVerticeView(createVerticeView(0, 400, EAST))
+		val v3 = builder.addVerticeView(createVerticeView(0, 400, WEST))
 		val v4 = builder.addVerticeView(createVerticeView(100, 100, WEST))
 		builder.connect(v1, v2)
 		val ev34 = builder.connect(v3, v4)
 
-		// Require layout right to the middle in order to avoid intersections
-		assertEquals(57.0, ev34.polyline.getPointAt(1).x)
+		// Require layout right to the middle in order to avoid intersections, a grid step away from the other wire
+		assertEquals(64.0, ev34.polyline.getPointAt(1).x)
 	}
 
 	@Test
@@ -200,7 +225,8 @@ class OrthoEdgeViewLayouterIntegrationTest {
 		builder.connect(v1, v2)
 		val ev34 = builder.connect(v3, v4)
 
-		assertEquals(93.0, ev34.polyline.getPointAt(1).y)
+		// A grid step away from the other wire
+		assertEquals(86.0, ev34.polyline.getPointAt(1).y)
 	}
 
 	private fun createVerticeView(x: Int, y: Int, dir: Direction, outDir: Direction = EAST): TestVerticeView =
