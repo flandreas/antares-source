@@ -13,6 +13,11 @@ import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.graph.view.vertice.VerticeViewActorInteractionHandler
 
+/** A component whose memory contents can be opened, like double-clicking it does (e.g. from a context menu). */
+interface MemoryContentsOpener {
+	fun openContents(view: DrawingView<GraphElementView<*>, GraphView>)
+}
+
 class AddressableInputEventHandler(
 	private val eventBus: EventBus = BaseModule.eventBus,
 	private val openRequestProvider: (view: DrawingView<GraphElementView<*>, GraphView>, newDesktopView: Boolean) -> OpenMemoryContentsRequest,
@@ -28,7 +33,7 @@ class AddressableInputEventHandler(
 		return actorInteractionHandler
 	}
 
-	private fun requestOpenMemoryContents(view: DrawingView<GraphElementView<*>, GraphView>, newDesktopView: Boolean) {
+	fun requestOpenMemoryContents(view: DrawingView<GraphElementView<*>, GraphView>, newDesktopView: Boolean) {
 		eventBus.post(openRequestProvider(view, newDesktopView))
 	}
 

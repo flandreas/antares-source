@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { formatShortcut } from './hooks'
+import { t } from '../i18n/en/menus'
 
 /** Active floating menus and popovers; opening a new one or a modal closes the others. */
 const openMenuClosers = new Set<() => void>()
@@ -22,8 +23,17 @@ export function registerOpenMenu(close: () => void): () => void {
 	}
 }
 
-export type MenuEntry =
-	| {
+/** A menu entry: an item, a separator, a heading, or a group of entries shown in place when chosen (a submenu). */
+export type MenuEntry = MenuItem | 'separator' | { heading: string } | MenuGroup
+
+/** Entries that open in place of the menu, with a way back, e.g. "Arrange ▸". */
+export interface MenuGroup {
+	label: string
+	icon?: ReactNode
+	children: MenuEntry[]
+}
+
+type MenuItem = {
 			label: string
 			icon?: ReactNode
 			shortcut?: string
@@ -38,8 +48,8 @@ export type MenuEntry =
 			back?: boolean
 			onSelect: () => void
 	  }
-	| 'separator'
-	| { heading: string }
+
+type PanelEntry = MenuItem | 'separator' | { heading: string }
 
 export type MenuCloseReason = 'escape' | 'outside' | 'select' | 'tab'
 
@@ -76,10 +86,40 @@ export function focusActiveCanvas() {
 	})
 }
 
-/** A floating menu, used for dropdowns and context menus. */
-export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, minWidth = 200, plain }: MenuProps) {
+/** A floating menu, used for dropdowns and context menus. Groups open in place, with a Back entry and ←. */
+export function Menu(props: MenuProps) {
+	const [path, setPath] = useState<MenuGroup[]>([])
+	const group = path[path.length - 1]
+	const back = () => setPath(path.slice(0, -1))
+	const flatten = (entries: MenuEntry[]): PanelEntry[] =>
+		entries.map((e) =>
+			typeof e === 'object' && 'children' in e
+				? { label: e.label, icon: e.icon, submenu: true, keepOpen: true, disabled: e.children.length === 0, onSelect: () => setPath([...path, e]) }
+				: e,
+		)
+	const entries: PanelEntry[] = group
+		? [
+				{ label: t('back'), icon: <ArrowLeft size={15} />, back: true, keepOpen: true, onSelect: back },
+				'separator',
+				{ heading: group.label },
+				...flatten(group.children),
+			]
+		: flatten(props.entries)
+	return <MenuPanel key={path.length} {...props} entries={entries} onBack={group ? back : props.onBack} />
+}
+
+function MenuPanel({
+	entries: rawEntries,
+	x,
+	y,
+	onClose,
+	onBack,
+	triggerRef,
+	minWidth = 200,
+	plain,
+}: Omit<MenuProps, 'entries'> & { entries: PanelEntry[] }) {
 	// Drop leading, trailing and repeated separators that come from combining entry groups
-	const entries: MenuEntry[] = []
+	const entries: PanelEntry[] = []
 	for (const e of rawEntries) {
 		if (e === 'separator' && (entries.length === 0 || entries[entries.length - 1] === 'separator')) continue
 		entries.push(e)
@@ -153,7 +193,7 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 	}, [x, y])
 
 	useEffect(() => {
-		const selectEntry = (entry: MenuEntry | undefined) => {
+		const selectEntry = (entry: PanelEntry | undefined) => {
 			if (!entry || typeof entry !== 'object' || !('onSelect' in entry) || entry.disabled) return
 			if (entry.keepOpen) {
 				entry.onSelect()

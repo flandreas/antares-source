@@ -51,6 +51,11 @@ function collect(state: EditorState): PaletteCommand[] {
 				heading = e.heading
 				continue
 			}
+			if ('children' in e) {
+				add(id, title, [{ heading: e.label }, ...e.children])
+				heading = ''
+				continue
+			}
 			// The palette's own menu entry is not listed
 			if (e.onSelect === showCommandPalette) continue
 			result.push({

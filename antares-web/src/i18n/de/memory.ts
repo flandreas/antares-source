@@ -44,6 +44,7 @@ export default {
 	typeRom: 'ROM',
 	typeRam: 'RAM',
 	typeLookupTable: 'Lookup-Tabelle',
+	editContents: 'Inhalt bearbeiten…',
 	ramNotSimulating: 'RAM-Inhalte existieren nur während der Simulation. Starte die Simulation, um sie anzusehen und zu bearbeiten.',
 	loadedFrom: (name) => `Wird bei jedem Start der Simulation aus dem Speicher ${name} geladen.`,
 	openMemory: 'Speicher öffnen',

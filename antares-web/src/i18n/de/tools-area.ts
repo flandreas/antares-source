@@ -13,6 +13,7 @@ export default {
 	extractVersion: 'Vor dem Extrahieren einer Teilschaltung',
 	extractMenu: 'Als Teilschaltung extrahieren…',
 	changeGateType: 'Gatter-Typ ändern',
+	arrange: 'Anordnen',
 	editUseSymbol: 'Symbol dieser Verwendung bearbeiten…',
 	resetSymbol: 'Symbol zurücksetzen',
 	bringForward: 'Nach vorne',

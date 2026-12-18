@@ -53,17 +53,13 @@ async function extractSubCircuit() {
 
 /** ---- Menu entries */
 
+/** The gate types the selected gates can change to; the current one is checked but can't be chosen again. */
+const gateTypes = (tools: ToolsState): MenuEntry[] =>
+	tools.gateTypes.map((g) => ({ label: g.label, checked: g.current, disabled: g.current, onSelect: () => void toolsApi.changeGateType(g.id) }))
+
 /** "Change gate type" entries for the selected gates (desktop: a submenu of the context menu). */
-function gateTypeEntries(tools: ToolsState): MenuEntry[] {
-	if (tools.gateTypes.length === 0) return []
-	return [
-		{ heading: t('changeGateType') },
-		...tools.gateTypes.map(
-			// The current type is shown checked but can't be chosen again (that would add a no-op undo step)
-			(g): MenuEntry => ({ label: g.label, checked: g.current, disabled: g.current, onSelect: () => void toolsApi.changeGateType(g.id) }),
-		),
-	]
-}
+const gateTypeEntries = (tools: ToolsState): MenuEntry[] =>
+	tools.gateTypes.length === 0 ? [] : [{ heading: t('changeGateType') }, ...gateTypes(tools)]
 
 function subCircuitEntries(tools: ToolsState): MenuEntry[] {
 	const entries: MenuEntry[] = []
@@ -165,9 +161,11 @@ register(canvasContextActions, (c) => c.id, {
 	entries: (state) => {
 		const tools = editingTools(state)
 		if (!tools || !tools.toolsEnabled) return []
-		const entries: MenuEntry[] = [...stackingEntries(state, tools)]
+		// Less frequent groups open in place, so the menu stays short
+		const entries: MenuEntry[] = [{ label: t('arrange'), children: stackingEntries(state, tools) }]
+		if (tools.gateTypes.length > 0) entries.push({ label: t('changeGateType'), children: gateTypes(tools) })
 		if (tools.target === 'circuit') entries.push('separator', ...subCircuitEntries(tools), extractEntry(tools))
-		return [...entries, 'separator', ...gateTypeEntries(tools)]
+		return entries
 	},
 })
 

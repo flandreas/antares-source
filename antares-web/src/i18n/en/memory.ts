@@ -45,6 +45,7 @@ export const en = {
 	typeRom: 'ROM',
 	typeRam: 'RAM',
 	typeLookupTable: 'Lookup table',
+	editContents: 'Edit contents…',
 	ramNotSimulating: 'RAM contents exist only while simulating. Start the simulation to view and edit them.',
 	loadedFrom: (name: string) => `Loaded from memory ${name} whenever the simulation starts.`,
 	openMemory: 'Open memory',

@@ -211,6 +211,8 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("memory.setAddressWidth") { a -> e.memory.setAddressWidth(a.int(0)) }
 	unit("memory.setDataWidth") { a -> e.memory.setDataWidth(a.int(0)) }
 	unit("memory.setName") { a -> e.memory.setName(a.str(0)) }
+	bool("memory.canOpenSelected") { e.memory.canOpenSelected() }
+	unit("memory.openSelected") { e.memory.openSelected() }
 
 	// ---- truthTables
 	unit("truthTables.undo") { e.truthTables.undo() }

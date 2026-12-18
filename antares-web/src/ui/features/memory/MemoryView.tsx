@@ -1,6 +1,6 @@
 // The memory contents editor (desktop: AddressableContentsPanel/AddressableDisplayPanel), used for memory items
 // and for the contents of RAM/ROM/lookup table components. Rows are virtualized, so large memories stay fast.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Download, Eraser, Locate, MoreHorizontal, PaintBucket, Upload } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { dialogs, DialogFrame } from '../../Dialogs'
@@ -86,6 +86,7 @@ function readStoredColumns(): number | null {
 }
 
 function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: MemoryInfo; notice: ReactNode }) {
+	const perRowId = useId()
 	const [format, setFormat] = useStoredState<ValueFormat>('antares.memory.format', 'hex')
 	const [userLayout, setUserLayout] = useState<number | null>(readStoredColumns)
 	const [toolbarWidth, setToolbarWidth] = useState(900)
@@ -524,7 +525,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		{ label: t('importEntry'), icon: <Upload size={14} />, disabled: !editable, onSelect: importDump },
 	]
 
-	const collapseActions = toolbarWidth < (info.simulating ? 760 : 700)
+	const collapseActions = toolbarWidth < (info.simulating ? 820 : 760)
 
 	/** ---- Rendering */
 
@@ -634,18 +635,20 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		selCount > 1
 			? t('selectedRange', formatAddress(selFrom, addressWidth, addressFormat), formatAddress(selTo, addressWidth, addressFormat), selCount)
 			: t('addressAt', formatAddress(sel.focus, addressWidth, addressFormat))
-	const readOnlyText = editable
+	// A RAM outside the simulation is explained by the notice above the cells
+	const readOnlyText = editable || (!info.simulating && info.type === 'ram')
 		? null
-		: info.simulating && info.type !== 'ram'
+		: info.simulating
 			? t('readOnlyWhileSimulating')
-			: !info.simulating && info.type === 'ram'
-				? t('editableWhileSimulating')
-				: t('readOnly')
+			: t('readOnly')
 
 	return (
 		<div ref={viewRef} className="memory-view">
 			<div className="mem-toolbar">
-				<div className="segmented small" role="radiogroup" aria-label={t('cellsPerRow')}>
+				<span className="mem-toolbar-label" id={perRowId} title={t('cellsPerRow')}>
+					{t('perRow')}
+				</span>
+				<div className="segmented small" role="radiogroup" aria-labelledby={perRowId}>
 					{LAYOUTS.map((n) => (
 						<button
 							key={n}

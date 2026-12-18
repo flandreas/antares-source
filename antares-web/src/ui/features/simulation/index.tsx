@@ -7,7 +7,7 @@ import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { registerOpenMenu, type MenuEntry } from '../../Menu'
-import { appMenuContributions, canvasContextActions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
+import { appMenuContributions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
 import { matches } from '../../commands'
 import { isTypingTarget } from '../../hooks'
 import { simulationApi, useSimulationState, type Choice, type SimulationOption, type SimulationState } from './api'
@@ -217,12 +217,6 @@ register(appMenuContributions.view, (c) => c.id, {
 			{ label: t('showIds'), icon: <Hash size={15} />, disabled: !sim.selectedIds, onSelect: () => void showIds() },
 		]
 	},
-})
-
-register(canvasContextActions, (c) => c.id, {
-	id: 'display-ids',
-	entries: (state) =>
-		state.selectionCount > 0 ? [{ label: t('showIds'), icon: <Hash size={15} />, onSelect: () => void showIds() }] : [],
 })
 
 /** Shows the IDs of the selected components (desktop: `DisplayIdsAction`). */

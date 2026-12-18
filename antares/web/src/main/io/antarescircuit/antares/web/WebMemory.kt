@@ -11,9 +11,9 @@ import io.antarescircuit.antares.model.addressable.LookupTable
 import io.antarescircuit.antares.model.addressable.MemoryDump
 import io.antarescircuit.antares.model.addressable.MemoryLibraryItem
 import io.antarescircuit.antares.model.addressable.MemoryStorable
-import io.antarescircuit.antares.model.addressable.RAM
 import io.antarescircuit.antares.model.addressable.ROM
 import io.antarescircuit.antares.model.signal.BitWidth
+import io.antarescircuit.antares.view.addressable.MemoryContentsOpener
 import io.antarescircuit.antares.view.addressable.OpenMemoryContentsRequest
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.Translations
@@ -83,9 +83,9 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 		val editable = if (addressable.storesCells) request.drawingView.editable && !isExecute else isExecute
 		val type = when (addressable) {
 			is ROM -> "rom"
-			is RAM -> "ram"
 			is LookupTable -> "lookupTable"
-			else -> "memory"
+			// Memories whose cells only change while simulating: RAM, SynchronousRAM, …
+			else -> if (addressable.storesCells) "memory" else "ram"
 		}
 		return Target(addressable, request.drawingView, request.link, request.name, type, editable)
 	}
@@ -93,6 +93,20 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 	/** Runs [command] undoably, or directly for memories that are only changed while simulating (RAM). */
 	private fun run(target: Target, command: Command) {
 		if (target.addressable.storesCells) ctx.editor.commandManager.execute(command) else command.execute()
+		ctx.notifyChanged()
+	}
+
+	/** The selected RAM, ROM or lookup table, if it is the only selected component. */
+	private fun selectedOpener(): MemoryContentsOpener? =
+		ctx.editor.view.selectionManager.selection.singleOrNull() as? MemoryContentsOpener
+
+	/** Whether the contents of the selection can be opened with [openSelected] ("Edit contents…"). */
+	fun canOpenSelected(): Boolean = ctx.guarded(false) { selectedOpener() != null }
+
+	/** Opens the contents of the selected memory component, like double-clicking it. */
+	fun openSelected() = ctx.guarded(Unit) {
+		@Suppress("UNCHECKED_CAST")
+		selectedOpener()?.openContents(ctx.editor.view as DrawingView<GraphElementView<*>, GraphView>)
 		ctx.notifyChanged()
 	}
 
