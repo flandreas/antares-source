@@ -195,7 +195,8 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 				val owner = port.owner
 				val view = owner?.let { graphView.getWithModelId(it.id) as? VerticeView<*> }
 				val part = if (view != null) "${view.type} ${view.id}" else owner?.type.orEmpty()
-				"$part (${pinName(port, port.portId)})"
+				// Unnamed pins are mostly a part's only pin of that width, so the part says enough
+				port.name?.takeIf { it.isNotBlank() }?.let { "$part ($it)" } ?: part
 			} + if (ports.size > MAX_LISTED_PINS) ", …" else ""
 			if (width == 1) Translations.getString("web.issue.bitWidth.one", pins) else Translations.getString("web.issue.bitWidth.other", width, pins)
 		}
