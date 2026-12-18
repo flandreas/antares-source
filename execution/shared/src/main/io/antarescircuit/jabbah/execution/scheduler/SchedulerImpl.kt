@@ -167,6 +167,9 @@ class SchedulerImpl(
 	private val systemSpeedCategoryHandler: EventHandler<SystemSpeedCategoryEvent> = {
 		if (it.source === currentSystemSpeedCategory) {
 			LOG.trace("${StringUtils.formatLong(executionTime)} ns: SpeedCategory changed to '${currentSystemSpeedCategory.systemSpeedCategory.customName}'")
+			// Animated (Explore) or CPU-bound simulations fall behind real time; the new speed starts from here instead of
+			// racing to catch up
+			syncRealTime(onlyIfAhead = false)
 			if (!displaySimulationTime) {
 				clearSimulationTimeStatus()
 			} else {
@@ -237,22 +240,23 @@ class SchedulerImpl(
 		set(value) {
 			if (value != field) {
 				field = value
-				if (!value) catchUpRealTime()
+				if (!value) syncRealTime(onlyIfAhead = true)
 				eventBus.post(SchedulerSingleStepModeEvent(this))
 				startTaskIfNeeded()
 			}
 		}
 
 	/**
-	 * Steps run ahead of real time, as they don't wait for it. When stepping ends, real time is moved forward to the
-	 * simulation time, so that the simulation continues right away instead of waiting until real time catches up.
+	 * Moves the real time reference to the simulation time. Steps run ahead of real time, as they don't wait for it:
+	 * when stepping ends, real time is moved forward, so that the simulation continues right away instead of waiting
+	 * until real time catches up. Unless [onlyIfAhead], a simulation behind real time continues from its time, too.
 	 */
-	private fun catchUpRealTime() {
+	private fun syncRealTime(onlyIfAhead: Boolean) {
 		if (!isActive) return
 		val paused = currentSystemSpeedCategory.systemSpeed.isPaused
 		val realTime = (if (paused) pauseTime else timeService.nowNanos()) - realStartTime - accumulatedPauseTime
 		val ahead = relativeTime - realTime
-		if (ahead > 0) accumulatedPauseTime -= ahead
+		if (ahead > 0 || !onlyIfAhead) accumulatedPauseTime -= ahead
 	}
 
 	/**
@@ -316,6 +320,9 @@ class SchedulerImpl(
 		}
 
 	override var softBreakpointsArmTime: Long = 0
+
+	/** Selects further [Actor]s whose acting ends a single step, e.g. clocks; see [checkForBreakpoint]. */
+	var stepBreakpoint: ((Actor) -> Boolean)? = null
 
 	override fun addListener(listener: SchedulerListener) {
 		if (!schedulerListeners.contains(listener)) {
@@ -1025,7 +1032,8 @@ class SchedulerImpl(
 	private fun checkForBreakpoint(slot: Slot): Boolean =
 		isSingleStepMode
 			&& executionTime > softBreakpointsArmTime
-			&& (hardBreakpointReceived || isSoftBreakpointsEnabled && slot.hasActableBreakpoint())
+			&& (hardBreakpointReceived || isSoftBreakpointsEnabled && slot.hasActableBreakpoint()
+				|| stepBreakpoint?.let { slot.hasActable(it) } == true)
 
 	/**
 	 * A [Slot] is an entry in the queue of the [Scheduler] and contains all [Request]s of [Actor]s
@@ -1080,6 +1088,15 @@ class SchedulerImpl(
 
 		init {
 			addRequest(actor, data)
+		}
+
+		fun hasActable(predicate: (Actor) -> Boolean): Boolean {
+			var r = headRequest
+			while (r != null) {
+				if (r.isActable && predicate(r.actor)) return true
+				r = r.nextInSlot
+			}
+			return false
 		}
 
 		fun hasActableBreakpoint(): Boolean {
