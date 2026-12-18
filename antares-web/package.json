@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "e2e": "node e2e/run.mjs",
-    "test:wasm": "node e2e/wasm-tests.mjs"
+    "test:wasm": "node e2e/wasm-tests.mjs",
+    "test": "node --test \"src/**/*.test.mjs\""
   },
   "dependencies": {
     "dompurify": "3.4.17",

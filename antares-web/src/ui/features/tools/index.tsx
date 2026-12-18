@@ -59,7 +59,8 @@ function gateTypeEntries(tools: ToolsState): MenuEntry[] {
 	return [
 		{ heading: t('changeGateType') },
 		...tools.gateTypes.map(
-			(g): MenuEntry => ({ label: g.label, checked: g.current, onSelect: () => void toolsApi.changeGateType(g.id) }),
+			// The current type is shown checked but can't be chosen again (that would add a no-op undo step)
+			(g): MenuEntry => ({ label: g.label, checked: g.current, disabled: g.current, onSelect: () => void toolsApi.changeGateType(g.id) }),
 		),
 	]
 }

@@ -9,6 +9,7 @@ import { useEngine, useStoredState } from './hooks'
 import { startDragPreview } from './dragPreview'
 import { paletteHelpEntries } from './features/help'
 import { ProjectTree } from './features/library/ProjectTree'
+import { isFrequentFolder } from './features/find/rank'
 import { t } from '../i18n/en/canvas'
 
 export type SidebarTab = 'components' | 'circuits'
@@ -277,8 +278,6 @@ function PaletteFolder({
 }
 
 /** Whether a palette folder (name or path) is "Frequently used", in the library's English or German name. */
-const isFrequentFolder = (name: string) => /^(frequently|häufig)/i.test(name)
-
 const countItems = (nodes: PaletteNode[]): number =>
 	nodes.reduce((n, c) => n + (c.kind === 'folder' ? countItems(c.children) : 1), 0)
 
