@@ -163,10 +163,7 @@ export const commands: Command[] = [
 		group: 'Simulation',
 		shortcut: 'Mod+Shift+Enter',
 		enabled: (s) => s.mode === 'simulate',
-		run: async () => {
-			await engine.setSimulating(false)
-			await startSimulation()
-		},
+		run: () => engine.restart(),
 	},
 	{
 		id: 'step',

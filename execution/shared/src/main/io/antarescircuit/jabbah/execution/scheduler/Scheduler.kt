@@ -40,6 +40,12 @@ interface Scheduler : SignalHandler {
 
 	val isQueueEmpty: Boolean
 
+	/**
+	 * Called once the executed graph has been started. Ends the initialization if nothing was requested, e.g. in a
+	 * circuit with only a lone clock, which waits for the end of the initialization to start ticking.
+	 */
+	fun startDone() {}
+
     /** Determines whether this [Scheduler] stops execution when an [Issue] occurs while executing. */
     var isStopOnIssue: Boolean
 

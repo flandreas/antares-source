@@ -525,6 +525,8 @@ class SchedulerImpl(
 		}
 	}
 
+	override fun startDone() = completeInitializationIfIdle()
+
 	private fun completeInitializationIfIdle() {
 		// Tuning: isInitializing is checked first, because it is false for nearly every call
 		if (!isInitializing || executionDepth != 0 || slotCount > 0) return

@@ -37,6 +37,9 @@ export default {
 	pausedSettledTitle: 'Nichts ändert sich, bis sich ein Eingang ändert',
 	paused: 'Pausiert',
 	pausedStepTitle: (text) => `${text} innerhalb von 2 Sekunden; der Schritt hat dort angehalten`,
+	pausedNoEdge: 'Pausiert: noch keine Taktflanke',
+	pausedNoEdgeSlowTitle:
+		'Bei «Langsam» wird jede Änderung animiert, daher kann die nächste Taktflanke weit weg sein. Schrittweise von Flanke zu Flanke geht es bei «Normal» oder «Schnell».',
 	continueWithoutBreakpoints: 'Ohne Breakpoints fortsetzen',
 	resume: (keys) => `Fortsetzen (${keys})`,
 	pause: (keys) => `Pause (${keys})`,

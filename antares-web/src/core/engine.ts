@@ -608,6 +608,11 @@ export class Engine implements CanvasPort {
 		void this.api.step()
 	}
 
+	/** Starts the running simulation over from time 0 without leaving simulate mode. */
+	restart() {
+		void this.api.restart()
+	}
+
 	setSpeed(speed: number) {
 		void this.api.setSpeed(speed)
 	}

@@ -113,6 +113,19 @@ class SchedulerImplTest {
 	}
 
 	@Test
+	fun shouldFinishInitializationWhenNothingWasRequestedAtStart() {
+		val manual = createManualScheduler()
+		manual.isActive = true
+		var released = false
+		manual.afterInitialization { released = true }
+
+		manual.startDone()
+		assertTrue(released)
+		assertFalse(manual.isInitializing)
+		manual.dispose()
+	}
+
+	@Test
 	fun shouldFinishBeforeDeadlineWhenPropagationSettles() {
 		val manual = createManualScheduler()
 		manual.isActive = true

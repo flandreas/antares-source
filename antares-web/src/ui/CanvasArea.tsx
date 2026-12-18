@@ -87,6 +87,11 @@ function runState(state: EditorState): { label: string; title?: string } {
 	if (reason?.kind === 'issue') return { label: t('pausedOn', reason.text), title: t('pausedOnIssueTitle') }
 	if (reason?.kind === 'error') return { label: t('pausedInternalError'), title: t('pausedInternalErrorTitle') }
 	if (reason?.kind === 'settled') return { label: t('pausedSettled'), title: t('pausedSettledTitle') }
+	if (reason?.kind === 'step') {
+		// At Slow, simulated time crawls while each change animates, so a step rarely gets to a clock edge
+		const title = state.speedCategory === 'Explore' ? t('pausedNoEdgeSlowTitle') : t('pausedStepTitle', reason.text)
+		return { label: t('pausedNoEdge'), title }
+	}
 	if (reason) return { label: t('paused'), title: t('pausedStepTitle', reason.text) }
 	return { label: t('paused') }
 }

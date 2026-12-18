@@ -1278,11 +1278,33 @@ class AntaresWebEditor(
 	 */
 	fun step() = simulationGuarded {
 		if (!modeHolder.currentMode.isExecute()) return@simulationGuarded
+		val speed = scheduler.systemSpeedCategory.systemSpeed
+		if (scheduler.isQueueEmpty) {
+			// Nothing to simulate: running would only let time pass
+			stopWatchingStep()
+			if (!speed.isPaused) speed.pause()
+			pauseReason = PauseReason("settled", "")
+			notifyChanged()
+			return@simulationGuarded
+		}
 		scheduler.isSingleStepMode = true
 		pauseReason = null
-		val speed = scheduler.systemSpeedCategory.systemSpeed
 		if (speed.isPaused) speed.resume()
 		watchStep(JsGlobal.dateNow())
+	}
+
+	/**
+	 * Starts the simulation over from time 0 in simulate mode, without leaving it in between (which would show the
+	 * editing tools for a moment). The circuit can't change while simulating, so it needs no new design check.
+	 */
+	fun restart() = simulationGuarded {
+		if (!modeHolder.currentMode.isExecute()) return@simulationGuarded
+		stopWatchingStep()
+		pauseReason = null
+		scheduler.isActive = false
+		resetStepping()
+		scheduler.isActive = true
+		notifyChanged()
 	}
 
 	private var stepWatch: Int? = null
