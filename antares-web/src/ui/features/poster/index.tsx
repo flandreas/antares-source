@@ -2,7 +2,6 @@
 import { LayoutGrid } from 'lucide-react'
 import { dialogs } from '../../Dialogs'
 import { exportMenuActions, register } from '../registry'
-import { PosterDialog, posterOptions } from './PosterDialog'
 import './poster.css'
 
 register(exportMenuActions, (a) => a.label, {
@@ -11,6 +10,7 @@ register(exportMenuActions, (a) => a.label, {
 	scope: 'project',
 	enabled: (state) => !!state.project,
 	run: async () => {
+		const { PosterDialog, posterOptions } = await import('./PosterDialog')
 		await dialogs.unique<null>('poster', async () => {
 			const options = await posterOptions()
 			if (!options) return null

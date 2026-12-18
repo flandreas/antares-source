@@ -5,10 +5,11 @@ import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs, useModal } from '../../Dialogs'
 import { itemNames } from '../../projectActions'
 import { useEngineVersion } from '../../hooks'
-import { dialogViews, documentEditors, documentInspectors, newItemActions, type DialogViewProps, register } from '../registry'
+import { dialogViews, documentEditors, documentInspectors, lazyComponent, newItemActions, type DialogViewProps, register } from '../registry'
 import { memoryApi, useMemoryInfo, type MemoryInfo } from './api'
-import { MemoryView } from './MemoryView'
 import './memory.css'
+
+const MemoryView = lazyComponent(() => import('./MemoryView').then((m) => m.MemoryView))
 
 /** Address widths offered for new memory items in the browser (up to 16M cells). */
 const MAX_ADDRESS_WIDTH = 24

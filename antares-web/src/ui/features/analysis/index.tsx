@@ -4,14 +4,13 @@ import { ChartColumn, ListTree, ScrollText, Timer, TriangleAlert, Unplug, Waypoi
 import type { EditorState } from '../../../core/types'
 import { appMenuContributions, canvasOverlays, register } from '../registry'
 import { BottomPanel } from './BottomPanel'
-import { showFindUnconnected, showPropagationDelay, showStatistics } from './dialogs'
-import { showHierarchy } from './HierarchyDialog'
 import { bottomPanel } from './store'
-import { showGlobalTunnels } from './TunnelsDialog'
 import './analysis.css'
 
 /** Shows the issues panel, e.g. from the issue count in the status bar. */
 export const showIssues = () => bottomPanel.show('issues')
+
+const dialogs = () => import('./dialogs')
 
 const circuitShown = (s: EditorState) => !!s.circuit && !s.document
 const editing = (s: EditorState) => circuitShown(s) && s.mode === 'edit'
@@ -30,11 +29,11 @@ register(appMenuContributions.tools, (c) => c.id, {
 	id: 'analysis',
 	entries: (state) => [
 		{ heading: 'Analyze' },
-		{ label: 'Find unconnected ports…', icon: <Unplug size={15} />, disabled: !state.project || state.mode !== 'edit', onSelect: () => void showFindUnconnected() },
-		{ label: 'Circuit statistics', icon: <ChartColumn size={15} />, disabled: !circuitShown(state), onSelect: () => void showStatistics() },
-		{ label: 'Propagation delay', icon: <Timer size={15} />, disabled: !editing(state), onSelect: () => void showPropagationDelay() },
+		{ label: 'Find unconnected ports…', icon: <Unplug size={15} />, disabled: !state.project || state.mode !== 'edit', onSelect: () => void dialogs().then((m) => m.showFindUnconnected()) },
+		{ label: 'Circuit statistics', icon: <ChartColumn size={15} />, disabled: !circuitShown(state), onSelect: () => void dialogs().then((m) => m.showStatistics()) },
+		{ label: 'Propagation delay', icon: <Timer size={15} />, disabled: !editing(state), onSelect: () => void dialogs().then((m) => m.showPropagationDelay()) },
 		{ heading: 'Navigate' },
-		{ label: 'Sub-circuit hierarchy', icon: <ListTree size={15} />, disabled: !circuitShown(state), onSelect: () => void showHierarchy() },
-		{ label: 'Global tunnels', icon: <Waypoints size={15} />, disabled: !state.project, onSelect: () => void showGlobalTunnels() },
+		{ label: 'Sub-circuit hierarchy', icon: <ListTree size={15} />, disabled: !circuitShown(state), onSelect: () => void import('./HierarchyDialog').then((m) => m.showHierarchy()) },
+		{ label: 'Global tunnels', icon: <Waypoints size={15} />, disabled: !state.project, onSelect: () => void import('./TunnelsDialog').then((m) => m.showGlobalTunnels()) },
 	],
 })

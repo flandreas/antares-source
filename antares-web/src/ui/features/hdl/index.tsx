@@ -1,7 +1,8 @@
 // HDL export: "Export VHDL…" and "Export Verilog…" in the Export menu.
 import { FileCode2 } from 'lucide-react'
 import { exportMenuActions, register } from '../registry'
-import { showHdlExport } from './ExportHdlDialog'
+
+const showHdlExport = async (language: 'vhdl' | 'verilog') => (await import('./ExportHdlDialog')).showHdlExport(language)
 import './hdl.css'
 
 register(

@@ -2,21 +2,31 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { AttachOptions } from '../core/canvasHost'
 import { engine } from '../core/engine'
 
-/** Re-renders the component whenever the editor reports a change. */
+/** Re-renders the component whenever the editor reports a change. Prefer [useEngine], which re-renders less. */
 export function useEngineVersion(): number {
 	return useSyncExternalStore(engine.subscribe, () => engine.version)
 }
+
+/**
+ * A value read from the engine (e.g. `() => engine.state`), re-rendering the component only when it changes.
+ * [read] must return the same object while nothing changed, as the engine's getters do.
+ */
+export function useEngine<T>(read: () => T): T {
+	return useSyncExternalStore(engine.subscribe, read)
+}
+
+/** The editor state; components re-render when it changes. */
+export const useEditorState = () => useEngine(() => engine.state)
 
 /**
  * The result of the Kotlin query method at [path] (e.g. 'simulation.state'), kept up to date by the engine,
  * parsed from JSON. `undefined` until the first result arrived.
  */
 export function useQuery<T>(path: string, ...args: unknown[]): T | undefined {
-	useEngineVersion()
 	const segments = path.split('.')
 	const argsKey = JSON.stringify(args)
 	useEffect(() => engine.watch(segments, args), [path, argsKey]) // eslint-disable-line react-hooks/exhaustive-deps
-	return engine.value<T>(segments, args)
+	return useEngine(() => engine.value<T>(segments, args))
 }
 
 /**

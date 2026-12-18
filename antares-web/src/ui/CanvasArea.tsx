@@ -4,7 +4,7 @@ import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import { remeasureCanvases } from '../core/canvasHost'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
-import { formatShortcut, useEngineCanvas } from './hooks'
+import { formatShortcut, useEngine, useEngineCanvas } from './hooks'
 import { Menu, type MenuEntry } from './Menu'
 import { SideViews } from './SideViews'
 import { useConnectMethod, wiringHints } from './Preferences'
@@ -365,7 +365,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 						onClick={() => engine.zoomToNormal()}
 						title={`Reset to 100% (${formatShortcut(command('zoomNormal').shortcut ?? '')})`}
 					>
-						{Math.round((state.zoom * 100) / (window.devicePixelRatio || 1))}%
+						<ZoomLevel />
 					</button>
 					<button type="button" className="icon-btn" onClick={() => engine.zoomIn()} title={`Zoom in (${formatShortcut('Mod+=')})`}>
 						<Plus size={15} />
@@ -388,4 +388,10 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			{menu && <Menu entries={contextMenu()} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
 		</main>
 	)
+}
+
+/** The zoom level in percent; re-renders on its own while zooming. */
+function ZoomLevel() {
+	const zoom = useEngine(() => engine.zoom)
+	return <>{Math.round((zoom * 100) / (window.devicePixelRatio || 1))}%</>
 }

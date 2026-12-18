@@ -2,14 +2,13 @@
 // toggled from the Tools menu or with Mod+Alt+A.
 import { MessageSquareText } from 'lucide-react'
 import { matches } from '../../commands'
-import { appMenuContributions, register, shortcutDocs } from '../registry'
-import { AiChatPanel } from './AiChatPanel'
+import { appMenuContributions, lazyComponent, register, shortcutDocs } from '../registry'
 import { chat, useChat } from './chat'
 import './ai.css'
 
 const SHORTCUT = 'Mod+Alt+A'
 
-export { AiChatPanel }
+export const AiChatPanel = lazyComponent(() => import('./AiChatPanel').then((m) => m.AiChatPanel))
 export const useAiOpen = () => useChat().open
 
 register(appMenuContributions.tools, (c) => c.id, {

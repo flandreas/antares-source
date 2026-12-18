@@ -8,7 +8,11 @@ import { dialogs } from '../../Dialogs'
 import type { MenuEntry } from '../../Menu'
 import { appMenuContributions, canvasContextActions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
 import { toolsApi, useToolsState, type ToolsState } from './api'
-import { editSubCircuitSymbol, renamePorts, showEmbedCode } from './dialogs'
+
+const toolDialogs = () => import('./dialogs')
+const editSubCircuitSymbol = async () => (await toolDialogs()).editSubCircuitSymbol()
+const renamePorts = async () => (await toolDialogs()).renamePorts()
+const showEmbedCode = async () => (await toolDialogs()).showEmbedCode()
 import { toolInfo, ToolStrip, useToolShortcuts } from './ToolStrip'
 import './tools.css'
 

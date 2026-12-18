@@ -1,10 +1,10 @@
 // User-facing operations on the project tree and on user libraries, with their dialogs.
 import { engine } from '../../../core/engine'
 import { dialogs } from '../../Dialogs'
-import { download, itemNames } from '../../projectActions'
+import { download, fileNameOf, itemNames, offerUndo } from '../../projectActions'
 import { libraryApi, type Translations, type TreeNode } from './api'
-import { aclToLibrary, libraryToAcl } from './libraryFile'
 import { FolderPropertiesDialog } from './FolderPropertiesDialog'
+import { recentProjects } from '../../places'
 
 function uniqueName(base: string, existing: string[]): string {
 	if (!existing.includes(base)) return base
@@ -120,7 +120,7 @@ export function openLibrary(uuid: string): Promise<void> {
 /** Closes the open library and reopens the most recent project, if any. */
 export async function closeLibrary(): Promise<void> {
 	await libraryApi.close()
-	const last = engine.lastProject
+	const last = recentProjects().find((uuid) => engine.projects.some((p) => p.uuid === uuid))
 	if (last) await engine.openProject(last)
 }
 
@@ -143,7 +143,7 @@ export async function deleteLibrary(uuid: string, name: string): Promise<boolean
 		message: (
 			<>
 				<p className="dialog-p">
-					Delete the library <strong>{name}</strong> and all its circuits from this browser? This cannot be undone.
+					Delete the library <strong>{name}</strong> and all its circuits from this browser?
 				</p>
 				{users.length > 0 && (
 					<p className="dialog-p library-warning">
@@ -155,16 +155,19 @@ export async function deleteLibrary(uuid: string, name: string): Promise<boolean
 		confirmLabel: 'Delete library',
 		danger: true,
 	})
-	if (ok) await libraryApi.delete(uuid)
-	return ok
+	if (!ok) return false
+	const backup = await libraryApi.exportLibrary(uuid)
+	await libraryApi.delete(uuid)
+	await engine.call(['$host', 'removeFiles'], `user/${uuid}/`)
+	if (backup) offerUndo(`Deleted “${name}”`, async () => void (await libraryApi.importLibrary(backup, false)))
+	return true
 }
-
-const safeFileName = (name: string, fallback: string) => name.replace(/[^\w\- ]+/g, '').trim() || fallback
 
 export async function exportLibrary(uuid: string, name: string): Promise<void> {
 	const json = await libraryApi.exportLibrary(uuid)
 	if (!json) return
-	const fileName = `${safeFileName(name, 'library')}.acl`
+	const fileName = `${fileNameOf(name, 'library')}.acl`
+	const { libraryToAcl } = await import('./libraryFile')
 	download(fileName, await libraryToAcl(json), 'application/zip')
 	engine.message('success', '', `Exported ${fileName}`)
 }
@@ -180,9 +183,12 @@ export function importLibrary(): Promise<void> {
 			if (!file) return resolve()
 			let parsed: { json: string; name: string }
 			try {
+				const { aclToLibrary } = await import('./libraryFile')
 				parsed = await aclToLibrary(new Uint8Array(await file.arrayBuffer()))
-			} catch {
-				engine.message('error', 'Import failed', 'The file is not an Antares library (.acl).')
+			} catch (e) {
+				const { ImportError } = await import('../../../core/projectFile')
+				const text = e instanceof ImportError ? e.message : 'The file is not an Antares library (.acl).'
+				engine.message('error', 'Import failed', text)
 				return resolve()
 			}
 			let result = await libraryApi.importLibrary(parsed.json, false)

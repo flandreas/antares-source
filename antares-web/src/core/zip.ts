@@ -2,7 +2,7 @@
 // so exporting or importing large projects doesn't freeze the UI.
 import { unzip, zip, type AsyncUnzipOptions, type AsyncZippable, type Unzipped } from 'fflate'
 
-export function zipAsync(entries: AsyncZippable, level: 6 | 9 = 6): Promise<Uint8Array> {
+export function zipAsync(entries: AsyncZippable, level: 0 | 6 | 9 = 6): Promise<Uint8Array> {
 	return new Promise((resolve, reject) => zip(entries, { level }, (error, data) => (error ? reject(error) : resolve(data))))
 }
 

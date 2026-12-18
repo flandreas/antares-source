@@ -47,7 +47,6 @@ export interface EditorState {
 	editable: boolean
 	selectionCount: number
 	componentCount: number
-	zoom: number
 	actions: Record<ActionName, boolean>
 	issues: number
 	/** Sub-circuits opened in their own views next to the circuit */

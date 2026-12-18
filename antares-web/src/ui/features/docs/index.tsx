@@ -1,6 +1,6 @@
 // Markdown documentation of circuits: the "Docs" inspector tab of the open circuit (desktop: DocumentationPanelSwing)
 // and the documentation of a sub-circuit, shown from the canvas context menu (desktop: OpenDocumentationAction).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Maximize2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
@@ -8,7 +8,6 @@ import type { MenuEntry } from '../../Menu'
 import { useQuery, useStoredState } from '../../hooks'
 import { sessionQuery } from '../help/sessionQuery'
 import { circuitPanels, dialogViews, type DialogViewProps, register } from '../registry'
-import { markdownToHtml } from './markdown'
 import './docs.css'
 
 interface CircuitDocs {
@@ -33,9 +32,16 @@ export function documentationMenuEntries(): MenuEntry[] {
 	return [{ label: 'Show documentation', icon: <BookOpen size={15} />, onSelect: () => void engine.api.docs.showSelected() }]
 }
 
-/** Rendered Markdown. */
+/** Rendered Markdown. The Markdown renderer is loaded when first needed. */
 export function MarkdownView({ text, empty }: { text: string; empty: string }) {
-	const html = useMemo(() => markdownToHtml(text), [text])
+	const [html, setHtml] = useState('')
+	useEffect(() => {
+		let current = true
+		void import('./markdown').then((m) => current && setHtml(m.markdownToHtml(text)))
+		return () => {
+			current = false
+		}
+	}, [text])
 	if (!text.trim()) return <div className="empty-small">{empty}</div>
 	return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />
 }
@@ -67,15 +73,24 @@ function useDocsDraft(text: string) {
 	const [draft, setDraft] = useState(text)
 	const editing = useRef(false)
 	const timer = useRef<number | undefined>(undefined)
+	// While a commit is pending, the text counts as unsaved and is committed before the page closes (Engine.setDraft)
+	const owner = useRef({}).current
 	useEffect(() => {
 		if (!editing.current) setDraft(text)
 	}, [text])
 	const commit = (value = draft) => {
 		window.clearTimeout(timer.current)
 		timer.current = undefined
+		engine.setDraft(owner, null)
 		if (value !== text) setCircuitText(value)
 	}
-	useEffect(() => () => window.clearTimeout(timer.current), [])
+	useEffect(
+		() => () => {
+			window.clearTimeout(timer.current)
+			engine.setDraft(owner, null)
+		},
+		[owner],
+	)
 	return {
 		draft,
 		change(value: string) {
@@ -83,6 +98,7 @@ function useDocsDraft(text: string) {
 			setDraft(value)
 			window.clearTimeout(timer.current)
 			timer.current = window.setTimeout(() => commit(value), COMMIT_DELAY)
+			engine.setDraft(owner, () => commit(value))
 		},
 		blur() {
 			editing.current = false

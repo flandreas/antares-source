@@ -1,6 +1,6 @@
 // Extension points for feature modules (memory, truth tables, state machines, test cases, …).
 // Each feature lives in its own files under `src/ui/features/` and registers itself here.
-import type { ComponentType, ReactNode } from 'react'
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import type { EditorState, ItemKind } from '../../core/types'
 import type { MenuEntry } from '../Menu'
 
@@ -55,6 +55,21 @@ export const exportMenuActions: ProjectMenuAction[] = []
 
 /** Inspector contents for open documents (the inspector shows component properties for circuits). */
 export const documentInspectors: Partial<Record<ItemKind, ComponentType<DocumentEditorProps>>> = {}
+
+/**
+ * A component whose code is loaded when it is first shown, for features that aren't needed at startup. Shows nothing
+ * while loading.
+ */
+export function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {
+	const Lazy = lazy(async () => ({ default: await load() })) as unknown as ComponentType<P>
+	return function LazyComponent(props: P) {
+		return (
+			<Suspense fallback={null}>
+				<Lazy {...props} />
+			</Suspense>
+		)
+	}
+}
 
 /**
  * Adds [entries] to a registry list, replacing entries with the same key, so that modules re-evaluated by
