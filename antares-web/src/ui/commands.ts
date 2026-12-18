@@ -36,6 +36,14 @@ const action = (id: ActionName & CommandId, group: Command['group'], shortcut?: 
 
 const editing = (s: EditorState) => s.mode === 'edit' && !!s.circuit
 
+/**
+ * A step before the editor's undo history, which Undo takes once that history is used up, e.g. restoring an earlier
+ * version of the circuit (which starts a new history). Set by the feature that made the step.
+ */
+export const undoBefore: { current: { available: (s: EditorState) => boolean; run: () => void } | null } = { current: null }
+
+const canUndoBefore = (s: EditorState) => !s.document && !s.actions.undo && !!undoBefore.current?.available(s)
+
 export const commands: Command[] = [
 	{
 		id: 'undo',
@@ -45,8 +53,8 @@ export const commands: Command[] = [
 		group: 'Edit',
 		shortcut: 'Mod+Z',
 		// Documents (truth tables, …) have no drawing view, so the editor's command manager decides
-		enabled: (s) => s.mode === 'edit' && (s.document ? s.canUndo : s.actions.undo),
-		run: () => engine.api.undo(),
+		enabled: (s) => s.mode === 'edit' && (s.document ? s.canUndo : s.actions.undo || canUndoBefore(s)),
+		run: () => (canUndoBefore(engine.state) ? undoBefore.current!.run() : engine.api.undo()),
 	},
 	{
 		id: 'redo',
