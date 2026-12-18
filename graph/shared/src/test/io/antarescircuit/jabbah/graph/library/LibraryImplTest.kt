@@ -65,4 +65,18 @@ class LibraryImplTest {
 		assertEquals(listOf<LibraryItem>(image), library.allLocalItems { it is ImageLibraryElement })
 		assertEquals(1, library.allLocalItems { it is ContainerLibraryElement }.size)
 	}
+
+	@Test
+	fun shouldFindFirstLocalItemOfEveryKind() {
+		libraryBuilder
+			.addDirectory("Folder1")
+			.addContainerLibraryElement("MetaGraph1")
+			.addContainerLibraryElement("MetaGraph2")
+		val image = ImageLibraryElement().apply { name = Name("Image") }
+		library.libraryService.addLibraryItem(library, image, libraryBuilder.peek())
+
+		assertEquals("MetaGraph1", library.firstLocalItemOrNull { it is ContainerLibraryElement }?.name?.value)
+		assertEquals(image, library.firstLocalItemOrNull { it is ImageLibraryElement })
+		assertEquals(null, library.firstLocalItemOrNull { false })
+	}
 }

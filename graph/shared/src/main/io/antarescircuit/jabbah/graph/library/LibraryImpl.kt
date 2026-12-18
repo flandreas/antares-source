@@ -542,12 +542,16 @@ open class LibraryImpl(
 
 		var result: LibraryItem? = null
 
+		/** Directories and circuits are entered; the search stops descending once an item was found. */
+		override fun visitEnter(node: Any): Boolean {
+			if (result == null && node is LibraryItem && node !is Library && exp(node)) result = node
+			return result == null && node is LibraryDirectory
+		}
+
+		/** Leaf items such as memory contents are visited without entering them. */
 		override fun visit(node: Any): Boolean {
-			if (node is LibraryItem && exp(node)) {
-				result = node
-				return false
-			}
-			return true
+			if (result == null && node is LibraryItem && exp(node)) result = node
+			return result == null
 		}
 	}
 }
