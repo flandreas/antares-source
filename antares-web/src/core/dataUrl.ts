@@ -36,3 +36,31 @@ export function dataUrlToBytes(url: string): Uint8Array {
 export function dataUrlMimeType(url: string): string {
 	return url.slice(5, url.indexOf(',')).split(';')[0]
 }
+
+export type Size = { width: number; height: number }
+
+/**
+ * The size of an SVG `data:` URL like the editor determines it (Kotlin `ImageSizes`): `width`/`height` of the root
+ * element, else its `viewBox`. Browsers give SVGs without intrinsic size an arbitrary default size instead.
+ * Main thread only (uses `DOMParser`).
+ */
+export function svgSize(url: string): Size | null {
+	try {
+		const svg = new TextDecoder().decode(dataUrlToBytes(url))
+		const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+		const length = (name: string) => {
+			const m = /^([0-9.]+)(px)?$/.exec(root.getAttribute(name)?.trim() ?? '')
+			return m ? Number(m[1]) : null
+		}
+		const box = (root.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
+		const vb = box.length === 4 && box[2] > 0 && box[3] > 0 ? { width: box[2], height: box[3] } : null
+		const w = length('width')
+		const h = length('height')
+		if (w && h) return { width: w, height: h }
+		if (vb && w) return { width: w, height: (w * vb.height) / vb.width }
+		if (vb && h) return { width: (h * vb.width) / vb.height, height: h }
+		return vb ?? { width: 100, height: 100 }
+	} catch {
+		return null
+	}
+}

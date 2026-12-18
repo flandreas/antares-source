@@ -4,6 +4,7 @@ import type * as lib from 'jabbah-antares'
 import { attachCanvas, type AttachOptions, type CanvasPort } from './canvasHost'
 import type { SaveStatus } from './fileStore'
 import type { CanvasBinding, CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, SampleEntry, ToWorker } from './protocol'
+import { dataUrlMimeType, svgSize } from './dataUrl'
 import { TabLock } from './tabLock'
 import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet } from './types'
 
@@ -727,9 +728,13 @@ async function decodeImage(url: string): Promise<ImageBitmap> {
 	image.crossOrigin = 'anonymous'
 	image.src = url
 	await image.decode()
-	if (image.naturalWidth > 0 && image.naturalHeight > 0) return createImageBitmap(image)
-	// SVGs without intrinsic size: rasterize at the default size the editor assumes for them
-	const canvas = new OffscreenCanvas(image.width || 100, image.height || 100)
+	const svg = url.startsWith('data:') && dataUrlMimeType(url) === 'image/svg+xml' ? svgSize(url) : null
+	if (!svg) return createImageBitmap(image)
+	// SVGs: rasterize at the size the editor assumes for them (browsers report 300×150 for SVGs with only a viewBox,
+	// and createImageBitmap rejects them), oversampled so they stay sharp when zoomed in. The canvas draws images at
+	// the size Kotlin's ImageSizes reads from the data, not at the bitmap's size
+	const scale = Math.min(3, 4096 / Math.max(svg.width, svg.height))
+	const canvas = new OffscreenCanvas(Math.max(1, Math.round(svg.width * scale)), Math.max(1, Math.round(svg.height * scale)))
 	canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
 	return canvas.transferToImageBitmap()
 }
