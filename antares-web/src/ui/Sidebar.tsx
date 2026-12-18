@@ -5,7 +5,7 @@ import type { EditorState, PaletteItem, PaletteNode } from '../core/types'
 import { Menu } from './Menu'
 import { LibrariesDialog } from './Libraries'
 import { Thumbnail } from './Thumbnail'
-import { useStoredState } from './hooks'
+import { useEngine, useStoredState } from './hooks'
 import { startDragPreview } from './dragPreview'
 import { paletteHelpEntries } from './features/help'
 import { ProjectTree } from './features/library/ProjectTree'
@@ -66,10 +66,10 @@ export function Sidebar({
 /** ---- Palette */
 
 function Palette({ state }: { state: EditorState }) {
-	const palette = engine.palette
+	const palette = useEngine(() => engine.palette)
 	const [query, setQuery] = useState('')
 	const [collapsed, setCollapsed] = useStoredState<Record<string, boolean>>('antares.paletteCollapsed', {})
-	const canPlace = state.mode === 'edit' && state.editable && state.view === 'circuit'
+	const canPlace = !!state.circuit && !state.document && state.mode === 'edit' && state.editable && state.view === 'circuit'
 
 	const [showLibraries, setShowLibraries] = useState(false)
 	const circuitType = state.circuit?.type
@@ -134,7 +134,9 @@ function Palette({ state }: { state: EditorState }) {
 				<div className="hint">Open a project to add components.</div>
 			) : !canPlace && (
 				<div className="hint">
-					{state.mode === 'simulate'
+					{!state.circuit || state.document
+						? 'Open a circuit to add components.'
+						: state.mode === 'simulate'
 						? 'Stop the simulation to add components.'
 						: state.view === 'symbol'
 							? 'Switch to the circuit view to add components.'

@@ -1,11 +1,27 @@
 // User-facing project and circuit operations with their dialogs.
 import { engine } from '../core/engine'
-import { dialogs } from './Dialogs'
-import { showImageExport } from './features/export/ImageExportDialog'
-import { acpToProject, projectToAcp } from '../core/projectFile'
+import { DialogFrame, dialogs } from './Dialogs'
 import type { ItemKind, ProjectItem, ProjectNode } from '../core/types'
+import { showToast } from './Toasts'
 
-function uniqueName(base: string, existing: string[]): string {
+/** The zip and project file code, loaded when needed. */
+const projectFile = () => import('../core/projectFile')
+
+/** How long deleted projects, libraries and circuits can be restored with "Undo". */
+export const UNDO_TIME = 10_000
+
+/** Offers to undo a deletion for a while; [restore] brings the data back. */
+export function offerUndo(text: string, restore: () => Promise<void>) {
+	showToast({ type: 'info', text, duration: UNDO_TIME, action: { label: 'Undo', onClick: () => void restore() } })
+}
+
+/** [name] without the characters that file systems don't allow in file names. */
+export function fileNameOf(name: string, fallback: string): string {
+	const safe = name.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '')
+	return safe || fallback
+}
+
+export function uniqueName(base: string, existing: string[]): string {
 	if (!existing.includes(base)) return base
 	let i = 2
 	while (existing.includes(`${base} ${i}`)) i++
@@ -22,8 +38,7 @@ export async function newProject(): Promise<void> {
 		validate: (v) => (names.includes(v) ? 'A project with this name already exists.' : null),
 	})
 	if (!name) return
-	const uuid = await engine.createProject(name)
-	if (uuid) localStorage.setItem('antares.lastProject', uuid)
+	await engine.createProject(name)
 }
 
 export async function renameProject(target?: { uuid: string; name: string }): Promise<void> {
@@ -60,15 +75,24 @@ export async function deleteProject(uuid: string, name: string): Promise<boolean
 		title: 'Delete project',
 		message: (
 			<>
-				Delete <strong>{name}</strong> and all its circuits from this browser? This cannot be undone. Export the
-				project first if you want to keep a copy.
+				Delete <strong>{name}</strong> and all its circuits from this browser?
 			</>
 		),
 		confirmLabel: 'Delete project',
 		danger: true,
 	})
-	if (ok) await engine.deleteProject(uuid)
-	return ok
+	if (!ok) return false
+	const wasOpen = engine.state.project?.uuid === uuid
+	const backup = await engine.exportProject(uuid)
+	await engine.deleteProject(uuid)
+	await engine.call(['$host', 'removeFiles'], `projects/${uuid}/`)
+	if (backup) {
+		offerUndo(`Deleted “${name}”`, async () => {
+			const { uuid: restored } = await engine.importProject(backup)
+			if (restored && wasOpen) await engine.openProject(restored)
+		})
+	}
+	return true
 }
 
 /** Lets the browser download [content] as file. */
@@ -87,10 +111,29 @@ export async function exportProject(target?: { uuid: string; name: string }) {
 	if (!project) return
 	const json = await engine.exportProject(project.uuid)
 	if (!json) return
-	const safe = project.name.replace(/[^\w\- ]+/g, '').trim() || 'project'
-	const fileName = `${safe}.acp`
+	const fileName = `${fileNameOf(project.name, 'project')}.acp`
+	const { projectToAcp } = await projectFile()
 	download(fileName, await projectToAcp(json), 'application/zip')
 	engine.message('success', '', `Exported ${fileName}`)
+}
+
+/** Downloads all projects as one zip archive of `.acp` files, e.g. as a backup. */
+export async function exportAllProjects() {
+	const { projectToAcp } = await projectFile()
+	const { zipAsync } = await import('../core/zip')
+	const files: Record<string, Uint8Array> = {}
+	for (const project of engine.projects) {
+		const json = await engine.exportProject(project.uuid)
+		if (!json) continue
+		const base = fileNameOf(project.name, 'project')
+		let fileName = `${base}.acp`
+		for (let i = 2; fileName in files; i++) fileName = `${base} ${i}.acp`
+		// .acp files are compressed already
+		files[fileName] = await projectToAcp(json)
+	}
+	const date = new Date().toISOString().slice(0, 10)
+	download(`Antares projects ${date}.zip`, await zipAsync(files, 0), 'application/zip')
+	engine.message('success', '', `Exported ${Object.keys(files).length} projects`)
 }
 
 /** Lets the user pick an exported project file, imports and opens it. */
@@ -103,33 +146,69 @@ export function importProject(): Promise<void> {
 			const file = input.files?.[0]
 			if (!file) return resolve()
 			try {
-				const { json, name, uuid: projectUuid } = await acpToProject(new Uint8Array(await file.arrayBuffer()))
-				if (engine.projects.some((p) => p.uuid === projectUuid)) {
-					const replace = await dialogs.confirm({
-						title: 'Replace project?',
-						message: (
-							<>
-								A project <strong>{name}</strong> already exists in this browser. Importing replaces it with
-								the version from the file.
-							</>
-						),
-						confirmLabel: 'Replace',
-						danger: true,
-					})
-					if (!replace) return resolve()
-				}
-				const uuid = await engine.importProject(json)
+				const { acpToProject } = await projectFile()
+				const { json, name } = await acpToProject(new Uint8Array(await file.arrayBuffer()))
+				const project = await chooseImport(JSON.parse(json) as ImportedProject)
+				if (!project) return resolve()
+				const { uuid, error } = await engine.importProject(JSON.stringify(project))
 				if (uuid) {
 					await engine.openProject(uuid)
-					engine.message('success', '', `Imported “${name}”`)
+					engine.message('success', '', `Imported “${project.rename ?? name}”`)
+				} else {
+					engine.message('error', 'Import failed', error ?? 'The project could not be imported.')
 				}
-			} catch {
-				engine.message('error', 'Import failed', 'The file is not an Antares project (.acp).')
+			} catch (e) {
+				const { ImportError } = await projectFile()
+				const text = e instanceof ImportError ? e.message : 'The file is not an Antares project (.acp).'
+				engine.message('error', 'Import failed', text)
 			}
 			resolve()
 		}
 		input.click()
 	})
+}
+
+interface ImportedProject {
+	uuid: string
+	name: string
+	/** The name for the imported project, if it differs from the file's */
+	rename?: string
+}
+
+/**
+ * Decides how to import [project]: replacing a project with the same UUID, or as a copy with a new UUID. Renames it
+ * if another project has its name. Resolves to null if the user cancels.
+ */
+async function chooseImport<T extends ImportedProject>(project: T): Promise<T | null> {
+	const existing = engine.projects.find((p) => p.uuid === project.uuid)
+	let copy = false
+	if (existing) {
+		const choice = await dialogs.custom<'replace' | 'copy'>((done) => (
+			<DialogFrame title="Project exists" onCancel={() => done(null)}>
+				<div className="dialog-body">
+					The project <strong>{existing.name}</strong> is already in this browser. Replace it with the version from
+					the file, or import the file as a separate copy?
+				</div>
+				<div className="dialog-actions">
+					<button type="button" className="btn" onClick={() => done(null)}>
+						Cancel
+					</button>
+					<button type="button" className="btn" onClick={() => done('copy')}>
+						Import as copy
+					</button>
+					<button type="button" className="btn btn-danger" autoFocus onClick={() => done('replace')}>
+						Replace
+					</button>
+				</div>
+			</DialogFrame>
+		))
+		if (!choice) return null
+		copy = choice === 'copy'
+	}
+	const uuid = copy ? crypto.randomUUID() : project.uuid
+	const names = engine.projects.filter((p) => p.uuid !== uuid).map((p) => p.name)
+	const name = uniqueName(project.name, names)
+	return { ...project, uuid, ...(name !== project.name ? { rename: name } : {}) }
 }
 
 export async function openSample(uuid: string): Promise<void> {
@@ -199,6 +278,8 @@ function flattenProjectItems(nodes: ProjectNode[] | null, into: ProjectItem[] = 
 }
 
 export async function deleteItem(item: { uuid: string; name: string; kind: ItemKind }): Promise<void> {
+	const project = engine.state.project
+	const inLibrary = project?.kind === 'library'
 	// Circuits used as sub-circuits leave broken references behind, which the user must know before deleting
 	const usages = item.kind === 'circuit' ? (JSON.parse(await engine.api.itemUsages(item.uuid)) as string[]) : []
 	const ok = await dialogs.confirm({
@@ -217,7 +298,7 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 						. They will show a broken part where it was.
 					</p>
 				)}
-				Delete <strong>{item.name}</strong> from this project? This cannot be undone.
+				Delete <strong>{item.name}</strong> from this {inLibrary ? 'library? This cannot be undone.' : 'project?'}
 			</>
 		),
 		confirmLabel: usages.length > 0 ? 'Delete anyway' : 'Delete',
@@ -237,8 +318,21 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 			(index > 0 ? [...all.slice(0, index)].reverse().find((x) => x.kind === 'circuit') : undefined)
 		fallbackUuid = (defaultCircuit ?? neighbor ?? remainingCircuits[0] ?? remaining[0])?.uuid ?? null
 	}
+	// Undo restores the project as it was before, as long as nothing else changed in the meantime
+	const backup = project && !inLibrary ? await engine.exportProject(project.uuid) : ''
 	await engine.api.deleteItem(item.uuid)
-	if (wasOpen && fallbackUuid) engine.openItem(fallbackUuid)
+	if (wasOpen && fallbackUuid) await engine.api.openItem(fallbackUuid)
+	if (!backup || !project) return
+	const deleted = await engine.exportProject(project.uuid)
+	offerUndo(`Deleted “${item.name}”`, async () => {
+		if (engine.state.project?.uuid !== project.uuid || (await engine.exportProject(project.uuid)) !== deleted) {
+			engine.message('info', '', `“${item.name}” can't be restored, because the project was changed since.`)
+			return
+		}
+		await engine.importProject(backup)
+		await engine.openProject(project.uuid)
+		if (wasOpen) await engine.api.openItem(item.uuid)
+	})
 }
 
 /** Like [kindLabel], capitalized for headings and badges. */
@@ -260,5 +354,5 @@ export function kindLabel(kind: ItemKind): string {
 
 /** Exports the shown circuit (or symbol) as PNG, JPEG or SVG image, asking for size and colors. */
 export function exportCircuitImage() {
-	void showImageExport()
+	void import('./features/export/ImageExportDialog').then((m) => m.showImageExport())
 }

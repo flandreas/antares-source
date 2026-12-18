@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react'
 import { BookMarked, BookOpen, Copy, Download, FilePlus2, FolderOpen, Moon, MoreHorizontal, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
-import { engine, type SampleInfo } from '../core/engine'
+import { engine } from '../core/engine'
 import type { ProjectNode } from '../core/types'
 import { AntaresMark } from './TopBar'
 import { DialogFrame } from './Dialogs'
 import { closeAllMenus, MenuButton, type MenuEntry } from './Menu'
-import { deleteProject, duplicateProject, exportProject, importProject, newProject, openSample, renameProject } from './projectActions'
-import { useEngineVersion } from './hooks'
+import {
+	deleteProject,
+	duplicateProject,
+	exportAllProjects,
+	exportProject,
+	importProject,
+	newProject,
+	openSample,
+	renameProject,
+} from './projectActions'
+import { useEditorState, useEngine } from './hooks'
+import { byRecency } from './places'
 import { useUserLibraries } from './features/library/api'
 import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary } from './features/library/actions'
 import { createLibrary } from './features/library/LibraryManager'
@@ -25,6 +35,18 @@ function circuitCountLabel(count: number): string {
 	return `${count} ${count === 1 ? 'circuit' : 'circuits'}`
 }
 
+/**
+ * Whether the browser is offline. `navigator.onLine` alone can be wrong (some embedded browsers always report false),
+ * so it is confirmed with a request that the service worker passes to the network.
+ */
+async function isOffline(): Promise<boolean> {
+	if (navigator.onLine) return false
+	return fetch(`${import.meta.env.BASE_URL}sw.js`, { method: 'HEAD', cache: 'no-store' }).then(
+		() => false,
+		() => true,
+	)
+}
+
 /** Lists the user's projects, custom libraries, and bundled examples. Shown full-page on first start and as a dialog via "All projects". */
 export function ProjectsScreen({
 	onClose,
@@ -37,21 +59,42 @@ export function ProjectsScreen({
 	dark?: boolean
 	onToggleTheme?: () => void
 }) {
-	useEngineVersion()
-	const projects = engine.projects
+	const allProjects = useEngine(() => engine.projects)
+	const projects = byRecency(allProjects)
 	const libraries = useUserLibraries()
-	const currentProject = engine.state.project
+	const state = useEditorState()
+	const items = useEngine(() => engine.items)
+	const currentProject = state.project
 	const current = currentProject?.uuid
-	const simulating = engine.state.mode === 'simulate'
-	const openCircuitCount = currentProject ? countCircuits(engine.items) : null
+	const simulating = state.mode === 'simulate'
+	const openCircuitCount = currentProject ? countCircuits(items) : null
 	const importedUuids = new Set(projects.map((p) => p.uuid))
-	const [samples, setSamples] = useState<SampleInfo[] | null>(null)
+	const samples = engine.sampleInfos
 	const [busy, setBusy] = useState<string | null>(null)
+	const [circuitCounts, setCircuitCounts] = useState<Record<string, number>>({})
+	// Offline, only the examples opened before (and so stored by the service worker) can be opened
+	const [offline, setOffline] = useState(false)
+	const [storedSamples, setStoredSamples] = useState<Set<string> | null>(null)
+
+	useEffect(() => closeAllMenus(), [])
 
 	useEffect(() => {
-		closeAllMenus()
-		engine.samples().then(setSamples, () => setSamples([]))
+		void engine.call<Record<string, number>>(['$host', 'circuitCounts']).then(setCircuitCounts, () => {})
+	}, [allProjects])
+
+	useEffect(() => {
+		const update = () => void isOffline().then(setOffline)
+		update()
+		window.addEventListener('online', update)
+		window.addEventListener('offline', update)
+		return () => {
+			window.removeEventListener('online', update)
+			window.removeEventListener('offline', update)
+		}
 	}, [])
+	useEffect(() => {
+		if (offline) void engine.offlineSamples().then(setStoredSamples)
+	}, [offline])
 
 	// Close once an action opened a project or library (actions can be cancelled, e.g. at a name prompt)
 	const run = async (key: string, action: () => Promise<void> | void) => {
@@ -111,6 +154,11 @@ export function ProjectsScreen({
 				<button type="button" className="btn" onClick={() => void run('import', importProject)}>
 					<Upload size={15} /> Import project file
 				</button>
+				{projects.length > 0 && (
+					<button type="button" className="btn" onClick={() => void exportAllProjects()} title="Download all projects as one .zip of .acp files">
+						<Download size={15} /> Export all projects
+					</button>
+				)}
 			</div>
 
 			<div className="projects-columns">
@@ -123,7 +171,7 @@ export function ProjectsScreen({
 							<ul className="project-list">
 								{projects.map((p) => {
 									const isCurrent = currentProject?.kind === 'project' && p.uuid === current
-									const circuits = isCurrent ? openCircuitCount : (p.circuitCount ?? null)
+									const circuits = isCurrent ? openCircuitCount : (circuitCounts[p.uuid] ?? null)
 									return (
 										<li key={p.uuid} className={isCurrent ? 'current' : ''}>
 											<button
@@ -204,44 +252,43 @@ export function ProjectsScreen({
 
 				<section>
 					<h3>Examples</h3>
-					{samples === null ? (
-						<p className="empty-small">Loading examples…</p>
-					) : (
-						<ul className="sample-list">
-							{samples.map((s) => {
-								const isCurrent = currentProject?.kind === 'project' && s.uuid === current
-								const imported = importedUuids.has(s.uuid)
-								return (
-									<li key={s.uuid}>
-										<button
-											type="button"
-											className="sample"
-											disabled={busy !== null}
-											onClick={() => {
-												if (isCurrent) onClose()
-												else if (imported) void run(s.uuid, () => engine.openProject(s.uuid))
-												else void run(s.uuid, () => openSample(s.uuid))
-											}}
-										>
-											<BookOpen size={16} />
-											<span className="sample-text">
-												<span className="sample-title-row">
-													<strong>{s.name}</strong>
-													{isCurrent ? (
-														<span className="pill">Open</span>
-													) : imported ? (
-														<span className="pill">Imported</span>
-													) : null}
-												</span>
-												{s.description && <span className="subtle">{s.description}</span>}
+					{offline && <p className="empty-small">You're offline. Examples you haven't opened before need an internet connection.</p>}
+					<ul className="sample-list">
+						{samples.map((s) => {
+							const isCurrent = currentProject?.kind === 'project' && s.uuid === current
+							const imported = importedUuids.has(s.uuid)
+							const unavailable = offline && !imported && !storedSamples?.has(s.uuid)
+							return (
+								<li key={s.uuid}>
+									<button
+										type="button"
+										className={`sample${unavailable ? ' unavailable' : ''}`}
+										disabled={busy !== null || unavailable}
+										title={unavailable ? 'Needs an internet connection' : undefined}
+										onClick={() => {
+											if (isCurrent) onClose()
+											else if (imported) void run(s.uuid, () => engine.openProject(s.uuid))
+											else void run(s.uuid, () => openSample(s.uuid))
+										}}
+									>
+										<BookOpen size={16} />
+										<span className="sample-text">
+											<span className="sample-title-row">
+												<strong>{s.name}</strong>
+												{isCurrent ? (
+													<span className="pill">Open</span>
+												) : imported ? (
+													<span className="pill">Imported</span>
+												) : null}
 											</span>
-											{busy === s.uuid && <span className="spinner" />}
-										</button>
-									</li>
-								)
-							})}
-						</ul>
-					)}
+											{s.description && <span className="subtle">{s.description}</span>}
+										</span>
+										{busy === s.uuid && <span className="spinner" />}
+									</button>
+								</li>
+							)
+						})}
+					</ul>
 				</section>
 			</div>
 		</div>

@@ -5,6 +5,7 @@ import type { EditorState } from '../core/types'
 import type { MenuEntry } from './Menu'
 import { exportMenuActions, projectMenuActions } from './features/registry'
 import { closeLibrary, exportLibrary, renameLibrary } from './features/library/actions'
+import { recentProjects } from './places'
 import { deleteProject, duplicateProject, exportCircuitImage, exportProject, importProject, newProject, renameProject } from './projectActions'
 
 /** Exports the open project, or the open library, as file. */
@@ -43,7 +44,11 @@ export function exportMenuEntries(state: EditorState): MenuEntry[] {
 export function projectMenuEntries(state: EditorState, showProjects: () => void): MenuEntry[] {
 	const project = state.project
 	const isLibrary = project?.kind === 'library'
-	const others = engine.projects.filter((p) => p.uuid !== project?.uuid)
+	// Recently opened projects, most recent first
+	const others = recentProjects()
+		.filter((uuid) => uuid !== project?.uuid)
+		.map((uuid) => engine.projects.find((p) => p.uuid === uuid))
+		.filter((p) => p !== undefined)
 	return [
 		{ label: 'New project…', icon: <FilePlus2 size={15} />, onSelect: () => void newProject() },
 		{ label: 'Open project…', icon: <FolderOpen size={15} />, onSelect: showProjects },

@@ -166,7 +166,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("setProperty") { a -> e.setProperty(a.str(0), a.str(1)) }
 	str("projects") { e.projects() }
 	str("createProject") { a -> e.createProject(a.str(0)) }
-	unit("openProject") { a -> e.openProject(a.str(0)) }
+	unit("openProject") { a -> e.openProject(a.str(0), if (a.size > 1) a.str(1) else "") }
 	unit("renameProject") { a -> e.renameProject(a.str(0), a.str(1)) }
 	unit("deleteProject") { a -> e.deleteProject(a.str(0)) }
 	unit("addMissingSymbolPins") { e.addMissingSymbolPins() }

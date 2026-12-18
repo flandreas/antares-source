@@ -1134,6 +1134,8 @@ class AntaresWebEditor(
 
 	/** Adds the palette item [key] at the center of the visible area. */
 	fun placeAtCenter(key: String) = guarded(Unit) {
+		// Without an open circuit there is nothing to place into
+		if (!canPlace()) return@guarded
 		val view = editor.view
 		val center = view.viewToModel(Point2D(view.width / 2, view.height / 2))
 		place(key, freeLocationNear(key, center))
@@ -1166,7 +1168,7 @@ class AntaresWebEditor(
 	}
 
 	private fun canPlace(): Boolean =
-		!isSymbolView && editView.editable && navigationStack.size <= 1 && !modeHolder.currentMode.isExecute()
+		dataController.data != null && !isSymbolView && editView.editable && navigationStack.size <= 1 && !modeHolder.currentMode.isExecute()
 
 	private fun place(key: String, location: Point2D) {
 		if (!canPlace()) return
@@ -1238,13 +1240,15 @@ class AntaresWebEditor(
 		project.uuid.id
 	}
 
-	fun openProject(uuid: String) = guarded(Unit) {
+	/** Opens project [uuid] with its circuit [circuit] (a UUID), or with its default circuit if [circuit] is empty. */
+	fun openProject(uuid: String, circuit: String = "") = guarded(Unit) {
 		// Reopening would load a second instance of the open project, detaching the edited circuit from it
 		if (LibraryModule.libraryHolder.l?.uuid?.id == uuid) return@guarded
 		saveNow()
 		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
 		editor.commandManager.reset()
-		dataController.openProject(LibraryIdentification(UUID(uuid), LOCAL_USER))
+		val id = LibraryIdentification(UUID(uuid), LOCAL_USER)
+		if (circuit.isEmpty()) dataController.openProject(id) else dataController.openProject(id, UUID(circuit))
 	}
 
 	fun renameProject(uuid: String, name: String) = guarded(Unit) {
@@ -1266,17 +1270,27 @@ class AntaresWebEditor(
 		library.duplicateProject(UUID(uuid), name)
 	}
 
-	/** Imports a project from exported JSON (see [exportProject]) and returns its new UUID. */
-	fun importProject(json: String): String = guarded("") {
+	/**
+	 * Imports a project from exported JSON (see [exportProject]). Returns JSON with the project's `uuid`, or with the
+	 * `error` that explains why the file can't be imported.
+	 */
+	fun importProject(json: String): String = guarded("{}") {
 		// Replacing the open project: close it, so that opening it again loads the imported version
 		val uuid = (parseJson(json) as? JsonObject)?.get("uuid")?.jsonPrimitive?.contentOrNull
-		if (uuid != null && LibraryModule.libraryHolder.l?.uuid?.id == uuid) {
+		val replacesOpen = uuid != null && LibraryModule.libraryHolder.l?.uuid?.id == uuid
+		if (replacesOpen) {
+			saveNow()
 			if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
 			editor.commandManager.reset()
 			dataController.closeData()
 			LibraryModule.libraryHolder.l = null
 		}
-		library.importProject(json)
+		try {
+			toJson(jObj { "uuid" to library.importProject(json) })
+		} catch (e: ImportException) {
+			if (replacesOpen) dataController.openProject(LibraryIdentification(UUID(uuid!!), LOCAL_USER))
+			toJson(jObj { "error" to e.message })
+		}
 	}
 
 	/** Imports the bundled sample project [uuid] as a new, editable project and returns its UUID. */

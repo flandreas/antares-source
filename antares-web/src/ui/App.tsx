@@ -26,12 +26,31 @@ import { AiChatPanel, useAiOpen } from './features/ai'
 import { showIssues } from './features/analysis'
 import { manualUrl, openManual } from './features/help'
 import { AntaresMark, TopBar } from './TopBar'
-import { isTypingTarget, useEngineVersion, useMediaQuery, useStoredState } from './hooks'
+import { isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
 import { itemNames, kindLabel } from './projectActions'
 import { exportOpen } from './projectMenu'
+import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type Place } from './places'
 
 engine.confirmHandler = (question) =>
 	dialogs.confirm({ title: 'Antares', message: question, confirmLabel: 'Yes', cancelLabel: 'No' })
+
+let booting: Promise<boolean> | null = null
+
+/**
+ * Takes the tab lock and starts the engine if this tab may edit; resolves whether it may. Called before React renders
+ * for the first time (see main.tsx), so that the engine downloads in parallel with the page.
+ */
+export function boot(): Promise<boolean> {
+	return (booting ??= engine.tabLock.tryAcquire().then((acquired) => {
+		if (acquired) {
+			const theme = readThemePreference()
+			const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+			// Failures are shown once the App handles the same promise
+			engine.start(dark).catch(() => {})
+		}
+		return acquired
+	}))
+}
 
 export function App() {
 	const [themePref, setThemePref] = useState<ThemePreference>(readThemePreference)
@@ -77,7 +96,7 @@ export function App() {
 
 	useEffect(() => {
 		engine.tabLock.onLost = () => setStatus('moved')
-		void engine.tabLock.tryAcquire().then((acquired) => (acquired ? start() : setStatus('busy')))
+		void boot().then((acquired) => (acquired ? start() : setStatus('busy')))
 		// Theme changes after start are applied through the dark effect
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
@@ -198,13 +217,14 @@ function Editor({
 	onThemeChange: (theme: ThemePreference) => void
 	onToggleTheme: () => void
 }) {
-	useEngineVersion()
-	const state = engine.state
+	const state = useEditorState()
 	const [showProjects, setShowProjects] = useState(false)
 	const [showShortcuts, setShowShortcuts] = useState(false)
 	const [showPreferences, setShowPreferences] = useState(false)
-	// While the last project is being reopened, the project picker must not flash up
-	const [restoring, setRestoring] = useState(() => engine.lastProject !== null)
+	// While the last place is being reopened, the project picker must not flash up
+	const [restoring, setRestoring] = useState(() => (placeFromUrl() ?? lastPlace()) !== null)
+	// Set while opening a place from the URL or the history, which must not add history entries itself
+	const navigating = useRef(false)
 	const [sidebarDocked, setSidebarDocked] = useStoredState('antares.showSidebar', true)
 	const [inspectorDocked, setInspectorDocked] = useStoredState('antares.showInspector', true)
 	const [sidebarTab, setSidebarTab] = useStoredState<SidebarTab>('antares.sidebarTab', 'components')
@@ -251,10 +271,11 @@ function Editor({
 		}
 	}, [floatingDrawer])
 
-	// Switch the sidebar to Components when an empty circuit opens (after any inline naming finishes)
+	// Switch the sidebar to Components when an empty circuit opens (after any inline naming finishes), but not while
+	// returning to the last place
 	useEffect(() => {
 		const uuid = state.circuit?.uuid ?? null
-		if (!uuid || uuid === lastSwitchedEmptyRef.current) return
+		if (!uuid || uuid === lastSwitchedEmptyRef.current || restoring || navigating.current) return
 		if (state.componentCount === 0 && state.mode === 'edit' && !state.document && state.view === 'circuit') {
 			if (!inlineCreatingRef.current) {
 				lastSwitchedEmptyRef.current = uuid
@@ -262,7 +283,7 @@ function Editor({
 			}
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [state.circuit?.uuid, state.componentCount, state.mode, state.document, state.view])
+	}, [state.circuit?.uuid, state.componentCount, state.mode, state.document, state.view, restoring])
 
 	const handleInlineCreateState = (phase: 'start' | 'done') => {
 		if (phase === 'start') {
@@ -288,15 +309,31 @@ function Editor({
 		engine.createCircuit(name, 'digital')
 	}
 
-	// Reopen the most recent project. Runs after CanvasArea has bound the canvases (child effects run first).
+	// Reopens the project and item of the URL or of the last visit, and follows Back/Forward. Runs after CanvasArea
+	// has bound the canvases (child effects run first).
+	const navigate = async (place: Place | null) => {
+		navigating.current = true
+		try {
+			// A place that no longer exists: choose another project
+			if (!(await goTo(place).catch(() => false)) && engine.state.project) setShowProjects(true)
+		} finally {
+			navigating.current = false
+			showPlace(currentPlace(), true)
+		}
+	}
 	useEffect(() => {
-		const last = engine.lastProject
-		if (!last) return setRestoring(false)
-		void engine
-			.openProject(last)
-			.catch(() => {})
-			.then(() => setRestoring(false))
+		void navigate(placeFromUrl() ?? lastPlace()).then(() => setRestoring(false))
+		const onPopState = () => void navigate(placeFromUrl())
+		window.addEventListener('popstate', onPopState)
+		return () => window.removeEventListener('popstate', onPopState)
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
+
+	// Keeps the URL on the open project and item
+	const openItem = state.document?.uuid ?? state.circuit?.uuid ?? null
+	useEffect(() => {
+		if (!restoring && !navigating.current) showPlace(currentPlace())
+	}, [restoring, state.project?.uuid, state.project?.kind, openItem])
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -568,8 +605,9 @@ function StatusBar({
 	onToggleSidebar: () => void
 	onToggleInspector: () => void
 }) {
-	const state = engine.state
-	const sheet = state.circuit ? engine.properties : null
+	const state = useEditorState()
+	const properties = useEngine(() => engine.properties)
+	const sheet = state.circuit ? properties : null
 	const isWire =
 		state.selectionCount === 1 &&
 		!!sheet &&

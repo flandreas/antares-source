@@ -243,6 +243,18 @@ async function runSuite(browser, engineMode) {
 		assert(memCount > 0, 'Memory editor should render memory cells')
 		console.log(`  [ok] Created & opened Memory editor (${memCount} visible cells)`)
 
+		// Reloading returns to the same project and document (kept in the URL)
+		await page.evaluate(() => window.engine.flush())
+		const place = await page.evaluate(() => ({ project: window.engine.state.project.uuid, doc: window.engine.state.document?.uuid }))
+		assert(page.url().includes(`p=${place.project}`), `URL should name the open project (${page.url()})`)
+		await page.reload()
+		await page.waitForFunction(
+			(p) => window.engine?.started && window.engine.state.project?.uuid === p.project && window.engine.state.document?.uuid === p.doc,
+			place,
+			{ timeout: 30_000 },
+		)
+		console.log('  [ok] Reload reopened the project and its memory document')
+
 		// 7. Switch back to the circuit and export an image
 		await page.locator('.tree-row.circuit-item button.circuit-open', { hasText: circuitName }).first().click()
 		await circuitCanvas.waitFor({ state: 'visible', timeout: 10_000 })
@@ -260,6 +272,17 @@ async function runSuite(browser, engineMode) {
 		const dlSize = dlPath ? statSync(dlPath).size : 0
 		assert(dlSize > 100, `Exported image should be non-empty (got ${dlSize} bytes)`)
 		console.log(`  [ok] Exported circuit image: ${suggested} (${dlSize} bytes)`)
+
+		// 8. Delete the project, then undo
+		const projectName = await page.evaluate(() => window.engine.state.project.name)
+		await page.locator('button.brand[title="All projects"]').click()
+		await page.locator(`button[aria-label="More actions for ${projectName}"]`).click()
+		await page.locator('.menu button', { hasText: 'Delete…' }).click()
+		await page.locator('.dialog button', { hasText: 'Delete project' }).click()
+		await page.waitForFunction((name) => !window.engine.projects.some((p) => p.name === name), projectName, { timeout: 10_000 })
+		await page.locator('.toast button', { hasText: 'Undo' }).click()
+		await page.waitForFunction((name) => window.engine.projects.some((p) => p.name === name), projectName, { timeout: 10_000 })
+		console.log(`  [ok] Deleted “${projectName}” and restored it with Undo`)
 
 		assert(errors.length === 0, `Console/page errors detected:\n${errors.join('\n')}`)
 		console.log(`=== PASS: ${label} (0 console errors) ===`)

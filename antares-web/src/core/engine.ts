@@ -3,7 +3,7 @@
 import type * as lib from 'jabbah-antares'
 import { attachCanvas, type AttachOptions, type CanvasPort } from './canvasHost'
 import type { SaveStatus } from './fileStore'
-import type { CanvasBinding, CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
+import type { CanvasBinding, CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, SampleEntry, ToWorker } from './protocol'
 import { TabLock } from './tabLock'
 import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet } from './types'
 
@@ -19,16 +19,11 @@ export type Remote<T> = {
 }
 
 const DATA_URL = new URL(`${import.meta.env.BASE_URL}data`, location.href).href
-const WASM_URL = new URL(`${import.meta.env.BASE_URL}wasm/jabbah-antares.mjs`, location.href).href
+const WASM_DIR = new URL(`${import.meta.env.BASE_URL}${__WASM_DIR__}`, location.href).href
 
 function selectedEngine(): EngineChoice {
 	const param = new URLSearchParams(location.search).get('engine')
 	return param === 'js' || param === 'wasm' ? param : 'auto'
-}
-
-interface DataIndex {
-	system: Array<{ uuid: string; circuits: string[] }>
-	samples: Array<{ uuid: string; circuits: string[] }>
 }
 
 /** How wires are drawn: drag from pin to pin, or click pins and waypoints. */
@@ -59,6 +54,9 @@ export function dragType(key: string): string {
 }
 
 type Listener = () => void
+
+/** An empty list that keeps its identity, for React. */
+const NONE: never[] = []
 
 /** The queries every page needs, watched from the start. */
 const BASE_QUERIES: Record<string, string[]> = {
@@ -106,6 +104,9 @@ export class Engine implements CanvasPort {
 	/** Increments with every change, so React can subscribe via useSyncExternalStore. */
 	version = 0
 
+	/** The zoom factor of the circuit view (device pixels per model unit). */
+	zoom = 1
+
 	/** Which engine backend is active in the worker ('wasm' or 'js'), once started. */
 	engineKind: EngineKind | null = null
 
@@ -113,7 +114,6 @@ export class Engine implements CanvasPort {
 
 	/** Whether the engine started (a later failure is a crash, not a start problem). */
 	started = false
-	private index: DataIndex | null = null
 
 	/** Starts the engine worker once; repeated calls return the same promise. */
 	start(dark: boolean): Promise<void> {
@@ -176,7 +176,7 @@ export class Engine implements CanvasPort {
 				this.onStarted = (error) => (error ? reject(new Error(error)) : resolve())
 			})
 			worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
-			this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmUrl: WASM_URL, engine: choice })
+			this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmDir: WASM_DIR, engine: choice })
 			await Promise.race([started, failed])
 			const firstState = new Promise<void>((resolve) => (this.onFirstState = resolve))
 			for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
@@ -208,6 +208,7 @@ export class Engine implements CanvasPort {
 					this.engineKind = m.engine
 					document.documentElement.dataset.engine = m.engine
 				}
+				if (m.samples) this.sampleInfos = sampleInfos(m.samples)
 				this.onStarted?.(m.error)
 				break
 			case 'result': {
@@ -221,13 +222,27 @@ export class Engine implements CanvasPort {
 				else this.settling.push({ after: m.after, settle })
 				break
 			}
-			case 'update':
+			case 'update': {
 				this.lastUpdate = m.seq
-				for (const [key, json] of Object.entries(m.values)) {
+				// Updates that change nothing (e.g. after a call without effect) don't re-render the page
+				let changed = m.saveStatus !== this.saveStatus || m.saveError !== this.saveError
+				for (const [key, entry] of Object.entries(m.values)) {
 					// Updates of queries unwatched in the meantime would otherwise linger in the cache
 					if (!this.watchCounts.has(key) && !(key in BASE_QUERIES)) continue
+					let json = entry
+					if (key === 'state') {
+						// The zoom level changes with every zoom step; it is kept apart, so that only the zoom display updates
+						const { zoom, ...state } = JSON.parse(entry) as { zoom?: number }
+						if (zoom !== undefined && zoom !== this.zoom) {
+							this.zoom = zoom
+							changed = true
+						}
+						json = JSON.stringify(state)
+						if (json === this.raw.get(key)) continue
+					}
 					this.raw.set(key, json)
 					this.parsed.delete(key)
+					changed = true
 				}
 				this.saveStatus = m.saveStatus
 				this.saveError = m.saveError
@@ -238,11 +253,12 @@ export class Engine implements CanvasPort {
 					else this.onFirstState()
 					this.onFirstState = null
 				}
-				this.changed()
+				if (changed) this.changed()
 				for (let i = this.settling.length - 1; i >= 0; i--) {
 					if (this.settling[i].after <= m.seq) this.settling.splice(i, 1)[0].settle()
 				}
 				break
+			}
 			case 'queryFailed':
 				// Without the base queries there is no editor to show
 				if (!this.started && m.key in BASE_QUERIES) this.startFailed?.(new Error(`The editor could not read its ${m.key}: ${m.error}`))
@@ -383,7 +399,8 @@ export class Engine implements CanvasPort {
 
 	get state(): EditorState {
 		const state = this.value<Omit<EditorState, 'saveStatus'> & { saving: boolean }>(['state'])!
-		const saveStatus: SaveStatus = this.saveStatus === 'failed' ? 'failed' : state.saving ? 'saving' : this.saveStatus
+		const saving = state.saving || this.drafts.size > 0
+		const saveStatus: SaveStatus = this.saveStatus === 'failed' ? 'failed' : saving ? 'saving' : this.saveStatus
 		return this.withSaveStatus(state, saveStatus)
 	}
 
@@ -400,6 +417,20 @@ export class Engine implements CanvasPort {
 	/** Whether changes may still be on their way to the browser's storage (including calls not yet processed). */
 	get hasPendingChanges(): boolean {
 		return this.inFlight > 0 || this.saveStatus !== 'saved' || this.state.saveStatus === 'saving'
+	}
+
+	/** Text typed into fields and not committed yet, by field, with the function that commits it. */
+	private readonly drafts = new Map<object, () => void>()
+
+	/**
+	 * Registers the uncommitted text of a field ([owner]) with the function that commits it, or removes it ([commit]
+	 * null). Drafts count as unsaved changes and are committed by [flush], e.g. before the page is closed.
+	 */
+	setDraft(owner: object, commit: (() => void) | null) {
+		const had = this.drafts.size > 0
+		if (commit) this.drafts.set(owner, commit)
+		else this.drafts.delete(owner)
+		if (had !== this.drafts.size > 0) this.changed()
 	}
 
 	/** Calls [listener] if the engine worker crashes; pending and later calls fail then. */
@@ -429,7 +460,7 @@ export class Engine implements CanvasPort {
 	}
 
 	get palette(): PaletteNode[] {
-		return this.value<PaletteNode[]>(['palette']) ?? []
+		return this.value<PaletteNode[]>(['palette']) ?? NONE
 	}
 
 	/** All items of the open project (circuits, truth tables, …), or null without project. */
@@ -442,7 +473,7 @@ export class Engine implements CanvasPort {
 	}
 
 	get projects(): ProjectEntry[] {
-		return this.value<ProjectEntry[]>(['projects']) ?? []
+		return this.value<ProjectEntry[]>(['projects']) ?? NONE
 	}
 
 	/** ---- Canvases */
@@ -540,8 +571,9 @@ export class Engine implements CanvasPort {
 		void this.api.saveNow()
 	}
 
-	/** Saves the open document and writes all changes to IndexedDB now. */
+	/** Commits typed text, saves the open document and writes all changes to IndexedDB now. */
 	flush(): Promise<void> {
+		for (const commit of [...this.drafts.values()]) commit()
 		return new Promise<void>((resolve) => {
 			const id = ++this.requestId
 			this.calls.set(id, { resolve: () => resolve(), reject: () => resolve() })
@@ -574,18 +606,17 @@ export class Engine implements CanvasPort {
 		return this.api.createProject(name)
 	}
 
-	async openProject(uuid: string): Promise<void> {
-		localStorage.setItem('antares.lastProject', uuid)
-		await this.api.openProject(uuid)
+	/** Opens project [uuid] with circuit [circuit] (if it has one with this UUID), or else with its default circuit. */
+	openProject(uuid: string, circuit?: string): Promise<void> {
+		return circuit === undefined ? this.api.openProject(uuid) : this.api.openProject(uuid, circuit)
 	}
 
 	renameProject(uuid: string, name: string) {
 		void this.api.renameProject(uuid, name)
 	}
 
-	async deleteProject(uuid: string): Promise<void> {
-		if (localStorage.getItem('antares.lastProject') === uuid) localStorage.removeItem('antares.lastProject')
-		await this.api.deleteProject(uuid)
+	deleteProject(uuid: string): Promise<void> {
+		return this.api.deleteProject(uuid)
 	}
 
 	/** Copies a project as new project [name]; returns the copy's UUID. */
@@ -598,13 +629,9 @@ export class Engine implements CanvasPort {
 		return this.api.exportProject(uuid)
 	}
 
-	importProject(json: string): Promise<string> {
-		return this.api.importProject(json)
-	}
-
-	get lastProject(): string | null {
-		const uuid = localStorage.getItem('antares.lastProject')
-		return uuid && this.projects.some((p) => p.uuid === uuid) ? uuid : null
+	/** Imports a project exported by [exportProject]; resolves to its UUID, or the error why it can't be imported. */
+	async importProject(json: string): Promise<{ uuid?: string; error?: string }> {
+		return JSON.parse((await this.api.importProject(json)) || '{}') as { uuid?: string; error?: string }
 	}
 
 	/** System libraries and whether the open project uses them. */
@@ -655,33 +682,16 @@ export class Engine implements CanvasPort {
 
 	/** ---- Samples */
 
-	private sampleInfos: SampleInfo[] | null = null
+	/** Names and descriptions of the bundled sample projects, sorted by name; empty until the engine started. */
+	sampleInfos: SampleInfo[] = []
 
-	/** Reads names and descriptions of the bundled sample projects. */
-	async samples(): Promise<SampleInfo[]> {
-		if (this.sampleInfos) return this.sampleInfos
-		this.index ??= (await (await fetch(`${DATA_URL}/index.json`)).json()) as DataIndex
-		const infos = await Promise.all(
-			this.index.samples.map(async ({ uuid, circuits }) => {
-				const xml = await (await fetch(`${DATA_URL}/samples/${uuid}/library.xml`)).text()
-				const root = new DOMParser().parseFromString(xml, 'text/xml').documentElement
-				const translated = (selector: string) => {
-					const el =
-						root.querySelector(`:scope > ${selector} > translation[lang='en']`) ??
-						root.querySelector(`:scope > ${selector} > translation`)
-					return el?.getAttribute('text')?.trim() ?? ''
-				}
-				const count = `${circuits.length} ${circuits.length === 1 ? 'circuit' : 'circuits'}`
-				const description = translated('desc')
-				return {
-					uuid,
-					name: translated('folder > libraryFolder > name') || 'Example',
-					description: description ? `${description} · ${count}` : count,
-				}
-			}),
+	/** The UUIDs of the samples whose files are stored for offline use (see sw-template.js). */
+	async offlineSamples(): Promise<Set<string>> {
+		const cache = typeof caches === 'undefined' ? null : await caches.open('antares-samples').catch(() => null)
+		const stored = await Promise.all(
+			this.sampleInfos.map(async (s) => ((await cache?.match(`${DATA_URL}/samples/${s.uuid}/library.xml`)) ? s.uuid : null)),
 		)
-		this.sampleInfos = infos.sort((a, b) => a.name.localeCompare(b.name))
-		return this.sampleInfos
+		return new Set(stored.filter((uuid) => uuid !== null))
 	}
 
 	/** Fetches a sample project and imports it as an editable project. Returns the project UUID. */
@@ -700,6 +710,15 @@ export class Engine implements CanvasPort {
 	setDark(dark: boolean) {
 		void this.api.setDark(dark)
 	}
+}
+
+function sampleInfos(samples: SampleEntry[]): SampleInfo[] {
+	return samples
+		.map(({ uuid, name, description, circuits }) => {
+			const count = `${circuits.length} ${circuits.length === 1 ? 'circuit' : 'circuits'}`
+			return { uuid, name, description: description ? `${description} · ${count}` : count }
+		})
+		.sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** Decodes an image for the worker, which can't decode SVGs itself. */

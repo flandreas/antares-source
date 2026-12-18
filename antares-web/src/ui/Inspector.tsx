@@ -5,7 +5,7 @@ import { dialogs } from './Dialogs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MenuButton, type MenuEntry } from './Menu'
 import { circuitPanels, documentInspectors } from './features/registry'
-import { useStoredState } from './hooks'
+import { useEngine, useStoredState } from './hooks'
 import { itemNames, kindTitle } from './projectActions'
 import { useConnectMethod, wiringHints } from './Preferences'
 import type { EditorState, PropertyChoice, PropertyDescriptor } from '../core/types'
@@ -174,7 +174,8 @@ function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string;
 }
 
 function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.ReactNode }) {
-	const sheet = state.circuit ? engine.properties : null
+	const properties = useEngine(() => engine.properties)
+	const sheet = state.circuit ? properties : null
 
 	if (!sheet) {
 		const createQuickCircuit = () => {
@@ -414,6 +415,22 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 	useEffect(() => {
 		if (!focused) setValue(external)
 	}, [external, focused])
+	// Typed text is committed when leaving the field, and before the page is closed or hidden (see Engine.setDraft)
+	const committed = useRef<string | null>(null)
+	useEffect(() => {
+		committed.current = null
+	}, [external])
+	const commitRef = useRef(() => {})
+	const dirty = focused && value !== external && value !== committed.current
+	useEffect(() => {
+		if (!dirty) return
+		const owner = {}
+		engine.setDraft(owner, () => {
+			commitRef.current()
+			engine.setDraft(owner, null)
+		})
+		return () => engine.setDraft(owner, null)
+	}, [dirty])
 
 	const numeric = p.type === 'integer' || p.type === 'number'
 	// Bounds beyond JS's exact integers are the 64-bit limits, shown as unbounded
@@ -429,11 +446,15 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			setValue(external)
 			return
 		}
-		if (value === external) return
+		if (value === external || value === committed.current) return
+		const setProperty = (key: string, v: unknown) => {
+			committed.current = value
+			engine.setProperty(key, v)
+		}
 		const trimmed = value.trim()
 		// A number field reads as empty while its text isn't a number (e.g. "1e"), which must not clear the value
 		if (numeric && p.optional && trimmed === '' && !input.current?.validity.badInput) {
-			engine.setProperty(p.key, null)
+			setProperty(p.key, null)
 			return
 		}
 		if (numeric) {
@@ -446,7 +467,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 				reject(rangeText())
 				return
 			}
-			engine.setProperty(p.key, n)
+			setProperty(p.key, n)
 			return
 		}
 		if (p.key === 'location') {
@@ -465,7 +486,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 				reject(`Please enter coordinates between -${MAX_LOCATION} and ${MAX_LOCATION}.`)
 				return
 			}
-			engine.setProperty(p.key, value)
+			setProperty(p.key, value)
 			return
 		}
 		if (p.type === 'text' && (p.min !== null || p.max !== null) && !trimmed.startsWith('=')) {
@@ -493,8 +514,9 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 				return
 			}
 		}
-		engine.setProperty(p.key, value)
+		setProperty(p.key, value)
 	}
+	commitRef.current = commit
 
 	const common = {
 		id,

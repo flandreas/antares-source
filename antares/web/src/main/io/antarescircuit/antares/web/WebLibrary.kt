@@ -301,15 +301,26 @@ internal class WebLibrary(
 		})
 	}
 
-	/** Imports a project exported by [exportProject]. An existing project with the same UUID is replaced. */
+	/**
+	 * Imports a project exported by [exportProject]. An existing project with the same UUID is replaced; the optional
+	 * `rename` field names the imported project. Throws [ImportException] if the file can't be imported.
+	 */
 	fun importProject(json: String): String {
-		val data = parseJson(json).jsonObject
-		if (data["format"]?.jsonPrimitive?.contentOrNull != EXPORT_FORMAT) {
-			throw IllegalArgumentException(Translations.getString("web.import.invalid"))
+		val data = try {
+			parseJson(json).jsonObject
+		} catch (_: Exception) {
+			null
 		}
-		val files = data["files"]?.jsonObject ?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
-		val uuid = data["uuid"]?.jsonPrimitive?.contentOrNull ?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
-		return addProject(UUID(uuid)) { name -> files[name]?.jsonPrimitive?.contentOrNull }
+		if (data?.get("format")?.jsonPrimitive?.contentOrNull != EXPORT_FORMAT) throw ImportException(Translations.getString("web.import.invalid"))
+		val files = data["files"] as? JsonObject ?: throw ImportException(Translations.getString("web.import.invalid"))
+		val id = data["uuid"]?.jsonPrimitive?.contentOrNull ?: throw ImportException(Translations.getString("web.import.invalid"))
+		if (!UUID_PATTERN.matches(id)) throw ImportException("The project file has an invalid project ID.")
+		val uuid = UUID(id)
+		if (LibraryModule.systemLibraryDictionaryService.contains(uuid) || LibraryModule.userLibraryDictionaryService.contains(uuid)) {
+			throw ImportException("The project has the ID of a library in this browser, so it can't be imported.")
+		}
+		val rename = data["rename"]?.jsonPrimitive?.contentOrNull
+		return addProject(uuid, rename, complete = true) { name -> files[name]?.jsonPrimitive?.contentOrNull }
 	}
 
 	/** Imports the sample project [uuid] (whose files the web application has put into the store below `samples/`). */
@@ -326,22 +337,42 @@ internal class WebLibrary(
 		return addProject(io.antarescircuit.jabbah.base.System.createUUID(), name.trim()) { file -> store.read("$prefix$file") }
 	}
 
-	private fun addProject(uuid: UUID, name: String? = null, read: (name: String) -> String?): String {
+	/**
+	 * Stores the project read by [read] as project [uuid] (named [name] if set), replacing a project with this UUID.
+	 * If [complete] is set, all files of the project must be there.
+	 */
+	private fun addProject(uuid: UUID, name: String? = null, complete: Boolean = false, read: (name: String) -> String?): String {
 		val prefix = "${WebPersistence.PROJECTS}/${uuid.id}/"
-		val libraryXml = read("library.xml") ?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
-		val library = StoreXmlReader(TreeXmlReader(libraryXml)).readStorable() as? Project
-			?: throw IllegalArgumentException(Translations.getString("web.import.invalid"))
+		val libraryXml = read("library.xml") ?: throw ImportException(Translations.getString("web.import.invalid"))
+		val library = try {
+			StoreXmlReader(TreeXmlReader(libraryXml)).readStorable() as? Project
+		} catch (e: Exception) {
+			throw ImportException("The project file is damaged: its library.xml can't be read (${e.message}).")
+		} ?: throw ImportException(Translations.getString("web.import.invalid"))
+		val fileNames = fileNamesOf(library)
+		if (complete) {
+			val missing = fileNames.count { read(it) == null }
+			if (missing > 0) {
+				val what = if (missing == 1) "a circuit or image is" else "$missing circuits or images are"
+				throw ImportException("The project file is incomplete: $what missing.")
+			}
+		}
 		library.uuid = uuid
 		library.author = localUser
 		if (name != null) library.name = io.antarescircuit.jabbah.edit.model.text.description.Name(TranslatableText(name))
 
-		if (ProjectModule.projectDictionaryService.contains(uuid)) {
-			ProjectModule.projectDictionaryService.remove(uuid)
+		// Files of a replaced project that the new version doesn't have are removed after the new ones are written
+		val replaced = if (ProjectModule.projectDictionaryService.contains(uuid)) {
+			filesOf(prefix).also { ProjectModule.projectDictionaryService.remove(uuid) }
+		} else {
+			emptyList()
 		}
-		fileNamesOf(library).forEach { name ->
-			read(name)?.let { store.write("$prefix$name", it) }
+		fileNames.forEach { file ->
+			read(file)?.let { store.write("$prefix$file", it) }
 		}
 		store.write("${prefix}library.xml", StorableCloner.serialize(library))
+		val kept = fileNames.map { "$prefix$it" }.toSet() + "${prefix}library.xml"
+		replaced.filter { it !in kept }.forEach { store.remove(it) }
 		ProjectModule.projectDictionaryService.add(library)
 		return uuid.id
 	}
@@ -396,6 +427,7 @@ internal class WebLibrary(
 
 	companion object {
 		const val EXPORT_FORMAT = "antares-project"
+		private val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 		const val DRAG_TYPE_PREFIX = "application/x-antares-"
 
 		/** HTML drag data types are lower-cased, so keys are hex-encoded into the type name. */
@@ -403,3 +435,6 @@ internal class WebLibrary(
 			encoded.chunked(2).map { it.toInt(16).toChar() }.joinToString("")
 	}
 }
+
+/** A project or library file that can't be imported; the message explains why, for the user. */
+class ImportException(message: String) : IllegalArgumentException(message)
