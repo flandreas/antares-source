@@ -20,7 +20,7 @@ class EdgeViewMoveSegmentTest {
 	/** Test for fix of bug #48.*/
 	@Test
 	fun shouldAnnihilateUShapedSegments() {
-		val v1 = builder.addVerticeView(createVerticeView(100, 200, Direction.EAST))
+		val v1 = builder.addVerticeView(createVerticeView(100, 200, Direction.WEST))
 		val v2 = builder.addVerticeView(createVerticeView(200, 100, Direction.WEST))
 		val edgeView = builder.connect(v1, v2)
 		edgeView.moveSegment(0, Point2D(125, 200), Point2D(125, 300))

@@ -1,6 +1,8 @@
 package io.antarescircuit.jabbah.graph.view.graph
 
 import io.antarescircuit.jabbah.base.event.MouseEvent
+import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.base.geom.Rotation
 import io.antarescircuit.jabbah.draw.Drawable
 import io.antarescircuit.jabbah.draw.InputEventHandler
 import io.antarescircuit.jabbah.draw.container.DrawableBagInputEventHandler
@@ -22,11 +24,21 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 	private val dslOutputToInputOrEdgeConnector: OutputToInputOrEdgeConnector = GraphViewModule.outputToInputOrEdgeConnector,
 	private val dslInputToOutputOrEdgeConnector: InputToOutputOrEdgeConnector = GraphViewModule.inputToOutputOrEdgeConnector,
 	private val reconnectOriginConnector: ReconnectOriginConnector = GraphViewModule.reconnectOriginConnector,
-	private val reconnectDestinationConnector: ReconnectDestinationConnector = GraphViewModule.reconnectDestinationConnector
+	private val reconnectDestinationConnector: ReconnectDestinationConnector = GraphViewModule.reconnectDestinationConnector,
+	private val edgeToPortOrEdgeConnector: EdgeToPortOrEdgeConnector = GraphViewModule.edgeToPortOrEdgeConnector
 ) : DrawableBagInputEventHandler<T, EditInputEventContext>() {
 
 	fun graphElementViewRemoved() {
 		ConnectionPointHighlighter.removePortViewHighlight()
+	}
+
+	/** Pins take precedence over wires running over or ending at them, so that a drag from a pin always starts a wire. */
+	override fun getDrawableAt(location: Point2D): Drawable? {
+		val graphView = drawableBag as GraphView
+		if (graphView.location == Point2D.ZERO && graphView.rotation == Rotation.R0) {
+			(WireTargets.portViewAt(graphView, location)?.owner as? VerticeView<*>)?.let { return it }
+		}
+		return super.getDrawableAt(location)
 	}
 
 	override fun handlerOfDrawable(drawable: Drawable, context: EditInputEventContext): InputEventHandler<EditInputEventContext> {
@@ -47,6 +59,13 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 					} else if (edgeView?.destination?.portView === portView) {
 						reconnectDestinationConnector.useFor(edgeView, context)
 						return reconnectDestinationConnector.handler
+					}
+				} else if (portView.port.isConnected) {
+					// A new wire from a connected pin branches off its wire next to it
+					val edgeView = (drawableBag as GraphView).getEdgeView(portView.port)
+					if (edgeView != null && WireTargets.branchPointNearPort(edgeView, portView, outgoing = false) != null) {
+						edgeToPortOrEdgeConnector.useFor(edgeView, context, portView)
+						return edgeToPortOrEdgeConnector.handler
 					}
 				} else {
 					if (portView.port.portType.isOutput) {

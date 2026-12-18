@@ -944,6 +944,16 @@ class AntaresWebEditor(
 
 	/** ---- State */
 
+	/**
+	 * What wiring does now, e.g. "Release mouse to connect wire" or why it can't connect; `null` otherwise. Wiring
+	 * temporarily replaces the selection tool's general tip, which the web app shows its own way.
+	 */
+	private fun wiringStatus(): String? {
+		if (modeHolder.currentMode.isExecute()) return null
+		val status = io.antarescircuit.jabbah.base.Status[io.antarescircuit.jabbah.base.StatusType.Tool] ?: return null
+		return status.takeUnless { it.startsWith(Translations.getString("edit.tool.select.zoom.text")) }
+	}
+
 	/** Returns the current editor state as JSON. */
 	fun state(): String = guarded("{}") {
 		val data = dataController.data
@@ -994,6 +1004,7 @@ class AntaresWebEditor(
 				}
 			}
 			"issues" to (frame.graphPanelViewController.view.issuesSummary?.issuesCount ?: 0)
+			"toolStatus" to wiringStatus()
 			"sideViews" to jArr(sideViews.map { v ->
 				val title = v.title
 				val color = v.contextColor?.foregroundColor?.let { c -> "rgb(${c.red},${c.green},${c.blue})" }

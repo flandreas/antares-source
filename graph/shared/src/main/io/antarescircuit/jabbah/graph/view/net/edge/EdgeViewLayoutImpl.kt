@@ -15,7 +15,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 class EdgeViewLayoutImpl(
-	private val edgeView: EdgeView<*>,
+	internal val edgeView: EdgeView<*>,
 	type: LayoutType = LayoutType.ORTHOGONAL
 ) : EdgeViewLayout, Bean {
 
@@ -39,10 +39,26 @@ class EdgeViewLayoutImpl(
 			return
 		}
 		LOG.trace("VerticeView updated")
-		if (event.source == edgeView.origin?.connectableView && !suspendOriginLayout && !isOriginInPlace()) {
+		val originMoved = event.source == edgeView.origin?.connectableView && !suspendOriginLayout
+		val destinationMoved = event.source == edgeView.destination?.connectableView && !suspendDestinationLayout
+		if (EdgeLayoutBatch.isActive) {
+			EdgeLayoutBatch.defer(this, originMoved, destinationMoved)
+		} else {
+			layoutMoved(originMoved, destinationMoved)
+		}
+	}
+
+	internal val graphView: GraphView? get() = edgeView.parent as? GraphView
+
+	/** Lays out the ends at the [ConnectableView]s that moved: the origin if [originMoved], the destination if [destinationMoved]. */
+	internal fun layoutMoved(originMoved: Boolean, destinationMoved: Boolean) {
+		if (edgeView.parent == null) {
+			return
+		}
+		if (originMoved && !isOriginInPlace()) {
 			layoutOrigin()
 		}
-		if (event.source == edgeView.destination?.connectableView && !suspendDestinationLayout && !isDestinationInPlace()) {
+		if (destinationMoved && !isDestinationInPlace()) {
 			layoutDestination()
 		}
 

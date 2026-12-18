@@ -623,6 +623,7 @@ function StatusBar({
 				: 'Simulating · click switches and buttons · double-click a sub-circuit to look inside'
 		if (state.breadcrumbs.length > 1) return 'Viewing a sub-circuit — press Esc to go back'
 		if (state.view === 'symbol') return 'Editing the symbol used when this circuit is placed in other circuits'
+		if (state.toolStatus) return state.toolStatus
 		if (state.selectionCount > 1) return `${state.selectionCount} items selected`
 		if (state.selectionCount === 1) {
 			if (isWire) return 'Drag to reroute · Delete to remove'

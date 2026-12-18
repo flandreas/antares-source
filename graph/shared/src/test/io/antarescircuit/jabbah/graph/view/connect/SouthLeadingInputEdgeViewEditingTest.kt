@@ -16,7 +16,7 @@ class SouthLeadingInputEdgeViewEditingTest : AbstractGraphViewEditingTest() {
 
 	override fun setupCircuit() {
 		vv1 = builder.addVerticeView(TestVerticeView.createSouthInputVerticeView("vv1", 0, 0))
-		vv2 = builder.addVerticeView(TestVerticeView.createSouthInputVerticeView("vv2", 0, 100))
+		vv2 = builder.addVerticeView(TestVerticeView.createSouthInputVerticeView("vv2", 100, 100))
 		edgeView = builder.connectInputOpen(vv1, Point2D(-100, 300))
 	}
 

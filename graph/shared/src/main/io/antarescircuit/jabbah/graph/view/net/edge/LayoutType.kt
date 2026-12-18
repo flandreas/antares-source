@@ -11,6 +11,7 @@ import io.antarescircuit.jabbah.edit.EditInputEventContext
 import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.graph.view.connect.EdgeToPortOrEdgeConnector
+import io.antarescircuit.jabbah.graph.view.connect.WireTargets
 import io.antarescircuit.jabbah.graph.view.net.netview.NetViewStyle
 
 /**
@@ -124,6 +125,17 @@ enum class LayoutType(
 			}
 			if (edgeView.origin == null && edgeView.originEndpointView.contains(context.x, context.y)) {
 				return edgeView.originEndpointView.getInputEventHandler(context)
+			}
+			// Next to a connected pin, a drag starts a new wire from that pin rather than moving the wire's end piece
+			if (context.mouseEvent?.isAltDown != true && (context as EditInputEventContext).view.canvas.hasFocus) {
+				WireTargets.pinNear(edgeView, context.location)?.let { pin ->
+					if (WireTargets.branchPointNearPort(edgeView, pin, outgoing = false) != null) {
+						with(edgeView.edgeToPortOrEdgeConnector) {
+							useFor(edgeView, context, pin)
+							return handler as InputEventHandler<T>
+						}
+					}
+				}
 			}
 			if (context.mouseEvent?.hasModifier(EdgeToPortOrEdgeConnector.SPLIT_EDGE_VIEW_MODIFIER) == true) {
 				with (edgeView.edgeToPortOrEdgeConnector) {

@@ -3,6 +3,7 @@ package io.antarescircuit.jabbah.graph.view.connect
 import io.antarescircuit.jabbah.base.event.EventBus
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.module.BaseModule
+import io.antarescircuit.jabbah.draw.graphics.Cursor
 import io.antarescircuit.jabbah.draw.module.DrawModule
 import io.antarescircuit.jabbah.edit.EditInputEventContext
 import io.antarescircuit.jabbah.graph.view.EdgeView
@@ -37,5 +38,6 @@ abstract class AbstractReconnectConnector(
 			getEndpointView().location,
 			highlight = DrawModule.properties.get(PortView.PROP_HIGHLIGHT_RECONNECT)
 		)
+		context.view.setCursor(Cursor.CROSSHAIR)
 	}
 }

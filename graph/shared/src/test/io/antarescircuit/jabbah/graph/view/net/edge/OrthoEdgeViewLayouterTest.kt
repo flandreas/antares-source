@@ -8,6 +8,7 @@ import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.edit.model.polyline.CompactablePolyline
 import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.GraphView
+import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.GraphViewTestRule
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -26,7 +27,8 @@ class OrthoEdgeViewLayouterTest {
 		GraphViewTestRule.configure()
 		graphView = mock()
 		every { graphView.snapper } returns null
-		every { graphView.getEdgeViews()} returns listOf<EdgeView<*>>().toImmutableList()
+		every { graphView.getEdgeViews() } returns listOf<EdgeView<*>>().toImmutableList()
+		every { graphView.getVerticeViews() } returns listOf<VerticeView<*>>().toImmutableList()
 	}
 
 	@Test

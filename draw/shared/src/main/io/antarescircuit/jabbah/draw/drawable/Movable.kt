@@ -15,10 +15,20 @@ interface Movable : Locatable {
 			moveBy(movables, offset.x, offset.y)
 		}
 
+		/**
+		 * Wraps each move of several [Movable]s by [moveBy], so that other modules can defer work until all have
+		 * moved, e.g. laying out wires.
+		 */
+		var moveScope: (move: () -> Unit) -> Unit = { it() }
+
 		fun moveBy(movables: Collection<Movable>, dx: Double, dy: Double) {
-			movables.forEach { it.prepareMoveBy(movables) }
-			movables.forEach { it.moveBy(dx, dy) }
-			movables.forEach { it.completeMoveBy() }
+			// A set, as each Movable may look up others, e.g. wires their ends
+			val movableSet = movables as? Set<Movable> ?: movables.toHashSet()
+			moveScope {
+				movables.forEach { it.prepareMoveBy(movableSet) }
+				movables.forEach { it.moveBy(dx, dy) }
+				movables.forEach { it.completeMoveBy() }
+			}
 		}
 	}
 

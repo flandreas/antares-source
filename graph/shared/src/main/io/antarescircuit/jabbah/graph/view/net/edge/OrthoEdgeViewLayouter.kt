@@ -10,11 +10,9 @@ import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.module.BaseModule
-import io.antarescircuit.jabbah.draw.polyline.PolylineInterference
-import io.antarescircuit.jabbah.draw.polyline.PolylineShape
+import io.antarescircuit.jabbah.draw.polyline.Polyline
 import io.antarescircuit.jabbah.edit.Look
 import kotlin.math.abs
-import kotlin.math.sign
 
 /**
  * Layout algorithm for [LayoutType.ORTHOGONAL].
@@ -35,6 +33,8 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 	 */
 	private const val DISPLACEMENT = Look.GRID
 
+	private const val CLEARANCE = LayoutObstacles.CLEARANCE
+
 	private fun checkDirections(boundary: LayoutBoundary, directions: Set<Direction>): Boolean {
 		return boundary.isPort
 			|| boundary.directions.isEmpty()
@@ -49,16 +49,16 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 		// Holds all generated solutions
 		val solutions = mutableListOf<Solution>()
 
-		val otherEdgeViews = graphView.getEdgeViews().filter { edgeView == null || it !== edgeView }
+		val obstacles = EdgeLayoutBatch.obstacles(graphView).use(edgeView, begin.point, end.point)
 
 		// Create possible solutions by first creating a Point list that only contains the first and last segments,
 		// and by then completing these lists in all possible ways, which yields the different solutions.
 
 		if (checkDirections(begin, beginDirectionsD) && checkDirections(end, endDirectionsD)) {
-			createSolutions(solutions, begin, end) { a, b -> createD(a, b, graphView, otherEdgeViews) }
+			createSolutions(solutions, begin, end) { a, b -> createD(a, b, graphView.snapper, obstacles) }
 		}
 		if (checkDirections(begin, beginDirectionsC) && checkDirections(end, endDirectionsC)) {
-			createSolutions(solutions, begin, end) { a, b -> createC(a, b, graphView, otherEdgeViews) }
+			createSolutions(solutions, begin, end) { a, b -> createC(a, b, graphView.snapper, obstacles) }
 		}
 		if (checkDirections(begin, beginDirectionsB) && checkDirections(end, endDirectionsB)) {
 			createSolutions(solutions, begin, end) { a, b -> createB(a, b) }
@@ -81,11 +81,8 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 			return solutions[0].polyline.points
 		}
 
-		if (useAdvancedLayout) {
-			val otherPoints = otherEdgeViews.map { it.polyline.getPointList() }
-			for (solution in solutions) {
-				solution.interference = PolylineShape.calculateInterference(solution.polyline.points, otherPoints)
-			}
+		for (solution in solutions) {
+			solution.score = obstacles.score(solution.polyline.points, withWires = useAdvancedLayout)
 		}
 
 		solutions.sortWith(SolutionEvaluator(edgeView))
@@ -134,25 +131,41 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 				else if (a.isCounterDirective && !b.isCounterDirective) 1 else 0
 			}
 
+			// Never run over a pin end, which would look connected; avoid running through components
+			if (a.score.pinHits != b.score.pinHits) {
+				return a.score.pinHits.compareTo(b.score.pinHits)
+			}
+			if (a.score.bodyCrossings != b.score.bodyCrossings) {
+				return a.score.bodyCrossings.compareTo(b.score.bodyCrossings)
+			}
+
 			// Smaller number of points
 			val sizeCompare = a.polyline.size.compareTo(b.polyline.size)
 			if (sizeCompare != 0) {
 				return sizeCompare
 			}
 
-			if (a.interference.overlappingCount != b.interference.overlappingCount) {
-				return a.interference.overlappingCount.compareTo(b.interference.overlappingCount)
+			if (a.score.overlaps != b.score.overlaps) {
+				return a.score.overlaps.compareTo(b.score.overlaps)
 			}
 
-			if (a.interference.intersectionCount != b.interference.intersectionCount) {
-				return a.interference.intersectionCount.compareTo(b.interference.intersectionCount)
+			if (a.score.intersections != b.score.intersections) {
+				return a.score.intersections.compareTo(b.score.intersections)
 			}
 
-			if (edgeView == null) {
-				return 0
+			if (a.score.crowding != b.score.crowding) {
+				return a.score.crowding.compareTo(b.score.crowding)
 			}
-			// Smaller number of direction differences compared to original EdgeView
-			return countDirectionDiff(a.polyline).compareTo(countDirectionDiff(b.polyline))
+
+			if (edgeView != null) {
+				// Smaller number of direction differences compared to original EdgeView
+				val directionCompare = countDirectionDiff(a.polyline).compareTo(countDirectionDiff(b.polyline))
+				if (directionCompare != 0) {
+					return directionCompare
+				}
+			}
+
+			return a.score.length.compareTo(b.score.length)
 		}
 
 		private fun countDirectionDiff(polyline: CompactablePolyline): Int {
@@ -203,7 +216,7 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 		val isBeginPort: Boolean,
 		val endDir: Direction,
 		val isEndPort: Boolean,
-		var interference: PolylineInterference = PolylineInterference.ZERO
+		var score: LayoutObstacles.Score = LayoutObstacles.Score.ZERO
 	) {
 		val isCounterDirective: Boolean
 			get() {
@@ -232,125 +245,81 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 	private val beginDirectionsC: Set<Direction> get() = Direction.VERTICAL
 	private val endDirectionsC: Set<Direction> get() = Direction.VERTICAL
 
-	/** Horizontally in the middle of the two points. */
-	private fun createC(p1: Point2D, p2: Point2D, graphView: GraphView, otherEdgeViews: List<EdgeView<*>>): Collection<List<Point2D>> {
-		val middleDy = 0.5 * (p2.y - p1.y)
-		val simpleSolution = createCImpl(p1, p2, middleDy, graphView.snapper)
-		val displacementSpaceHalf = (abs(p2.y - p1.y) - 2 * END_LENGTH).coerceAtLeast(0.0) / 2
-
-		if (displacementSpaceHalf < DISPLACEMENT) {
-			// Not enough space for displacement
-			return listOf(simpleSolution)
-		}
-
-		if (!otherEdgeViews.any { it.polyline.overlapsOrthogonallyWith(0, simpleSolution) }) {
-			// No displacement necessary
-			return listOf(simpleSolution)
-		}
-
-		if (useAdvancedLayout) {
-
-			val direction = middleDy.sign
-
-			// Find the first non-overlapping displacement on one side
-			var displacedLayout1: List<Point2D>? = null
-			var dy = direction * DISPLACEMENT
-			while (displacedLayout1 == null && abs(dy) <= displacementSpaceHalf) {
-				val layout = createCImpl(p1, p2, middleDy + dy, graphView.snapper)
-				if (!otherEdgeViews.any { it.polyline.overlapsOrthogonallyWith(0, layout) }) {
-					displacedLayout1 = layout
-				}
-				dy += direction * DISPLACEMENT
-			}
-
-			// Find the first non-overlapping displacement on other side
-			var displacedLayout2: List<Point2D>? = null
-			dy = -direction * DISPLACEMENT
-			while (displacedLayout2 == null && abs(dy) <= displacementSpaceHalf) {
-				val layout = createCImpl(p1, p2, middleDy + dy, graphView.snapper)
-				if (!otherEdgeViews.any { it.polyline.overlapsOrthogonallyWith(0, layout) }) {
-					displacedLayout2 = layout
-				}
-				dy -= direction * DISPLACEMENT
-			}
-
-			if (displacedLayout1 != null || displacedLayout2 != null) {
-				return mutableListOf<List<Point2D>>().also { solutions ->
-					displacedLayout1?.let { solutions.add(it) }
-					displacedLayout2?.let { solutions.add(it) }
-				}
-			}
-		}
-
-		return listOf(simpleSolution)
-	}
-
-	private fun createCImpl(p1: Point2D, p2: Point2D, dy: Double, snapper: Snapper?): List<Point2D> =
-		mutableListOf<Point2D>().apply {
-			add(snapY(snapper, Point2D(p1.x, p1.y + dy)))
-			add(snapY(snapper, Point2D(p2.x, p1.y + dy)))
-		}
+	/** Horizontally in the middle of the two points, see [createMiddle]. */
+	private fun createC(p1: Point2D, p2: Point2D, snapper: Snapper?, obstacles: LayoutObstacles): Collection<List<Point2D>> =
+		createMiddle(p1, p2, horizontal = true, snapper, obstacles)
 
 	private val beginDirectionsD: Set<Direction> get() = Direction.HORIZONTAL
 	private val endDirectionsD: Set<Direction> get() = Direction.HORIZONTAL
 
-	/** Vertically in the middle of the two points.*/
-	private fun createD(p1: Point2D, p2: Point2D, graphView: GraphView, otherEdgeViews: List<EdgeView<*>>): Collection<List<Point2D>> {
-		val middleDx = 0.5 * (p2.x - p1.x)
-		val simpleSolution = createDImpl(p1, p2, middleDx, graphView.snapper)
-		val displacementSpaceHalf = (abs(p2.x - p1.x) - 2 * END_LENGTH).coerceAtLeast(0.0) / 2
+	/** Vertically in the middle of the two points, see [createMiddle]. */
+	private fun createD(p1: Point2D, p2: Point2D, snapper: Snapper?, obstacles: LayoutObstacles): Collection<List<Point2D>> =
+		createMiddle(p1, p2, horizontal = false, snapper, obstacles)
 
-		if (displacementSpaceHalf < DISPLACEMENT) {
-			// Not enough space for displacement
-			return listOf(simpleSolution)
-		}
+	/**
+	 * Creates the corners of a middle segment between [p1] and [p2]: [horizontal] at a y coordinate, or vertical at an
+	 * x coordinate. Prefers the middle; if that runs over pins, through components or along other wires, tries
+	 * displacements on both sides, keeping a grid step of space to parallel wires if possible, and routes around
+	 * components that are in the way.
+	 */
+	private fun createMiddle(p1: Point2D, p2: Point2D, horizontal: Boolean, snapper: Snapper?, obstacles: LayoutObstacles): Collection<List<Point2D>> {
+		val from = if (horizontal) p1.y else p1.x
+		val to = if (horizontal) p2.y else p2.x
+		val middle = from + 0.5 * (to - from)
+		val create = { at: Double -> createMiddleImpl(p1, p2, at, horizontal, snapper) }
+		val simpleSolution = create(middle)
+		val withStubs = { layout: List<Point2D> -> listOf(p1, layout[0], layout[1], p2) }
+		val isClear = { layout: List<Point2D>, wireClearance: Double -> obstacles.isClear(withStubs(layout), 0, 3, null) && (!useAdvancedLayout || obstacles.isClear(layout, 0, 1, wireClearance)) }
 
-		if (!otherEdgeViews.any { it.polyline.overlapsOrthogonallyWith(0, simpleSolution) }) {
-			// No displacement necessary
-			return listOf(simpleSolution)
-		}
-
-		if (useAdvancedLayout) {
-
-			val direction = middleDx.sign
-
-			// Find the first non-overlapping displacement on one side
-			var displacedLayout1: List<Point2D>? = null
-			var dx = direction * DISPLACEMENT
-			while (displacedLayout1 == null && abs(dx) <= displacementSpaceHalf) {
-				val layout = createDImpl(p1, p2, middleDx + dx, graphView.snapper)
-				if (!otherEdgeViews.any { it.polyline.overlapsOrthogonallyWith(0, layout) }) {
-					displacedLayout1 = layout
-				}
-				dx += direction * DISPLACEMENT
+		val solutions = mutableListOf<List<Point2D>>()
+		val displacementSpaceHalf = (abs(to - from) - 2 * END_LENGTH).coerceAtLeast(0.0) / 2
+		val canDisplace = useAdvancedLayout && displacementSpaceHalf >= DISPLACEMENT
+		val direction = if (to >= from) 1.0 else -1.0
+		// Keep space to parallel wires if possible, else just don't overlap them
+		for (clearance in if (useAdvancedLayout) listOf(CLEARANCE, Polyline.OVERLAPS_SIZE.toDouble()) else listOf(0.0)) {
+			if (isClear(simpleSolution, clearance)) {
+				return listOf(simpleSolution)
 			}
-
-			// Find the first non-overlapping displacement on other side
-			var displacedLayout2: List<Point2D>? = null
-			dx = -direction * DISPLACEMENT
-			while (displacedLayout2 == null && abs(dx) <= displacementSpaceHalf) {
-				val layout = createDImpl(p1, p2, middleDx + dx, graphView.snapper)
-				if (!otherEdgeViews.any { it.polyline.overlapsOrthogonallyWith(0, layout) }) {
-					displacedLayout2 = layout
+			if (!canDisplace) continue
+			// The first clear displacement on each side
+			for (side in listOf(direction, -direction)) {
+				var d = side * DISPLACEMENT
+				while (abs(d) <= displacementSpaceHalf) {
+					val layout = create(middle + d)
+					if (isClear(layout, clearance)) {
+						solutions.add(layout)
+						break
+					}
+					d += side * DISPLACEMENT
 				}
-				dx -= direction * DISPLACEMENT
 			}
-
-			if (displacedLayout1 != null || displacedLayout2 != null) {
-				return mutableListOf<List<Point2D>>().also { solutions ->
-					displacedLayout1?.let { solutions.add(it) }
-					displacedLayout2?.let { solutions.add(it) }
-				}
+			if (solutions.isNotEmpty()) {
+				return solutions
 			}
 		}
 
-		return listOf(simpleSolution)
+		// Around components in the way: just before and after them
+		obstacles.blockedSpan(p1.x, p1.y, p2.x, p2.y, alongY = horizontal)?.let { (low, high) ->
+			solutions.add(createOutside(p1, p2, low - DISPLACEMENT, -1.0, horizontal, snapper))
+			solutions.add(createOutside(p1, p2, high + DISPLACEMENT, 1.0, horizontal, snapper))
+		}
+
+		solutions.add(simpleSolution)
+		return solutions
 	}
 
-	private fun createDImpl(p1: Point2D, p2: Point2D, dx: Double, snapper: Snapper?): List<Point2D> =
-		mutableListOf<Point2D>().apply {
-			add(snapX(snapper, Point2D(p1.x + dx, p1.y)))
-			add(snapX(snapper, Point2D(p1.x + dx, p2.y)))
+	/** Like [createMiddleImpl] at [at], moved further in [direction] if snapping moved it back. */
+	private fun createOutside(p1: Point2D, p2: Point2D, at: Double, direction: Double, horizontal: Boolean, snapper: Snapper?): List<Point2D> {
+		val layout = createMiddleImpl(p1, p2, at, horizontal, snapper)
+		val snapped = if (horizontal) layout[0].y else layout[0].x
+		return if ((snapped - at) * direction < 0) createMiddleImpl(p1, p2, at + direction * DISPLACEMENT, horizontal, snapper) else layout
+	}
+
+	private fun createMiddleImpl(p1: Point2D, p2: Point2D, at: Double, horizontal: Boolean, snapper: Snapper?): List<Point2D> =
+		if (horizontal) {
+			listOf(snapY(snapper, Point2D(p1.x, at)), snapY(snapper, Point2D(p2.x, at)))
+		} else {
+			listOf(snapX(snapper, Point2D(at, p1.y)), snapX(snapper, Point2D(at, p2.y)))
 		}
 
 	private fun snapX(snapper: Snapper?, point: Point2D): Point2D {

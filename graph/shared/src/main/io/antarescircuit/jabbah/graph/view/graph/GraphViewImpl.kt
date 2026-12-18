@@ -58,6 +58,10 @@ open class GraphViewImpl(
 
 	private var cachedDrawingOrder: List<GraphElementView<*>>? = null
 
+	/** [getVerticeViews] and [getEdgeViews], which are frequently used, e.g. by every wire layout. */
+	private var cachedVerticeViews: ImmutableList<VerticeView<*>>? = null
+	private var cachedEdgeViews: ImmutableList<EdgeView<*>>? = null
+
 	/** ---- [Any] */
 
 	override fun toString(): String {
@@ -195,11 +199,17 @@ open class GraphViewImpl(
 	}
 
 	override fun getVerticeViews(): ImmutableList<VerticeView<*>> {
-		return getDrawables { it is VerticeView<*> }.map { it as VerticeView<*> }.toImmutableList()
+		cachedVerticeViews?.let { return it }
+		val result = ArrayList<VerticeView<*>>()
+		for (drawable in drawables) if (drawable is VerticeView<*>) result.add(drawable)
+		return result.toImmutableList().also { cachedVerticeViews = it }
 	}
 
 	override fun getEdgeViews(): ImmutableList<EdgeView<*>> {
-		return getDrawables { it is EdgeView<*> }.map { it as EdgeView<*> }.toImmutableList()
+		cachedEdgeViews?.let { return it }
+		val result = ArrayList<EdgeView<*>>()
+		for (drawable in drawables) if (drawable is EdgeView<*>) result.add(drawable)
+		return result.toImmutableList().also { cachedEdgeViews = it }
 	}
 
 	override fun getEdgeView(port: Port<*>, ignoredEdgeView: EdgeView<*>?): EdgeView<*>? {
@@ -334,6 +344,8 @@ open class GraphViewImpl(
 	override fun invalidateDrawingOrder() {
 		super.invalidateDrawingOrder()
 		cachedDrawingOrder = null
+		cachedVerticeViews = null
+		cachedEdgeViews = null
 	}
 
 	override fun provideInputEventHandler(): DrawableBagInputEventHandler<GraphElementView<*>, InputEventContext> {

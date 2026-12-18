@@ -81,7 +81,7 @@ class GraphViewAppServiceImplTest {
 	fun shouldUndoDeleteOpenBehindNode() {
 		val ev = builder.connectOutputOpen(vv1, Point2D(200, 100))
 		val result = builder.split(ev, 0, Point2D(150, 100), null as PortView<Boolean>?)
-		result.newEdgeView.moveDestinationEndPoint(200.0, 200.0)
+		result.newEdgeView.moveDestinationEndPoint(200.0, 250.0)
 		EditModule.commandManager.reset()
 
 		service.delete(listOf(result.newEdgeView), drawingView)
@@ -89,7 +89,7 @@ class GraphViewAppServiceImplTest {
 		EditModule.commandManager.undo()
 
 		val edgeViews = getNodeView().getEdgeViews()
-		assertEquals(listOf(Point2D(150, 100), Point2D(150, 200), Point2D(200, 200)), edgeViews[0].polyline.getPoints(0, 3))
+		assertEquals(listOf(Point2D(150, 100), Point2D(150, 250), Point2D(200, 250)), edgeViews[0].polyline.getPoints(0, 3))
 		assertEquals(listOf(Point2D(150, 100), Point2D(200, 100)), edgeViews[1].polyline.getPoints(0, 2))
 		assertEquals(listOf(Point2D(100, 100), Point2D(150, 100)), edgeViews[2].polyline.getPoints(0, 2))
 	}
