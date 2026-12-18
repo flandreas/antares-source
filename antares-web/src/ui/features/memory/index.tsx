@@ -1,11 +1,19 @@
 // Memory items and the contents of RAM/ROM/lookup table components.
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ExternalLink, MemoryStick, X } from 'lucide-react'
 import { engine } from '../../../core/engine'
-import { DialogFrame, dialogs, useModal } from '../../Dialogs'
+import { DialogFrame, dialogs } from '../../Dialogs'
 import { itemNames } from '../../projectActions'
-import { useEngineVersion } from '../../hooks'
-import { dialogViews, documentEditors, documentInspectors, lazyComponent, newItemActions, type DialogViewProps, register } from '../registry'
+import { useEngineVersion, useStoredState } from '../../hooks'
+import {
+	canvasOverlays,
+	documentEditors,
+	documentInspectors,
+	lazyComponent,
+	newItemActions,
+	register,
+	type DocumentEditorProps,
+} from '../registry'
 import { memoryApi, useMemoryInfo, type MemoryInfo } from './api'
 import './memory.css'
 
@@ -316,45 +324,84 @@ function contentsNotice(info: MemoryInfo, onClose: () => void) {
 	return null
 }
 
-/** The contents of a RAM, ROM or lookup table, opened by double-clicking it (desktop: AddressableContentsPanel dialog). */
-function MemoryContentsDialog({ onClose }: DialogViewProps) {
-	const info = useMemoryInfo('dialog')
-	// Close when the component no longer exists, e.g. after deleting it or opening another circuit
-	useEffect(() => {
-		if (info === null) onClose()
-	}, [info === null])
-	return info ? <MemoryContentsFrame info={info} onClose={onClose} /> : null
+/**
+ * The contents of a RAM, ROM or lookup table, opened by double-clicking it (desktop: a docked
+ * AddressableContentGraphDesktopItemSwing). Docked at the bottom of the canvas and not modal, so the circuit can be
+ * used and simulated while the contents update live.
+ */
+function MemoryContentsPanel({ state }: DocumentEditorProps) {
+	const open = state.dialog?.kind === 'memoryContents'
+	return open ? <MemoryContentsDock /> : null
 }
 
-/** Modal like the other dialogs; Escape closes it unless a field inside handled it (e.g. cancelling a cell edit). */
-function MemoryContentsFrame({ info, onClose }: { info: MemoryInfo; onClose: () => void }) {
-	const ref = useModal<HTMLDivElement>(onClose)
+function MemoryContentsDock() {
+	const info = useMemoryInfo('dialog')
+	const close = () => engine.closeDialog()
+	const [height, setHeight] = useStoredState('antares.memory.dockHeight', 320)
+	const ref = useRef<HTMLElement>(null)
+	// Lifts the canvas controls at the bottom (e.g. zoom) above the panel
+	useLayoutEffect(() => {
+		const area = ref.current?.parentElement
+		area?.style.setProperty('--memory-dock-height', `${height}px`)
+		return () => {
+			area?.style.removeProperty('--memory-dock-height')
+		}
+	}, [height, !!info])
+	// Close when the component no longer exists, e.g. after deleting it or opening another circuit
+	useEffect(() => {
+		if (info === null) close()
+	}, [info === null])
+	if (!info) return null
 	const kind = typeLabels[info.type]
+
+	// Drag the top edge to resize, between a toolbar's height and most of the canvas
+	const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+		e.preventDefault()
+		const startY = e.clientY
+		const startHeight = height
+		const max = (e.currentTarget.closest('main')?.clientHeight ?? 800) - 80
+		const move = (m: PointerEvent) => setHeight(Math.round(Math.max(160, Math.min(max, startHeight + startY - m.clientY))))
+		const up = () => {
+			window.removeEventListener('pointermove', move)
+			window.removeEventListener('pointerup', up)
+		}
+		window.addEventListener('pointermove', move)
+		window.addEventListener('pointerup', up)
+	}
+
 	return (
-		<div ref={ref} className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-			<div
-				className="dialog memory-dialog"
-				role="dialog"
-				aria-modal="true"
-				aria-label={info.title}
-				tabIndex={-1}
-			>
-				<div className="dialog-header">
-					<h2 className="truncate">
-						{!info.title.startsWith(kind) && <span className="mem-dialog-kind">{kind}</span>}
-						{info.title}
-					</h2>
-					<button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-						<X size={16} />
-					</button>
-				</div>
-				<MemoryView target="dialog" notice={(i) => contentsNotice(i, onClose)} />
+		<section
+			ref={ref}
+			className="memory-dock"
+			style={{ height }}
+			aria-label={info.title}
+			// Keys and clipboard events inside belong to the memory, not to the circuit's shortcuts. Escape closes the
+			// panel, unless a field inside handled it (e.g. cancelling a cell edit)
+			onKeyDown={(e) => {
+				e.stopPropagation()
+				if (e.key === 'Escape' && !e.defaultPrevented) close()
+			}}
+			onCopy={(e) => e.stopPropagation()}
+			onCut={(e) => e.stopPropagation()}
+			onPaste={(e) => e.stopPropagation()}
+			onContextMenu={(e) => e.stopPropagation()}
+		>
+			<div className="memory-dock-resize" role="separator" aria-orientation="horizontal" aria-label="Resize" onPointerDown={startResize} />
+			<div className="memory-dock-header">
+				<h2 className="truncate">
+					{!info.title.startsWith(kind) && <span className="mem-dialog-kind">{kind}</span>}
+					{info.title}
+				</h2>
+				<button type="button" className="icon-btn small" onClick={close} aria-label="Close" title="Close (Esc)">
+					<X size={15} />
+				</button>
 			</div>
-		</div>
+			<MemoryView target="dialog" notice={(i) => contentsNotice(i, close)} />
+		</section>
 	)
 }
 
 register(newItemActions, (a) => a.label, { label: 'Memory…', icon: <MemoryStick size={15} />, run: newMemory })
 documentEditors.memory = MemoryDocument
 documentInspectors.memory = MemoryInspector
-dialogViews.memoryContents = MemoryContentsDialog
+register(canvasOverlays, (o) => o.id, { id: 'memoryContents', component: MemoryContentsPanel })

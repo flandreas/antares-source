@@ -7,7 +7,7 @@ import { dialogs, DialogFrame } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import { download } from '../../projectActions'
 import { showToast } from '../../Toasts'
-import { formatShortcut, isMac, useMediaQuery, useStoredState } from '../../hooks'
+import { formatShortcut, isMac, useStoredState } from '../../hooks'
 import {
 	formatAddress,
 	formatLabels,
@@ -58,6 +58,21 @@ export function MemoryView({ target, empty, notice }: { target: MemoryTarget; em
 
 const COLUMNS_KEY = 'antares.memory.columns'
 
+/** The width of a digit in the cells' monospace font, in pixels. */
+function useCharWidth(): number {
+	const [width, setWidth] = useState(7.5)
+	useEffect(() => {
+		const probe = document.createElement('span')
+		probe.className = 'mem-grid'
+		probe.style.cssText = 'position:absolute;visibility:hidden;min-width:0'
+		probe.textContent = '0'.repeat(10)
+		document.body.append(probe)
+		setWidth(probe.getBoundingClientRect().width / 10 || 7.5)
+		probe.remove()
+	}, [])
+	return width
+}
+
 function readStoredColumns(): number | null {
 	try {
 		const raw = localStorage.getItem(COLUMNS_KEY)
@@ -71,10 +86,15 @@ function readStoredColumns(): number | null {
 
 function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: MemoryInfo; notice: ReactNode }) {
 	const [format, setFormat] = useStoredState<ValueFormat>('antares.memory.format', 'hex')
-	const isPhone = useMediaQuery('(max-width: 560px)')
-	const isNarrow = useMediaQuery('(max-width: 1100px)')
 	const [userLayout, setUserLayout] = useState<number | null>(readStoredColumns)
-	const defaultCols = isPhone ? 4 : isNarrow ? 8 : 16
+	const [toolbarWidth, setToolbarWidth] = useState(900)
+	const charWidth = useCharWidth()
+	// Without a chosen layout, as many cells per row as fit the width, e.g. fewer for binary values
+	const fitCols = (n: number) =>
+		(Math.max(valueChars(info.addressWidth, addressFormatFor(format)), 7) + 4 + n * (Math.max(valueChars(info.dataWidth, format), 2) + 2)) *
+			charWidth <=
+		toolbarWidth
+	const defaultCols = [16, 8].find(fitCols) ?? 4
 	const cols = userLayout ?? defaultCols
 	const setLayout = (n: number) => {
 		setUserLayout(n)
@@ -95,7 +115,6 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	const [page, setPage] = useState(0)
 	const [scrollTop, setScrollTop] = useState(0)
 	const [height, setHeight] = useState(400)
-	const [toolbarWidth, setToolbarWidth] = useState(900)
 	const [goTo, setGoTo] = useState('')
 
 	const viewRef = useRef<HTMLDivElement>(null)
