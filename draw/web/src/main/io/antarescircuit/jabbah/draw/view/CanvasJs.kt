@@ -140,13 +140,16 @@ class CanvasJs(
 		applyInsets()
 		resize()
 
-        events.addEventListener("mousedown", { pressed = true })
-        events.addEventListener("mouseup", { pressed = false })
-        events.addEventListener("mousemove", { e -> mouseLocation = eventToCanvas(e.unsafeCast<WebMouseEvent>()) })
-		events.addEventListener("mouseleave", { mouseLocation = Point2D(-1, -1) })
+		// Guarded like all browser callbacks: an error here must not stop the engine (see JsGlobal.guard)
+		events.addEventListener("mousedown", { JsGlobal.guard { pressed = true } })
+		events.addEventListener("mouseup", { JsGlobal.guard { pressed = false } })
+		events.addEventListener("mousemove", { e -> JsGlobal.guard { mouseLocation = eventToCanvas(e.unsafeCast<WebMouseEvent>()) } })
+		events.addEventListener("mouseleave", { JsGlobal.guard { mouseLocation = Point2D(-1, -1) } })
 		listOf("dragenter", "dragover", "drop", "dragleave").forEach { events.addEventListener(it, dragListener) }
-		events.addEventListener("antares-zoom", { e -> zoomAt(eventDoubleProp(e, "factor"), eventDoubleProp(e, "offsetX"), eventDoubleProp(e, "offsetY")) })
-		events.addEventListener("antares-pan", { e -> panBy(eventDoubleProp(e, "dx"), eventDoubleProp(e, "dy")) })
+		events.addEventListener("antares-zoom", { e ->
+			JsGlobal.guard { zoomAt(eventDoubleProp(e, "factor"), eventDoubleProp(e, "offsetX"), eventDoubleProp(e, "offsetY")) }
+		})
+		events.addEventListener("antares-pan", { e -> JsGlobal.guard { panBy(eventDoubleProp(e, "dx"), eventDoubleProp(e, "dy")) } })
 	}
 
 	/** Stops drawing. Call when the canvas is discarded. */

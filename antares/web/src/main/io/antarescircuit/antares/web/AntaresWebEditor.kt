@@ -1100,16 +1100,18 @@ class AntaresWebEditor(
 	private val shownEditor get() = if (isSymbolView) frame.containerPanelController.editor else editor
 
 	/**
-	 * Runs [block] (undo or redo, which rebuild the drawing) and selects the components selected before again, as
-	 * far as they still exist, so that e.g. nudging can go on after undoing a step.
+	 * Runs [block] (undo or redo, which rebuild the drawing) and selects what it brought back, like a deleted part,
+	 * or else the components selected before again, as far as they still exist, so that e.g. nudging can go on after
+	 * undoing a step.
 	 */
 	private fun keepingSelection(block: () -> Unit) {
 		val e = shownEditor
 		val ids = e.view.selectionManager.selection.mapTo(HashSet()) { it.id }
+		val existing = e.drawing.drawables.mapTo(HashSet()) { it.id }
 		block()
-		if (ids.isEmpty()) return
 		val selection = e.view.selectionManager
-		val components = e.drawing.drawables.filter { it.id in ids }
+		val restored = e.drawing.drawables.filter { it.id !in existing }
+		val components = restored.ifEmpty { e.drawing.drawables.filter { it.id in ids } }
 		if (components.isEmpty() || components.toSet() == selection.selection.toSet()) return
 		selection.deselectAll()
 		selection.select(components)
@@ -1251,6 +1253,9 @@ class AntaresWebEditor(
 		stopWatchingStep()
 		if (simulating && dataController.data == null) return@guarded false
 		if (simulating) saveNow()
+		// The user has seen the circuit: the bars that change with the mode must not fit it to the view again, also not
+		// right after opening it, while the opening fit still adapts to the settling layout (see CanvasJs.SETTLE_MS)
+		shownEditor.view.zoomStrategy = ZoomStrategy.NONE
 		modeHolder.setMode(if (simulating) ApplicationMode.EXECUTE else ApplicationMode.EDIT) {}
 		!simulating || modeHolder.currentMode != ApplicationMode.EDIT
 	}
