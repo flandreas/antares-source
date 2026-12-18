@@ -411,6 +411,24 @@ class AntaresWebEditor(
 				io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule.BLACK.darker()
 			)
 		)
+		// Yellow wires on white need a darker yellow
+		io.antarescircuit.antares.view.theme.AbstractAntaresLightThemeBuilder.lightPredefinedColors =
+			io.antarescircuit.jabbah.draw.style.DrawTheme.DEF_PREDEFINED_COLORS.map {
+				if (it.identity != io.antarescircuit.jabbah.draw.graphics.PredefinedColorIdentity.Yellow) it
+				else io.antarescircuit.jabbah.draw.graphics.PredefinedColor(
+					it.identity,
+					it.color.copy(
+						foregroundColor = io.antarescircuit.jabbah.draw.graphics.Color(202, 138, 4),
+						textColor = io.antarescircuit.jabbah.draw.graphics.Color(113, 63, 18)
+					)
+				)
+			}
+		// The same orange-red selection as in light, so it can't be mistaken for yellow wires
+		io.antarescircuit.antares.view.theme.DarculaThemeBuilder.selectionColor = io.antarescircuit.jabbah.draw.graphics.CompositeColor(
+			io.antarescircuit.jabbah.draw.graphics.Color(255, 112, 67),
+			io.antarescircuit.jabbah.draw.graphics.Color(74, 36, 24),
+			io.antarescircuit.jabbah.draw.graphics.Color(255, 196, 174)
+		)
 		AntaresThemes.install(if (dark) DARK_THEME else LIGHT_THEME)
 
 		// Texts used only by the web editor

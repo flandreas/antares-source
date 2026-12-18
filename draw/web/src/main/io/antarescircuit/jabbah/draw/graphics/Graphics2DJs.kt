@@ -2,6 +2,7 @@ package io.antarescircuit.jabbah.draw.graphics
 
 import io.antarescircuit.jabbah.base.geom.*
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -175,6 +176,9 @@ class Graphics2DJs(
 			}
 		}
 
+	/** Strokes are drawn at least this wide (in user space), e.g. to keep lines visible in scaled-down thumbnails. */
+	var minLineWidth: Double = 0.0
+
 	override var stroke: Stroke
 		get() {
 			applied.stroke?.let { return it }
@@ -192,7 +196,7 @@ class Graphics2DJs(
 			applied.stroke = value
 			ctxSetStroke(
 				ctx,
-				value.width.toDouble(),
+				max(value.width.toDouble(), minLineWidth),
 				fromLineCap(value.cap),
 				fromLineJoin(value.join),
 				value.miterLimit.toDouble(),

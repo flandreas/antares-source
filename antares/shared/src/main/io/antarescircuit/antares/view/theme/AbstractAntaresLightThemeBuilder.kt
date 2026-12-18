@@ -3,6 +3,7 @@ package io.antarescircuit.antares.view.theme
 import io.antarescircuit.antares.view.style.AntaresTheme
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.CompositeColor
+import io.antarescircuit.jabbah.draw.graphics.PredefinedColor
 import io.antarescircuit.jabbah.draw.graphics.ReferenceColor
 import io.antarescircuit.jabbah.draw.style.BasicStyle
 import io.antarescircuit.jabbah.draw.style.DrawTheme
@@ -79,6 +80,9 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 		/** Optional reference color override for light themes built from now on (e.g. higher-contrast oscilloscope markers on web). */
 		var lightReferenceColors: List<ReferenceColor>? = null
 
+		/** Optional predefined color override for light themes built from now on (e.g. a darker yellow for wires on web). */
+		var lightPredefinedColors: List<PredefinedColor>? = null
+
 		/** Optional detached-view overlay override for light themes built from now on. */
 		var lightOverlay: Color? = null
 
@@ -105,6 +109,7 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 			name = name,
 			dark = false,
 			referenceColors = lightReferenceColors ?: referenceColors,
+			predefinedColors = lightPredefinedColors ?: DrawTheme.DEF_PREDEFINED_COLORS,
 			background = createBackgroundStyle(backgroundColor),
 			text = TEXT_STYLE,
 			figure = BasicStyle(color = objectColor, stroke = BOX_STROKE, font = FONT, shadow = true),

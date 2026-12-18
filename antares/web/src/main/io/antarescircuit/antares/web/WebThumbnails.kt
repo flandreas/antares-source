@@ -49,6 +49,8 @@ internal class WebThumbnails {
 			val g = Graphics2DJs(ctx)
 			g.translate(dx * pixelRatio, dy * pixelRatio)
 			g.scale(s, s)
+			// Large parts are scaled down a lot: keep their outlines about a pixel wide
+			g.minLineWidth = 0.9 / scale
 			drawer.process(DrawModule.drawContextFactory(g, null, appContext), component)
 			OffscreenCanvases.toDataUrl(canvas, "image/png", onSuccess = onDone, onError = { onDone("") })
 		} catch (t: Throwable) {
