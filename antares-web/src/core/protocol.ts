@@ -41,6 +41,9 @@ export interface CanvasMetrics {
 	/** CSS pixels at the top and left covered by page controls (kept clear when zooming to fit) */
 	topInset: number
 	leftInset: number
+	/** Where the canvas is on the page (CSS pixels): the view stays in place on the screen when it moves */
+	pageLeft: number
+	pageTop: number
 	dpr: number
 }
 

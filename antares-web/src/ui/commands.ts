@@ -93,6 +93,14 @@ export const commands: Command[] = [
 		run: () => engine.zoomToFit(),
 	},
 	{
+		id: 'zoomSelection',
+		label: 'Zoom to selection',
+		group: 'View',
+		shortcut: 'Shift+2',
+		enabled: (s) => !!s.circuit && !s.document && s.selectionCount > 0,
+		run: () => void engine.api.zoomToSelection(),
+	},
+	{
 		id: 'zoomNormal',
 		label: 'Zoom to 100%',
 		group: 'View',

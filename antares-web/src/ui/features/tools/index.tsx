@@ -5,6 +5,7 @@ import { Code, Combine, PenTool, RotateCcw, TextCursorInput } from 'lucide-react
 import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { dialogs } from '../../Dialogs'
+import { command } from '../../commands'
 import type { MenuEntry } from '../../Menu'
 import { appMenuContributions, canvasContextActions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
 import { toolsApi, useToolsState, type ToolsState } from './api'
@@ -84,10 +85,19 @@ const extractEntry = (tools: ToolsState): MenuEntry => ({
 	onSelect: () => void extractSubCircuit(),
 })
 
-const stackingEntries = (tools: ToolsState): MenuEntry[] => [
-	{ label: 'Bring forward', disabled: !tools.oneUp, onSelect: () => void toolsApi.perform('oneUp') },
-	{ label: 'Send backward', disabled: !tools.oneDown, onSelect: () => void toolsApi.perform('oneDown') },
-]
+/** All layer order commands as one group, in the order they move things. */
+const stackingEntries = (state: EditorState, tools: ToolsState): MenuEntry[] => {
+	const entry = (id: string): MenuEntry => {
+		const c = command(id)
+		return { label: c.label, shortcut: c.shortcut, disabled: !c.enabled(state), onSelect: c.run }
+	}
+	return [
+		entry('toFront'),
+		{ label: 'Bring forward', disabled: !tools.oneUp, onSelect: () => void toolsApi.perform('oneUp') },
+		{ label: 'Send backward', disabled: !tools.oneDown, onSelect: () => void toolsApi.perform('oneDown') },
+		entry('toBack'),
+	]
+}
 
 register(appMenuContributions.edit, (c) => c.id, {
 	id: 'tools',
@@ -102,7 +112,8 @@ register(appMenuContributions.edit, (c) => c.id, {
 				disabled: !tools.selectPrevious,
 				onSelect: () => void toolsApi.perform('selectPrevious'),
 			},
-			...stackingEntries(tools),
+			'separator',
+			...stackingEntries(state, tools),
 			'separator',
 			extractEntry(tools),
 			...subCircuitEntries(tools),
@@ -153,7 +164,7 @@ register(canvasContextActions, (c) => c.id, {
 	entries: (state) => {
 		const tools = editingTools(state)
 		if (!tools || !tools.toolsEnabled) return []
-		const entries: MenuEntry[] = [...stackingEntries(tools)]
+		const entries: MenuEntry[] = [...stackingEntries(state, tools)]
 		if (tools.target === 'circuit') entries.push('separator', ...subCircuitEntries(tools), extractEntry(tools))
 		return [...entries, 'separator', ...gateTypeEntries(tools)]
 	},

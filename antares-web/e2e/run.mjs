@@ -187,7 +187,10 @@ async function runSuite(browser, engineMode) {
 		await page.mouse.down()
 		await page.mouse.move(cx, cy, { steps: 10 })
 		await page.mouse.up()
-		await page.waitForFunction((prev) => window.engine.state.componentCount > prev, countBeforeWire, { timeout: 10_000 })
+		// The wire exists while it is dragged; it is done once its command can be undone
+		await page.waitForFunction((prev) => window.engine.state.componentCount > prev && window.engine.state.actions.undo, countBeforeWire, {
+			timeout: 10_000,
+		})
 		const countAfterWire = await page.evaluate(() => window.engine.state.componentCount)
 
 		// Undo + Redo verification

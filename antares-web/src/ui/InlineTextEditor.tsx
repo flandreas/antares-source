@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import type { ToolsState } from './features/tools/api'
-import { useQuery } from './hooks'
+import { formatShortcut, useQuery } from './hooks'
 
 interface Target {
 	x: number
@@ -74,28 +74,37 @@ function InlineEditor({ target, onDone }: { target: Target; onDone: (value: stri
 		onDone(v)
 	}
 	useEffect(() => {
-		ref.current?.focus()
-		ref.current?.select()
+		const textarea = ref.current
+		textarea?.focus()
+		textarea?.select()
+		// The editor stays where it opened, so panning or zooming the canvas finishes the edit first
+		const onWheel = (e: WheelEvent) => {
+			if ((e.target as Element | null)?.closest('.canvas-area') && e.target !== textarea) textarea?.blur()
+		}
+		window.addEventListener('wheel', onWheel, { capture: true, passive: true })
+		return () => window.removeEventListener('wheel', onWheel, { capture: true })
 	}, [])
 	return (
-		<textarea
-			ref={ref}
-			className="inline-text-editor"
-			aria-label="Text"
-			style={{ left: target.x, top: target.y, minWidth: Math.max(target.width, 120), minHeight: Math.max(target.height, 28) }}
-			value={value}
-			rows={target.multiline ? Math.max(2, value.split('\n').length) : 1}
-			onChange={(e) => setValue(e.target.value)}
-			onBlur={() => finish(value)}
-			onKeyDown={(e) => {
-				e.stopPropagation()
-				if (e.key === 'Escape') finish(null)
-				// Enter confirms single-line texts; multi-line texts take ⌘/Ctrl+Enter
-				else if (e.key === 'Enter' && (!target.multiline || e.metaKey || e.ctrlKey)) {
-					e.preventDefault()
-					finish(value)
-				}
-			}}
-		/>
+		<div className="inline-text-editor" style={{ left: target.x, top: target.y }}>
+			<textarea
+				ref={ref}
+				aria-label="Text"
+				style={{ minWidth: Math.max(target.width, 120), minHeight: Math.max(target.height, 28) }}
+				value={value}
+				rows={target.multiline ? Math.max(2, value.split('\n').length) : 1}
+				onChange={(e) => setValue(e.target.value)}
+				onBlur={() => finish(value)}
+				onKeyDown={(e) => {
+					e.stopPropagation()
+					if (e.key === 'Escape') finish(null)
+					// Enter confirms single-line texts; multi-line texts take ⌘/Ctrl+Enter
+					else if (e.key === 'Enter' && (!target.multiline || e.metaKey || e.ctrlKey)) {
+						e.preventDefault()
+						finish(value)
+					}
+				}}
+			/>
+			{target.multiline && <span className="inline-text-editor-hint">{formatShortcut('Mod+Enter')} to finish</span>}
+		</div>
 	)
 }

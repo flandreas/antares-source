@@ -48,8 +48,8 @@ class EditorToolDriver(
 		return this
 	}
 
-	fun pressKey(keyCode: Int): EditorToolDriver {
-		editor.currentTool.keyPressed(event(KeyEventType.PRESSED, keyCode))
+	fun pressKey(keyCode: Int, modifiers: Int = 0): EditorToolDriver {
+		editor.currentTool.keyPressed(event(KeyEventType.PRESSED, keyCode, modifiers))
 		return this
 	}
 
@@ -69,6 +69,6 @@ class EditorToolDriver(
 	private fun event(type: MouseEventType, x: Int, y: Int, modifiers: Int = 0): MouseEvent =
         MouseEventImpl(type, x, y, button = Button.BUTTON1, modifiers = modifiers)
 
-	private fun event(type: KeyEventType, keyCode: Int): KeyEvent =
-        KeyEventImpl(type, key = keyCode, keyChar = ' ')
+	private fun event(type: KeyEventType, keyCode: Int, modifiers: Int = 0): KeyEvent =
+        KeyEventImpl(type, key = keyCode, keyChar = ' ', modifiers = modifiers)
 }

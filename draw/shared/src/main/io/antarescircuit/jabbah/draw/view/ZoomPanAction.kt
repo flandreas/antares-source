@@ -89,8 +89,7 @@ private class ZoomInAction(
 		val v = view ?: return false
 		val next = v.zoomFactor * zoomStep
 		// Fitting a large drawing may zoom out below the minimum, from where zooming in must stay possible
-		val belowMinimum = !v.navigator.isZoomFactorInValidRange(v.zoomFactor) &&
-			next <= BaseModule.properties.getFloat(View.PROP_MAX_ZOOM_FACTOR)
+		val belowMinimum = !v.navigator.isZoomFactorInValidRange(v.zoomFactor) && next <= v.navigator.maxZoomFactor
 		return super.calculateEnabled() && (v.navigator.isZoomFactorInValidRange(next) || belowMinimum)
 	}
 

@@ -100,6 +100,10 @@ class AntaresWebEditor(
 	}
 
 	companion object {
+		/** The largest zoom (100% = 1) and the margin around the selection (CSS pixels) of [zoomToSelection]. */
+		private const val MAX_SELECTION_ZOOM = 4.0
+		private const val SELECTION_ZOOM_MARGIN = 40.0
+
 		/** Ids of symbol pins added on request start here (see [addMissingSymbolPins]). */
 		private const val STABLE_PORT_ID_BASE = 1_000_000
 
@@ -948,14 +952,48 @@ class AntaresWebEditor(
 	 * which have no active drawing view.
 	 */
 	fun undo() = guarded(Unit) {
-		if (document == null) perform("undo") else if (editor.commandManager.canUndo()) editor.commandManager.undo()
+		if (document == null) keepingSelection { perform("undo") } else if (editor.commandManager.canUndo()) editor.commandManager.undo()
 		notifyChanged()
 	}
 
 	/** Redoes the last undone command, see [undo]. */
 	fun redo() = guarded(Unit) {
-		if (document == null) perform("redo") else if (editor.commandManager.canRedo()) editor.commandManager.redo()
+		if (document == null) keepingSelection { perform("redo") } else if (editor.commandManager.canRedo()) editor.commandManager.redo()
 		notifyChanged()
+	}
+
+	/** The editor of the circuit or symbol shown. */
+	private val shownEditor get() = if (isSymbolView) frame.containerPanelController.editor else editor
+
+	/**
+	 * Runs [block] (undo or redo, which rebuild the drawing) and selects the components selected before again, as
+	 * far as they still exist, so that e.g. nudging can go on after undoing a step.
+	 */
+	private fun keepingSelection(block: () -> Unit) {
+		val e = shownEditor
+		val ids = e.view.selectionManager.selection.mapTo(HashSet()) { it.id }
+		block()
+		if (ids.isEmpty()) return
+		val selection = e.view.selectionManager
+		val components = e.drawing.drawables.filter { it.id in ids }
+		if (components.isEmpty() || components.toSet() == selection.selection.toSet()) return
+		selection.deselectAll()
+		selection.select(components)
+	}
+
+	/**
+	 * Pastes the clipboard centered at ([x], [y]) in CSS pixels on the canvas, e.g. where the context menu was
+	 * opened. Returns whether something was pasted.
+	 */
+	fun pasteAt(x: Double, y: Double): Boolean = guarded(false) {
+		val view = shownEditor.view
+		val service = EditModule.copyPasteService as? GraphViewCopyPasteService
+		service?.pasteLocation = view.viewToModel(Point2D(x * view.devicePixelRatio, y * view.devicePixelRatio))
+		try {
+			perform("paste")
+		} finally {
+			service?.pasteLocation = null
+		}
 	}
 
 	/** Makes [text] (e.g. from a browser paste event) the content to be pasted and pastes it. */
@@ -968,38 +1006,67 @@ class AntaresWebEditor(
 
 	fun zoomOut() = zoomBy(0.8)
 
+	/** Zooms around the center; the navigator keeps the zoom within its limits. */
 	private fun zoomBy(factor: Double) = guarded(Unit) {
 		val view = DrawViewModule.viewManager.activeView?.view ?: editor.view
-		val next = view.zoomFactor * factor
-		val maxZoom = BaseModule.properties.getFloat(io.antarescircuit.jabbah.draw.View.PROP_MAX_ZOOM_FACTOR)
-		if (view.navigator.isZoomFactorInValidRange(next) || (factor > 1.0 && next <= maxZoom)) {
-			view.navigator.multiplyZoomFactor(factor)
-			view.zoomStrategy = ZoomStrategy.NONE
-		}
+		view.zoomStrategy = ZoomStrategy.NONE
+		view.navigator.multiplyZoomFactor(factor)
 	}
 
 	private val activeView get() = DrawViewModule.viewManager.activeView?.view ?: editor.view
 
-	/**
-	 * Zooms the active view by [factor] around the point ([x], [y]) given in CSS pixels relative to the canvas,
-	 * e.g. for pinch gestures. The factor is limited to the allowed zoom range.
-	 */
-	/**
-	 * Prepares the context menu at [x]/[y] (CSS pixels on the canvas) like a click there: the component under the
-	 * pointer becomes the selection, unless it is already selected (then the whole selection stays).
-	 */
-	fun selectForContextMenu(x: Double, y: Double) = guarded(Unit) {
-		if (modeHolder.currentMode.isExecute()) return@guarded
-		val e = if (isSymbolView) frame.containerPanelController.editor else editor
+	/** The component at ([x], [y]) in CSS pixels on the canvas of the circuit or symbol shown. */
+	private fun componentAt(x: Double, y: Double): Component? {
+		val e = shownEditor
 		val view = e.view
-		val p = view.viewToModel(io.antarescircuit.jabbah.base.geom.Point2D(x * view.devicePixelRatio, y * view.devicePixelRatio))
-		val component = e.drawing.getDrawableAt(p.x, p.y) ?: return@guarded
-		val selection = view.selectionManager
-		if (!selection.isSelected(component)) {
+		val p = view.viewToModel(Point2D(x * view.devicePixelRatio, y * view.devicePixelRatio))
+		return e.drawing.getDrawableAt(p.x, p.y)
+	}
+
+	/**
+	 * Prepares the context menu at [x]/[y] (CSS pixels on the canvas) like a click there and tells what it is for:
+	 * - `component`: the component under the pointer becomes the selection, unless it is already selected (then the
+	 *   whole selection stays);
+	 * - `canvas`: there is nothing, and the selection is cleared;
+	 * - `subCircuit`: while simulating, a sub-circuit is under the pointer (see [openSubCircuitAt]);
+	 * - `simulation`: while simulating, anything else.
+	 */
+	fun selectForContextMenu(x: Double, y: Double): String = guarded("simulation") {
+		val component = componentAt(x, y)
+		if (modeHolder.currentMode.isExecute()) {
+			return@guarded if (component is io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView<*>) "subCircuit" else "simulation"
+		}
+		val selection = shownEditor.view.selectionManager
+		if (component == null) {
+			selection.deselectAll()
+		} else if (!selection.isSelected(component)) {
 			selection.deselectAll()
 			selection.select(component)
 		}
 		notifyChanged()
+		if (component == null) "canvas" else "component"
+	}
+
+	/** Opens the sub-circuit at ([x], [y]) (CSS pixels on the canvas), in place or in a separate view ([newView]). */
+	fun openSubCircuitAt(x: Double, y: Double, newView: Boolean) = guarded(Unit) {
+		val subCircuit = componentAt(x, y) as? io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView<*> ?: return@guarded
+		BaseModule.eventBus.post(io.antarescircuit.jabbah.graph.view.vertice.OpenSubGraphRequest(subCircuit, newView = newView, quickMode = false))
+	}
+
+	/** Zooms and pans the view shown so that the selected components fill it, up to [MAX_SELECTION_ZOOM]. */
+	fun zoomToSelection() = guarded(Unit) {
+		val view = shownEditor.view
+		val components = view.selectionManager.selection
+		if (components.isEmpty()) return@guarded
+		val box = io.antarescircuit.jabbah.base.geom.Rectangle2D(components.first().boundingBox)
+		components.forEach { box.add(it.boundingBox) }
+		val area = view.space.area
+		val inset = 2.0 * SELECTION_ZOOM_MARGIN * view.devicePixelRatio
+		val fit = minOf((area.width - inset) / box.width.coerceAtLeast(1.0), (area.height - inset) / box.height.coerceAtLeast(1.0))
+		val zoom = fit.coerceAtMost(MAX_SELECTION_ZOOM * view.devicePixelRatio).coerceAtMost(view.navigator.maxZoomFactor)
+		if (!(zoom > 0.0)) return@guarded
+		view.zoomStrategy = ZoomStrategy.NONE
+		view.navigator.translate(io.antarescircuit.jabbah.draw.view.ZoomedPointTranslation(box.center, area.center, zoom))
 	}
 
 	/** The bounds of the single selected component in CSS pixels on its canvas, as JSON, or `null`. */

@@ -11,6 +11,11 @@ body,
 	margin: 0;
 }
 
+/* Only the canvas zooms with a pinch (see canvasHost), never the whole page */
+html {
+	touch-action: pan-x pan-y;
+}
+
 body {
 	background: var(--bg-app);
 	color: var(--text);
@@ -1228,6 +1233,29 @@ input[type='range'] {
 .inline-text-editor {
 	position: absolute;
 	z-index: 4;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+}
+
+.inline-text-editor-hint {
+	padding: 1px 6px;
+	border-radius: var(--radius-sm);
+	background: var(--bg-raised);
+	box-shadow: var(--shadow-pop);
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	pointer-events: none;
+}
+
+@media (pointer: coarse) {
+	.inline-text-editor-hint {
+		display: none;
+	}
+}
+
+.inline-text-editor textarea {
 	padding: 4px 6px;
 	border: 1px solid var(--accent);
 	border-radius: var(--radius-sm);

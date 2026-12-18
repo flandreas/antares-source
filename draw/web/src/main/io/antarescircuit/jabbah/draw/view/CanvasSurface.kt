@@ -11,7 +11,7 @@ import kotlin.js.JsAny
  * and the page forwards input to [events]. Events have the properties of DOM mouse, wheel, key and drag events
  * that [CanvasJs] reads, with `offsetX`/`offsetY` in CSS pixels relative to the canvas. Besides the DOM event types,
  * [events] receives `antares-zoom` (`factor`, `offsetX`, `offsetY`) and `antares-pan` (`dx`, `dy` in CSS pixels)
- * for touch gestures and wheel scrolling, which the page interprets.
+ * for touch gestures, wheel scrolling and Space + drag, which the page interprets.
  */
 external interface CanvasSurface : JsAny {
 
@@ -35,9 +35,14 @@ external interface CanvasSurface : JsAny {
 
 	val leftInset: Double
 
+	/** Where the canvas is on the page (CSS pixels), so that the view can stay in place when the canvas moves. */
+	val pageLeft: Double
+
+	val pageTop: Double
+
 	val hasFocus: Boolean
 
-	/** Called by the surface after [cssWidth], [cssHeight] or [devicePixelRatio] changed. */
+	/** Called by the surface after [cssWidth], [cssHeight], [devicePixelRatio] or the other metrics changed. */
 	var onResize: (() -> Unit)?
 
 	/** Sets the CSS cursor shown over the canvas. */

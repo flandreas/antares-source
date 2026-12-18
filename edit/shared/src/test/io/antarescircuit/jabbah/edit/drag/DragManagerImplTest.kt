@@ -78,4 +78,42 @@ class DragManagerImplTest : AbstractEditIntegrationTest() {
 		driver.releaseKey(KeyEvent.VK_SHIFT)
 		assertEquals(Point2D(90, 50), newRect.location)
 	}
+
+	@Test
+	fun shouldCancelDragWithEscape() {
+		val rect = RectangleComponent(shape = Rectangle2D(10, 10, 20, 20))
+		EditModule.drawingAppService.add(rect, editor.view)
+		val newRect = editor.drawing.drawables.first() as RectangleComponent
+
+		driver.mouseMoveTo(20, 20)
+		driver.pressMouseAt(20, 20)
+		driver.dragMouseTo(100, 100)
+		driver.pressKey(KeyEvent.VK_ESCAPE)
+		assertEquals(Point2D(10, 10), newRect.location)
+
+		// The rest of the drag is ignored until the button is released
+		driver.dragMouseTo(120, 120)
+		driver.releaseMouseAt(120, 120)
+		assertEquals(Point2D(10, 10), (editor.drawing.drawables.first() as RectangleComponent).location)
+		assertEquals(1, editor.view.selectionManager.selectionCount)
+	}
+
+	@Test
+	fun shouldClearSelectionWithEscape() {
+		EditModule.drawingAppService.add(RectangleComponent(shape = Rectangle2D(10, 10, 20, 20)), editor.view)
+		assertEquals(1, editor.view.selectionManager.selectionCount)
+
+		driver.pressKey(KeyEvent.VK_ESCAPE)
+		assertEquals(0, editor.view.selectionManager.selectionCount)
+	}
+
+	@Test
+	fun shouldMoveByLargeStepWithShiftArrow() {
+		EditModule.drawingAppService.add(RectangleComponent(shape = Rectangle2D(10, 10, 20, 20)), editor.view)
+
+		driver.pressKey(KeyEvent.VK_RIGHT)
+		assertEquals(Point2D(20, 10), (editor.drawing.drawables.first() as RectangleComponent).location)
+		driver.pressKey(KeyEvent.VK_RIGHT, Modifier.Shift.mask)
+		assertEquals(Point2D(120, 10), (editor.drawing.drawables.first() as RectangleComponent).location)
+	}
 }

@@ -36,6 +36,12 @@ class SelectionToolImpl(
 	/** Used to re-establish [CommandManager.active] after being disabled during drag operations.*/
 	private var commandManagerWasActive = false
 
+	/** Whether the left mouse button is down after a press handled here. */
+	private var mouseDown = false
+
+	/** Set when Escape cancelled the drag in progress: the rest of it is ignored until the button is released. */
+	private var dragCancelled = false
+
 	private val preferencesChangedHandler: EventHandler<PreferencesChangedEvent> = {
 		System.invokeLater {
 			updateStatus()
@@ -54,6 +60,8 @@ class SelectionToolImpl(
 	}
 
 	override fun deactivate() {
+		mouseDown = false
+		dragCancelled = false
 		tooltipHandler.clear(editor.view)
 		super.deactivate()
 	}
@@ -73,6 +81,9 @@ class SelectionToolImpl(
 		}
 		LOG.trace("keyPressed")
 		val context = keyEventContext(e)
+		if (e.key == KeyEvent.VK_ESCAPE && escape(context)) {
+			return
+		}
 		if (target != null) {
 			target = target?.keyPressed(context)
 			return
@@ -82,6 +93,29 @@ class SelectionToolImpl(
 		} else {
 			editor.dragManager.keyPressed(context)
 		}
+	}
+
+	/**
+	 * Escape cancels the drag in progress (moving components or a rubber band), restoring what it changed, or else
+	 * clears the selection. Other interactions, e.g. drawing a wire, handle Escape themselves. Returns whether
+	 * Escape was handled here.
+	 */
+	private fun escape(context: EditInputEventContext): Boolean {
+		if (mouseDown) {
+			if (target === rubberBandHandler) {
+				target = rubberBandHandler.keyPressed(context)
+			} else if (target != null) {
+				return false
+			}
+			editor.dragManager.cancelDrag()
+			dragCancelled = true
+			return true
+		}
+		if (target == null && editor.view.selectionManager.selectionCount > 0) {
+			editor.view.selectionManager.deselectAll()
+			return true
+		}
+		return false
 	}
 
 	override fun keyReleased(e: KeyEvent) {
@@ -144,6 +178,8 @@ class SelectionToolImpl(
 		}
 
 		LOG.trace("mousePressed at $x,$y")
+		mouseDown = true
+		dragCancelled = false
 
 		// Deactivate undo/redo during drag actions to prevent the Drawing from being changed
 		// while tools are operating on the Drawing
@@ -220,6 +256,9 @@ class SelectionToolImpl(
 			LOG.trace("Drag with other than button 1: ${e.button.name}")
 			return
 		}
+		if (dragCancelled) {
+			return
+		}
 
 		if (LOG.isTraceEnabled()) {
 			LOG.trace("drag to $x,$y, target is $target")
@@ -248,6 +287,13 @@ class SelectionToolImpl(
 		LOG.trace("mouseReleased at $x,$y")
 
 		editor.commandManager.active = commandManagerWasActive
+		mouseDown = false
+		if (dragCancelled) {
+			dragCancelled = false
+			target = null
+			updateCursor(editor.drawing.getDrawableAt(x, y))
+			return
+		}
 
 		val context = mouseEventContext(e, x, y)
 		if (target != null) {

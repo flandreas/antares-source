@@ -48,8 +48,6 @@ function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): 
 				'separator',
 				entry(state, 'rotateRight'),
 				entry(state, 'rotateLeft'),
-				entry(state, 'toFront'),
-				entry(state, 'toBack'),
 				entry(state, 'group'),
 				entry(state, 'ungroup'),
 			]
@@ -58,6 +56,7 @@ function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): 
 				entry(state, 'zoomIn'),
 				entry(state, 'zoomOut'),
 				entry(state, 'zoomFit'),
+				entry(state, 'zoomSelection'),
 				entry(state, 'zoomNormal'),
 				'separator',
 				entry(state, 'toggleSymbol', state.view === 'symbol' ? 'Show circuit' : 'Show symbol'),

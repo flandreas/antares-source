@@ -120,27 +120,22 @@ internal class MouseEventBridge(
     }
 })
 
+/**
+ * Delivers mouse moves to [listener], as drags while a button that was pressed on the canvas is down ([pressed]).
+ * The pressed state belongs to the canvas, so that listeners added during a drag (e.g. auto-panning) see drags too.
+ */
 internal class MouseMotionEventBridge(
     target: EventTarget,
     private val windowToCanvas: (WebMouseEvent) -> Point2D,
     val listener: MouseMotionListener,
-    private val canvas: Any
+    private val canvas: Any,
+    private val pressed: () -> Boolean
 ) {
-    private var pressed: Boolean = false
-    private val bridge = ListenerBridge(target, listOf("mousedown", "mouseup", "mousemove")) { event ->
+    private val bridge = ListenerBridge(target, listOf("mousemove")) { event ->
         val me = event.unsafeCast<WebMouseEvent>()
-        val e = MouseEventJs(windowToCanvas.invoke(me), canvas, me, pressed)
-        when (event.type) {
-            "mousedown" -> pressed = true
-            "mouseup" -> pressed = false
-            "mousemove" -> {
-                if (pressed) {
-                    listener.mouseDragged(e)
-                } else {
-                    listener.mouseMoved(e)
-                }
-            }
-        }
+        val dragged = pressed()
+        val e = MouseEventJs(windowToCanvas.invoke(me), canvas, me, dragged)
+        if (dragged) listener.mouseDragged(e) else listener.mouseMoved(e)
     }
 
     fun detach() = bridge.detach()

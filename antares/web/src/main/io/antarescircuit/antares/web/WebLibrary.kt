@@ -149,13 +149,19 @@ internal class WebLibrary(
 			private var key: String? = null
 			private var component: GraphElementView<*>? = null
 
+			/** From the dragged component's location to its center: the pointer holds it by its center. */
+			private var grabOffset = Point2D.ZERO
+
+			private fun pointerModel(e: Editor, viewLocation: Point2D): Point2D =
+				e.view.viewToModel(viewLocation).subtract(grabOffset)
+
             private fun currentKey(event: WebDragEvent): String? =
                 DragTargetHandler.dataTransferTypes(event).firstOrNull { it.startsWith(DRAG_TYPE_PREFIX) }
                     ?.removePrefix(DRAG_TYPE_PREFIX)
                     ?.let { decodeKey(it) }
 
             private fun snapModel(e: Editor, viewLocation: Point2D): Point2D {
-                val p = e.view.viewToModel(viewLocation)
+                val p = pointerModel(e, viewLocation)
                 if (!e.snapManager.snapEnabled) return p
                 val r = SnapResult()
                 e.view.grid.snap(p.x, p.y, r)
@@ -184,13 +190,16 @@ internal class WebLibrary(
                     } catch (t: Throwable) {
                         null
                     }
+                    grabOffset = Point2D.ZERO
                 }
                 component?.let {
                     if (created) {
                         // Initialize at a grid-snapped point, then run a drag step so snap-to-port and AutoConnector highlights activate immediately
                         e.dragManager.setDropComponent(it, snapModel(e, viewLocation))
+                        // Measured once placed and validated
+                        grabOffset = it.boundingBox.center.subtract(it.location)
                     }
-                    e.dragManager.setDropComponent(it, e.view.viewToModel(viewLocation))
+                    e.dragManager.setDropComponent(it, pointerModel(e, viewLocation))
                 }
             }
 
@@ -203,7 +212,7 @@ internal class WebLibrary(
 				val dropped = component
 				val e = editor()
 				if (k != null && canPlace() && dropped != null) {
-					e.dragManager.setDropComponent(dropped, e.view.viewToModel(viewLocation))
+					e.dragManager.setDropComponent(dropped, pointerModel(e, viewLocation))
 				}
 				val droppedLocation = dropped?.location
 				reset()
