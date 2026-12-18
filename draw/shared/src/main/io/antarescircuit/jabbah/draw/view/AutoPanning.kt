@@ -64,14 +64,18 @@ class AutoPanning(private val view: View<*>) : MouseAdapter() {
 
 	private fun pan() {
 		val dir = if (event.isLeftButtonDown) 1 else -1
-		val panDirection = panDirection(event.location).multiply(dir * AUTO_PAN_SIZE.toDouble())
+		val panDirection = panDirection(event.location).multiply(dir * AUTO_PAN_SIZE * pixelRatio)
 		view.navigator.panBy(panDirection.x.toInt(), panDirection.y.toInt())
 		view.dispatchEvent(event)
 	}
 
-	private fun isInsideSensitiveRegion(p: Point2D): Boolean =
-		p.x <= AUTO_PAN_REGION || p.x > view.width - AUTO_PAN_REGION
-			|| p.y <= AUTO_PAN_REGION || p.y > view.height - AUTO_PAN_REGION
+	/** Sizes are in screen pixels, which the view's (device pixel) coordinates are a multiple of on HiDPI displays. */
+	private val pixelRatio: Double get() = (if (view.canvasInitialized) view.devicePixelRatio else 0.0).takeIf { it > 0.0 } ?: 1.0
+
+	private fun isInsideSensitiveRegion(p: Point2D): Boolean {
+		val region = AUTO_PAN_REGION * pixelRatio
+		return p.x <= region || p.x > view.width - region || p.y <= region || p.y > view.height - region
+	}
 
 	private fun panDirection(p: Point2D): Vector2D =
 		Vector2D(view.width / 2 - p.x, view.height / 2 - p.y).normalize

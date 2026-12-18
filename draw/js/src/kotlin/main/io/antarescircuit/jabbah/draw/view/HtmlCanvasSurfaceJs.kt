@@ -14,6 +14,9 @@ fun htmlCanvasSurface(element: HTMLCanvasElement): CanvasSurface {
 	surface.onResize = null
 	surface.topInset = 0.0
 	surface.leftInset = 0.0
+	// The view only follows moves of the canvas on the page in the web editor
+	surface.pageLeft = 0.0
+	surface.pageTop = 0.0
 	defineGetter(surface, "cssWidth") { element.getBoundingClientRect().width }
 	defineGetter(surface, "cssHeight") { element.getBoundingClientRect().height }
 	defineGetter(surface, "devicePixelRatio") { window.devicePixelRatio }

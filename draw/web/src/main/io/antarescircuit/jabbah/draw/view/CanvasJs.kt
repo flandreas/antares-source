@@ -47,6 +47,12 @@ class CanvasJs(
 
 		/** More separate areas than this are repainted at once. */
 		private const val MAX_AREAS = 48
+
+		/**
+		 * How long (ms) a zoom strategy such as zoom to fit keeps following layout changes, so that it applies to the
+		 * settled page layout. After that the view stays where it is when the canvas resizes or moves.
+		 */
+		private const val SETTLE_MS = 500.0
 	}
 
 	private val element: WebCanvasElement = surface.canvas
@@ -58,6 +64,9 @@ class CanvasJs(
 	private var initializing: Boolean = true
 
 	private var disposed = false
+
+	/** Whether a mouse button pressed on the canvas is down: moves are drags then. */
+	private var pressed = false
 
 	private val mouseListeners: MutableList<MouseEventBridge> by lazy { mutableListOf() }
 	private val mouseMotionListeners: MutableList<MouseMotionEventBridge> by lazy { mutableListOf() }
@@ -105,6 +114,22 @@ class CanvasJs(
 	private var appliedTopInset = 0
 	private var appliedLeftInset = 0
 
+	private var pageLeft = surface.pageLeft
+	private var pageTop = surface.pageTop
+
+	/** When a zoom strategy last changed the view, see [SETTLE_MS]. */
+	private var strategyAppliedAt = JsGlobal.performanceNow()
+
+	private val strategyListener = view.addPropertyChangeListener { e ->
+		if ((e.name == View.PROP_TRANSFORMATION || e.name == View.PROP_ZOOM_STRATEGY) && view.zoomStrategy != ZoomStrategy.NONE) {
+			strategyAppliedAt = JsGlobal.performanceNow()
+		}
+	}
+
+	/** Fractions of device pixels from [panBy] not panned yet, so that slow trackpad scrolling adds up. */
+	private var panRemainderX = 0.0
+	private var panRemainderY = 0.0
+
 	init {
 		propertyOwner.source = this
 		view.canvas = this
@@ -115,6 +140,8 @@ class CanvasJs(
 		applyInsets()
 		resize()
 
+        events.addEventListener("mousedown", { pressed = true })
+        events.addEventListener("mouseup", { pressed = false })
         events.addEventListener("mousemove", { e -> mouseLocation = eventToCanvas(e.unsafeCast<WebMouseEvent>()) })
 		events.addEventListener("mouseleave", { mouseLocation = Point2D(-1, -1) })
 		listOf("dragenter", "dragover", "drop", "dragleave").forEach { events.addEventListener(it, dragListener) }
@@ -125,12 +152,23 @@ class CanvasJs(
 	/** Stops drawing. Call when the canvas is discarded. */
 	fun dispose() {
 		disposed = true
+		view.removePropertyChangeListener(strategyListener)
 		if (surface.onResize === resizeHandler) surface.onResize = null
 	}
 
 	private fun handleResize() {
+		// Like in Figma, panels that open or close never move the circuit: once the layout has settled, a zoom
+		// strategy (e.g. zoom to fit) isn't applied again, and the view follows the canvas when it moves on the page
+		if (view.zoomStrategy != ZoomStrategy.NONE && JsGlobal.performanceNow() - strategyAppliedAt > SETTLE_MS) {
+			view.zoomStrategy = ZoomStrategy.NONE
+		}
 		applyInsets()
 		resize()
+		val movedX = surface.pageLeft - pageLeft
+		val movedY = surface.pageTop - pageTop
+		pageLeft = surface.pageLeft
+		pageTop = surface.pageTop
+		if (view.zoomStrategy == ZoomStrategy.NONE && (movedX != 0.0 || movedY != 0.0)) panBy(-movedX, -movedY, userPan = false)
 		val dpr = surface.devicePixelRatio
 		if (dpr != lastDevicePixelRatio) {
 			val old = lastDevicePixelRatio
@@ -169,23 +207,30 @@ class CanvasJs(
 		propertyOwner.fire(Canvas.PROP_DIMENSION, oldDimension, dimension)
 	}
 
-	/** Zooms by [factor] around a point in CSS pixels, like a pinch gesture. */
+	/** Zooms by [factor] around a point in CSS pixels, like a pinch gesture. The navigator keeps the zoom limits. */
 	fun zoomAt(factor: Double, x: Double, y: Double) {
-		val navigator = view.navigator
-		val next = view.zoomFactor * factor
-		if (!navigator.isZoomFactorInValidRange(next) && !(factor > 1.0 && next <= BaseModule.properties.getFloat(View.PROP_MAX_ZOOM_FACTOR).toDouble())) return
+		// Before zooming, so that the change counts as the user's (see GraphFrame)
 		view.zoomStrategy = ZoomStrategy.NONE
 		val dpr = surface.devicePixelRatio
-		navigator.multiplyZoomFactor(factor, Point2D(x * dpr, y * dpr))
+		view.navigator.multiplyZoomFactor(factor, Point2D(x * dpr, y * dpr))
 	}
 
-	/** Pans by CSS pixels, like scrolling. The previous frame is scrolled, so only the uncovered strips get painted. */
-	fun panBy(dx: Double, dy: Double) {
+	/**
+	 * Pans by CSS pixels, like scrolling. The previous frame is scrolled, so only the uncovered strips get painted.
+	 * Fractions of device pixels are kept for the next pan, so many small trackpad deltas add up exactly.
+	 */
+	fun panBy(dx: Double, dy: Double) = panBy(dx, dy, userPan = true)
+
+	private fun panBy(dx: Double, dy: Double, userPan: Boolean) {
 		val dpr = surface.devicePixelRatio
-		val x = (dx * dpr).toInt()
-		val y = (dy * dpr).toInt()
+		panRemainderX += dx * dpr
+		panRemainderY += dy * dpr
+		val x = panRemainderX.toInt()
+		val y = panRemainderY.toInt()
+		panRemainderX -= x
+		panRemainderY -= y
 		if (x == 0 && y == 0) return
-		view.zoomStrategy = ZoomStrategy.NONE
+		if (userPan) view.zoomStrategy = ZoomStrategy.NONE
 		panning = true
 		try {
 			view.navigator.panBy(x, y)
@@ -384,7 +429,7 @@ class CanvasJs(
 
 	override fun addMouseMotionListener(l: MouseMotionListener) {
 		if (mouseMotionListeners.any { it.listener === l }) return
-		mouseMotionListeners.add(MouseMotionEventBridge(events, ::eventToCanvas, l, this))
+		mouseMotionListeners.add(MouseMotionEventBridge(events, ::eventToCanvas, l, this) { pressed })
 	}
 
 	override fun removeMouseMotionListener(l: MouseMotionListener) {
@@ -422,6 +467,8 @@ class CanvasJs(
 		when {
 			e is MouseEvent && e.type == MouseEventType.PRESSED -> mouseListeners.toList().forEach { it.listener.mousePressed(e) }
 			e is MouseEvent && e.type == MouseEventType.RELEASED -> mouseListeners.toList().forEach { it.listener.mouseReleased(e) }
+			// Auto-panning repeats the last drag after it moved the view, so that the dragged parts follow
+			e is MouseEvent && e.type == MouseEventType.DRAGGED -> mouseMotionListeners.toList().forEach { it.listener.mouseDragged(e) }
 			e is KeyEvent && e.type == KeyEventType.PRESSED -> keyListeners.toList().forEach { it.listener.keyPressed(e) }
 			e is KeyEvent && e.type == KeyEventType.RELEASED -> keyListeners.toList().forEach { it.listener.keyReleased(e) }
 			else -> LOG.warn("dispatchEvent: ${e::class.simpleName} not supported")

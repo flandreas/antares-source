@@ -84,4 +84,7 @@ interface ViewNavigator {
 	fun calculateFixMaxNormalZoomFactor(): Double
 
     fun isZoomFactorInValidRange(zoomFactor: Double): Boolean
+
+	/** The largest zoom factor, including the canvas' device pixel ratio like [View.zoomFactor]. */
+	val maxZoomFactor: Double
 }

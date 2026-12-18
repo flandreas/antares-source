@@ -33,9 +33,12 @@ class ViewNavigatorImpl(
 
 	private val defaultZoomFactor: Double get() = properties.getFloat(View.PROP_DEFAULT_ZOOM_FACTOR).toDouble()
 
-	private val minZoomFactor: Double get() = BaseModule.properties.getFloat(View.PROP_MIN_ZOOM_FACTOR).toDouble()
+	/** Zoom factors include the device pixel ratio, so the limits do too: they are the same on every display. */
+	private val pixelRatio: Double get() = (if (view.canvasInitialized) view.canvas.devicePixelRatio else 0.0).takeIf { it > 0.0 } ?: 1.0
 
-	private val maxZoomFactor: Double get() = BaseModule.properties.getFloat(View.PROP_MAX_ZOOM_FACTOR).toDouble()
+	private val minZoomFactor: Double get() = BaseModule.properties.getFloat(View.PROP_MIN_ZOOM_FACTOR) * pixelRatio
+
+	override val maxZoomFactor: Double get() = BaseModule.properties.getFloat(View.PROP_MAX_ZOOM_FACTOR) * pixelRatio
 
 	private val effDefaultZoomFactor: Double get() = defaultZoomFactor * view.canvas.devicePixelRatio
 

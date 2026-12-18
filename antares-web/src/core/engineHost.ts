@@ -176,6 +176,8 @@ export class EngineHost {
 				surface.cssHeight = message.cssHeight
 				surface.topInset = message.topInset
 				surface.leftInset = message.leftInset
+				surface.pageLeft = message.pageLeft
+				surface.pageTop = message.pageTop
 				surface.devicePixelRatio = surface.dpr = message.dpr
 				this.guard(() => surface.onResize?.())
 				break
@@ -384,6 +386,8 @@ export class EngineHost {
 			cssHeight: message.cssHeight,
 			topInset: message.topInset,
 			leftInset: message.leftInset,
+			pageLeft: message.pageLeft,
+			pageTop: message.pageTop,
 			dpr: message.dpr,
 			devicePixelRatio: message.dpr,
 			hasFocus: false,
