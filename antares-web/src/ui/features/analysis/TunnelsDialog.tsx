@@ -6,6 +6,7 @@ import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { findBar } from '../find/store'
 import { analysisApi, type GlobalTunnel, type TunnelUsage } from './api'
+import { t } from '../../../i18n/en/analysisDialogs'
 
 export function showGlobalTunnels() {
 	// Collected before rendering, as collecting saves the open circuit, which notifies the UI
@@ -41,28 +42,25 @@ async function showUsage(name: string, usage: TunnelUsage) {
 
 function directions(u: TunnelUsage): string[] {
 	const result: string[] = []
-	if (u.inFlow) result.push('In')
-	if (u.outFlow) result.push('Out')
-	if (u.inOut) result.push('In/Out')
+	if (u.inFlow) result.push(t('directionIn'))
+	if (u.outFlow) result.push(t('directionOut'))
+	if (u.inOut) result.push(t('directionInOut'))
 	return result
 }
 
 function TunnelsDialog({ tunnels, onClose }: { tunnels: GlobalTunnel[]; onClose: () => void }) {
 	const [filter, setFilter] = useState('')
 	const [selected, setSelected] = useState<string | null>(tunnels[0]?.name ?? null)
-	const shown = tunnels.filter((t) => t.name.toLowerCase().includes(filter.trim().toLowerCase()))
-	const tunnel: GlobalTunnel | undefined = shown.find((t) => t.name === selected) ?? shown[0]
+	const shown = tunnels.filter((x) => x.name.toLowerCase().includes(filter.trim().toLowerCase()))
+	const tunnel: GlobalTunnel | undefined = shown.find((x) => x.name === selected) ?? shown[0]
 
 	return (
-		<DialogFrame title="Global tunnels" onCancel={onClose} wide>
+		<DialogFrame title={t('globalTunnels')} onCancel={onClose} wide>
 			{tunnels.length === 0 ? (
 				<div className="dialog-body">
 					<div className="analysis-empty-dialog">
 						<Waypoints size={20} />
-						<span>
-							The project has no global tunnels. Tunnels marked as global connect to tunnels with the same name in all
-							circuits.
-						</span>
+						<span>{t('noGlobalTunnels')}</span>
 					</div>
 				</div>
 			) : (
@@ -73,25 +71,25 @@ function TunnelsDialog({ tunnels, onClose }: { tunnels: GlobalTunnel[]; onClose:
 							<input
 								autoFocus
 								value={filter}
-								placeholder="Filter tunnels"
-								aria-label="Filter tunnels"
+								placeholder={t('filterTunnels')}
+								aria-label={t('filterTunnels')}
 								onChange={(e) => setFilter(e.target.value)}
 							/>
 						</label>
-						<div className="tunnels-list" role="listbox" aria-label="Tunnels">
-							{shown.length === 0 && <div className="empty-small">No matching tunnels</div>}
-							{shown.map((t) => (
+						<div className="tunnels-list" role="listbox" aria-label={t('tunnels')}>
+							{shown.length === 0 && <div className="empty-small">{t('noMatchingTunnels')}</div>}
+							{shown.map((x) => (
 								<button
-									key={t.name}
+									key={x.name}
 									type="button"
 									role="option"
-									aria-selected={t === tunnel}
-									className={`tunnels-item${t === tunnel ? ' selected' : ''}`}
-									onClick={() => setSelected(t.name)}
+									aria-selected={x === tunnel}
+									className={`tunnels-item${x === tunnel ? ' selected' : ''}`}
+									onClick={() => setSelected(x.name)}
 								>
-									<span className="truncate">{t.name}</span>
-									<span className={`tunnels-badge${t.usages.length < 2 ? ' lone' : ''}`} title="Circuits using the tunnel">
-										{t.usages.length}
+									<span className="truncate">{x.name}</span>
+									<span className={`tunnels-badge${x.usages.length < 2 ? ' lone' : ''}`} title={t('circuitsUsing')}>
+										{x.usages.length}
 									</span>
 								</button>
 							))}
@@ -107,14 +105,14 @@ function TunnelsDialog({ tunnels, onClose }: { tunnels: GlobalTunnel[]; onClose:
 										className="btn btn-sm btn-ghost"
 										onClick={() => {
 											void navigator.clipboard?.writeText(tunnel.name)
-											engine.message('success', '', `Copied “${tunnel.name}”`)
+											engine.message('success', '', t('copied', tunnel.name))
 										}}
 									>
-										<Copy size={13} /> Copy name
+										<Copy size={13} /> {t('copyName')}
 									</button>
 								</div>
 								{tunnel.usages.length < 2 && (
-									<p className="analysis-dialog-hint warn">Used in a single circuit only, so it connects nothing.</p>
+									<p className="analysis-dialog-hint warn">{t('singleCircuit')}</p>
 								)}
 								<div className="tunnels-usage-list">
 									{tunnel.usages.map((u) => (
@@ -122,7 +120,7 @@ function TunnelsDialog({ tunnels, onClose }: { tunnels: GlobalTunnel[]; onClose:
 											key={u.circuit}
 											type="button"
 											className="tunnels-usage"
-											title={`Open “${u.circuitName}” and find the tunnel`}
+											title={t('openAndFind', u.circuitName)}
 											onClick={() => {
 												onClose()
 												void showUsage(tunnel.name, u)
@@ -146,11 +144,9 @@ function TunnelsDialog({ tunnels, onClose }: { tunnels: GlobalTunnel[]; onClose:
 				</div>
 			)}
 			<div className="dialog-actions analysis-dialog-footer">
-				<span className="subtle">
-					{tunnels.length} {tunnels.length === 1 ? 'tunnel' : 'tunnels'} in the project and its libraries
-				</span>
+				<span className="subtle">{t('tunnelCount', tunnels.length)}</span>
 				<button type="button" className="btn btn-primary" onClick={onClose}>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>

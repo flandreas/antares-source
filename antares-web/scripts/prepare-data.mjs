@@ -16,8 +16,6 @@ cpSync(libraries, join(out, 'libraries'), { recursive: true })
 const samples = join(root, 'antares/samples/projects')
 cpSync(samples, join(out, 'samples'), { recursive: true, filter: (src) => !src.includes('/history') })
 
-const translations = join(out, 'translations')
-mkdirSync(translations)
 const bundles = {
 	'jabbah-base': 'base',
 	'jabbah-draw': 'draw',
@@ -27,19 +25,16 @@ const bundles = {
 	'jabbah-graph': 'graph',
 	antares: 'antares',
 }
-for (const [bundle, module] of Object.entries(bundles)) {
-	for (const lang of ['en', 'de']) {
+// The translation bundles of each language in one file, `translations-<lang>.json`, keyed by file name; the engine
+// worker fetches the UI language's (and English) at start (see engineHost.ts)
+for (const lang of ['en', 'de']) {
+	const bundled = {}
+	for (const [bundle, module] of Object.entries(bundles)) {
 		const file = join(root, module, 'jvm/rsc', `${bundle}_${lang}.properties`)
-		if (existsSync(file)) cpSync(file, join(translations, `${bundle}_${lang}.properties`))
+		if (existsSync(file)) bundled[`${bundle}_${lang}.properties`] = readFileSync(file, 'utf8')
 	}
+	writeFileSync(join(out, `translations-${lang}.json`), JSON.stringify(bundled))
 }
-
-// The English translations in one file, which the engine worker fetches at start (see engineHost.ts)
-const bundled = {}
-for (const file of readdirSync(translations).filter((f) => f.endsWith('_en.properties'))) {
-	bundled[file] = readFileSync(join(translations, file), 'utf8')
-}
-writeFileSync(join(out, 'translations.json'), JSON.stringify(bundled))
 
 const XML_ENTITIES = { quot: '"', apos: "'", amp: '&', lt: '<', gt: '>' }
 const unescapeXml = (s) =>
@@ -47,9 +42,12 @@ const unescapeXml = (s) =>
 		e[0] === '#' ? String.fromCodePoint(parseInt(e.slice(e[1] === 'x' ? 2 : 1), e[1] === 'x' ? 16 : 10)) : (XML_ENTITIES[e] ?? m),
 	)
 
-/** The English (or first) name and description of a sample project, read from its `library.xml`. */
+/**
+ * The English (or first) name and description of a sample project, read from its `library.xml`, and the German ones
+ * if it has them.
+ */
 function sampleInfo(xml) {
-	const texts = {}
+	const texts = { en: {}, de: {} }
 	const path = []
 	for (const [, close, tag, attrs, selfClosing] of xml.matchAll(/<(\/?)([\w:]+)([^>]*?)(\/?)>/g)) {
 		if (close) {
@@ -61,12 +59,16 @@ function sampleInfo(xml) {
 		if (at === 'project>folder>libraryFolder>name>translation' || at === 'project>desc>translation') {
 			const lang = /lang='([^']*)'/.exec(attrs)?.[1]
 			const text = unescapeXml(/text='([^']*)'/.exec(attrs)?.[1] ?? '').trim()
-			const key = path[1]
-			if (!(key in texts) || lang === 'en') texts[key] = text
+			const key = path[1] === 'folder' ? 'name' : 'description'
+			if (!(key in texts.en) || lang === 'en') texts.en[key] = text
+			if (lang === 'de') texts.de[key] = text
 		}
 		if (selfClosing || tag.startsWith('?')) path.pop()
 	}
-	return { name: texts.folder || 'Example', description: texts.desc ?? '' }
+	const name = texts.en.name || 'Example'
+	const description = texts.en.description ?? ''
+	const de = texts.de.name || texts.de.description ? { name: texts.de.name || name, description: texts.de.description || description } : undefined
+	return { name, description, ...(de && { de }) }
 }
 
 // Index of every library directory and its circuit files, so the app can preload them, with the names and

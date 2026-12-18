@@ -86,7 +86,8 @@ function serviceWorker(): Plugin {
 				'/favicon.svg',
 				'/data/index.json',
 				'/data/system.json',
-				'/data/translations.json',
+				'/data/translations-en.json',
+				'/data/translations-de.json',
 				...publicFiles(wasmDir),
 				// The JS engine is emitted as an asset of the worker build
 				...Object.keys(bundle)

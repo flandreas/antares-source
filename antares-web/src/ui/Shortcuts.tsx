@@ -6,22 +6,39 @@ import { shortcutDocs } from './features/registry'
 import { formatShortcut } from './hooks'
 import { useConnectMethod, wiringHints } from './Preferences'
 import { PROJECTS_SHORTCUT } from './projectMenu'
+import { t } from '../i18n/en/menus'
 
 /** Canvas gestures and global shortcuts not tied to a single command entry. */
 const extraShortcuts = (wiring: ReturnType<typeof wiringHints>) => [
-	{ group: 'View', label: 'Toggle sidebar', keys: formatShortcut('Mod+\\') },
-	{ group: 'General', label: 'Open a project', keys: formatShortcut(PROJECTS_SHORTCUT) },
-	{ group: 'Help', label: 'Keyboard shortcuts', keys: '?' },
-	{ group: 'Canvas', label: 'Pan', keys: 'Space + drag, scroll, or two-finger swipe' },
-	{ group: 'Canvas', label: 'Zoom at pointer', keys: `Pinch or ${formatShortcut('Mod')} + scroll` },
-	{ group: 'Canvas', label: 'Connect pins', keys: wiring.connectKeys },
-	{ group: 'Canvas', label: 'Branch a wire', keys: wiring.branchKeys },
-	{ group: 'Canvas', label: 'Move selection', keys: 'Arrow keys' },
-	{ group: 'Canvas', label: 'Move selection by one unit / far', keys: `${formatShortcut('Alt')} / ${formatShortcut('Shift')} + arrow keys` },
-	{ group: 'Canvas', label: 'Cancel dragging, or clear the selection', keys: 'Esc' },
-	{ group: 'Canvas', label: 'Leave sub-circuit', keys: 'Esc' },
-	{ group: 'Canvas', label: 'Open a sub-circuit in a separate view', keys: `${formatShortcut('Alt')} + double-click` },
+	{ group: 'View', label: t('toggleSidebar'), keys: formatShortcut('Mod+\\') },
+	{ group: 'General', label: t('openProject'), keys: formatShortcut(PROJECTS_SHORTCUT) },
+	{ group: 'Help', label: t('shortcuts'), keys: '?' },
+	{ group: 'Canvas', label: t('pan'), keys: t('panKeys') },
+	{ group: 'Canvas', label: t('zoomAtPointer'), keys: t('zoomAtPointerKeys', formatShortcut('Mod')) },
+	{ group: 'Canvas', label: t('connectPins'), keys: wiring.connectKeys },
+	{ group: 'Canvas', label: t('branchWire'), keys: wiring.branchKeys },
+	{ group: 'Canvas', label: t('moveSelection'), keys: t('arrowKeys') },
+	{ group: 'Canvas', label: t('moveSelectionStep'), keys: t('moveSelectionStepKeys', formatShortcut('Alt'), formatShortcut('Shift')) },
+	{ group: 'Canvas', label: t('cancelDrag'), keys: 'Esc' },
+	{ group: 'Canvas', label: t('leaveSubCircuit'), keys: 'Esc' },
+	{ group: 'Canvas', label: t('openSideView'), keys: t('openSideViewKeys', formatShortcut('Alt')) },
 ]
+
+/** Shortcut groups by their English names, as commands and features give them. */
+const GROUP_NAMES = {
+	Edit: 'groupEdit',
+	Arrange: 'groupArrange',
+	View: 'groupView',
+	Simulation: 'groupSimulation',
+	General: 'groupGeneral',
+	Help: 'groupHelp',
+	Canvas: 'groupCanvas',
+	Tools: 'groupTools',
+	'Drawing tools': 'groupDrawingTools',
+} as const
+
+/** The translated name of shortcut [group]; groups given already translated are kept. */
+const groupName = (group: string) => (group in GROUP_NAMES ? t(GROUP_NAMES[group as keyof typeof GROUP_NAMES]) : group)
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 	const [query, setQuery] = useState('')
@@ -36,13 +53,13 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 		}
 		for (const c of commands) {
 			if (!c.shortcut) continue
-			add(c.group, c.label, formatShortcut(c.shortcut))
+			add(groupName(c.group), c.label, formatShortcut(c.shortcut))
 		}
 		for (const e of shortcutDocs) {
-			add(e.group, e.label, formatShortcut(e.keys))
+			add(groupName(e.group), e.label, formatShortcut(e.keys))
 		}
 		for (const e of extraShortcuts(wiring)) {
-			add(e.group, e.label, e.keys)
+			add(groupName(e.group), e.label, e.keys)
 		}
 		const q = query.trim().toLowerCase()
 		if (!q) return [...map]
@@ -60,7 +77,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 	}, [wiring, query])
 
 	return (
-		<DialogFrame title="Keyboard shortcuts" onCancel={onClose} wide>
+		<DialogFrame title={t('shortcuts')} onCancel={onClose} wide>
 			<div className="shortcuts-toolbar">
 				<div className="search shortcuts-search">
 					<Search size={14} />
@@ -68,8 +85,8 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 						autoFocus
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						placeholder="Filter shortcuts…"
-						aria-label="Filter keyboard shortcuts"
+						placeholder={t('filterShortcuts')}
+						aria-label={t('filterShortcutsLabel')}
 						onKeyDown={(e) => {
 							if (e.key === 'Escape' && query) {
 								e.preventDefault()
@@ -79,7 +96,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 						}}
 					/>
 					{query && (
-						<button type="button" className="icon-btn small" onClick={() => setQuery('')} aria-label="Clear filter">
+						<button type="button" className="icon-btn small" onClick={() => setQuery('')} aria-label={t('clearFilter')}>
 							<X size={13} />
 						</button>
 					)}
@@ -87,7 +104,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 			</div>
 			<div className="shortcuts">
 				{groups.length === 0 ? (
-					<div className="empty-small">No shortcuts match “{query}”.</div>
+					<div className="empty-small">{t('noShortcutMatch', query)}</div>
 				) : (
 					groups.map(([group, items]) => (
 						<section key={group}>

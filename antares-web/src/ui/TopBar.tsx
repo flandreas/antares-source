@@ -9,6 +9,8 @@ import { focusActiveCanvas, MenuButton, type MenuEntry } from './Menu'
 import { MenuBar, type MenuBarActions } from './MenuBar'
 import { itemNames, kindTitle } from './projectActions'
 import { exportMenuEntries, exportOpen, projectMenuEntries } from './projectMenu'
+import { t as common } from '../i18n/en/common'
+import { t } from '../i18n/en/menus'
 
 interface TopBarProps {
 	state: EditorState
@@ -20,7 +22,7 @@ interface TopBarProps {
 	menuActions: MenuBarActions
 }
 
-const SAVE_LABELS = { saved: 'Saved', saving: 'Saving…', failed: 'Not saved' } as const
+const SAVE_LABELS = { saved: 'saved', saving: 'saving', failed: 'notSaved' } as const
 
 function flattenItems(nodes: ProjectNode[] | null, folder = ''): Array<{ item: ProjectItem; folder: string }> {
 	if (!nodes) return []
@@ -47,10 +49,9 @@ function itemIcon(item: ProjectItem) {
 
 function uniqueCircuitName(): string {
 	const existing = itemNames('circuit')
-	if (!existing.includes('Circuit')) return 'Circuit'
-	let i = 2
-	while (existing.includes(`Circuit ${i}`)) i++
-	return `Circuit ${i}`
+	let i = 1
+	while (existing.includes(common('circuitName', i))) i++
+	return common('circuitName', i)
 }
 
 /** Header circuit/document switcher dropdown with inline renaming instead of a modal dialog. */
@@ -96,7 +97,7 @@ function CircuitSwitcher({ state }: { state: EditorState }) {
 		if (!trimmed || trimmed === open.name) return
 		const others = itemNames(open.kind).filter((n) => n !== open.name)
 		if (others.includes(trimmed)) {
-			engine.message('warning', 'Rename', 'An item with this name already exists.')
+			engine.message('warning', t('rename'), t('nameTaken'))
 			return
 		}
 		engine.renameItem(open.uuid, trimmed)
@@ -108,7 +109,7 @@ function CircuitSwitcher({ state }: { state: EditorState }) {
 			<input
 				ref={inputRef}
 				className="input header-rename-input"
-				aria-label="Circuit name"
+				aria-label={t('circuitNameLabel')}
 				value={draft}
 				onChange={(e) => setDraft(e.target.value)}
 				onBlur={commit}
@@ -149,13 +150,13 @@ function CircuitSwitcher({ state }: { state: EditorState }) {
 		}
 		entries.push('separator')
 		entries.push({
-			label: 'Rename',
+			label: t('rename'),
 			icon: <Pencil size={14} />,
 			disabled: simulating,
 			onSelect: startRename,
 		})
 		entries.push({
-			label: 'New circuit',
+			label: t('newCircuit'),
 			icon: <Plus size={14} />,
 			disabled: simulating,
 			onSelect: () => {
@@ -169,7 +170,7 @@ function CircuitSwitcher({ state }: { state: EditorState }) {
 		<MenuButton
 			entries={switcherEntries}
 			className="btn btn-ghost circuit-name"
-			title={simulating ? open.name : `${open.name} · switch circuit or rename`}
+			title={simulating ? open.name : t('switchCircuit', open.name)}
 			disabled={simulating}
 			returnFocusToCanvas
 		>
@@ -190,7 +191,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 		<header className="topbar">
 			<h1 className="sr-only">{state.circuit?.name ?? state.document?.name ?? 'Antares'}</h1>
 			<div className="topbar-left">
-				<button type="button" className="brand" onClick={onShowProjects} title="All projects">
+				<button type="button" className="brand" onClick={onShowProjects} title={t('allProjects')}>
 					<AntaresMark />
 					<span>Antares</span>
 				</button>
@@ -199,49 +200,49 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 				<MenuButton
 					entries={() => projectMenuEntries(state, onShowProjects)}
 					className="btn btn-ghost project-btn"
-					title={project ? `${project.kind === 'library' ? 'Library' : 'Project'}: ${project.name}` : 'Project'}
+					title={project ? (project.kind === 'library' ? t('libraryTitle', project.name) : t('projectTitle', project.name)) : t('project')}
 					returnFocusToCanvas
 				>
 					<FolderOpen size={15} className="project-icon" />
-					<span className="truncate">{project?.name ?? 'No project'}</span>
+					<span className="truncate">{project?.name ?? t('noProject')}</span>
 					<ChevronDown size={14} />
 				</MenuButton>
-				{project?.kind === 'library' && <span className="badge badge-library">Library</span>}
+				{project?.kind === 'library' && <span className="badge badge-library">{t('library')}</span>}
 				{(state.circuit || state.document) && (
 					<>
 						<span className="crumb-sep">/</span>
 						<CircuitSwitcher state={state} />
-						{state.circuit?.type === 'Analog' && <span className="badge">Analog</span>}
+						{state.circuit?.type === 'Analog' && <span className="badge">{t('analog')}</span>}
 						{state.document && <span className="badge">{kindTitle(state.document.kind)}</span>}
 					</>
 				)}
 			</div>
 
 			<div className="topbar-center">
-				<div className="segmented" role="tablist" aria-label="Mode">
+				<div className="segmented" role="tablist" aria-label={t('mode')}>
 					<button
 						type="button"
 						role="tab"
-						aria-label="Edit"
+						aria-label={t('edit')}
 						aria-selected={!simulating}
 						className={!simulating ? 'selected' : ''}
 						onClick={() => engine.setSimulating(false)}
 						disabled={!state.circuit}
-						title="Edit"
+						title={t('edit')}
 					>
-						<Pencil size={14} /> <span className="seg-label">Edit</span>
+						<Pencil size={14} /> <span className="seg-label">{t('edit')}</span>
 					</button>
 					<button
 						type="button"
 						role="tab"
-						aria-label="Simulate"
+						aria-label={t('simulateMode')}
 						aria-selected={simulating}
 						className={simulating ? 'selected run' : ''}
 						onClick={() => void startSimulation()}
 						disabled={!state.circuit}
-						title={`Simulate (${formatShortcut('Mod+Enter')})`}
+						title={t('simulateTitle', formatShortcut('Mod+Enter'))}
 					>
-						<Play size={14} /> <span className="seg-label">Simulate</span>
+						<Play size={14} /> <span className="seg-label">{t('simulateMode')}</span>
 					</button>
 				</div>
 			</div>
@@ -254,38 +255,38 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 								type="button"
 								className="save-status failed"
 								onClick={exportOpen}
-								title={`Your changes could not be stored in this browser${engine.saveErrorMessage ? ` (${engine.saveErrorMessage})` : ''}. Antares keeps retrying; export the ${project.kind === 'library' ? 'library' : 'project'} to keep a copy.`}
+								title={t(project.kind === 'library' ? 'saveFailedLibrary' : 'saveFailedProject', engine.saveErrorMessage ?? '')}
 							>
 								<AlertTriangle size={14} />
-								<span className="save-label">{SAVE_LABELS.failed}</span>
+								<span className="save-label">{t(SAVE_LABELS.failed)}</span>
 							</button>
 						) : (
-							<span className={`save-status ${state.saveStatus}`}>{SAVE_LABELS[state.saveStatus]}</span>
+							<span className={`save-status ${state.saveStatus}`}>{t(SAVE_LABELS[state.saveStatus])}</span>
 						)}
 					</span>
 				)}
 				<MenuButton
 					entries={() => exportMenuEntries(state)}
 					className="btn btn-ghost topbar-export"
-					title="Export open circuit or poster"
-					ariaLabel="Export"
+					title={t('exportTitle')}
+					ariaLabel={t('export')}
 					align="right"
 					disabled={!project}
 					returnFocusToCanvas
 				>
 					<Download size={15} />
-					<span className="export-btn-label">Export</span>
+					<span className="export-btn-label">{t('export')}</span>
 					<ChevronDown size={13} className="export-btn-chevron" />
 				</MenuButton>
 				<button
 					type="button"
 					className="cmd-trigger"
 					onClick={showCommandPalette}
-					title={`Command palette (${formatShortcut('Mod+K')})`}
-					aria-label="Command palette"
+					title={t('commandPaletteTitle', formatShortcut('Mod+K'))}
+					aria-label={t('commandPalette')}
 				>
 					<Search size={14} />
-					<span className="cmd-trigger-label">Commands</span>
+					<span className="cmd-trigger-label">{t('commands')}</span>
 					<kbd className="cmd-trigger-kbd">{formatShortcut('Mod+K')}</kbd>
 				</button>
 				<button
@@ -293,7 +294,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 					className="icon-btn"
 					disabled={!undo.enabled(state)}
 					onClick={undo.run}
-					title={`Undo${state.undoLabel ? ` ${state.undoLabel}` : ''} (${formatShortcut('Mod+Z')})`}
+					title={t('undoTitle', state.undoLabel ?? '', formatShortcut('Mod+Z'))}
 				>
 					<Undo2 size={17} />
 				</button>
@@ -302,18 +303,18 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 					className="icon-btn"
 					disabled={!redo.enabled(state)}
 					onClick={redo.run}
-					title={`Redo${state.redoLabel ? ` ${state.redoLabel}` : ''} (${formatShortcut('Mod+Shift+Z')})`}
+					title={t('redoTitle', state.redoLabel ?? '', formatShortcut('Mod+Shift+Z'))}
 				>
 					<Redo2 size={17} />
 				</button>
 				<span className="topbar-divider" />
-				<button type="button" className="icon-btn optional" onClick={onShowShortcuts} title="Keyboard shortcuts (?)">
+				<button type="button" className="icon-btn optional" onClick={onShowShortcuts} title={t('shortcutsTitle')}>
 					<Keyboard size={17} />
 				</button>
-				<button type="button" className="icon-btn optional" onClick={onToggleTheme} title={dark ? 'Light theme' : 'Dark theme'}>
+				<button type="button" className="icon-btn optional" onClick={onToggleTheme} title={dark ? t('lightTheme') : t('darkTheme')}>
 					{dark ? <Sun size={17} /> : <Moon size={17} />}
 				</button>
-				<button type="button" className="icon-btn" onClick={onShowPreferences} title="Preferences">
+				<button type="button" className="icon-btn" onClick={onShowPreferences} title={t('preferencesTitle')}>
 					<Settings size={17} />
 				</button>
 			</div>

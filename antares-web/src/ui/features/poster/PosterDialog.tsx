@@ -6,6 +6,8 @@ import { engine } from '../../../core/engine'
 import { DialogFrame } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
 import { download } from '../../projectActions'
+import { formatNumber } from '../../../i18n'
+import { t } from '../../../i18n/en/poster'
 
 export interface PosterOptions {
 	project: string
@@ -73,12 +75,12 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 		const url = await render(selected, settings, settings.dpi / MM_PER_INCH)
 		if (!url) return
 		download(fileName, await (await fetch(url)).blob(), 'image/png')
-		engine.message('success', '', `Exported ${fileName}`)
+		engine.message('success', '', t('exported', fileName))
 	}
 
 	const print = async () => {
 		const url = await render(selected, settings, PRINT_DPI / MM_PER_INCH)
-		if (url) printImage(url, `${settings.size} ${settings.orientation}`, `Poster of “${options.project}”`)
+		if (url) printImage(url, `${settings.size} ${settings.orientation}`, t('title', options.project))
 	}
 
 	const toggle = (uuid: string) => {
@@ -89,12 +91,12 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 	}
 
 	return (
-		<DialogFrame title={`Poster of “${options.project}”`} onCancel={onClose} wide>
+		<DialogFrame title={t('title', options.project)} onCancel={onClose} wide>
 			<div className="poster-layout">
 				<div className="poster-options">
 					<div className="poster-group">
-						<span className="poster-label">Page size</span>
-						<div className="segmented small" role="radiogroup" aria-label="Page size">
+						<span className="poster-label">{t('pageSize')}</span>
+						<div className="segmented small" role="radiogroup" aria-label={t('pageSize')}>
 							{options.sizes.map((size) => (
 								<button
 									key={size}
@@ -110,8 +112,8 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 						</div>
 					</div>
 					<div className="poster-group">
-						<span className="poster-label">Orientation</span>
-						<div className="segmented small" role="radiogroup" aria-label="Orientation">
+						<span className="poster-label">{t('orientation')}</span>
+						<div className="segmented small" role="radiogroup" aria-label={t('orientation')}>
 							{options.orientations.map((o) => (
 								<button
 									key={o.id}
@@ -127,7 +129,7 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 						</div>
 					</div>
 					<label className="poster-switch">
-						<span>Borders around circuits</span>
+						<span>{t('borders')}</span>
 						<span className="switch">
 							<input type="checkbox" checked={settings.borders} onChange={(e) => change({ borders: e.target.checked })} />
 							<span className="switch-track" />
@@ -136,14 +138,14 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 					<div className="poster-group poster-circuits-group">
 						<div className="poster-circuits-head">
 							<span className="poster-label">
-								Circuits <span className="poster-count">{`${selected.length} of ${circuits.length}`}</span>
+								{t('circuits')} <span className="poster-count">{t('selectedOf', selected.length, circuits.length)}</span>
 							</span>
 							<button
 								type="button"
 								className="poster-link"
 								onClick={() => setExcluded(selected.length === circuits.length ? new Set(circuits.map((c) => c.uuid)) : new Set())}
 							>
-								{selected.length === circuits.length ? 'None' : 'All'}
+								{selected.length === circuits.length ? t('none') : t('all')}
 							</button>
 						</div>
 						<div className="poster-circuits">
@@ -153,27 +155,27 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 									<span className="truncate">{c.name}</span>
 								</label>
 							))}
-							{circuits.length === 0 && <div className="empty-small">This project has no circuits.</div>}
+							{circuits.length === 0 && <div className="empty-small">{t('noCircuits')}</div>}
 						</div>
 					</div>
 				</div>
 				<div className="poster-preview">
 					<div className="poster-page" style={{ aspectRatio: `${widthMm} / ${heightMm}` }}>
-						{preview && <img src={preview} alt="Poster preview" />}
+						{preview && <img src={preview} alt={t('preview')} />}
 					</div>
 					<span className="poster-caption">
-						{settings.size} {landscape ? 'landscape' : 'portrait'} · {widthMm} × {heightMm} mm
+						{settings.size} {landscape ? t('landscape') : t('portrait')} · {widthMm} × {heightMm} mm
 					</span>
 				</div>
 			</div>
 			<div className="dialog-actions poster-actions">
 				<label className="poster-resolution">
-					<span>PNG resolution</span>
+					<span>{t('resolution')}</span>
 					<select
 						className="input select"
 						value={settings.dpi}
 						onChange={(e) => change({ dpi: Number(e.target.value) })}
-						title={`${pixels(widthMm)} × ${pixels(heightMm)} pixels`}
+						title={t('pixels', pixels(widthMm), pixels(heightMm))}
 					>
 						{options.resolutions.map((dpi) => (
 							<option key={dpi} value={dpi}>
@@ -183,14 +185,14 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 					</select>
 				</label>
 				<span className="poster-pixels">
-					{pixels(widthMm)} × {pixels(heightMm)} px
+					{formatNumber(pixels(widthMm))} × {formatNumber(pixels(heightMm))} px
 				</span>
 				<span className="poster-spacer" />
 				<button type="button" className="btn" onClick={() => void savePng()} disabled={selected.length === 0}>
-					<Download size={14} /> Download PNG
+					<Download size={14} /> {t('downloadPng')}
 				</button>
 				<button type="button" className="btn btn-primary" onClick={() => void print()} disabled={selected.length === 0}>
-					<Printer size={14} /> Print…
+					<Printer size={14} /> {t('print')}
 				</button>
 			</div>
 		</DialogFrame>

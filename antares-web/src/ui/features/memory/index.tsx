@@ -1,5 +1,5 @@
 // Memory items and the contents of RAM/ROM/lookup table components.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ExternalLink, MemoryStick, X } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
@@ -15,6 +15,8 @@ import {
 	type DocumentEditorProps,
 } from '../registry'
 import { memoryApi, useMemoryInfo, type MemoryInfo } from './api'
+import { locale } from '../../../i18n'
+import { t } from '../../../i18n/en/memory'
 import './memory.css'
 
 const MemoryView = lazyComponent(() => import('./MemoryView').then((m) => m.MemoryView))
@@ -37,14 +39,29 @@ function isLargeMemory(addressWidth: number, dataWidth: number): boolean {
 function capacity(addressWidth: number, dataWidth: number): string {
 	const cells = 2 ** addressWidth
 	const bytes = (cells * dataWidth) / 8
-	const units = ['bytes', 'KiB', 'MiB', 'GiB', 'TiB']
+	const units = ['bytes', 'KiB', 'MiB', 'GiB', 'TiB'] as const
 	let size = bytes
 	let unit = 0
 	while (size >= 1024 && unit < units.length - 1) {
 		size /= 1024
 		unit++
 	}
-	return `${cells.toLocaleString()} cells × ${dataWidth} bit (${Number.isInteger(size) ? size : size.toFixed(1)} ${units[unit]})`
+	const sizeText = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(size)
+	return t('capacity', cells, dataWidth, sizeText, units[unit])
+}
+
+/** [text] with the first occurrence of each of [parts] (in order) wrapped in [Tag], e.g. values shown in bold. */
+function emphasize(text: string, parts: string[], Tag: 'strong' | 'em' = 'strong'): ReactNode {
+	const nodes: ReactNode[] = []
+	let rest = text
+	parts.forEach((part, i) => {
+		const at = rest.indexOf(part)
+		if (at < 0) return
+		nodes.push(rest.slice(0, at), <Tag key={i}>{part}</Tag>)
+		rest = rest.slice(at + part.length)
+	})
+	nodes.push(rest)
+	return <>{nodes}</>
 }
 
 function WidthSelect({ value, widths, onChange, label }: { value: number; widths: number[]; onChange: (w: number) => void; label: string }) {
@@ -53,7 +70,7 @@ function WidthSelect({ value, widths, onChange, label }: { value: number; widths
 		<select className="input select" aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
 			{options.map((w) => (
 				<option key={w} value={w}>
-					{w} {w === 1 ? 'bit' : 'bits'}
+					{t('bits', w)}
 				</option>
 			))}
 		</select>
@@ -63,8 +80,8 @@ function WidthSelect({ value, widths, onChange, label }: { value: number; widths
 /** Asks for name and widths of a new memory item (desktop: NewMemoryStorablePanel). */
 async function newMemory() {
 	const names = itemNames('memory')
-	let base = 'Memory'
-	for (let i = 2; names.includes(base); i++) base = `Memory ${i}`
+	let base = t('defaultName')
+	for (let i = 2; names.includes(base); i++) base = t('numberedName', i)
 	const result = await dialogs.custom<{ name: string; addressWidth: number; dataWidth: number }>((done) => (
 		<NewMemoryDialog initial={base} names={names} done={done} />
 	))
@@ -86,9 +103,9 @@ function NewMemoryDialog({
 	const [confirmedLarge, setConfirmedLarge] = useState(false)
 	const [touched, setTouched] = useState(false)
 	const large = isLargeMemory(addressWidth, dataWidth)
-	const error = !name.trim() ? 'Please enter a name.' : names.includes(name.trim()) ? 'An item with this name already exists.' : null
+	const error = !name.trim() ? t('enterName') : names.includes(name.trim()) ? t('nameExists') : null
 	return (
-		<DialogFrame title="New memory" onCancel={() => done(null)}>
+		<DialogFrame title={t('newMemory')} onCancel={() => done(null)}>
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -98,14 +115,14 @@ function NewMemoryDialog({
 			>
 				<div className="dialog-body mem-new">
 					<label className="field">
-						<span className="field-label">Name</span>
+						<span className="field-label">{t('name')}</span>
 						<input className="input" value={name} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} />
 					</label>
 					<div className="mem-new-widths">
 						<label className="field">
-							<span className="field-label">Address width</span>
+							<span className="field-label">{t('addressWidth')}</span>
 							<WidthSelect
-								label="Address width"
+								label={t('addressWidth')}
 								value={addressWidth}
 								widths={ADDRESS_WIDTHS}
 								onChange={(w) => {
@@ -115,9 +132,9 @@ function NewMemoryDialog({
 							/>
 						</label>
 						<label className="field">
-							<span className="field-label">Data width</span>
+							<span className="field-label">{t('dataWidth')}</span>
 							<WidthSelect
-								label="Data width"
+								label={t('dataWidth')}
 								value={dataWidth}
 								widths={DATA_WIDTHS}
 								onChange={(w) => {
@@ -130,13 +147,11 @@ function NewMemoryDialog({
 					<div className="mem-capacity">{capacity(addressWidth, dataWidth)}</div>
 					{large && (
 						<div className="mem-warning" role="alert">
-							<strong>Large memory</strong>
-							<span>
-								This size uses {capacity(addressWidth, dataWidth)} and may slow down the browser or exceed storage limits.
-							</span>
+							<strong>{t('largeMemory')}</strong>
+							<span>{t('largeMemoryWarning', capacity(addressWidth, dataWidth))}</span>
 							<label className="mem-warning-confirm">
 								<input type="checkbox" checked={confirmedLarge} onChange={(e) => setConfirmedLarge(e.target.checked)} />
-								<span>Create this large memory anyway</span>
+								<span>{t('createLargeAnyway')}</span>
 							</label>
 						</div>
 					)}
@@ -144,10 +159,10 @@ function NewMemoryDialog({
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(null)}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-primary" disabled={large && !confirmedLarge}>
-						Create memory
+						{t('createMemory')}
 					</button>
 				</div>
 			</form>
@@ -172,7 +187,7 @@ function MemoryInspector() {
 		const trimmed = name.trim()
 		if (!trimmed || trimmed === info.title) setName(info.title)
 		else if (itemNames('memory').includes(trimmed)) {
-			engine.message('error', '', 'An item with this name already exists.')
+			engine.message('error', '', t('nameExists'))
 			setName(info.title)
 		} else void memoryApi.setName(trimmed)
 	}
@@ -180,29 +195,21 @@ function MemoryInspector() {
 		if (w < info.addressWidth) {
 			const oldCells = 2 ** info.addressWidth
 			const newCells = 2 ** w
+			const from = t('bits', info.addressWidth)
+			const to = t('bits', w)
 			const ok = await dialogs.confirm({
-				title: 'Shrink address width?',
-				message: (
-					<>
-						Reducing the address width from <strong>{info.addressWidth} bits</strong> ({oldCells.toLocaleString()} cells)
-						to <strong>{w} {w === 1 ? 'bit' : 'bits'}</strong> ({newCells.toLocaleString()} {newCells === 1 ? 'cell' : 'cells'})
-						will discard all cells at addresses above {(newCells - 1).toLocaleString()}.
-					</>
-				),
-				confirmLabel: 'Shrink',
+				title: t('shrinkAddressTitle'),
+				message: emphasize(t('shrinkAddressMessage', from, oldCells, to, newCells), [from, to]),
+				confirmLabel: t('shrink'),
 				danger: true,
 			})
 			if (!ok) return
 		} else if (w > info.addressWidth && isLargeMemory(w, info.dataWidth)) {
+			const to = t('bits', w)
 			const ok = await dialogs.confirm({
-				title: 'Create a large memory?',
-				message: (
-					<>
-						Increasing the address width to <strong>{w} bits</strong> allocates {capacity(w, info.dataWidth)}, which may
-						slow down the browser or exceed storage limits.
-					</>
-				),
-				confirmLabel: 'Increase size',
+				title: t('largeTitle'),
+				message: emphasize(t('growAddressMessage', to, capacity(w, info.dataWidth)), [to]),
+				confirmLabel: t('increaseSize'),
 			})
 			if (!ok) return
 		}
@@ -211,29 +218,21 @@ function MemoryInspector() {
 
 	const changeDataWidth = async (w: number) => {
 		if (w < info.dataWidth) {
+			const from = t('bits', info.dataWidth)
+			const to = t('bits', w)
 			const ok = await dialogs.confirm({
-				title: 'Shrink data width?',
-				message: (
-					<>
-						Reducing the data width from <strong>{info.dataWidth} bits</strong> to{' '}
-						<strong>{w} {w === 1 ? 'bit' : 'bits'}</strong> will cut off the upper {info.dataWidth - w}{' '}
-						{info.dataWidth - w === 1 ? 'bit' : 'bits'} of every cell value.
-					</>
-				),
-				confirmLabel: 'Shrink',
+				title: t('shrinkDataTitle'),
+				message: emphasize(t('shrinkDataMessage', from, to, info.dataWidth - w), [from, to]),
+				confirmLabel: t('shrink'),
 				danger: true,
 			})
 			if (!ok) return
 		} else if (w > info.dataWidth && !isLargeMemory(info.addressWidth, info.dataWidth) && isLargeMemory(info.addressWidth, w)) {
+			const to = t('bits', w)
 			const ok = await dialogs.confirm({
-				title: 'Create a large memory?',
-				message: (
-					<>
-						Increasing the data width to <strong>{w} bits</strong> allocates {capacity(info.addressWidth, w)}, which may
-						slow down the browser or exceed storage limits.
-					</>
-				),
-				confirmLabel: 'Increase size',
+				title: t('largeTitle'),
+				message: emphasize(t('growDataMessage', to, capacity(info.addressWidth, w)), [to]),
+				confirmLabel: t('increaseSize'),
 			})
 			if (!ok) return
 		}
@@ -243,9 +242,9 @@ function MemoryInspector() {
 	return (
 		<>
 			<section className="prop-group">
-				<h3>Memory</h3>
+				<h3>{t('memory')}</h3>
 				<div className="prop-row">
-					<span className="prop-label">Name</span>
+					<span className="prop-label">{t('name')}</span>
 					<div className="prop-control">
 						<input
 							className="input"
@@ -258,54 +257,50 @@ function MemoryInspector() {
 					</div>
 				</div>
 				<div className="prop-row">
-					<span className="prop-label">Address width</span>
+					<span className="prop-label">{t('addressWidth')}</span>
 					<div className="prop-control">
 						{editable ? (
-							<WidthSelect label="Address width" value={info.addressWidth} widths={ADDRESS_WIDTHS} onChange={(w) => void changeAddressWidth(w)} />
+							<WidthSelect label={t('addressWidth')} value={info.addressWidth} widths={ADDRESS_WIDTHS} onChange={(w) => void changeAddressWidth(w)} />
 						) : (
-							<span className="prop-static">{info.addressWidth} bits</span>
+							<span className="prop-static">{t('bits', info.addressWidth)}</span>
 						)}
 					</div>
 				</div>
 				<div className="prop-row">
-					<span className="prop-label">Data width</span>
+					<span className="prop-label">{t('dataWidth')}</span>
 					<div className="prop-control">
 						{editable ? (
-							<WidthSelect label="Data width" value={info.dataWidth} widths={DATA_WIDTHS} onChange={(w) => void changeDataWidth(w)} />
+							<WidthSelect label={t('dataWidth')} value={info.dataWidth} widths={DATA_WIDTHS} onChange={(w) => void changeDataWidth(w)} />
 						) : (
-							<span className="prop-static">{info.dataWidth} bits</span>
+							<span className="prop-static">{t('bits', info.dataWidth)}</span>
 						)}
 					</div>
 				</div>
 				<div className="prop-row">
-					<span className="prop-label">Size</span>
+					<span className="prop-label">{t('size')}</span>
 					<span className="prop-static">{capacity(info.addressWidth, info.dataWidth)}</span>
 				</div>
 			</section>
 			<section className="prop-group">
-				<div className="hint subtle">
-					To use this memory in a circuit, select a ROM and choose it as <em>Referenced memory contents</em>. The ROM loads
-					these contents whenever the simulation starts.
-				</div>
+				<div className="hint subtle">{emphasize(t('romHint', t('referencedContents')), [t('referencedContents')], 'em')}</div>
 			</section>
 		</>
 	)
 }
 
-const typeLabels: Record<MemoryInfo['type'], string> = { memory: 'Memory', rom: 'ROM', ram: 'RAM', lookupTable: 'Lookup table' }
+const typeLabel = (type: MemoryInfo['type']) =>
+	({ memory: t('typeMemory'), rom: t('typeRom'), ram: t('typeRam'), lookupTable: t('typeLookupTable') })[type]
 
 /** Notes about where the contents come from, shown above the cells. */
 function contentsNotice(info: MemoryInfo, onClose: () => void) {
 	if (info.type === 'ram' && !info.simulating) {
-		return <div className="mem-notice">RAM contents exist only while simulating. Start the simulation to view and edit them.</div>
+		return <div className="mem-notice">{t('ramNotSimulating')}</div>
 	}
 	if (info.linkedMemory) {
 		const linked = info.linkedMemory
 		return (
 			<div className="mem-notice">
-				<span>
-					Loaded from memory <strong>{linked.name}</strong> whenever the simulation starts.
-				</span>
+				<span>{emphasize(t('loadedFrom', linked.name), [linked.name])}</span>
 				{!info.simulating && (
 					<button
 						type="button"
@@ -315,7 +310,7 @@ function contentsNotice(info: MemoryInfo, onClose: () => void) {
 							engine.openItem(linked.uuid)
 						}}
 					>
-						<ExternalLink size={14} /> Open memory
+						<ExternalLink size={14} /> {t('openMemory')}
 					</button>
 				)}
 			</div>
@@ -352,7 +347,7 @@ function MemoryContentsDock() {
 		if (info === null) close()
 	}, [info === null])
 	if (!info) return null
-	const kind = typeLabels[info.type]
+	const kind = typeLabel(info.type)
 
 	// Drag the top edge to resize, between a toolbar's height and most of the canvas
 	const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -386,13 +381,13 @@ function MemoryContentsDock() {
 			onPaste={(e) => e.stopPropagation()}
 			onContextMenu={(e) => e.stopPropagation()}
 		>
-			<div className="memory-dock-resize" role="separator" aria-orientation="horizontal" aria-label="Resize" onPointerDown={startResize} />
+			<div className="memory-dock-resize" role="separator" aria-orientation="horizontal" aria-label={t('resize')} onPointerDown={startResize} />
 			<div className="memory-dock-header">
 				<h2 className="truncate">
 					{!info.title.startsWith(kind) && <span className="mem-dialog-kind">{kind}</span>}
 					{info.title}
 				</h2>
-				<button type="button" className="icon-btn small" onClick={close} aria-label="Close" title="Close (Esc)">
+				<button type="button" className="icon-btn small" onClick={close} aria-label={t('close')} title={t('closeTitle')}>
 					<X size={15} />
 				</button>
 			</div>
@@ -401,7 +396,15 @@ function MemoryContentsDock() {
 	)
 }
 
-register(newItemActions, (a) => a.label, { label: 'Memory…', icon: <MemoryStick size={15} />, run: newMemory })
+// Keyed by the action's code, not its label, which is looked up when shown
+register(newItemActions, (a) => a.id, {
+	id: 'memory',
+	get label() {
+		return t('newMemoryAction')
+	},
+	icon: <MemoryStick size={15} />,
+	run: newMemory,
+})
 documentEditors.memory = MemoryDocument
 documentInspectors.memory = MemoryInspector
 register(canvasOverlays, (o) => o.id, { id: 'memoryContents', component: MemoryContentsPanel })

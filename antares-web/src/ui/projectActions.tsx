@@ -4,6 +4,7 @@ import { DialogFrame, dialogs } from './Dialogs'
 import type { ItemKind, ProjectItem, ProjectNode } from '../core/types'
 import { showToast } from './Toasts'
 import { keepVersion } from './features/history'
+import { t } from '../i18n/en/projects'
 
 /** The zip and project file code, loaded when needed. */
 const projectFile = () => import('../core/projectFile')
@@ -13,7 +14,7 @@ export const UNDO_TIME = 10_000
 
 /** Offers to undo a deletion for a while; [restore] brings the data back. */
 export function offerUndo(text: string, restore: () => Promise<void>) {
-	showToast({ type: 'info', text, duration: UNDO_TIME, action: { label: 'Undo', onClick: () => void restore() } })
+	showToast({ type: 'info', text, duration: UNDO_TIME, action: { label: t('undo'), onClick: () => void restore() } })
 }
 
 /** [name] without the characters that file systems don't allow in file names. */
@@ -32,11 +33,11 @@ export function uniqueName(base: string, existing: string[]): string {
 export async function newProject(): Promise<void> {
 	const names = engine.projects.map((p) => p.name)
 	const name = await dialogs.prompt({
-		title: 'New project',
-		label: 'Project name',
-		initial: uniqueName('My project', names),
-		confirmLabel: 'Create project',
-		validate: (v) => (names.includes(v) ? 'A project with this name already exists.' : null),
+		title: t('newProject'),
+		label: t('projectName'),
+		initial: uniqueName(t('defaultProjectName'), names),
+		confirmLabel: t('createProject'),
+		validate: (v) => (names.includes(v) ? t('projectExists') : null),
 	})
 	if (!name) return
 	await engine.createProject(name)
@@ -47,11 +48,11 @@ export async function renameProject(target?: { uuid: string; name: string }): Pr
 	if (!project) return
 	const names = engine.projects.filter((p) => p.uuid !== project.uuid).map((p) => p.name)
 	const name = await dialogs.prompt({
-		title: 'Rename project',
-		label: 'Project name',
+		title: t('renameProject'),
+		label: t('projectName'),
 		initial: project.name,
-		confirmLabel: 'Rename',
-		validate: (v) => (names.includes(v) ? 'A project with this name already exists.' : null),
+		confirmLabel: t('renameButton'),
+		validate: (v) => (names.includes(v) ? t('projectExists') : null),
 	})
 	if (name && name !== project.name) engine.renameProject(project.uuid, name)
 }
@@ -60,11 +61,11 @@ export async function renameProject(target?: { uuid: string; name: string }): Pr
 export async function duplicateProject(uuid: string, currentName: string): Promise<void> {
 	const names = engine.projects.map((p) => p.name)
 	const name = await dialogs.prompt({
-		title: 'Duplicate project',
-		label: 'Name of the copy',
-		initial: uniqueName(`${currentName} copy`, names),
-		confirmLabel: 'Duplicate',
-		validate: (v) => (names.includes(v) ? 'A project with this name already exists.' : null),
+		title: t('duplicateProject'),
+		label: t('copyName'),
+		initial: uniqueName(t('copyOf', currentName), names),
+		confirmLabel: t('duplicateButton'),
+		validate: (v) => (names.includes(v) ? t('projectExists') : null),
 	})
 	if (!name) return
 	const copy = await engine.duplicateProject(uuid, name)
@@ -73,13 +74,15 @@ export async function duplicateProject(uuid: string, currentName: string): Promi
 
 export async function deleteProject(uuid: string, name: string): Promise<boolean> {
 	const ok = await dialogs.confirm({
-		title: 'Delete project',
+		title: t('deleteProject'),
 		message: (
 			<>
-				Delete <strong>{name}</strong> and all its circuits from this browser?
+				{t('deleteProjectBefore')}
+				<strong>{name}</strong>
+				{t('deleteProjectAfter')}
 			</>
 		),
-		confirmLabel: 'Delete project',
+		confirmLabel: t('deleteProject'),
 		danger: true,
 	})
 	if (!ok) return false
@@ -88,7 +91,7 @@ export async function deleteProject(uuid: string, name: string): Promise<boolean
 	await engine.deleteProject(uuid)
 	await engine.call(['$host', 'removeFiles'], `projects/${uuid}/`)
 	if (backup) {
-		offerUndo(`Deleted “${name}”`, async () => {
+		offerUndo(t('deleted', name), async () => {
 			const { uuid: restored } = await engine.importProject(backup)
 			if (restored && wasOpen) await engine.openProject(restored)
 		})
@@ -115,7 +118,7 @@ export async function exportProject(target?: { uuid: string; name: string }) {
 	const fileName = `${fileNameOf(project.name, 'project')}.acp`
 	const { projectToAcp } = await projectFile()
 	download(fileName, await projectToAcp(json), 'application/zip')
-	engine.message('success', '', `Exported ${fileName}`)
+	engine.message('success', '', t('exported', fileName))
 }
 
 /** Downloads all projects as one zip archive of `.acp` files, e.g. as a backup. */
@@ -133,8 +136,8 @@ export async function exportAllProjects() {
 		files[fileName] = await projectToAcp(json)
 	}
 	const date = new Date().toISOString().slice(0, 10)
-	download(`Antares projects ${date}.zip`, await zipAsync(files, 0), 'application/zip')
-	engine.message('success', '', `Exported ${Object.keys(files).length} projects`)
+	download(t('allProjectsFile', date), await zipAsync(files, 0), 'application/zip')
+	engine.message('success', '', t('exportedProjects', Object.keys(files).length))
 }
 
 /** Lets the user pick an exported project file, imports and opens it. */
@@ -154,14 +157,14 @@ export function importProject(): Promise<void> {
 				const { uuid, error } = await engine.importProject(JSON.stringify(project))
 				if (uuid) {
 					await engine.openProject(uuid)
-					engine.message('success', '', `Imported “${project.rename ?? name}”`)
+					engine.message('success', '', t('importedProject', project.rename ?? name))
 				} else {
-					engine.message('error', 'Import failed', error ?? 'The project could not be imported.')
+					engine.message('error', t('importFailed'), error ?? t('notImported'))
 				}
 			} catch (e) {
 				const { ImportError } = await projectFile()
-				const text = e instanceof ImportError ? e.message : 'The file is not an Antares project (.acp).'
-				engine.message('error', 'Import failed', text)
+				const text = e instanceof ImportError ? e.message : t('notAcp')
+				engine.message('error', t('importFailed'), text)
 			}
 			resolve()
 		}
@@ -185,20 +188,21 @@ async function chooseImport<T extends ImportedProject>(project: T): Promise<T | 
 	let copy = false
 	if (existing) {
 		const choice = await dialogs.custom<'replace' | 'copy'>((done) => (
-			<DialogFrame title="Project exists" onCancel={() => done(null)}>
+			<DialogFrame title={t('projectExistsTitle')} onCancel={() => done(null)}>
 				<div className="dialog-body">
-					The project <strong>{existing.name}</strong> is already in this browser. Replace it with the version from
-					the file, or import the file as a separate copy?
+					{t('projectExistsBefore')}
+					<strong>{existing.name}</strong>
+					{t('projectExistsAfter')}
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(null)}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="button" className="btn" onClick={() => done('copy')}>
-						Import as copy
+						{t('importAsCopy')}
 					</button>
 					<button type="button" className="btn btn-danger" autoFocus onClick={() => done('replace')}>
-						Replace
+						{t('replace')}
 					</button>
 				</div>
 			</DialogFrame>
@@ -221,8 +225,8 @@ export async function openSample(uuid: string): Promise<void> {
 			? e instanceof Error
 				? e.message
 				: String(e)
-			: "You're offline. Examples you haven't opened before need an internet connection."
-		engine.message('error', 'Could not open example', text)
+			: t('offline')
+		engine.message('error', t('couldNotOpenExample'), text)
 	}
 }
 
@@ -242,21 +246,21 @@ export async function askNewItemName(title: string, kind: ItemKind, base: string
 	const names = itemNames(kind)
 	return dialogs.prompt({
 		title,
-		label: 'Name',
+		label: t('name'),
 		initial: uniqueName(base, names),
 		confirmLabel,
-		validate: (v) => (names.includes(v) ? 'An item with this name already exists.' : null),
+		validate: (v) => (names.includes(v) ? t('itemExists') : null),
 	})
 }
 
 export async function newCircuit(type: 'digital' | 'analog' = 'digital'): Promise<void> {
 	const names = circuitNames()
 	const name = await dialogs.prompt({
-		title: type === 'analog' ? 'New analog circuit' : 'New circuit',
-		label: 'Circuit name',
-		initial: uniqueName(type === 'analog' ? 'Analog circuit' : 'Circuit', names),
-		confirmLabel: 'Create circuit',
-		validate: (v) => (names.includes(v) ? 'A circuit with this name already exists.' : null),
+		title: type === 'analog' ? t('newAnalogCircuit') : t('newCircuit'),
+		label: t('circuitName'),
+		initial: uniqueName(type === 'analog' ? t('defaultAnalogCircuitName') : t('defaultCircuitName'), names),
+		confirmLabel: t('createCircuit'),
+		validate: (v) => (names.includes(v) ? t('circuitExists') : null),
 	})
 	if (name) engine.createCircuit(name, type)
 }
@@ -264,11 +268,11 @@ export async function newCircuit(type: 'digital' | 'analog' = 'digital'): Promis
 export async function renameItem(item: { uuid: string; name: string; kind: ItemKind }): Promise<void> {
 	const names = itemNames(item.kind).filter((n) => n !== item.name)
 	const name = await dialogs.prompt({
-		title: `Rename ${kindLabel(item.kind)}`,
-		label: 'Name',
+		title: t('renameKind', kindLabel(item.kind)),
+		label: t('name'),
 		initial: item.name,
-		confirmLabel: 'Rename',
-		validate: (v) => (names.includes(v) ? 'An item with this name already exists.' : null),
+		confirmLabel: t('renameButton'),
+		validate: (v) => (names.includes(v) ? t('itemExists') : null),
 	})
 	if (name && name !== item.name) engine.renameItem(item.uuid, name)
 }
@@ -284,25 +288,28 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 	// Circuits used as sub-circuits leave broken references behind, which the user must know before deleting
 	const usages = item.kind === 'circuit' ? (JSON.parse(await engine.api.itemUsages(item.uuid)) as string[]) : []
 	const ok = await dialogs.confirm({
-		title: `Delete ${kindLabel(item.kind)}`,
+		title: t('deleteKind', kindLabel(item.kind)),
 		message: (
 			<>
 				{usages.length > 0 && (
 					<p>
-						<strong>{item.name}</strong> is used as a sub-circuit in {usages.length === 1 ? 'the circuit' : 'these circuits'}{' '}
+						<strong>{item.name}</strong>
+						{usages.length === 1 ? t('usedInOne') : t('usedInMany')}
 						{usages.map((name, i) => (
 							<span key={name}>
-								{i > 0 && (i === usages.length - 1 ? ' and ' : ', ')}
+								{i > 0 && (i === usages.length - 1 ? t('and') : ', ')}
 								<strong>{name}</strong>
 							</span>
 						))}
-						. They will show a broken part where it was.
+						{t('brokenPart')}
 					</p>
 				)}
-				Delete <strong>{item.name}</strong> from this {inLibrary ? 'library? This cannot be undone.' : 'project?'}
+				{t('deleteItemBefore')}
+				<strong>{item.name}</strong>
+				{inLibrary ? t('deleteFromLibrary') : t('deleteFromProject')}
 			</>
 		),
-		confirmLabel: usages.length > 0 ? 'Delete anyway' : 'Delete',
+		confirmLabel: usages.length > 0 ? t('deleteAnyway') : t('deleteButton'),
 		danger: true,
 	})
 	if (!ok) return
@@ -327,9 +334,9 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 	if (wasOpen && fallbackUuid) await engine.api.openItem(fallbackUuid)
 	if (!backup || !project) return
 	const deleted = await engine.exportProject(project.uuid)
-	offerUndo(`Deleted “${item.name}”`, async () => {
+	offerUndo(t('deleted', item.name), async () => {
 		if (engine.state.project?.uuid !== project.uuid || (await engine.exportProject(project.uuid)) !== deleted) {
-			engine.message('info', '', `“${item.name}” can't be restored, because the project was changed since.`)
+			engine.message('info', '', t('cantRestore', item.name))
 			return
 		}
 		await engine.importProject(backup)
@@ -346,12 +353,12 @@ export function kindTitle(kind: ItemKind): string {
 
 export function kindLabel(kind: ItemKind): string {
 	return {
-		circuit: 'circuit',
-		truthTable: 'truth table',
-		fsm: 'state machine',
-		memory: 'memory',
-		expression: 'expression',
-		image: 'image',
+		circuit: t('kindCircuit'),
+		truthTable: t('kindTruthTable'),
+		fsm: t('kindFsm'),
+		memory: t('kindMemory'),
+		expression: t('kindExpression'),
+		image: t('kindImage'),
 	}[kind]
 }
 

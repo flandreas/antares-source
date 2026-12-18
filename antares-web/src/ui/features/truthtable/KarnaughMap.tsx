@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useThemeName } from '../../hooks'
 import { truthTableApi, useKarnaugh, inputValue, outputValue, type TableData } from './api'
+import { t } from '../../../i18n/en/truthtableEditor'
 
 const CELL = 48
 const MARGIN = 12
@@ -27,7 +28,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 
 	if (!map) return null
 	if (map.tooManyInputs) {
-		return <div className="empty-small">Karnaugh maps are available for truth tables with up to {map.maxInputs} inputs.</div>
+		return <div className="empty-small">{t('karnaughTooManyInputs', map.maxInputs)}</div>
 	}
 
 	const rowCount = map.rowCodes.length
@@ -95,7 +96,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 		<div className="kmap">
 			<div className="kmap-header">
 				{table.outputs.length > 1 && (
-					<div className="segmented small" role="tablist" aria-label="Output">
+					<div className="segmented small" role="tablist" aria-label={t('output')}>
 						{table.outputs.map((o, i) => (
 							<button
 								key={i}
@@ -111,12 +112,12 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 					</div>
 				)}
 				<span className="kmap-tip">
-					{editable ? 'Click or press Enter/Space on a cell to cycle 0, 1 and X; use arrow keys to move.' : 'Read-only.'}
-					{hover !== null && <> · Row {hover}: {assignment(hover)}</>}
+					{editable ? t('karnaughTip') : t('readOnly')}
+					{hover !== null && t('hoverRow', hover, assignment(hover))}
 				</span>
 			</div>
 			<div className="kmap-scroll">
-				<svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="kmap-svg" role="img" aria-label="Karnaugh map">
+				<svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="kmap-svg" role="img" aria-label={t('karnaughMap')}>
 					{map.submapCodes.map((code, s) => {
 						const x0 = gridX(s)
 						const y0 = gridY(s)
@@ -162,7 +163,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 												role="button"
 												tabIndex={isActive ? 0 : -1}
 												aria-disabled={!editable}
-												aria-label={`Row ${row}: ${assignment(row)}, value ${v}`}
+												aria-label={t('cellLabel', row, assignment(row), v)}
 												onClick={() => {
 													moveFocus(s, r, c)
 													cycle(row)

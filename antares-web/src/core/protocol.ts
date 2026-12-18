@@ -55,6 +55,8 @@ export interface SampleEntry {
 	circuits: string[]
 	name: string
 	description: string
+	/** The German name and description, if the sample has them */
+	de?: { name: string; description: string }
 }
 
 /** `data/index.json`: the bundled libraries and samples with their circuit files. */
@@ -64,8 +66,15 @@ export interface DataIndex {
 }
 export type EngineKind = 'wasm' | 'js'
 
+/** The language and display preferences the engine starts with (see settings.ts). */
+export interface EngineSettings {
+	language: 'en' | 'de'
+	/** Kotlin property key to value */
+	preferences: Record<string, string>
+}
+
 export type ToWorker =
-	| { t: 'start'; dark: boolean; dataUrl: string; wasmDir: string; engine: EngineChoice }
+	| { t: 'start'; dark: boolean; settings: EngineSettings; dataUrl: string; wasmDir: string; engine: EngineChoice }
 	| { t: 'call'; id: number; path: string[]; args: unknown[] }
 	| { t: 'watch'; key: string; path: string[]; args: unknown[] }
 	| { t: 'unwatch'; key: string }

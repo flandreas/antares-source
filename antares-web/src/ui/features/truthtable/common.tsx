@@ -3,6 +3,7 @@ import { Type } from 'lucide-react'
 import { isTypingTarget } from '../../hooks'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import { truthTableApi, useNotation } from './api'
+import { t } from '../../../i18n/en/truthtableEditor'
 
 /**
  * Undo/redo of document edits with Mod+Z / Mod+Shift+Z (and Mod+Y). The editor's own undo action is bound to the
@@ -30,7 +31,7 @@ export function NotationMenu() {
 	const entries = (): MenuEntry[] => {
 		if (!n) return []
 		return [
-			{ heading: 'Notation' },
+			{ heading: t('notation') },
 			...n.choices.map(
 				(c): MenuEntry => ({
 					label: c.label,
@@ -40,20 +41,20 @@ export function NotationMenu() {
 			),
 			'separator',
 			{
-				label: 'Omit AND for single-character names',
+				label: t('omitAnd'),
 				checked: n.omitAnd,
 				onSelect: () => truthTableApi.setNotation(n.notation, !n.omitAnd, n.andParenthesis),
 			},
 			{
-				label: 'Put AND terms in parentheses',
+				label: t('andParenthesis'),
 				checked: n.andParenthesis,
 				onSelect: () => truthTableApi.setNotation(n.notation, n.omitAnd, !n.andParenthesis),
 			},
 		]
 	}
 	return (
-		<MenuButton entries={entries} className="btn btn-sm btn-ghost" title="Notation of minimized expressions" align="right">
-			<Type size={14} /> Notation
+		<MenuButton entries={entries} className="btn btn-sm btn-ghost" title={t('notationTitle')} align="right">
+			<Type size={14} /> {t('notation')}
 		</MenuButton>
 	)
 }

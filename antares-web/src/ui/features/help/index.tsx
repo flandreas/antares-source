@@ -4,6 +4,7 @@ import { engine } from '../../../core/engine'
 import type { MenuEntry } from '../../Menu'
 import { appMenuContributions, canvasContextActions, register, shortcutDocs } from '../registry'
 import { sessionQuery } from './sessionQuery'
+import { t } from '../../../i18n/en/help'
 
 const SHORTCUT = 'F1'
 
@@ -67,12 +68,12 @@ export function paletteHelpEntries(key: string): MenuEntry[] {
 		else
 			void engine.api.help.paletteUrl(key).then((u) => {
 				if (u) openPage(u)
-				else engine.message('info', 'Help', 'There is no help page for this component.')
+				else engine.message('info', t('help'), t('noHelpPage'))
 			})
 	}
 	return [
 		{
-			label: url === null ? 'No help available' : 'Help for this component',
+			label: url === null ? t('noHelp') : t('helpForComponent'),
 			icon: <CircleHelp size={15} />,
 			disabled: url === null,
 			onSelect: open,
@@ -85,7 +86,7 @@ register(canvasContextActions, (a) => a.id, {
 	entries: () => {
 		const url = selectionUrl()
 		return url
-			? [{ label: 'Help for this component', icon: <CircleHelp size={15} />, shortcut: SHORTCUT, onSelect: () => openPage(url) }]
+			? [{ label: t('helpForComponent'), icon: <CircleHelp size={15} />, shortcut: SHORTCUT, onSelect: () => openPage(url) }]
 			: []
 	},
 })
@@ -95,10 +96,10 @@ register(appMenuContributions.help, (c) => c.id, {
 	entries: () => {
 		const url = selectionUrl()
 		return [
-			{ label: 'User manual', icon: <BookOpen size={15} />, onSelect: openManual },
-			{ label: 'Report an issue…', icon: <Bug size={15} />, onSelect: () => openPage(reportIssueUrl()) },
+			{ label: t('userManual'), icon: <BookOpen size={15} />, onSelect: openManual },
+			{ label: t('reportIssue'), icon: <Bug size={15} />, onSelect: () => openPage(reportIssueUrl()) },
 			{
-				label: 'Help for selected component',
+				label: t('helpForSelected'),
 				icon: <CircleHelp size={15} />,
 				shortcut: SHORTCUT,
 				disabled: !url,
@@ -119,4 +120,11 @@ const onKey = (e: KeyboardEvent) => {
 window.addEventListener('keydown', onKey)
 import.meta.hot?.dispose(() => window.removeEventListener('keydown', onKey))
 
-register(shortcutDocs, (d) => d.label, { group: 'Help', label: 'Help for selected component', keys: SHORTCUT })
+// Keyed without the label, which can't be looked up while modules load
+register(shortcutDocs, (d) => `${d.group}/${d.keys}`, {
+	group: 'Help',
+	get label() {
+		return t('helpForSelected')
+	},
+	keys: SHORTCUT,
+})

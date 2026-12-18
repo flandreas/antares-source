@@ -3,6 +3,7 @@
 // DOMPurify removes everything that could run code or restyle the editor from the resulting HTML.
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
+import { t } from '../../../i18n/en/docs'
 
 const marked = new Marked({ gfm: true, async: false })
 
@@ -25,8 +26,8 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 		node.removeAttribute('src')
 		node.removeAttribute('srcset')
 		node.setAttribute('data-blocked-src', src)
-		node.setAttribute('alt', `${alt ? `${alt}: ` : ''}image from ${host}, click to load`)
-		node.setAttribute('title', `Load image from ${host}`)
+		node.setAttribute('alt', alt ? t('blockedImageAlt', alt, host) : t('blockedImage', host))
+		node.setAttribute('title', t('loadImage', host))
 		node.classList.add('md-blocked-image')
 	}
 })

@@ -4,19 +4,26 @@ import { exportMenuActions, register } from '../registry'
 
 const showHdlExport = async (language: 'vhdl' | 'verilog') => (await import('./ExportHdlDialog')).showHdlExport(language)
 import './hdl.css'
+import { t } from '../../../i18n/en/hdl'
 
 register(
 	exportMenuActions,
-	(a) => a.label,
+	(a) => a.id,
 	{
-		label: 'Export VHDL…',
+		id: 'vhdl',
+		get label() {
+			return t('exportVhdl')
+		},
 		icon: <FileCode2 size={15} />,
 		scope: 'circuit',
 		enabled: (state) => state.circuit?.type === 'Digital' && !state.document,
 		run: () => showHdlExport('vhdl'),
 	},
 	{
-		label: 'Export Verilog…',
+		id: 'verilog',
+		get label() {
+			return t('exportVerilog')
+		},
 		icon: <FileCode2 size={15} />,
 		scope: 'circuit',
 		enabled: (state) => state.circuit?.type === 'Digital' && !state.document,

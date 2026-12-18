@@ -5,6 +5,7 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { MenuButton } from '../../Menu'
 import { libraryApi, useUserLibraries, type LibraryImport } from './api'
 import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary } from './actions'
+import { t } from '../../../i18n/en/library'
 
 /** Shows the user's libraries (desktop: `ShowLibrariesDialogAction` with `LibraryPersistencePanel`). */
 export function showLibraryManager(): Promise<null> {
@@ -28,25 +29,25 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 	}
 
 	return (
-		<DialogFrame title="Your libraries" onCancel={onClose} wide>
+		<DialogFrame title={t('yourLibrariesTitle')} onCancel={onClose} wide>
 			<div className="dialog-body library-manager">
 				<p className="subtle library-intro">
-					Libraries hold circuits you want to reuse. Add a library to a project under{' '}
-					<em>Component libraries</em> to place its circuits like built-in components. Libraries are stored in this
-					browser and can be exported as .acl files for Antares Desktop.
+					{t('managerIntroBefore')}
+					<em>{t('componentLibraries')}</em>
+					{t('managerIntroAfter')}
 				</p>
 				<div className="library-manager-actions">
 					<button type="button" className="btn btn-primary" onClick={() => void create()}>
-						<Plus size={15} /> New library
+						<Plus size={15} /> {t('newLibrary')}
 					</button>
 					<button type="button" className="btn" onClick={() => void importLibrary()}>
-						<Upload size={15} /> Import library file
+						<Upload size={15} /> {t('importLibraryFile')}
 					</button>
 				</div>
 				{libraries === undefined ? null : libraries.length === 0 ? (
 					<div className="library-empty">
 						<BookMarked size={22} />
-						<p>No libraries yet.</p>
+						<p>{t('noLibraries')}</p>
 					</div>
 				) : (
 					<ul className="user-library-list">
@@ -58,7 +59,7 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 									{lib.description && <span className="subtle clamp-2">{lib.description}</span>}
 								</div>
 								{lib.isOpen ? (
-									<span className="pill">Open</span>
+									<span className="pill">{t('open')}</span>
 								) : (
 									<button
 										type="button"
@@ -68,21 +69,21 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 											void openLibrary(lib.uuid)
 											onClose()
 										}}
-										title="Open the library to edit its circuits"
+										title={t('openToEdit')}
 									>
-										<SquarePen size={14} /> Edit
+										<SquarePen size={14} /> {t('edit')}
 									</button>
 								)}
 								<MenuButton
 									className="icon-btn small"
-									title="More"
+									title={t('more')}
 									align="right"
 									entries={() => [
-										{ label: 'Rename…', icon: <Pencil size={15} />, onSelect: () => void renameLibrary(lib.uuid, lib.name) },
-										{ label: 'Export (.acl)', icon: <Download size={15} />, onSelect: () => void exportLibrary(lib.uuid, lib.name) },
+										{ label: t('renameEllipsis'), icon: <Pencil size={15} />, onSelect: () => void renameLibrary(lib.uuid, lib.name) },
+										{ label: t('exportAcl'), icon: <Download size={15} />, onSelect: () => void exportLibrary(lib.uuid, lib.name) },
 										'separator',
 										{
-											label: 'Delete…',
+											label: t('deleteEllipsis'),
 											icon: <Trash2 size={15} />,
 											danger: true,
 											disabled: lib.isOpen,
@@ -99,7 +100,7 @@ function LibraryManager({ onClose }: { onClose: () => void }) {
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn" onClick={onClose}>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -127,16 +128,17 @@ function CreateLibraryDialog({
 	done: (info: { name: string; description: string; base: string } | null) => void
 }) {
 	const [name, setName] = useState(() => {
-		let candidate = 'My library'
-		for (let i = 2; existing.includes(candidate); i++) candidate = `My library ${i}`
+		const base = t('defaultLibraryName')
+		let candidate = base
+		for (let i = 2; existing.includes(candidate); i++) candidate = `${base} ${i}`
 		return candidate
 	})
 	const [description, setDescription] = useState('')
 	const [base, setBase] = useState(() => bases.find((b) => b.isDefault)?.uuid ?? '')
 	const [touched, setTouched] = useState(false)
-	const error = !name.trim() ? 'Please enter a name.' : existing.includes(name.trim()) ? 'A library with this name already exists.' : null
+	const error = !name.trim() ? t('enterName') : existing.includes(name.trim()) ? t('libraryExists') : null
 	return (
-		<DialogFrame title="New library" onCancel={() => done(null)}>
+		<DialogFrame title={t('newLibrary')} onCancel={() => done(null)}>
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -146,33 +148,33 @@ function CreateLibraryDialog({
 			>
 				<div className="dialog-body library-form">
 					<label className="field">
-						<span className="field-label">Name</span>
+						<span className="field-label">{t('name')}</span>
 						<input className="input" value={name} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} />
 						{touched && error && <span className="field-error">{error}</span>}
 					</label>
 					<label className="field">
-						<span className="field-label">Description</span>
+						<span className="field-label">{t('description')}</span>
 						<textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
 					</label>
 					<label className="field">
-						<span className="field-label">Components from</span>
+						<span className="field-label">{t('componentsFrom')}</span>
 						<select className="input select" value={base} onChange={(e) => setBase(e.target.value)}>
-							<option value="">None</option>
+							<option value="">{t('none')}</option>
 							{bases.map((b) => (
 								<option key={b.uuid} value={b.uuid}>
 									{b.name}
 								</option>
 							))}
 						</select>
-						<span className="field-hint">The library whose components the new library's circuits can use.</span>
+						<span className="field-hint">{t('componentsFromHint')}</span>
 					</label>
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(null)}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-primary">
-						Create and edit
+						{t('createAndEdit')}
 					</button>
 				</div>
 			</form>

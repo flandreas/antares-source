@@ -5,20 +5,18 @@ import { dialogs } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import type { DocumentEditorProps } from '../registry'
 import { statusOf, testcasesApi, useTestcases, useTestResults, type TestcaseInfo, type TestResult } from './api'
-import { ScriptEditor } from './ScriptEditor'
-import { failureText, reportResults, showResults, STALE_TEXT, StatusIcon, summarize } from './TestResults'
+import { CodeText, ScriptEditor } from './ScriptEditor'
+import { failureText, reportResults, showResults, staleText, StatusIcon, summarize } from './TestResults'
+import { t as m } from '../../../i18n/en/tests'
 import { FieldRow, NumberField, Switch, TextArea } from './fields'
 
-const SCRIPT_HELP = (
+const scriptHelp = () => (
 	<>
 		<p>
-			The first line names the circuit’s inputs and outputs (prefix a name with <code>&gt;</code> for an input or{' '}
-			<code>&lt;</code> for an output if needed). Every following line is a test vector with one value per column.
+			<CodeText text={m('scriptHelp1')} />
 		</p>
 		<p>
-			Values: <code>12</code>, <code>0x1F</code>, <code>0b101</code>, <code>X</code> (don’t care), <code>Z</code> (undefined),{' '}
-			<code>^1</code> (clocked), <code>(i + 1)</code> (expression). <code>run {'{ … }'}</code> applies vectors in sequence without
-			resetting the circuit, <code>loop i 0..7 {'{ … }'}</code> repeats vectors. Lines starting with <code>//</code> are comments.
+			<CodeText text={m('scriptHelp2')} />
 		</p>
 	</>
 )
@@ -26,9 +24,6 @@ const SCRIPT_HELP = (
 const EXAMPLE_SCRIPT = 'A  B  Y\n0  0  0\n1  1  1'
 
 const isBlank = (t: TestcaseInfo) => !t.script.trim()
-
-/** Why a test case can't run because it has no test vectors yet. */
-const BLANK_REASON = 'Add test vectors to run this test case'
 
 /** Test cases of the open digital circuit (desktop: "Test cases" pane and test results pane). */
 export function TestsPanel({ state }: DocumentEditorProps) {
@@ -60,12 +55,12 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	}, [])
 
 	if (list === undefined) return null
-	if (!list) return <div className="inspector-empty">Open a circuit to see its test cases.</div>
+	if (!list) return <div className="inspector-empty">{m('openCircuitForTests')}</div>
 	if (!list.digital) {
 		return (
 			<div className="panel-scroll inspector-body">
-				<EmptyState icon={<ListChecks size={18} />} title="No test cases for analog circuits">
-					Test cases are available for digital circuits.
+				<EmptyState icon={<ListChecks size={18} />} title={m('noAnalogTests')}>
+					{m('digitalOnly')}
 				</EmptyState>
 			</div>
 		)
@@ -73,11 +68,11 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 
 	const add = async () => {
 		const name = await dialogs.prompt({
-			title: 'New test case',
-			label: 'Name',
-			initial: uniqueName('Test', items),
-			confirmLabel: 'Create',
-			validate: (v) => (v.trim() ? null : 'Please enter a name.'),
+			title: m('newTestCase'),
+			label: m('name'),
+			initial: uniqueName(m('defaultTestName'), items),
+			confirmLabel: m('create'),
+			validate: (v) => (v.trim() ? null : m('pleaseEnterName')),
 		})
 		if (!name) return
 		const id = await testcasesApi.raw.add(name.trim())
@@ -85,16 +80,16 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	}
 
 	const rename = async (t: TestcaseInfo) => {
-		const name = await dialogs.prompt({ title: 'Rename test case', label: 'Name', initial: t.name, confirmLabel: 'Rename' })
+		const name = await dialogs.prompt({ title: m('renameTestCase'), label: m('name'), initial: t.name, confirmLabel: m('rename') })
 		if (name?.trim()) void testcasesApi.raw.setProperty(t.id, 'name', name.trim())
 	}
 
 	const duplicate = async (t: TestcaseInfo) => {
 		const name = await dialogs.prompt({
-			title: 'Duplicate test case',
-			label: 'Name of the copy',
-			initial: uniqueName(`${t.name} copy`, items),
-			confirmLabel: 'Duplicate',
+			title: m('duplicateTestCase'),
+			label: m('nameOfCopy'),
+			initial: uniqueName(m('copyName', t.name), items),
+			confirmLabel: m('duplicate'),
 		})
 		if (!name?.trim()) return
 		const id = await testcasesApi.raw.duplicate(t.id, name.trim())
@@ -103,9 +98,9 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 
 	const remove = async (t: TestcaseInfo) => {
 		const ok = await dialogs.confirm({
-			title: 'Delete test case',
-			message: `Delete the test case “${t.name}”? You can undo this.`,
-			confirmLabel: 'Delete',
+			title: m('deleteTestCase'),
+			message: m('deleteTestCaseQuestion', t.name),
+			confirmLabel: m('delete'),
 			danger: true,
 		})
 		if (ok) void testcasesApi.raw.delete(t.id)
@@ -114,30 +109,30 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	const runOne = (t: TestcaseInfo) => void runTests(() => testcasesApi.run([t.id]), circuitUuid)
 
 	const itemMenu = (t: TestcaseInfo, index: number): MenuEntry[] => [
-		{ label: 'Run', icon: <Play size={14} />, disabled: !canRun || isBlank(t), onSelect: () => runOne(t) },
+		{ label: m('run'), icon: <Play size={14} />, disabled: !canRun || isBlank(t), onSelect: () => runOne(t) },
 		'separator',
-		{ label: 'Rename…', icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(t) },
-		{ label: 'Duplicate…', icon: <Copy size={14} />, disabled: !editable, onSelect: () => void duplicate(t) },
-		{ label: 'Move up', icon: <ArrowUp size={14} />, disabled: !editable || index === 0, onSelect: () => testcasesApi.raw.move(t.id, -1) },
+		{ label: m('renameEntry'), icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(t) },
+		{ label: m('duplicateEntry'), icon: <Copy size={14} />, disabled: !editable, onSelect: () => void duplicate(t) },
+		{ label: m('moveUp'), icon: <ArrowUp size={14} />, disabled: !editable || index === 0, onSelect: () => testcasesApi.raw.move(t.id, -1) },
 		{
-			label: 'Move down',
+			label: m('moveDown'),
 			icon: <ArrowDown size={14} />,
 			disabled: !editable || index === items.length - 1,
 			onSelect: () => testcasesApi.raw.move(t.id, 1),
 		},
 		'separator',
-		{ label: 'Delete…', icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(t) },
+		{ label: m('deleteEntry'), icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(t) },
 	]
 
 	const moreMenu = (): MenuEntry[] => [
 		{
-			label: 'Run all tests of the project',
+			label: m('runProject'),
 			icon: <ListChecks size={14} />,
 			disabled: !canRun,
 			onSelect: () => void runTests(() => testcasesApi.runProject(), null),
 		},
 		{
-			label: 'Show last results',
+			label: m('showLastResults'),
 			disabled: !snapshot || snapshot.results.length === 0,
 			onSelect: () => snapshot && void showResults(snapshot.results, undefined, stale),
 		},
@@ -149,47 +144,47 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 		<div className="panel-scroll inspector-body tests-panel">
 			<div className="feature-toolbar">
 				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void add()}>
-					<Plus size={14} /> New test
+					<Plus size={14} /> {m('newTest')}
 				</button>
 				<button
 					type="button"
 					className="btn btn-sm"
 					disabled={!canRun || items.length === 0 || items.every(isBlank) || running}
 					onClick={() => void runTests(() => testcasesApi.runAll(), circuitUuid)}
-					title={items.length > 0 && items.every(isBlank) ? 'Add test vectors to a test case first' : 'Run all test cases of this circuit'}
+					title={items.length > 0 && items.every(isBlank) ? m('addVectorsFirst') : m('runAllTitle')}
 				>
-					{running ? <span className="spinner small" /> : <Play size={13} />} Run all
+					{running ? <span className="spinner small" /> : <Play size={13} />} {m('runAll')}
 				</button>
 				<span className="feature-toolbar-spacer" />
-				<MenuButton entries={moreMenu} className="icon-btn small" title="More" align="right">
+				<MenuButton entries={moreMenu} className="icon-btn small" title={m('more')} align="right">
 					<MoreHorizontal size={15} />
 				</MenuButton>
 			</div>
 
-			{list.simulating && <div className="hint">Stop the simulation to edit or run test cases.</div>}
+			{list.simulating && <div className="hint">{m('stopToEditTests')}</div>}
 
 			{summary && (
 				<button
 					type="button"
 					className={`tests-summary ${summary.status}${stale ? ' stale' : ''}`}
 					onClick={() => void showResults(results, undefined, stale)}
-					title={stale ? STALE_TEXT : 'Show the results'}
+					title={stale ? staleText() : m('showResults')}
 				>
 					<StatusIcon status={summary.status} />
 					<span className="tests-summary-text">
 						<span className="truncate">{summary.text}</span>
-						{stale && <span className="truncate tests-summary-stale">Edited since last run</span>}
+						{stale && <span className="truncate tests-summary-stale">{m('editedSinceRun')}</span>}
 					</span>
-					<span className="tests-summary-link">Details</span>
+					<span className="tests-summary-link">{m('details')}</span>
 				</button>
 			)}
 
 			{items.length === 0 ? (
-				<EmptyState icon={<ListChecks size={18} />} title="No test cases yet">
-					A test case lists input values and the outputs the circuit should produce for them.
+				<EmptyState icon={<ListChecks size={18} />} title={m('noTestsYet')}>
+					{m('noTestsText')}
 				</EmptyState>
 			) : (
-				<div className={`feature-list${stale ? ' tests-stale' : ''}`} role="listbox" aria-label="Test cases">
+				<div className={`feature-list${stale ? ' tests-stale' : ''}`} role="listbox" aria-label={m('testCases')}>
 					{items.map((t, i) => {
 						const result = resultOf(t)
 						return (
@@ -202,13 +197,13 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 								onDoubleClick={() => editable && void rename(t)}
 							>
 								<StatusIcon status={result ? statusOf(result) : null} />
-								<span className="truncate feature-item-name">{t.name || 'Unnamed'}</span>
-								{t.ignored && <span className="badge">Ignored</span>}
+								<span className="truncate feature-item-name">{t.name || m('unnamed')}</span>
+								{t.ignored && <span className="badge">{m('ignored')}</span>}
 								<button
 									type="button"
 									className="icon-btn small row-action"
-									title={isBlank(t) ? BLANK_REASON : 'Run'}
-									aria-label="Run"
+									title={isBlank(t) ? m('blankReason') : m('run')}
+									aria-label={m('run')}
 									disabled={!canRun || running || isBlank(t)}
 									onClick={(e) => {
 										e.stopPropagation()
@@ -218,7 +213,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 									<Play size={13} />
 								</button>
 								<span onClick={(e) => e.stopPropagation()}>
-									<MenuButton entries={() => itemMenu(t, i)} className="icon-btn small row-action" title="More" align="right">
+									<MenuButton entries={() => itemMenu(t, i)} className="icon-btn small row-action" title={m('more')} align="right">
 										<MoreHorizontal size={15} />
 									</MenuButton>
 								</span>
@@ -246,17 +241,17 @@ function TestcaseDetails({ testcase: t, result, stale, editable }: { testcase: T
 	const check = useCallback((script: string) => testcasesApi.check(t.id, script), [t.id])
 	return (
 		<section className="prop-group feature-details">
-			<h3 className="truncate">{t.name || 'Unnamed'}</h3>
+			<h3 className="truncate">{t.name || m('unnamed')}</h3>
 			<ScriptEditor
-				label="Test vectors"
-				title={`Test vectors of “${t.name}”`}
+				label={m('testVectors')}
+				title={m('testVectorsOf', t.name)}
 				value={t.script}
 				readOnly={!editable}
 				check={check}
 				onCommit={(s) => set('script', s)}
 				placeholder={EXAMPLE_SCRIPT}
 				example
-				help={SCRIPT_HELP}
+				help={scriptHelp()}
 				rows={9}
 			/>
 			{result && statusOf(result) === 'failed' && (
@@ -264,23 +259,23 @@ function TestcaseDetails({ testcase: t, result, stale, editable }: { testcase: T
 					type="button"
 					className={`test-inline-result${stale ? ' stale' : ''}`}
 					onClick={() => void showResults([result], result, stale)}
-					title={stale ? STALE_TEXT : 'Show the details'}
+					title={stale ? staleText() : m('showDetails')}
 				>
 					<StatusIcon status="failed" size={13} />
-					<span className="truncate">{result.error ?? `Failed: ${failureText(result)}`}</span>
-					{stale && <span className="test-inline-stale">Before edits</span>}
+					<span className="truncate">{result.error ?? m('failedWith', failureText(result))}</span>
+					{stale && <span className="test-inline-stale">{m('beforeEdits')}</span>}
 				</button>
 			)}
-			<FieldRow label="Ignore" inline>
+			<FieldRow label={m('ignore')} inline>
 				<Switch checked={t.ignored} disabled={!editable} onChange={(v) => set('ignored', v)} />
 			</FieldRow>
-			<FieldRow label="Skip delay check" inline title="Skip comparing the measured propagation delay with the circuit’s configured delay">
+			<FieldRow label={m('skipDelayCheck')} inline title={m('skipDelayCheckTitle')}>
 				<Switch checked={t.skipPropDelayCheck} disabled={!editable} onChange={(v) => set('skipPropDelayCheck', v)} />
 			</FieldRow>
-			<FieldRow label="Max. iterations" title="Simulation steps per test vector before the test fails">
+			<FieldRow label={m('maxIterations')} title={m('maxIterationsTitle')}>
 				<NumberField value={t.iterations} min={1} disabled={!editable} onCommit={(n) => set('iterations', n)} />
 			</FieldRow>
-			<FieldRow label="Description" stacked>
+			<FieldRow label={m('description')} stacked>
 				<TextArea value={t.description} disabled={!editable} onCommit={(v) => set('description', v)} />
 			</FieldRow>
 		</section>

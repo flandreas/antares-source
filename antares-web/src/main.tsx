@@ -1,18 +1,21 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { loadLanguage } from './i18n'
 import { App, boot } from './ui/App'
 import { installTabListKeyboard } from './ui/a11y'
 import './ui/features'
 import './styles/tokens.css'
 import './styles/app.css'
 
-// The engine downloads and starts while React renders the first time
+// The engine downloads and starts while the UI's language loads and React renders the first time
 void boot()
 
-createRoot(document.getElementById('root')!).render(
-	<StrictMode>
-		<App />
-	</StrictMode>,
+void loadLanguage().then(() =>
+	createRoot(document.getElementById('root')!).render(
+		<StrictMode>
+			<App />
+		</StrictMode>,
+	),
 )
 
 installTabListKeyboard()

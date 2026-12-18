@@ -9,21 +9,23 @@ import { useEngine, useStoredState } from './hooks'
 import { itemNames, kindTitle } from './projectActions'
 import { useConnectMethod, wiringHints } from './Preferences'
 import type { EditorState, PropertyChoice, PropertyDescriptor } from '../core/types'
+import { t } from '../i18n/en/inspector'
 
-const groupLabels: Record<string, string> = {
-	general: 'Properties',
-	appearance: 'Appearance',
-	ports: 'Ports',
-	simulation: 'Simulation',
-	documentation: 'Documentation',
-}
+const groupLabels = {
+	general: 'groupGeneral',
+	appearance: 'groupAppearance',
+	ports: 'groupPorts',
+	simulation: 'groupSimulation',
+	documentation: 'groupDocumentation',
+} as const
 
-const groupLabel = (g: string) => groupLabels[g] ?? g.charAt(0).toUpperCase() + g.slice(1)
+const groupLabel = (g: string) =>
+	g in groupLabels ? t(groupLabels[g as keyof typeof groupLabels]) : g.charAt(0).toUpperCase() + g.slice(1)
 
 export function Inspector({ state, onClose }: { state: EditorState; onClose?: () => void }) {
 	const [tab, setTab] = useStoredState('antares.inspectorTab', 'properties')
 	const closeButton = onClose ? (
-		<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label="Close inspector" title="Close inspector">
+		<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label={t('closeInspector')} title={t('closeInspector')}>
 			<X size={15} />
 		</button>
 	) : null
@@ -31,7 +33,7 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 	if (state.document) {
 		const DocumentInspector = documentInspectors[state.document.kind]
 		return (
-			<aside className="inspector" aria-label="Inspector">
+			<aside className="inspector" aria-label={t('inspector')}>
 				<header className="inspector-header inspector-header-row">
 					<div className="inspector-header-main">
 						<div className="inspector-kind">{kindTitle(state.document.kind)}</div>
@@ -41,11 +43,11 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 				</header>
 				<div className="panel-scroll inspector-body">
 					{DocumentInspector ? (
-						<ErrorBoundary key={state.document.uuid} label="The properties">
+						<ErrorBoundary key={state.document.uuid} label={t('theProperties')}>
 							<DocumentInspector state={state} />
 						</ErrorBoundary>
 					) : (
-						<div className="empty-small">No properties.</div>
+						<div className="empty-small">{t('noProperties')}</div>
 					)}
 				</div>
 			</aside>
@@ -56,7 +58,7 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 	const tabs =
 		state.circuit && circuitPanels.length > 0 ? (
 			<div className="inspector-tabs-bar">
-				<InspectorTabs tabs={[{ id: 'properties', label: 'Properties' }, ...circuitPanels]} selected={panel?.id ?? 'properties'} onSelect={setTab} />
+				<InspectorTabs tabs={[{ id: 'properties', label: t('properties') }, ...circuitPanels]} selected={panel?.id ?? 'properties'} onSelect={setTab} />
 				{closeButton}
 			</div>
 		) : closeButton ? (
@@ -66,9 +68,9 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 	if (panel) {
 		const Panel = panel.component
 		return (
-			<aside className="inspector" aria-label="Inspector">
+			<aside className="inspector" aria-label={t('inspector')}>
 				{tabs}
-				<ErrorBoundary key={`${panel.id}:${state.circuit?.uuid}`} label={`The ${panel.label} panel`}>
+				<ErrorBoundary key={`${panel.id}:${state.circuit?.uuid}`} label={t('panel', panel.label)}>
 					<Panel state={state} />
 				</ErrorBoundary>
 			</aside>
@@ -154,16 +156,16 @@ function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string;
 			{hidden.length > 0 && (
 				<MenuButton
 					className="inspector-more"
-					title="More panels"
+					title={t('morePanels')}
 					align="right"
 					entries={() => hidden.map((t): MenuEntry => ({ label: t.label, onSelect: () => onSelect(t.id) }))}
 				>
-					More <ChevronDown size={13} />
+					{t('more')} <ChevronDown size={13} />
 				</MenuButton>
 			)}
 			<div className="tabs-measure" ref={measure} aria-hidden="true">
 				<span className="inspector-more">
-					More <ChevronDown size={13} />
+					{t('more')} <ChevronDown size={13} />
 				</span>
 				{tabs.map((t) => (
 					<span key={t.id}>{t.label}</span>
@@ -180,30 +182,31 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 	if (!sheet) {
 		const createQuickCircuit = () => {
 			const existing = itemNames('circuit')
-			let name = 'Circuit'
+			const base = t('defaultCircuitName')
+			let name = base
 			if (existing.includes(name)) {
 				let i = 2
-				while (existing.includes(`Circuit ${i}`)) i++
-				name = `Circuit ${i}`
+				while (existing.includes(`${base} ${i}`)) i++
+				name = `${base} ${i}`
 			}
 			engine.createCircuit(name, 'digital')
 		}
 		return (
-			<aside className="inspector" aria-label="Inspector">
+			<aside className="inspector" aria-label={t('inspector')}>
 				{tabs}
 				<div className="inspector-empty">
 					{!state.circuit && state.project ? (
 						<div className="inspector-empty-state">
-							<strong>No circuit open</strong>
-							<span>Choose a circuit from the project tree or create a new one.</span>
+							<strong>{t('noCircuitOpen')}</strong>
+							<span>{t('chooseCircuit')}</span>
 							{state.mode === 'edit' && (
 								<button type="button" className="btn btn-sm" onClick={createQuickCircuit}>
-									<Plus size={14} /> New circuit
+									<Plus size={14} /> {t('newCircuit')}
 								</button>
 							)}
 						</div>
 					) : (
-						'Select a component to edit its properties.'
+						t('selectComponent')
 					)}
 				</div>
 			</aside>
@@ -223,23 +226,25 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 		groups.get(p.group)!.push(p)
 	}
 	const beanKey = `${sheet.title}|${sheet.subtitle}|${state.view}`
-	const headerKind = sheet.isCircuit ? (isSymbol ? 'Symbol' : 'Circuit') : state.selectionCount > 1 ? 'Selection' : isWire ? 'Wire' : 'Component'
+	const headerKind = sheet.isCircuit
+		? t(isSymbol ? 'kindSymbol' : 'kindCircuit')
+		: t(state.selectionCount > 1 ? 'kindSelection' : isWire ? 'kindWire' : 'kindComponent')
 	const headerTitle =
 		sheet.isCircuit && isSymbol
 			? state.circuit?.name || sheet.title
 			: sheet.title
 	const emptyMessage = sheet.isCircuit
 		? isSymbol
-			? 'Select a shape or pin to edit its properties.'
-			: 'Select a component to edit its properties.'
+			? t('selectShapeOrPin')
+			: t('selectComponent')
 		: state.selectionCount > 1
-			? 'These items have no common editable properties.'
+			? t('noCommonProperties')
 			: isWire
-				? 'This wire has no editable properties.'
-				: 'This item has no editable properties.'
+				? t('wireNoProperties')
+				: t('itemNoProperties')
 
 	return (
-		<aside className="inspector" aria-label="Inspector">
+		<aside className="inspector" aria-label={t('inspector')}>
 			{tabs}
 			<header className="inspector-header">
 				<div className="inspector-kind">{headerKind}</div>
@@ -249,9 +254,9 @@ function PropertiesInspector({ state, tabs }: { state: EditorState; tabs: React.
 				{sheet.subtitle && <span className="inspector-sub">{sheet.subtitle}</span>}
 			</header>
 			<div className="panel-scroll inspector-body">
-				{state.mode === 'simulate' && <div className="hint">Stop the simulation to change properties.</div>}
+				{state.mode === 'simulate' && <div className="hint">{t('stopSimulation')}</div>}
 				{state.mode === 'edit' && state.breadcrumbs.length > 1 && (
-					<div className="hint">This sub-circuit is shown inside another circuit, so it can't be changed here.</div>
+					<div className="hint">{t('subCircuitReadOnly')}</div>
 				)}
 				{isSymbol && state.missingPins.length > 0 && <MissingPins names={state.missingPins} editable={state.mode === 'edit'} />}
 				{ordered.length === 0 && <div className="empty-small">{emptyMessage}</div>}
@@ -277,12 +282,12 @@ function CircuitHelp() {
 	const wiring = wiringHints(useConnectMethod())
 	return (
 		<section className="prop-group tips">
-			<h3>Tips</h3>
+			<h3>{t('tips')}</h3>
 			<ul>
 				<li>{wiring.connect}</li>
 				<li>{wiring.branch}</li>
-				<li>Use “Circuit Input” and “Circuit Output” to give this circuit pins when it’s used as a sub-circuit.</li>
-				<li>Select several parts with a selection rectangle or Shift-click.</li>
+				<li>{t('tipInputsOutputs')}</li>
+				<li>{t('tipSelect')}</li>
 			</ul>
 		</section>
 	)
@@ -293,12 +298,12 @@ function MissingPins({ names, editable }: { names: string[]; editable: boolean }
 	return (
 		<div className="hint missing-pins">
 			<span>
-				{names.length === 1 ? 'Not on the symbol yet: ' : 'Not on the symbol yet, so they can’t be connected: '}
+				{names.length === 1 ? t('missingPin') : t('missingPins')}
 				<strong>{names.join(', ')}</strong>
 			</span>
 			{editable && (
 				<button type="button" className="btn btn-sm" onClick={() => void engine.api.addMissingSymbolPins()}>
-					<Plus size={14} /> Add {names.length === 1 ? 'pin' : 'pins'}
+					<Plus size={14} /> {names.length === 1 ? t('addPin') : t('addPins')}
 				</button>
 			)}
 		</div>
@@ -308,10 +313,9 @@ function MissingPins({ names, editable }: { names: string[]; editable: boolean }
 /** Replaces the hand-edited symbol by a generated one, after asking. */
 async function resetSymbol() {
 	const ok = await dialogs.confirm({
-		title: 'Reset symbol',
-		message:
-			'Replace this symbol with a generated one that shows all inputs and outputs? Your changes to the symbol are lost. This can’t be undone, and the circuit’s undo history is cleared.',
-		confirmLabel: 'Reset symbol',
+		title: t('resetSymbol'),
+		message: t('resetSymbolMessage'),
+		confirmLabel: t('resetSymbol'),
 		danger: true,
 	})
 	if (ok) void engine.api.resetSymbol()
@@ -322,18 +326,18 @@ function SymbolHelp({ manual }: { manual: boolean }) {
 		<section className="prop-group tips">
 			{manual && (
 				<div className="symbol-reset">
-					<span className="subtle">This symbol was edited by hand, so new inputs and outputs aren’t added to it automatically.</span>
+					<span className="subtle">{t('editedByHand')}</span>
 					<button type="button" className="btn btn-sm" onClick={() => void resetSymbol()}>
-						Reset symbol
+						{t('resetSymbol')}
 					</button>
 				</div>
 			)}
-			<h3>Tips</h3>
+			<h3>{t('tips')}</h3>
 			<ul>
-				<li>Use the drawing tools on the left to shape the symbol outline and add labels.</li>
-				<li>Drag pins along the boundary to arrange how this circuit connects when placed as a sub-circuit.</li>
-				<li>Select a shape or pin to adjust its style, position, or label.</li>
-				<li>Switch back to Circuit view to edit the circuit’s components and wires.</li>
+				<li>{t('tipDrawingTools')}</li>
+				<li>{t('tipDragPins')}</li>
+				<li>{t('tipSelectShape')}</li>
+				<li>{t('tipSwitchBack')}</li>
 			</ul>
 		</section>
 	)
@@ -396,10 +400,10 @@ function PropertyRow({
 					>
 						{p.mixed ? (
 							<option value={MIXED} disabled>
-								Mixed
+								{t('mixed')}
 							</option>
 						) : (
-							p.value === null && !p.choices.some((c) => c.id === '') && <option value="">Default</option>
+							p.value === null && !p.choices.some((c) => c.id === '') && <option value="">{t('default')}</option>
 						)}
 						{p.choices.map((c) => (
 							<option key={c.id} value={c.id}>
@@ -477,7 +481,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 	const numeric = p.type === 'integer' || p.type === 'number'
 	// Bounds beyond JS's exact integers are the 64-bit limits, shown as unbounded
 	const bound = (b: number | null, infinite: string) => (b === null || Math.abs(b) > Number.MAX_SAFE_INTEGER ? infinite : b)
-	const rangeText = () => `Please enter a value between ${bound(p.min, '−∞')} and ${bound(p.max, '∞')}.`
+	const rangeText = () => t('enterBetween', String(bound(p.min, '−∞')), String(bound(p.max, '∞')))
 	const reject = (message: string) => {
 		setValue(external)
 		engine.message('warning', p.label, message)
@@ -502,7 +506,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 		if (numeric) {
 			const n = Number(trimmed)
 			if (trimmed === '' || !Number.isFinite(n) || (p.type === 'integer' && !Number.isInteger(n))) {
-				reject(p.type === 'integer' ? 'Please enter a whole number.' : 'Please enter a number.')
+				reject(p.type === 'integer' ? t('enterWholeNumber') : t('enterNumber'))
 				return
 			}
 			if ((p.min !== null && n < p.min) || (p.max !== null && n > p.max) || (p.type === 'integer' && !Number.isSafeInteger(n))) {
@@ -515,17 +519,17 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 		if (p.key === 'location') {
 			const parts = value.split(',')
 			if (parts.length !== 2) {
-				reject('Please enter coordinates as "x, y".')
+				reject(t('enterCoordinates'))
 				return
 			}
 			const x = Number(parts[0].trim())
 			const y = Number(parts[1].trim())
 			if (parts[0].trim() === '' || parts[1].trim() === '' || !Number.isFinite(x) || !Number.isFinite(y)) {
-				reject('Please enter coordinates as "x, y".')
+				reject(t('enterCoordinates'))
 				return
 			}
 			if (Math.abs(x) > MAX_LOCATION || Math.abs(y) > MAX_LOCATION) {
-				reject(`Please enter coordinates between -${MAX_LOCATION} and ${MAX_LOCATION}.`)
+				reject(t('coordinatesBetween', MAX_LOCATION))
 				return
 			}
 			setProperty(p.key, value)
@@ -534,7 +538,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 		if (p.type === 'text' && (p.min !== null || p.max !== null) && !trimmed.startsWith('=')) {
 			// Whole numbers entered as text are 64-bit in the engine, so they're compared exactly, not as JS numbers
 			if (!/^[+-]?\d+$/.test(trimmed)) {
-				reject('Please enter a whole number.')
+				reject(t('enterWholeNumber'))
 				return
 			}
 			const n = BigInt(trimmed)
@@ -548,11 +552,11 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 		}
 		if (isCircuit && p.key === 'translatableName') {
 			if (!trimmed) {
-				reject('Please enter a name.')
+				reject(t('enterName'))
 				return
 			}
 			if (trimmed !== external.trim() && itemNames('circuit').includes(trimmed)) {
-				reject('An item with this name already exists.')
+				reject(t('itemExists'))
 				return
 			}
 		}
@@ -577,7 +581,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			<textarea
 				{...common}
 				rows={3}
-				placeholder={p.mixed ? 'Mixed' : undefined}
+				placeholder={p.mixed ? t('mixed') : undefined}
 				onChange={(e) => setValue(e.target.value)}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') {
@@ -598,7 +602,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			min={p.min ?? undefined}
 			max={p.max ?? undefined}
 			step={p.type === 'integer' ? 1 : 'any'}
-			placeholder={p.mixed ? 'Mixed' : numeric && p.optional ? 'None' : undefined}
+			placeholder={p.mixed ? t('mixed') : numeric && p.optional ? t('none') : undefined}
 			inputMode={numeric ? 'decimal' : undefined}
 			onChange={(e) => setValue(e.target.value)}
 			onKeyDown={(e) => {
@@ -622,7 +626,7 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 					<option key={n} value={n} />
 				))}
 			</datalist>
-			{isNew && <div className="prop-hint">No other tunnel has this name yet</div>}
+			{isNew && <div className="prop-hint">{t('newTunnelName')}</div>}
 		</>
 	)
 }

@@ -4,6 +4,7 @@
 import { strFromU8, strToU8 } from 'fflate'
 import { unzipAsync, zipAsync } from './zip'
 import { bytesToDataUrl, dataUrlToBytes, imageMimeType } from './dataUrl'
+import { t } from '../i18n/en/projectFile'
 
 interface ExportedProject {
 	format: string
@@ -36,8 +37,8 @@ const MAX_FILES = 10_000
 export class ImportError extends Error {}
 
 /** Unpacks the [kind] file [data] (e.g. "project"), failing if it exceeds the limits above or isn't a zip archive. */
-export async function unzipBounded(data: Uint8Array, kind: string): Promise<Record<string, Uint8Array>> {
-	if (data.length > MAX_ARCHIVE_SIZE) throw new ImportError(`The ${kind} file is too large (more than ${MAX_ARCHIVE_SIZE >> 20} MB).`)
+export async function unzipBounded(data: Uint8Array, kind: 'project' | 'library'): Promise<Record<string, Uint8Array>> {
+	if (data.length > MAX_ARCHIVE_SIZE) throw new ImportError(t('tooLarge', kind, MAX_ARCHIVE_SIZE >> 20))
 	let files = 0
 	let size = 0
 	let tooLarge = false
@@ -55,8 +56,8 @@ export async function unzipBounded(data: Uint8Array, kind: string): Promise<Reco
 	} catch {
 		throw new ImportError(
 			tooLarge
-				? `The ${kind} file is too large when unpacked (more than ${MAX_UNPACKED_SIZE >> 20} MB or ${MAX_FILES} files).`
-				: `The file is not an Antares ${kind} file, or it is damaged.`,
+				? t('tooLargeUnpacked', kind, MAX_UNPACKED_SIZE >> 20, MAX_FILES)
+				: t('notAntaresFile', kind),
 		)
 	}
 }
@@ -65,10 +66,10 @@ export async function unzipBounded(data: Uint8Array, kind: string): Promise<Reco
  * Finds the one directory in [entries] with a `library.xml` (desktop files have `<uuid>/library.xml`) and returns its
  * files, images as `data:` URLs.
  */
-export function libraryFiles(entries: Record<string, Uint8Array>, kind: string): Record<string, string> {
+export function libraryFiles(entries: Record<string, Uint8Array>, kind: 'project' | 'library'): Record<string, string> {
 	const libraries = Object.keys(entries).filter((p) => p === 'library.xml' || /^[^/]+\/library\.xml$/.test(p))
-	if (libraries.length === 0) throw new ImportError(`The file is not an Antares ${kind} file: it has no library.xml.`)
-	if (libraries.length > 1) throw new ImportError(`The file contains ${libraries.length} ${kind}s; import them one by one.`)
+	if (libraries.length === 0) throw new ImportError(t('noLibraryXml', kind))
+	if (libraries.length > 1) throw new ImportError(t('several', kind, libraries.length))
 	const dir = libraries[0].slice(0, libraries[0].length - 'library.xml'.length)
 	const files: Record<string, string> = {}
 	for (const [path, bytes] of Object.entries(entries)) {
@@ -100,10 +101,10 @@ export function libraryName(root: Element): string | null {
 export async function acpToProject(data: Uint8Array): Promise<{ json: string; name: string; uuid: string }> {
 	const files = libraryFiles(await unzipBounded(data, 'project'), 'project')
 	const root = xmlRoot(files['library.xml'])
-	if (!root) throw new ImportError("The project file is damaged: its library.xml can't be read.")
-	if (root.tagName === 'library') throw new ImportError('The file is a library. Import it under “Your libraries”.')
+	if (!root) throw new ImportError(t('damaged'))
+	if (root.tagName === 'library') throw new ImportError(t('isLibrary'))
 	const uuid = root.getAttribute('uuid') ?? ''
-	if (!uuid || root.tagName !== 'project') throw new ImportError('The file is not an Antares project file.')
-	const name = libraryName(root) ?? 'Imported project'
+	if (!uuid || root.tagName !== 'project') throw new ImportError(t('notProject'))
+	const name = libraryName(root) ?? t('importedProject')
 	return { json: JSON.stringify({ format: 'antares-project', version: 1, uuid, name, files }), name, uuid }
 }

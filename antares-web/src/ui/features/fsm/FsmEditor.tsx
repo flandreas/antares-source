@@ -5,11 +5,12 @@ import { isTypingTarget, useThemeName } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
 import { fsmApi, useFsmState, type FsmTool } from './api'
 import { createCircuit, createTruthTable } from './actions'
+import { t } from '../../../i18n/en/fsmEditor'
 
-const tools: Array<{ id: FsmTool; label: string; key: string; icon: ReactNode }> = [
-	{ id: 'select', label: 'Select and move', key: 'V', icon: <MousePointer2 size={15} /> },
-	{ id: 'state', label: 'Add state: click on the canvas', key: 'S', icon: <Circle size={15} /> },
-	{ id: 'transition', label: 'Add transition: drag from one state to another', key: 'T', icon: <ArrowUpRight size={15} /> },
+const tools: Array<{ id: FsmTool; label: () => string; key: string; icon: ReactNode }> = [
+	{ id: 'select', label: () => t('toolSelect'), key: 'V', icon: <MousePointer2 size={15} /> },
+	{ id: 'state', label: () => t('toolState'), key: 'S', icon: <Circle size={15} /> },
+	{ id: 'transition', label: () => t('toolTransition'), key: 'T', icon: <ArrowUpRight size={15} /> },
 ]
 
 /** Edits a finite state machine on its own canvas with the desktop's shared FSM editor. */
@@ -25,7 +26,7 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 	useEffect(() => {
 		const canvas = document.createElement('canvas')
 		canvas.className = 'editor-canvas'
-		canvas.setAttribute('aria-label', 'State machine editor')
+		canvas.setAttribute('aria-label', t('editor'))
 		host.current!.prepend(canvas)
 		const detach = engine.attachCanvas(canvas, ['fsm', 'bindCanvas'])
 		return () => {
@@ -43,7 +44,7 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 		if (!editable) return
 		const onKey = (e: KeyboardEvent) => {
 			if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || document.querySelector('.dialog-backdrop')) return
-			const tool = e.key === 'Escape' ? 'select' : tools.find((t) => t.key.toLowerCase() === e.key.toLowerCase())?.id
+			const tool = e.key === 'Escape' ? 'select' : tools.find((x) => x.key.toLowerCase() === e.key.toLowerCase())?.id
 			if (tool) {
 				e.preventDefault()
 				fsmApi.setTool(tool)
@@ -58,17 +59,17 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 
 			{fsm && editable && (
 				<div className="canvas-overlay top-left">
-					<div className="fsm-toolbar" role="toolbar" aria-label="State machine tools">
-						{tools.map((t) => (
+					<div className="fsm-toolbar" role="toolbar" aria-label={t('tools')}>
+						{tools.map((tool) => (
 							<button
-								key={t.id}
+								key={tool.id}
 								type="button"
-								className={`icon-btn${fsm.tool === t.id ? ' pressed' : ''}`}
-								aria-pressed={fsm.tool === t.id}
-								title={`${t.label} (${t.key})`}
-								onClick={() => fsmApi.setTool(t.id)}
+								className={`icon-btn${fsm.tool === tool.id ? ' pressed' : ''}`}
+								aria-pressed={fsm.tool === tool.id}
+								title={t('toolWithKey', tool.label(), tool.key)}
+								onClick={() => fsmApi.setTool(tool.id)}
 							>
-								{t.icon}
+								{tool.icon}
 							</button>
 						))}
 						<span className="zoom-divider" />
@@ -76,7 +77,7 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 							type="button"
 							className={`icon-btn${fsm.toolLock ? ' pressed' : ''}`}
 							aria-pressed={fsm.toolLock}
-							title="Keep the tool after use, to add several states or transitions in a row"
+							title={t('toolLock')}
 							onClick={() => fsmApi.setToolLock(!fsm.toolLock)}
 						>
 							<Lock size={14} />
@@ -86,17 +87,17 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 						type="button"
 						className="btn btn-sm fsm-action"
 						onClick={() => void createTruthTable()}
-						title="Create a truth table implementing this state machine"
+						title={t('createTruthTableTitle')}
 					>
-						<Table2 size={14} /> Create truth table
+						<Table2 size={14} /> {t('createTruthTable')}
 					</button>
 					<button
 						type="button"
 						className="btn btn-sm fsm-action"
 						onClick={() => void createCircuit()}
-						title="Create a circuit implementing this state machine"
+						title={t('createCircuitTitle')}
 					>
-						<Cpu size={14} /> Create circuit…
+						<Cpu size={14} /> {t('createCircuit')}
 					</button>
 				</div>
 			)}
@@ -110,16 +111,14 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 			{fsm && fsm.states === 0 && (
 				<div className="canvas-empty">
 					<div className="canvas-empty-card">
-						<strong>Empty state machine</strong>
+						<strong>{t('emptyTitle')}</strong>
 						<span>
 							{editable
-								? 'Pick the state tool (S) and click the canvas to add states. Then drag from state to state with the transition tool (T).'
-								: 'This state machine has no states.'}
+								? t('emptyEditable')
+								: t('emptyReadOnly')}
 						</span>
 						{editable && (
-							<span className="subtle">
-								Select a state or transition to edit its name, conditions and outputs in the inspector.
-							</span>
+							<span className="subtle">{t('emptyHint')}</span>
 						)}
 					</div>
 				</div>
@@ -127,18 +126,18 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 
 			{fsm && (
 				<div className="canvas-overlay bottom-right zoom-controls">
-					<button type="button" className="icon-btn" onClick={() => fsmApi.zoomBy(0.8)} title="Zoom out">
+					<button type="button" className="icon-btn" onClick={() => fsmApi.zoomBy(0.8)} title={t('zoomOut')}>
 						<Minus size={15} />
 					</button>
 					<button
 						type="button"
 						className="zoom-value"
 						onClick={() => fsmApi.zoomToNormal()}
-						title="Reset to 100%"
+						title={t('zoomReset')}
 					>
 						{Math.round((fsm.zoom * 100) / (window.devicePixelRatio || 1))}%
 					</button>
-					<button type="button" className="icon-btn" onClick={() => fsmApi.zoomBy(1.25)} title="Zoom in">
+					<button type="button" className="icon-btn" onClick={() => fsmApi.zoomBy(1.25)} title={t('zoomIn')}>
 						<Plus size={15} />
 					</button>
 					<span className="zoom-divider" />
@@ -146,7 +145,7 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 						type="button"
 						className="icon-btn"
 						onClick={() => fsmApi.zoomToFit()}
-						title="Zoom to fit"
+						title={t('zoomFit')}
 					>
 						<Maximize size={14} />
 					</button>

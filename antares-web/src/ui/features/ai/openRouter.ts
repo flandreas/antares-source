@@ -1,5 +1,6 @@
 // The OpenRouter chat completions call of the circuit assistant (desktop: OpenRouterClient). The API key is kept
 // only in this browser's localStorage and sent only to OpenRouter.
+import { t } from '../../../i18n/en/ai'
 
 export interface ChatMessage {
 	role: 'system' | 'user' | 'assistant'
@@ -89,8 +90,8 @@ export async function complete(
 			})
 		} catch (e) {
 			if (signal.aborted) throw e
-			const reason = timedOut ? 'the request timed out' : e instanceof Error ? e.message : String(e)
-			throw new OpenRouterError(`The assistant could not be reached: ${reason}`)
+			const reason = timedOut ? t('timedOut') : e instanceof Error ? e.message : String(e)
+			throw new OpenRouterError(t('unreachable', reason))
 		}
 
 		if (!response.ok) throw new OpenRouterError(await describeFailure(response))
@@ -100,11 +101,11 @@ export async function complete(
 			body = (await response.json()) as ChatResponse
 		} catch (e) {
 			if (signal.aborted) throw e
-			throw new OpenRouterError('The assistant returned an unreadable response.')
+			throw new OpenRouterError(t('unreadable'))
 		}
 		if (body.error?.message) throw new OpenRouterError(body.error.message)
 		const content = body.choices?.[0]?.message?.content
-		if (!content) throw new OpenRouterError('The assistant returned an empty response.')
+		if (!content) throw new OpenRouterError(t('empty'))
 		return content
 	} finally {
 		window.clearTimeout(timer)
@@ -129,10 +130,10 @@ async function describeFailure(response: Response): Promise<string> {
 		case 401:
 		case 402:
 		case 403:
-			return `OpenRouter rejected the API key (status ${response.status}). Check the key in the assistant settings.${detail ? `\n\n${detail}` : ''}`
+			return `${t('rejectedKey', response.status)}${detail ? `\n\n${detail}` : ''}`
 		case 429:
-			return 'OpenRouter rate limit reached. Please try again in a moment.'
+			return t('rateLimit')
 		default:
-			return `OpenRouter returned status ${response.status}${detail ? `: ${detail}` : '.'}`
+			return detail ? t('statusDetail', response.status, detail) : t('status', response.status)
 	}
 }

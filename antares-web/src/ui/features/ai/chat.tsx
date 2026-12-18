@@ -5,6 +5,7 @@ import { engine } from '../../../core/engine'
 import { dialogs } from '../../Dialogs'
 import { keepVersion } from '../history'
 import { aiSettings, complete, OpenRouterError, type AiInfo, type ChatMessage } from './openRouter'
+import { t } from '../../../i18n/en/ai'
 
 export type EntryRole = 'user' | 'assistant' | 'error' | 'info'
 
@@ -102,7 +103,7 @@ export const chat = {
 
 		const apiKey = aiSettings.apiKey()
 		if (!apiKey) {
-			add('error', 'No OpenRouter API key configured. Enter your key in the assistant settings.')
+			add('error', t('noApiKey'))
 			return
 		}
 		const controller = new AbortController()
@@ -124,26 +125,26 @@ export const chat = {
 				signal: controller.signal,
 			})
 			// The assistant changes the circuit as soon as its answer arrives (undoably); a kept version covers more
-			await keepVersion('Before AI changes')
+			await keepVersion(t('versionReason'))
 			const result = JSON.parse(await engine.api.ai.complete(text, raw, prepared.circuitId)) as AiResult
 			result.entries.forEach((e) => add(e.role, e.text))
 			if (result.confirm) {
 				const confirmed = await dialogs.confirm({
-					title: 'AI Assistant',
+					title: t('title'),
 					message: <span className="ai-confirm">{result.confirm}</span>,
-					confirmLabel: 'Apply',
-					cancelLabel: 'Don’t apply',
+					confirmLabel: t('apply'),
+					cancelLabel: t('dontApply'),
 					danger: true,
 				})
 				const applied = JSON.parse(await engine.api.ai.applyPending(confirmed)) as AiResult
 				applied.entries.forEach((e) => add(e.role, e.text))
 			}
 		} catch (e) {
-			if (controller.signal.aborted) add('info', 'Request cancelled.')
+			if (controller.signal.aborted) add('info', t('cancelled'))
 			else if (e instanceof OpenRouterError) add('error', e.message)
 			else {
 				console.error(e)
-				add('error', 'Unexpected error while talking to the assistant.')
+				add('error', t('unexpected'))
 			}
 		} finally {
 			if (request === controller) request = null

@@ -2992,6 +2992,14 @@ textarea.input {
 
 /* ---- Preferences */
 
+.dialog:has(> .prefs) {
+	width: min(500px, 100%);
+}
+
+.prefs {
+	overflow-y: auto;
+}
+
 .prefs fieldset {
 	margin: 0 0 var(--space-4);
 	padding: 0;
@@ -3031,6 +3039,60 @@ textarea.input {
 
 .radio .subtle {
 	font-size: var(--text-sm);
+}
+
+.prefs-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: 4px 10px;
+	color: var(--text);
+}
+
+.prefs-row > span {
+	flex: 1;
+	min-width: 0;
+}
+
+.prefs-row .select {
+	flex: none;
+	width: 210px;
+}
+
+.prefs-check {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 6px 10px;
+	border-radius: var(--radius-md);
+	color: var(--text);
+	cursor: pointer;
+}
+
+.prefs-check:hover {
+	background: var(--bg-hover);
+}
+
+.prefs-check input {
+	margin: 3px 0 0;
+	accent-color: var(--accent);
+}
+
+.prefs-restart {
+	margin: 0;
+	padding: var(--space-2) var(--space-4) 0;
+	border-top: 1px solid var(--border);
+	font-size: var(--text-sm);
+}
+
+@media (max-width: 480px) {
+	.prefs-row {
+		flex-wrap: wrap;
+	}
+
+	.prefs-row .select {
+		width: 100%;
+	}
 }
 
 /* ---- Libraries */

@@ -5,13 +5,14 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
 import { download } from '../../projectActions'
 import { hdlApi, type HdlErrorLocation, type HdlExportInfo, type HdlFile, type HdlLanguage } from './api'
+import { t } from '../../../i18n/en/hdlExport'
 
 /** Shows the export dialog for the open circuit (desktop: `ExportHDLPanel`). */
 export async function showHdlExport(language: HdlLanguage) {
 	await dialogs.unique<void>(`hdl-export:${language}`, async () => {
 		const info = await hdlApi.exportInfo(language)
 		if (!info) {
-			engine.message('info', 'HDL export', 'Open a digital circuit to export it.')
+			engine.message('info', t('hdlExport'), t('openDigitalCircuit'))
 			return null
 		}
 		return (done) => <ExportHdlDialog language={language} info={info} onClose={() => done(null)} />
@@ -22,14 +23,14 @@ export async function showHdlExport(language: HdlLanguage) {
 function downloadFiles(files: HdlFile[], baseName: string, language: HdlLanguage) {
 	if (files.length === 1) {
 		download(files[0].name, files[0].content, 'text/plain')
-		engine.message('success', '', `Exported ${files[0].name}`)
+		engine.message('success', '', t('exported', files[0].name))
 		return
 	}
 	const entries = Object.fromEntries(files.map((f) => [f.name, strToU8(f.content)]))
 	const zipName = `${baseName}_${language}.zip`
 	download(zipName, zipSync(entries, { level: 6 }), 'application/zip')
 	const names = files.map((f) => f.name)
-	engine.message('success', `Exported ${zipName}`, `Contains ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+	engine.message('success', t('exported', zipName), t('contains', names.slice(0, -1).join(', '), names.at(-1) ?? ''))
 }
 
 function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; info: HdlExportInfo; onClose: () => void }) {
@@ -43,7 +44,8 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 
 	const location = error?.location ?? null
 	const withTestBench = testcaseId >= 0
-	const fileNames = `${baseName || '…'}${info.fileExtension}${withTestBench ? ' + test bench' : ''}`
+	const fileName = `${baseName || '…'}${info.fileExtension}`
+	const fileNames = withTestBench ? t('withTestBench', fileName) : fileName
 
 	const submit = async () => {
 		if (busy) return
@@ -96,10 +98,10 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 								setError(null)
 							}}
 						>
-							<option value={-1}>None</option>
-							{info.testcases.map((t) => (
-								<option key={t.id} value={t.id}>
-									{t.name}
+							<option value={-1}>{t('none')}</option>
+							{info.testcases.map((testcase) => (
+								<option key={testcase.id} value={testcase.id}>
+									{testcase.name}
 								</option>
 							))}
 						</select>
@@ -126,7 +128,7 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 							<span className="switch-track" />
 						</span>
 					</label>
-					<div className="hdl-files">Creates {fileNames}</div>
+					<div className="hdl-files">{t('creates', fileNames)}</div>
 					{error && (
 						<div className="field-error hdl-error" role="alert">
 							{error.message}
@@ -139,7 +141,7 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 										onClose()
 									}}
 								>
-									{location.viewId === null ? `Open ${location.name}` : `Show in ${location.name}`}
+									{location.viewId === null ? t('open', location.name) : t('showIn', location.name)}
 								</button>
 							)}
 						</div>
@@ -147,10 +149,10 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={onClose}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-primary" disabled={busy}>
-						Export
+						{t('export')}
 					</button>
 				</div>
 			</form>

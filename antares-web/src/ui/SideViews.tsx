@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState, SideView } from '../core/types'
 import { useEngineCanvas } from './hooks'
+import { t } from '../i18n/en/common'
 
 /** Sub-circuits opened in their own views, stacked next to the circuit (like the desktop's side panels). */
 export function SideViews({ state }: { state: EditorState }) {
@@ -23,7 +24,7 @@ function SideViewPanel({ view }: { view: SideView }) {
 			<header>
 				<span className="side-view-dot" style={view.color ? { background: view.color } : undefined} />
 				<span className="truncate">{view.title}</span>
-				<button type="button" className="icon-btn small" title="Close view" onClick={() => void engine.api.closeSideView(view.id)}>
+				<button type="button" className="icon-btn small" title={t('closeView')} onClick={() => void engine.api.closeSideView(view.id)}>
 					<X size={14} />
 				</button>
 			</header>

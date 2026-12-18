@@ -10,8 +10,8 @@ import { menuBarActions, menuEntries } from '../../MenuBar'
 import { appMenuContributions, type AppMenuId } from '../registry'
 import type { MenuEntry } from '../../Menu'
 import { exportMenuEntries, projectMenuEntries } from '../../projectMenu'
-import { kindLabel } from '../../projectActions'
 import { simulationPaletteEntries } from '../simulation'
+import { t } from '../../../i18n/en/find'
 
 export interface PaletteCommand {
 	id: string
@@ -26,16 +26,13 @@ export interface PaletteCommand {
 	run: () => void
 }
 
-/** The label of the palette's own menu entry, which is not listed. */
-export const PALETTE_ENTRY_LABEL = 'Find command…'
-
-const MENUS: Array<[AppMenuId, string]> = [
-	['new', 'New'],
-	['edit', 'Edit'],
-	['view', 'View'],
-	['simulate', 'Simulation'],
-	['tools', 'Tools'],
-	['help', 'Help'],
+const MENUS: Array<[AppMenuId, () => string]> = [
+	['new', () => t('menuNew')],
+	['edit', () => t('menuEdit')],
+	['view', () => t('menuView')],
+	['simulate', () => t('menuSimulation')],
+	['tools', () => t('menuTools')],
+	['help', () => t('menuHelp')],
 ]
 
 /** Collects the commands of all menus and the project items for the current state. */
@@ -53,7 +50,8 @@ function collect(state: EditorState): PaletteCommand[] {
 				heading = e.heading
 				continue
 			}
-			if (e.label === PALETTE_ENTRY_LABEL) continue
+			// The palette's own menu entry is not listed
+			if (e.onSelect === showCommandPalette) continue
 			result.push({
 				id: `${id}:${heading}:${e.label}`,
 				label: e.label,
@@ -66,11 +64,11 @@ function collect(state: EditorState): PaletteCommand[] {
 		}
 	}
 	for (const [id, title] of MENUS) {
-		add(id, title, actions ? menuEntries(id, state, actions) : appMenuContributions[id].flatMap((c) => c.entries(state)))
+		add(id, title(), actions ? menuEntries(id, state, actions) : appMenuContributions[id].flatMap((c) => c.entries(state)))
 	}
-	add('simulate-opt', 'Simulation', simulationPaletteEntries(state))
-	if (actions) add('project', 'Project', projectMenuEntries(state, actions.showProjects))
-	if (state.project) add('export', 'Export', exportMenuEntries(state))
+	add('simulate-opt', t('menuSimulation'), simulationPaletteEntries(state))
+	if (actions) add('project', t('menuProject'), projectMenuEntries(state, actions.showProjects))
+	if (state.project) add('export', t('menuExport'), exportMenuEntries(state))
 	const visit = (nodes: ProjectNode[], folder: string) => {
 		for (const node of nodes) {
 			if (node.kind === 'folder') {
@@ -80,7 +78,7 @@ function collect(state: EditorState): PaletteCommand[] {
 			result.push({
 				id: `item:${node.uuid}`,
 				label: node.name,
-				path: `Open ${kindLabel(node.kind)}${folder ? ` · ${folder}` : ''}`,
+				path: `${t('openItem', node.kind)}${folder ? ` · ${folder}` : ''}`,
 				icon: <FileText size={14} />,
 				enabled: !node.isOpen,
 				run: () => engine.openItem(node.uuid),
@@ -99,7 +97,7 @@ function collect(state: EditorState): PaletteCommand[] {
 			result.push({
 				id: `place:${node.key}`,
 				label: node.name,
-				path: `Place ${node.kind === 'circuit' ? 'sub-circuit' : 'component'}${folder ? ` · ${folder}` : ''}`,
+				path: `${node.kind === 'circuit' ? t('placeSubCircuit') : t('placeComponent')}${folder ? ` · ${folder}` : ''}`,
 				icon: <Plus size={14} />,
 				enabled: canPlace,
 				searchOnly: true,
@@ -181,14 +179,14 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 
 	return (
 		<div ref={modal} className="dialog-backdrop cmd-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-			<div className="cmd-palette" role="dialog" aria-modal="true" aria-label="Find command" tabIndex={-1}>
+			<div className="cmd-palette" role="dialog" aria-modal="true" aria-label={t('findCommand')} tabIndex={-1}>
 				<div className="cmd-search">
 					<Search size={16} />
 					<input
 						autoFocus
 						value={query}
-						placeholder="Type a command, a project item or a component to place…"
-						aria-label="Find command"
+						placeholder={t('paletteSearch')}
+						aria-label={t('findCommand')}
 						aria-controls="cmd-results"
 						aria-activedescendant={matches[active] ? `cmd-${active}` : undefined}
 						spellCheck={false}
@@ -213,7 +211,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 					/>
 				</div>
 				<div className="cmd-results" id="cmd-results" role="listbox" ref={list}>
-					{matches.length === 0 && <div className="empty-small">No matching commands</div>}
+					{matches.length === 0 && <div className="empty-small">{t('noMatchingCommands')}</div>}
 					{matches.map((c, i) => (
 						<div
 							key={c.id}
@@ -237,20 +235,17 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 				<div className="cmd-footer">
 					<span>
 						<kbd>↑</kbd>
-						<kbd>↓</kbd> to choose
+						<kbd>↓</kbd> {t('toChoose')}
 					</span>
 					<span>
 						<kbd>
 							<CornerDownLeft size={10} />
-						</kbd>{' '}
-						to run
+						</kbd> {t('toRun')}
 					</span>
 					<span>
-						<kbd>Esc</kbd> to close
+						<kbd>Esc</kbd> {t('toClose')}
 					</span>
-					<span className="cmd-count">
-						{matches.length} {matches.length === 1 ? 'result' : 'results'}
-					</span>
+					<span className="cmd-count">{t('results', matches.length)}</span>
 				</div>
 			</div>
 		</div>

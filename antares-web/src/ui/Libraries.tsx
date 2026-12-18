@@ -3,6 +3,7 @@ import { engine } from '../core/engine'
 import { DialogFrame } from './Dialogs'
 import { libraryApi, useLibraryImports, type LibraryImport } from './features/library/api'
 import { showLibraryManager } from './features/library/LibraryManager'
+import { t } from '../i18n/en/projects'
 
 /**
  * Lets the user choose which libraries the open project (or library) uses: the built-in system libraries and
@@ -12,20 +13,20 @@ export function LibrariesDialog({ onClose }: { onClose: () => void }) {
 	const libraries = useLibraryImports()
 	const system = libraries?.filter((l) => l.system) ?? []
 	const own = libraries?.filter((l) => !l.system) ?? []
-	const noun = engine.state.project?.kind === 'library' ? 'library' : 'project'
+	const inLibrary = engine.state.project?.kind === 'library'
 	const editable = engine.state.mode === 'edit'
 	return (
-		<DialogFrame title="Component libraries" onCancel={onClose}>
+		<DialogFrame title={t('componentLibraries')} onCancel={onClose}>
 			<div className="dialog-body">
-				<p className="libraries-intro">Choose the libraries whose components are available in this {noun}.</p>
-				<h3 className="library-section">Built-in</h3>
+				<p className="libraries-intro">{inLibrary ? t('librariesIntroLibrary') : t('librariesIntroProject')}</p>
+				<h3 className="library-section">{t('builtIn')}</h3>
 				<ul className="library-list">
 					{system.map((lib) => (
 						<LibraryRow key={lib.uuid} lib={lib} editable={editable} />
 					))}
 				</ul>
 				<h3 className="library-section">
-					Your libraries
+					{t('yourLibraries')}
 					<button
 						type="button"
 						className="link-btn"
@@ -34,12 +35,12 @@ export function LibrariesDialog({ onClose }: { onClose: () => void }) {
 							void showLibraryManager()
 						}}
 					>
-						<Settings2 size={13} /> Manage…
+						<Settings2 size={13} /> {t('manage')}
 					</button>
 				</h3>
 				{!libraries ? null : own.length === 0 ? (
 					<p className="subtle library-none">
-						<BookMarked size={14} /> Create your own libraries to reuse circuits across projects.
+						<BookMarked size={14} /> {t('createOwnLibraries')}
 					</p>
 				) : (
 					<ul className="library-list">
@@ -51,7 +52,7 @@ export function LibrariesDialog({ onClose }: { onClose: () => void }) {
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn btn-primary" onClick={onClose}>
-					Done
+					{t('done')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -60,9 +61,9 @@ export function LibrariesDialog({ onClose }: { onClose: () => void }) {
 
 function LibraryRow({ lib, editable }: { lib: LibraryImport; editable: boolean }) {
 	const note = lib.indirect
-		? 'Included through another library'
+		? t('indirect')
 		: lib.cyclic
-			? 'Uses this library, so it can’t be added here'
+			? t('cyclic')
 			: lib.description
 	const locked = lib.indirect || lib.cyclic || !editable
 	return (
@@ -76,7 +77,7 @@ function LibraryRow({ lib, editable }: { lib: LibraryImport; editable: boolean }
 					type="checkbox"
 					checked={lib.imported || lib.indirect}
 					disabled={locked}
-					aria-label={`Use ${lib.name}`}
+					aria-label={t('use', lib.name)}
 					onChange={(e) => {
 						void (e.target.checked ? libraryApi.addImport(lib.uuid) : libraryApi.removeImport(lib.uuid))
 					}}

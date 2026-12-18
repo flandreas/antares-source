@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AttachOptions } from '../core/canvasHost'
 import { engine } from '../core/engine'
+import { language } from '../i18n'
 
 /** Re-renders the component whenever the editor reports a change. Prefer [useEngine], which re-renders less. */
 export function useEngineVersion(): number {
@@ -58,8 +59,9 @@ export function formatShortcut(shortcut: string): string {
 	return shortcut
 		.split('+')
 		.map((part) => {
-			if (part === 'Mod') return isMac ? '⌘' : 'Ctrl'
+			if (part === 'Mod') return isMac ? '⌘' : language === 'de' ? 'Strg' : 'Ctrl'
 			if (part === 'Shift') return isMac ? '⇧' : 'Shift'
+			if (part === 'Ctrl') return !isMac && language === 'de' ? 'Strg' : 'Ctrl'
 			if (part === 'Alt') return isMac ? '⌥' : 'Alt'
 			if (part === 'Enter') return isMac ? '↩' : 'Enter'
 			if (part === 'Backspace') return isMac ? '⌫' : 'Backspace'

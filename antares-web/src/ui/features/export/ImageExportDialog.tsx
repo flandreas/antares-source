@@ -4,6 +4,7 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
 import { download } from '../../projectActions'
 import { exportApi, type ThemeInfo } from './api'
+import { t } from '../../../i18n/en/imageExport'
 
 type ImageFormat = 'png' | 'jpeg' | 'svg'
 
@@ -29,7 +30,7 @@ export async function showImageExport() {
 	await dialogs.unique<null>('image-export', async () => {
 		const size = engine.state.circuit ? await exportApi.drawingSize() : null
 		if (!size) {
-			engine.message('info', 'Export image', 'There is nothing to export. Add some components first.')
+			engine.message('info', t('title'), t('nothingToExport'))
 			return null
 		}
 		const themes = await exportApi.themes()
@@ -38,8 +39,8 @@ export async function showImageExport() {
 }
 
 /** The app's names for the engine's light and dark themes; other themes keep their name. */
-const themeLabels: Record<string, string> = { Winter: 'Light', Darcula: 'Dark' }
-const themeLabel = (t: ThemeInfo) => themeLabels[t.id] ?? `${t.id}${t.dark ? ' (dark)' : ''}`
+const themeLabel = (theme: ThemeInfo) =>
+	theme.id === 'Winter' ? t('light') : theme.id === 'Darcula' ? t('dark') : theme.dark ? t('darkTheme', theme.id) : theme.id
 
 function ImageExportDialog({
 	size,
@@ -54,7 +55,7 @@ function ImageExportDialog({
 	const [scale, setScale] = useStoredState('antares.export.scale', 2)
 	const [storedTheme, setTheme] = useStoredState('antares.export.theme', '')
 	const [transparentSetting, setTransparent] = useStoredState('antares.export.transparent', false)
-	const circuitName = engine.state.view === 'symbol' ? `${engine.state.circuit?.name} symbol` : (engine.state.circuit?.name ?? 'circuit')
+	const circuitName = engine.state.view === 'symbol' ? t('symbolName', engine.state.circuit?.name ?? '') : (engine.state.circuit?.name ?? 'circuit')
 	const [name, setName] = useState(safeFileName(circuitName, 'circuit'))
 	const [error, setError] = useState<string | null>(null)
 
@@ -90,17 +91,17 @@ function ImageExportDialog({
 			const mime = formats.find((f) => f.id === format)!.mime
 			const url = await exportApi.rasterImage(width, height, scale, theme, transparent, mime)
 			if (!url) {
-				setError('The image could not be created.')
+				setError(t('notCreated'))
 				return
 			}
 			download(fileName, await (await fetch(url)).blob(), mime)
 		}
-		engine.message('success', '', `Exported ${fileName}`)
+		engine.message('success', '', t('exported', fileName))
 		onClose()
 	}
 
 	return (
-		<DialogFrame title="Export image" onCancel={onClose}>
+		<DialogFrame title={t('title')} onCancel={onClose}>
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -109,11 +110,11 @@ function ImageExportDialog({
 			>
 				<div className="dialog-body export-form">
 					<div className={`export-preview${transparent ? ' transparent' : ''}`}>
-						{preview && <img src={preview} alt="Preview of the exported image" />}
+						{preview && <img src={preview} alt={t('preview')} />}
 					</div>
 					<div className="export-row">
-						<span className="field-label">Format</span>
-						<div className="segmented small" role="radiogroup" aria-label="Format">
+						<span className="field-label">{t('format')}</span>
+						<div className="segmented small" role="radiogroup" aria-label={t('format')}>
 							{formats.map((f) => (
 								<button
 									key={f.id}
@@ -129,7 +130,7 @@ function ImageExportDialog({
 						</div>
 					</div>
 					<label className="export-row">
-						<span className="field-label">Size</span>
+						<span className="field-label">{t('size')}</span>
 						<span className="export-size">
 							<select className="input select" value={scale} disabled={!raster} onChange={(e) => setScale(Number(e.target.value))}>
 								{scales.map((s) => (
@@ -139,23 +140,23 @@ function ImageExportDialog({
 								))}
 							</select>
 							<span className={`export-dims${tooLarge ? ' error' : ''}`}>
-								{raster ? `${width.toLocaleString()} × ${height.toLocaleString()} px` : 'Vector, scales freely'}
+								{raster ? t('pixels', width, height) : t('vector')}
 							</span>
 						</span>
 					</label>
 					<label className="export-row">
-						<span className="field-label">Colors</span>
+						<span className="field-label">{t('colors')}</span>
 						<select className="input select" value={theme} onChange={(e) => setTheme(e.target.value)}>
-							<option value="">Current theme ({themes[0] ? themeLabel(themes[0]) : ''})</option>
-							{themes.slice(1).map((t) => (
-								<option key={t.id} value={t.id}>
-									{themeLabel(t)}
+							<option value="">{t('currentTheme', themes[0] ? themeLabel(themes[0]) : '')}</option>
+							{themes.slice(1).map((theme) => (
+								<option key={theme.id} value={theme.id}>
+									{themeLabel(theme)}
 								</option>
 							))}
 						</select>
 					</label>
 					<label className={`export-row export-switch${format === 'jpeg' ? ' disabled' : ''}`}>
-						<span className="field-label">Transparent background</span>
+						<span className="field-label">{t('transparent')}</span>
 						<span className="switch">
 							<input
 								type="checkbox"
@@ -167,7 +168,7 @@ function ImageExportDialog({
 						</span>
 					</label>
 					<label className="export-row">
-						<span className="field-label">File name</span>
+						<span className="field-label">{t('fileName')}</span>
 						<span className="export-name">
 							<input
 								className="input"
@@ -181,15 +182,15 @@ function ImageExportDialog({
 							<span className="export-ext">.{extension}</span>
 						</span>
 					</label>
-					{tooLarge && <div className="field-error">The image is too large. Choose a smaller size.</div>}
+					{tooLarge && <div className="field-error">{t('tooLarge')}</div>}
 					{error && <div className="field-error">{error}</div>}
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={onClose}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-primary" autoFocus disabled={tooLarge}>
-						Export
+						{t('export')}
 					</button>
 				</div>
 			</form>

@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Maximize2 } from 'lucide-react'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import type { ScriptError } from './api'
+import { t } from '../../../i18n/en/tests'
+
+/** [text] with `quoted` parts in a code font, for help texts. */
+export function CodeText({ text }: { text: string }) {
+	return <>{text.split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}</>
+}
 
 interface ScriptEditorProps {
 	/** The stored script */
@@ -66,10 +72,10 @@ export function ScriptEditor(props: ScriptEditorProps) {
 							commit(placeholder)
 						}}
 					>
-						Insert example
+						{t('insertExample')}
 					</button>
 				)}
-				<button type="button" className="icon-btn small" title={`Open “${title}” in a larger editor`} onClick={() => void openLarge()}>
+				<button type="button" className="icon-btn small" title={t('openLarger', title)} onClick={() => void openLarge()}>
 					<Maximize2 size={13} />
 				</button>
 			</div>
@@ -80,7 +86,7 @@ export function ScriptEditor(props: ScriptEditorProps) {
 				readOnly={readOnly}
 				rows={props.rows ?? 8}
 				placeholder={placeholder}
-				placeholderTag={props.example ? 'Example' : undefined}
+				placeholderTag={props.example ? t('example') : undefined}
 				onFocus={() => setFocused(true)}
 				onBlur={() => {
 					setFocused(false)
@@ -108,7 +114,7 @@ function LargeScriptEditor(props: ScriptEditorProps & { initial: string; done: (
 					readOnly={props.readOnly}
 					rows={22}
 					placeholder={props.placeholder}
-					placeholderTag={props.example ? 'Example' : undefined}
+					placeholderTag={props.example ? t('example') : undefined}
 					autoFocus
 				/>
 				{props.help && <div className="script-help">{props.help}</div>}
@@ -116,15 +122,15 @@ function LargeScriptEditor(props: ScriptEditorProps & { initial: string; done: (
 			<div className="dialog-actions">
 				{props.readOnly ? (
 					<button type="button" className="btn btn-primary" onClick={() => props.done(null)}>
-						Close
+						{t('close')}
 					</button>
 				) : (
 					<>
 						<button type="button" className="btn" onClick={() => props.done(null)}>
-							Cancel
+							{t('cancel')}
 						</button>
 						<button type="button" className="btn btn-primary" onClick={() => props.done(text)}>
-							Apply
+							{t('apply')}
 						</button>
 					</>
 				)}
@@ -243,8 +249,8 @@ function CodeArea({ text, onChange, check, readOnly, rows, placeholder, placehol
 				)}
 			</div>
 			{error && (
-				<button type="button" className="code-error" onClick={goToError} title="Go to error">
-					{error.row > 0 && <span className="code-error-pos">Line {error.row}</span>}
+				<button type="button" className="code-error" onClick={goToError} title={t('goToError')}>
+					{error.row > 0 && <span className="code-error-pos">{t('line', error.row)}</span>}
 					<span>{error.message}</span>
 				</button>
 			)}

@@ -5,16 +5,17 @@ import { truthTableApi, useExpression, useExpressionCheck } from './api'
 import { NotationMenu, useDocumentUndo } from './common'
 import { createCircuit, ExpressionList, saveAs } from './dialogs'
 import { TruthTableGrid } from './TruthTableGrid'
+import { t } from '../../../i18n/en/truthtableEditor'
 
 /** Typing is stored as one undoable edit after this pause. */
 const COMMIT_DELAY = 800
 
 const EXAMPLES = [
-	['Arithmetic', "Y = A * B' + A' * B"],
-	['Logic', 'Y = (A ∧ ¬B) ∨ (¬A ∧ B)'],
-	['Programming', 'Y = (A && !B) || (!A && B)'],
-	['Verbose', 'Y = (A AND NOT B) OR (NOT A AND B)'],
-]
+	['exampleArithmetic', "Y = A * B' + A' * B"],
+	['exampleLogic', 'Y = (A ∧ ¬B) ∨ (¬A ∧ B)'],
+	['exampleProgramming', 'Y = (A && !B) || (!A && B)'],
+	['exampleVerbose', 'Y = (A AND NOT B) OR (NOT A AND B)'],
+] as const
 
 /**
  * The boolean expressions document: expressions are checked while typing, and the resulting truth table and
@@ -65,10 +66,10 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 	const table = check?.table ?? null
 	const valid = !error && !!table
 	const status = error
-		? `Line ${error.row}, column ${error.column}: ${error.message}`
+		? t('errorAt', error.row, error.column, error.message)
 		: table
-			? `${table.inputs.length} ${table.inputs.length === 1 ? 'input' : 'inputs'}, ${table.outputs.length} ${table.outputs.length === 1 ? 'output' : 'outputs'}`
-			: 'Enter one assignment per line, e.g. Y = A * B'
+			? t('inputsOutputs', table.inputs.length, table.outputs.length)
+			: t('enterAssignment')
 
 	return (
 		<div className="tt-editor">
@@ -77,8 +78,8 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 					<span className="switch">
 						<input type="checkbox" checked={singleChar} disabled={!editable} onChange={(e) => truthTableApi.setSingleChar(e.target.checked)} />
 						<span className="switch-track" />
-					</span>
-					One-character variables
+				</span>
+				{t('singleChar')}
 				</label>
 				<span className="tt-spacer" />
 				<button
@@ -87,10 +88,10 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 					disabled={!valid}
 					onClick={() => {
 						commit(draft)
-						void saveAs('expression', 'truthTable', `${stored.name} table`, true)
+						void saveAs('expression', 'truthTable', t('tableName', stored.name), true)
 					}}
 				>
-					<Table2 size={14} /> Save as truth table…
+					<Table2 size={14} /> {t('saveAsTruthTable')}
 				</button>
 				<button
 					type="button"
@@ -101,7 +102,7 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 						void createCircuit('expression', stored.name)
 					}}
 				>
-					<Cpu size={14} /> Create circuit…
+					<Cpu size={14} /> {t('createCircuit')}
 				</button>
 			</div>
 
@@ -121,8 +122,8 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 							readOnly={!editable}
 							spellCheck={false}
 							autoFocus
-							aria-label="Boolean expressions"
-							placeholder="One assignment per line, e.g. Y = A * B' + C"
+							aria-label={t('booleanExpressions')}
+							placeholder={t('expressionPlaceholder')}
 							onScroll={(e) => {
 								if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop
 							}}
@@ -141,20 +142,20 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 					</div>
 
 					<div className="tt-side-header">
-						<h3 className="tt-section-title">Minimized expressions</h3>
+						<h3 className="tt-section-title">{t('minimizedExpressions')}</h3>
 						<NotationMenu />
 					</div>
 					{valid ? (
 						<ExpressionList expressions={check?.expressions ?? []} />
 					) : (
-						<div className="empty-small">{draft.trim() ? 'No valid expressions.' : 'None yet.'}</div>
+						<div className="empty-small">{draft.trim() ? t('noValidExpressions') : t('noneYet')}</div>
 					)}
 
-					<h3 className="tt-section-title">Examples</h3>
+					<h3 className="tt-section-title">{t('examples')}</h3>
 					<dl className="expr-examples">
 						{EXAMPLES.map(([label, text]) => (
 							<div key={label}>
-								<dt>{label}</dt>
+								<dt>{t(label)}</dt>
 								<dd>
 									<code>{text}</code>
 								</dd>
@@ -163,8 +164,8 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 					</dl>
 				</div>
 				<aside className="tt-side expr-table">
-					<h3 className="tt-section-title">Truth table</h3>
-					{table ? <TruthTableGrid table={table} /> : <div className="empty-small">The truth table appears once the expressions are valid.</div>}
+					<h3 className="tt-section-title">{t('truthTable')}</h3>
+					{table ? <TruthTableGrid table={table} /> : <div className="empty-small">{t('tableAppears')}</div>}
 				</aside>
 			</div>
 		</div>

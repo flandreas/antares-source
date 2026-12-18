@@ -6,6 +6,7 @@ import { appMenuContributions, canvasOverlays, register } from '../registry'
 import { BottomPanel } from './BottomPanel'
 import { bottomPanel } from './store'
 import './analysis.css'
+import { t } from '../../../i18n/en/analysis'
 
 /** Shows the issues panel, e.g. from the issue count in the status bar. */
 export const showIssues = () => bottomPanel.show('issues')
@@ -20,17 +21,17 @@ register(canvasOverlays, (o) => o.id, { id: 'analysis', component: BottomPanel }
 register(appMenuContributions.simulate, (c) => c.id, {
 	id: 'analysis',
 	entries: (state) => [
-		{ label: 'Issues', icon: <TriangleAlert size={15} />, disabled: !circuitShown(state), onSelect: () => bottomPanel.toggle('issues') },
-		{ label: 'Probe log', icon: <ScrollText size={15} />, disabled: !circuitShown(state), onSelect: () => bottomPanel.toggle('log') },
+		{ label: t('issues'), icon: <TriangleAlert size={15} />, disabled: !circuitShown(state), onSelect: () => bottomPanel.toggle('issues') },
+		{ label: t('probeLog'), icon: <ScrollText size={15} />, disabled: !circuitShown(state), onSelect: () => bottomPanel.toggle('log') },
 	],
 })
 
 register(appMenuContributions.tools, (c) => c.id, {
 	id: 'analysis',
 	entries: (state) => [
-		{ label: 'Find unconnected ports…', icon: <Unplug size={15} />, disabled: !state.project || state.mode !== 'edit', onSelect: () => void dialogs().then((m) => m.showFindUnconnected()) },
-		{ label: 'Circuit statistics', icon: <ChartColumn size={15} />, disabled: !circuitShown(state), onSelect: () => void dialogs().then((m) => m.showStatistics()) },
-		{ label: 'Propagation delay', icon: <Timer size={15} />, disabled: !editing(state), onSelect: () => void dialogs().then((m) => m.showPropagationDelay()) },
+		{ label: t('findUnconnected'), icon: <Unplug size={15} />, disabled: !state.project || state.mode !== 'edit', onSelect: () => void dialogs().then((m) => m.showFindUnconnected()) },
+		{ label: t('statistics'), icon: <ChartColumn size={15} />, disabled: !circuitShown(state), onSelect: () => void dialogs().then((m) => m.showStatistics()) },
+		{ label: t('propagationDelay'), icon: <Timer size={15} />, disabled: !editing(state), onSelect: () => void dialogs().then((m) => m.showPropagationDelay()) },
 	],
 })
 
@@ -38,7 +39,7 @@ register(appMenuContributions.tools, (c) => c.id, {
 register(appMenuContributions.view, (c) => c.id, {
 	id: 'analysis',
 	entries: (state) => [
-		{ label: 'Sub-circuit hierarchy', icon: <ListTree size={15} />, disabled: !circuitShown(state), onSelect: () => void import('./HierarchyDialog').then((m) => m.showHierarchy()) },
-		{ label: 'Global tunnels', icon: <Waypoints size={15} />, disabled: !state.project, onSelect: () => void import('./TunnelsDialog').then((m) => m.showGlobalTunnels()) },
+		{ label: t('hierarchy'), icon: <ListTree size={15} />, disabled: !circuitShown(state), onSelect: () => void import('./HierarchyDialog').then((m) => m.showHierarchy()) },
+		{ label: t('globalTunnels'), icon: <Waypoints size={15} />, disabled: !state.project, onSelect: () => void import('./TunnelsDialog').then((m) => m.showGlobalTunnels()) },
 	],
 })

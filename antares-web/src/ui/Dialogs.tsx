@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { closeAllMenus, focusActiveCanvas } from './Menu'
+import { t } from '../i18n/en/common'
 
 // A small promise-based dialog system: `await dialogs.prompt(...)` from anywhere.
 
@@ -69,7 +70,7 @@ export const dialogs = {
 				<div className="dialog-body">{options.message}</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(false)}>
-						{options.cancelLabel ?? 'Cancel'}
+						{options.cancelLabel ?? t('cancel')}
 					</button>
 					<button
 						type="button"
@@ -77,7 +78,7 @@ export const dialogs = {
 						autoFocus
 						onClick={() => done(true)}
 					>
-						{options.confirmLabel ?? 'OK'}
+						{options.confirmLabel ?? t('ok')}
 					</button>
 				</div>
 			</DialogFrame>
@@ -249,7 +250,7 @@ export function DialogFrame({
 				<div className="dialog-header">
 					<h2>{title}</h2>
 					{closable && (
-						<button type="button" className="icon-btn" onClick={onCancel} aria-label="Close">
+						<button type="button" className="icon-btn" onClick={onCancel} aria-label={t('close')}>
 							<X size={16} />
 						</button>
 					)}
@@ -265,7 +266,7 @@ function PromptDialog({
 	message,
 	label,
 	initial = '',
-	confirmLabel = 'OK',
+	confirmLabel,
 	placeholder,
 	validate,
 	done,
@@ -283,7 +284,7 @@ function PromptDialog({
 	const [touched, setTouched] = useState(false)
 	const input = useRef<HTMLInputElement>(null)
 	useEffect(() => input.current?.select(), [])
-	const error = value.trim() === '' ? 'Please enter a name.' : (validate?.(value.trim()) ?? null)
+	const error = value.trim() === '' ? t('enterName') : (validate?.(value.trim()) ?? null)
 	const submit = () => {
 		setTouched(true)
 		if (!error) done(value.trim())
@@ -313,10 +314,10 @@ function PromptDialog({
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(null)}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-primary">
-						{confirmLabel}
+						{confirmLabel ?? t('ok')}
 					</button>
 				</div>
 			</form>

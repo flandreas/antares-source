@@ -6,6 +6,7 @@ import { NotationMenu, useDocumentUndo } from './common'
 import { createCircuit, editColumns, exportCsv, ExpressionList, importCsv, saveAs } from './dialogs'
 import { KarnaughMap } from './KarnaughMap'
 import { TruthTableGrid } from './TruthTableGrid'
+import { t } from '../../../i18n/en/truthtableEditor'
 
 /** The truth table document: table and Karnaugh map views, minimized expressions and synthesis. */
 export function TruthTableEditor({ state }: DocumentEditorProps) {
@@ -21,14 +22,14 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 	const view = mapAvailable ? storedView : 'table'
 	const mapReason = mapAvailable
 		? undefined
-		: `Karnaugh maps are available for up to ${table.karnaughMaxInputs} inputs; this table has ${table.inputs.length}.`
+		: t('karnaughUnavailable', table.karnaughMaxInputs, table.inputs.length)
 
 	return (
 		<div className="tt-editor">
 			<div className="tt-toolbar">
-				<div className="segmented small" role="tablist" aria-label="View">
+				<div className="segmented small" role="tablist" aria-label={t('view')}>
 					<button type="button" role="tab" aria-selected={view === 'table'} className={view === 'table' ? 'selected' : ''} onClick={() => setView('table')}>
-						<Table2 size={14} /> Table
+						<Table2 size={14} /> {t('table')}
 					</button>
 					<button
 						type="button"
@@ -40,7 +41,7 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 						className={view === 'karnaugh' ? 'selected' : ''}
 						onClick={() => mapAvailable && setView('karnaugh')}
 					>
-						<Grid2x2 size={14} /> Karnaugh map
+						<Grid2x2 size={14} /> {t('karnaughMap')}
 					</button>
 				</div>
 				<span className="tt-spacer" />
@@ -49,18 +50,18 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 					className="btn btn-sm"
 					disabled={!editable || sequential}
 					onClick={() => void editColumns(table)}
-					title={sequential ? 'The columns of state tables can’t be changed' : 'Add, remove or rename inputs and outputs'}
+					title={sequential ? t('stateColumns') : t('columnsTitle')}
 				>
-					<Columns3 size={14} /> Columns…
+					<Columns3 size={14} /> {t('columns')}
 				</button>
 				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void importCsv()}>
-					<FileUp size={14} /> Import CSV…
+					<FileUp size={14} /> {t('importCsv')}
 				</button>
 				<button type="button" className="btn btn-sm" onClick={() => void exportCsv(table.name)}>
-					<FileDown size={14} /> Export CSV
+					<FileDown size={14} /> {t('exportCsv')}
 				</button>
 				<button type="button" className="btn btn-sm btn-primary" onClick={() => void createCircuit('truthTable', table.name, sequential)}>
-					<Cpu size={14} /> Create circuit…
+					<Cpu size={14} /> {t('createCircuit')}
 				</button>
 			</div>
 
@@ -70,8 +71,8 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 						<>
 							<p className="tt-tip">
 								{editable
-									? 'Click an output to cycle 0, 1 and X (don’t care). Drag to select; type 0, 1 or X to fill, ⌘C/⌘V to copy and paste.'
-									: 'Read-only.'}
+									? t('tableTip')
+									: t('readOnly')}
 							</p>
 							<TruthTableGrid table={table} editable={editable} />
 						</>
@@ -81,12 +82,12 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 				</div>
 				<aside className="tt-side">
 					<div className="tt-side-header">
-						<h3 className="tt-section-title">Minimized expressions</h3>
+						<h3 className="tt-section-title">{t('minimizedExpressions')}</h3>
 						<NotationMenu />
 					</div>
 					<ExpressionList expressions={expressions ?? []} />
-					<button type="button" className="btn btn-sm" onClick={() => void saveAs('truthTable', 'expression', `${table.name} expressions`, true)}>
-						<Sigma size={14} /> Save as expressions…
+					<button type="button" className="btn btn-sm" onClick={() => void saveAs('truthTable', 'expression', t('expressionsName', table.name), true)}>
+						<Sigma size={14} /> {t('saveAsExpressions')}
 					</button>
 				</aside>
 			</div>

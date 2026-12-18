@@ -7,6 +7,7 @@ import { matches } from '../../commands'
 import { formatShortcut, isTypingTarget } from '../../hooks'
 import { lazyComponent } from '../registry'
 import { toolsApi, type ToolId, type ToolsState } from './api'
+import { t } from '../../../i18n/en/tools'
 
 /** A line icon in the style of lucide's icons. */
 function LineIcon({ d }: { d: string }) {
@@ -18,33 +19,34 @@ function LineIcon({ d }: { d: string }) {
 }
 
 interface ToolInfo {
-	label: string
+	/** Message key of the name */
+	label: 'toolSelect' | 'toolText' | 'toolLabel' | 'toolRectangle' | 'toolEllipse' | 'toolPolyline' | 'toolQuadCurve' | 'toolCubicCurve' | 'toolDilCase'
 	shortcut: string
 	icon: ReactNode
 }
 
 export const toolInfo: Record<ToolId, ToolInfo> = {
-	select: { label: 'Select', shortcut: 'V', icon: <MousePointer2 size={16} /> },
-	text: { label: 'Text', shortcut: 'T', icon: <Type size={16} /> },
-	label: { label: 'Label', shortcut: 'T', icon: <Type size={16} /> },
-	rectangle: { label: 'Rectangle', shortcut: 'B', icon: <Square size={16} /> },
-	ellipse: { label: 'Ellipse', shortcut: 'O', icon: <Circle size={16} /> },
-	polyline: { label: 'Polyline', shortcut: 'L', icon: <LineIcon d="M3 18 9 7l6 9 6-11" /> },
-	quadCurve: { label: 'Quadratic curve', shortcut: 'C', icon: <LineIcon d="M3 19Q12-3 21 19" /> },
-	cubicCurve: { label: 'Cubic curve', shortcut: 'Shift+C', icon: <LineIcon d="M3 18C8 0 16 24 21 6" /> },
-	dilCase: { label: 'DIL case', shortcut: 'D', icon: <Microchip size={16} /> },
+	select: { label: 'toolSelect', shortcut: 'V', icon: <MousePointer2 size={16} /> },
+	text: { label: 'toolText', shortcut: 'T', icon: <Type size={16} /> },
+	label: { label: 'toolLabel', shortcut: 'T', icon: <Type size={16} /> },
+	rectangle: { label: 'toolRectangle', shortcut: 'B', icon: <Square size={16} /> },
+	ellipse: { label: 'toolEllipse', shortcut: 'O', icon: <Circle size={16} /> },
+	polyline: { label: 'toolPolyline', shortcut: 'L', icon: <LineIcon d="M3 18 9 7l6 9 6-11" /> },
+	quadCurve: { label: 'toolQuadCurve', shortcut: 'C', icon: <LineIcon d="M3 19Q12-3 21 19" /> },
+	cubicCurve: { label: 'toolCubicCurve', shortcut: 'Shift+C', icon: <LineIcon d="M3 18C8 0 16 24 21 6" /> },
+	dilCase: { label: 'toolDilCase', shortcut: 'D', icon: <Microchip size={16} /> },
 }
 
-/** Hints shown while a tool is active, since the tools are used differently (click, drag, or click points). */
-const toolHints: Partial<Record<ToolId, string>> = {
-	text: 'Click to place a text, then edit it in the inspector',
-	label: 'Click to place a label, then edit it in the inspector',
-	rectangle: 'Drag to draw a rectangle',
-	ellipse: 'Drag to draw an ellipse',
-	polyline: 'Click to add points, double-click to finish',
-	quadCurve: 'Drag from start to end (or click both), then click to set the bend',
-	cubicCurve: 'Drag from start to end (or click both), then click twice to set the bends',
-	dilCase: 'Click to place a DIL case',
+/** Message keys of the hints shown while a tool is active, since the tools are used differently (click, drag, or click points). */
+const toolHints: Partial<Record<ToolId, 'hintText' | 'hintLabel' | 'hintRectangle' | 'hintEllipse' | 'hintPolyline' | 'hintQuadCurve' | 'hintCubicCurve' | 'hintDilCase'>> = {
+	text: 'hintText',
+	label: 'hintLabel',
+	rectangle: 'hintRectangle',
+	ellipse: 'hintEllipse',
+	polyline: 'hintPolyline',
+	quadCurve: 'hintQuadCurve',
+	cubicCurve: 'hintCubicCurve',
+	dilCase: 'hintDilCase',
 }
 
 /**
@@ -89,12 +91,13 @@ const FigurePalette = lazyComponent(() => import('./FigurePalette').then((m) => 
 /** The vertical strip of drawing tools and snap toggles for the editor described by [tools]. */
 export function ToolStrip({ tools, className = '' }: { tools: ToolsState; className?: string }) {
 	const disabled = !tools.toolsEnabled
-	const hint = toolHints[tools.tool]
+	const hintKey = toolHints[tools.tool]
+	const hint = hintKey && t(hintKey)
 	const [figures, setFigures] = useState(false)
 	const closeFigures = useCallback(() => setFigures(false), [])
 	const showFigures = figures && !disabled && tools.target !== 'circuit'
 	return (
-		<div className={`tool-strip ${className}`} role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
+		<div className={`tool-strip ${className}`} role="toolbar" aria-label={t('drawingTools')} aria-orientation="vertical">
 			{tools.tools.map((id) => {
 				const info = toolInfo[id]
 				const active = tools.tool === id
@@ -105,7 +108,7 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 						className={`icon-btn${active ? ' active' : ''}`}
 						aria-pressed={active}
 						disabled={disabled}
-						title={`${info.label} (${formatShortcut(info.shortcut)})`}
+						title={t('toolTitle', t(info.label), formatShortcut(info.shortcut))}
 						onClick={() => void toolsApi.setTool(id)}
 					>
 						{info.icon}
@@ -119,7 +122,7 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 					aria-pressed={showFigures}
 					aria-haspopup="dialog"
 					disabled={disabled}
-					title="Figures: gate shapes, multiplexer, ALU, …"
+					title={t('figuresTitle')}
 					onClick={() => setFigures(!figures)}
 				>
 					<Shapes size={16} />
@@ -131,7 +134,7 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 				className={`icon-btn${tools.gridSnap ? ' active' : ''}`}
 				aria-pressed={tools.gridSnap}
 				disabled={disabled}
-				title="Snap to grid"
+				title={t('snapToGrid')}
 				onClick={() => void toolsApi.toggleGridSnap()}
 			>
 				<Grid3x3 size={16} />
@@ -141,7 +144,7 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 				className={`icon-btn${tools.componentSnap ? ' active' : ''}`}
 				aria-pressed={tools.componentSnap}
 				disabled={disabled}
-				title="Snap to components (align)"
+				title={t('snapToComponentsAlign')}
 				onClick={() => void toolsApi.toggleComponentSnap()}
 			>
 				<Magnet size={16} />

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { t } from '../i18n/en/common'
 
 interface Props {
 	/** What failed, for the message, e.g. "This panel". */
@@ -31,9 +32,9 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 		if (this.props.fallback) return this.props.fallback(error, this.retry)
 		return (
 			<div className="empty-small" role="alert" style={{ color: 'var(--danger)' }}>
-				{this.props.label ?? 'This view'} could not be shown.{' '}
+				{t('notShown', this.props.label ?? t('thisView'))}{' '}
 				<button type="button" className="link-btn" onClick={this.retry}>
-					Try again
+					{t('tryAgain')}
 				</button>
 			</div>
 		)

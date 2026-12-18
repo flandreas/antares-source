@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { engine } from '../../../core/engine'
 import { truthTableApi, inputValue, outputValue, type CellValue, type TableData } from './api'
+import { t } from '../../../i18n/en/truthtableEditor'
 
 /** A rectangular range of output cells; columns are output indices. */
 interface Range {
@@ -124,7 +125,7 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 			const text = e.clipboardData?.getData('text/plain') ?? ''
 			// A single value fills the whole selection
 			if (/^\s*[01xX]\s*$/.test(text)) return fill(text.trim().toUpperCase() as CellValue)
-			void truthTableApi.paste(r.top, inputs + r.left, text).then((error) => error && engine.message('error', 'Paste', error))
+			void truthTableApi.paste(r.top, inputs + r.left, text).then((error) => error && engine.message('error', t('paste'), error))
 		}
 		el.addEventListener('copy', onCopy)
 		el.addEventListener('paste', onPaste)
@@ -170,7 +171,7 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 			tabIndex={0}
 			onKeyDown={onKeyDown}
 			role="grid"
-			aria-label="Truth table"
+			aria-label={t('truthTable')}
 			aria-readonly={!editable}
 		>
 			<table>
@@ -217,7 +218,7 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 					))}
 				</tbody>
 			</table>
-			{table.truncated && <div className="hint subtle">Showing the first {rows} of {table.rows} rows.</div>}
+			{table.truncated && <div className="hint subtle">{t('truncated', rows, table.rows)}</div>}
 		</div>
 	)
 }

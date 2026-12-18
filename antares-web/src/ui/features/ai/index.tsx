@@ -4,6 +4,7 @@ import { MessageSquareText } from 'lucide-react'
 import { matches } from '../../commands'
 import { appMenuContributions, lazyComponent, register, shortcutDocs } from '../registry'
 import { chat, useChat } from './chat'
+import { t } from '../../../i18n/en/ai'
 import './ai.css'
 
 const SHORTCUT = 'Mod+Alt+A'
@@ -15,7 +16,7 @@ register(appMenuContributions.tools, (c) => c.id, {
 	id: 'ai',
 	entries: () => [
 		{
-			label: chat.state.open ? 'Hide AI Assistant' : 'AI Assistant',
+			label: chat.state.open ? t('hide') : t('show'),
 			icon: <MessageSquareText size={15} />,
 			shortcut: SHORTCUT,
 			onSelect: () => chat.toggle(),
@@ -32,4 +33,11 @@ const onKey = (e: KeyboardEvent) => {
 window.addEventListener('keydown', onKey)
 import.meta.hot?.dispose(() => window.removeEventListener('keydown', onKey))
 
-register(shortcutDocs, (d) => d.label, { group: 'Tools', label: 'Toggle AI assistant', keys: SHORTCUT })
+// Keyed without the label, which can't be looked up while modules load
+register(shortcutDocs, (d) => `${d.group}/${d.keys}`, {
+	group: 'Tools',
+	get label() {
+		return t('toggle')
+	},
+	keys: SHORTCUT,
+})

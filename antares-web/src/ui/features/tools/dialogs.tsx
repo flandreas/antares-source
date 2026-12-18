@@ -8,6 +8,7 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { formatShortcut, isTypingTarget, useEngineCanvas, useStoredState } from '../../hooks'
 import { toolsApi, useCanEditPorts, usePorts, useSymbolHistory, useToolsState, type CircuitPort } from './api'
 import { ToolStrip, useToolShortcuts } from './ToolStrip'
+import { t } from '../../../i18n/en/toolDialogs'
 
 /** ---- Symbol of a single sub-circuit */
 
@@ -56,11 +57,11 @@ function SymbolDialog({ name, done }: { name: string; done: (apply: boolean | nu
 	}, [])
 
 	return (
-		<DialogFrame title={`Symbol of “${name}”`} onCancel={() => close(false)} wide>
+		<DialogFrame title={t('symbolTitle', name)} onCancel={() => close(false)} wide>
 			<div className="symbol-dialog-body">
 				{tools && <ToolStrip tools={tools} className="in-dialog" />}
 				<div className="symbol-dialog-canvas">
-					<canvas ref={canvas} aria-label="Symbol editor" />
+					<canvas ref={canvas} aria-label={t('symbolEditor')} />
 				</div>
 			</div>
 			<div className="dialog-actions symbol-dialog-actions">
@@ -68,7 +69,7 @@ function SymbolDialog({ name, done }: { name: string; done: (apply: boolean | nu
 					type="button"
 					className="icon-btn"
 					disabled={!history?.canUndo}
-					title={`Undo (${formatShortcut('Mod+Z')})`}
+					title={t('undo', formatShortcut('Mod+Z'))}
 					onClick={() => void toolsApi.undoSymbol(false)}
 				>
 					<Undo2 size={15} />
@@ -77,17 +78,17 @@ function SymbolDialog({ name, done }: { name: string; done: (apply: boolean | nu
 					type="button"
 					className="icon-btn"
 					disabled={!history?.canRedo}
-					title={`Redo (${formatShortcut('Mod+Shift+Z')})`}
+					title={t('redo', formatShortcut('Mod+Shift+Z'))}
 					onClick={() => void toolsApi.undoSymbol(true)}
 				>
 					<Redo2 size={15} />
 				</button>
-				<span className="tools-note symbol-dialog-hint">Changes apply only to this use of the sub-circuit.</span>
+				<span className="tools-note symbol-dialog-hint">{t('symbolHint')}</span>
 				<button type="button" className="btn" onClick={() => close(false)}>
-					Cancel
+					{t('cancel')}
 				</button>
 				<button type="button" className="btn btn-primary" onClick={() => close(true)}>
-					Apply
+					{t('apply')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -114,21 +115,21 @@ function PortRenamingDialog({ done }: { done: () => void }) {
 	}
 
 	return (
-		<DialogFrame title="Rename inputs and outputs" onCancel={done}>
+		<DialogFrame title={t('renameTitle')} onCancel={done}>
 			<div className="dialog-body port-renaming">
 				<label className="port-renaming-zoom">
 					<input type="checkbox" checked={zoom} onChange={(e) => setZoom(e.target.checked)} />
-					Zoom to the selected port
+					{t('zoomToPort')}
 				</label>
 				{!ports ? (
 					<div className="port-renaming-table" />
 				) : ports.length === 0 ? (
-					<div className="empty-small">This circuit has no inputs or outputs.</div>
+					<div className="empty-small">{t('noPorts')}</div>
 				) : (
 					<div className="port-renaming-table" role="table">
 						<div className="port-renaming-row header" role="row">
-							<span role="columnheader">Name</span>
-							<span role="columnheader">Type</span>
+							<span role="columnheader">{t('name')}</span>
+							<span role="columnheader">{t('type')}</span>
 						</div>
 						{ports.map((port) => (
 							<PortRow
@@ -148,7 +149,7 @@ function PortRenamingDialog({ done }: { done: () => void }) {
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn btn-primary" onClick={done}>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -186,7 +187,7 @@ function PortRow({
 				className="input"
 				value={draft}
 				readOnly={!editable}
-				aria-label={`Name of ${port.name}`}
+				aria-label={t('nameOf', port.name)}
 				onFocus={(e) => {
 					onFocus()
 					e.target.select()
@@ -236,33 +237,30 @@ function EmbedDialog({ themes, done }: { themes: string[]; done: () => void }) {
 	}, [shownTheme])
 	const copy = async () => {
 		await navigator.clipboard.writeText(code)
-		engine.message('success', '', 'Embed code copied')
+		engine.message('success', '', t('copied'))
 	}
 	return (
-		<DialogFrame title="Embed in a web page" onCancel={done} wide>
+		<DialogFrame title={t('embedTitle')} onCancel={done} wide>
 			<div className="dialog-body embed-dialog">
 				<label className="embed-theme">
-					<span>Theme</span>
+					<span>{t('theme')}</span>
 					<select className="input select" value={theme} onChange={(e) => setTheme(e.target.value)}>
-						{themes.map((t) => (
-							<option key={t} value={t}>
-								{t}
+						{themes.map((name) => (
+							<option key={name} value={name}>
+								{name}
 							</option>
 						))}
 					</select>
 				</label>
 				<textarea className="input embed-code" readOnly value={code} rows={8} spellCheck={false} onFocus={(e) => e.target.select()} />
-				<p className="tools-note">
-					The HTML shows this circuit in the online viewer. It only works for projects that are published online,
-					not for projects stored only in this browser.
-				</p>
+				<p className="tools-note">{t('embedNote')}</p>
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn" disabled={!code} onClick={copy}>
-					<Copy size={14} /> Copy
+					<Copy size={14} /> {t('copy')}
 				</button>
 				<button type="button" className="btn btn-primary" onClick={done}>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>

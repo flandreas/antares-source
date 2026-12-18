@@ -6,23 +6,21 @@ import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { analysisApi, type Statistics, type UnconnectedScope, type UnconnectedType } from './api'
 import { bottomPanel } from './store'
+import { t } from '../../../i18n/en/analysisDialogs'
+import { formatNumber } from '../../../i18n'
 
 const TYPE_STORAGE_KEY = 'antares.unconnectedType'
 
-const TYPES: Array<{ id: UnconnectedType; label: string; description: string }> = [
-	{ id: 'inputs', label: 'Inputs', description: 'Component inputs without a wire.' },
-	{ id: 'outputs', label: 'Outputs', description: 'Component outputs without a wire.' },
-	{
-		id: 'all',
-		label: 'All',
-		description: 'All unconnected pins, plus tunnels without counterpart or name and wires with an open end.',
-	},
+const TYPES: Array<{ id: UnconnectedType; label: () => string; description: () => string }> = [
+	{ id: 'inputs', label: () => t('typeInputs'), description: () => t('typeInputsDescription') },
+	{ id: 'outputs', label: () => t('typeOutputs'), description: () => t('typeOutputsDescription') },
+	{ id: 'all', label: () => t('typeAll'), description: () => t('typeAllDescription') },
 ]
 
 function storedType(): UnconnectedType {
 	try {
-		const t = localStorage.getItem(TYPE_STORAGE_KEY)
-		return TYPES.some((x) => x.id === t) ? (t as UnconnectedType) : 'inputs'
+		const stored = localStorage.getItem(TYPE_STORAGE_KEY)
+		return TYPES.some((x) => x.id === stored) ? (stored as UnconnectedType) : 'inputs'
 	} catch {
 		return 'inputs'
 	}
@@ -53,7 +51,7 @@ function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: Unconn
 	}
 
 	return (
-		<DialogFrame title="Find unconnected ports" onCancel={onClose}>
+		<DialogFrame title={t('findUnconnectedTitle')} onCancel={onClose}>
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -62,12 +60,12 @@ function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: Unconn
 			>
 				<div className="dialog-body analysis-form">
 					<div className="field">
-						<span className="field-label">Search in</span>
-						<div className="segmented" role="radiogroup" aria-label="Search in">
+						<span className="field-label">{t('searchIn')}</span>
+						<div className="segmented" role="radiogroup" aria-label={t('searchIn')}>
 							{(
 								[
-									['circuit', `Circuit “${engine.state.circuit?.name ?? ''}”`],
-									['project', 'Whole project'],
+									['circuit', t('scopeCircuit', engine.state.circuit?.name ?? '')],
+									['project', t('scopeProject')],
 								] as const
 							).map(([id, label]) => (
 								<button
@@ -88,22 +86,22 @@ function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: Unconn
 						</div>
 					</div>
 					<div className="field">
-						<span className="field-label">Look for</span>
-						<div className="analysis-options" role="radiogroup" aria-label="Look for">
-							{TYPES.map((t) => (
-								<label key={t.id} className={`analysis-option${type === t.id ? ' selected' : ''}`}>
+						<span className="field-label">{t('lookFor')}</span>
+						<div className="analysis-options" role="radiogroup" aria-label={t('lookFor')}>
+							{TYPES.map((option) => (
+								<label key={option.id} className={`analysis-option${type === option.id ? ' selected' : ''}`}>
 									<input
 										type="radio"
 										name="unconnected-type"
-										checked={type === t.id}
+										checked={type === option.id}
 										onChange={() => {
-											setType(t.id)
+											setType(option.id)
 											setNothing(false)
 										}}
 									/>
 									<span>
-										<strong>{t.label}</strong>
-										<span>{t.description}</span>
+										<strong>{option.label()}</strong>
+										<span>{option.description()}</span>
 									</span>
 								</label>
 							))}
@@ -111,16 +109,16 @@ function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: Unconn
 					</div>
 					{nothing && (
 						<div className="analysis-result-ok" role="status">
-							Nothing found – {scope === 'project' ? 'all circuits are' : 'the circuit is'} fully connected.
+							{scope === 'project' ? t('nothingFoundProject') : t('nothingFoundCircuit')}
 						</div>
 					)}
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={onClose}>
-						Close
+						{t('close')}
 					</button>
 					<button type="submit" className="btn btn-primary" autoFocus>
-						Find
+						{t('find')}
 					</button>
 				</div>
 			</form>
@@ -132,14 +130,10 @@ function FindUnconnectedDialog({ initialScope, onClose }: { initialScope: Unconn
 
 type StatisticsTab = 'immediate' | 'flat' | 'deep'
 
-const STATISTICS_TABS: Array<{ id: StatisticsTab; label: string; description: string }> = [
-	{ id: 'immediate', label: 'Immediate', description: 'Components placed directly in this circuit.' },
-	{
-		id: 'flat',
-		label: 'Flat',
-		description: 'Components on all levels of sub-circuits; sub-circuits that are implemented by a script count as one component.',
-	},
-	{ id: 'deep', label: 'Deep', description: 'Components on all levels, including the insides of scripted sub-circuits.' },
+const STATISTICS_TABS: Array<{ id: StatisticsTab; label: () => string; description: () => string }> = [
+	{ id: 'immediate', label: () => t('tabImmediate'), description: () => t('tabImmediateDescription') },
+	{ id: 'flat', label: () => t('tabFlat'), description: () => t('tabFlatDescription') },
+	{ id: 'deep', label: () => t('tabDeep'), description: () => t('tabDeepDescription') },
 ]
 
 /** Counts the components of the displayed (sub-)circuit. */
@@ -155,45 +149,42 @@ function StatisticsDialog({ statistics, onClose }: { statistics: Statistics; onC
 	const [tab, setTab] = useState<StatisticsTab>('immediate')
 	const entries = statistics[tab]
 	const total = useMemo(() => entries.reduce((sum, e) => sum + e.count, 0), [entries])
-	const info = STATISTICS_TABS.find((t) => t.id === tab)!
+	const info = STATISTICS_TABS.find((x) => x.id === tab)!
 	return (
-		<DialogFrame title={`Statistics of “${statistics.circuit}”`} onCancel={onClose}>
+		<DialogFrame title={t('statisticsOf', statistics.circuit)} onCancel={onClose}>
 			<div className="tabs analysis-dialog-tabs" role="tablist">
-				{STATISTICS_TABS.map((t) => (
+				{STATISTICS_TABS.map((x) => (
 					<button
-						key={t.id}
+						key={x.id}
 						type="button"
 						role="tab"
-						aria-selected={tab === t.id}
-						className={tab === t.id ? 'selected' : ''}
-						onClick={() => setTab(t.id)}
+						aria-selected={tab === x.id}
+						className={tab === x.id ? 'selected' : ''}
+						onClick={() => setTab(x.id)}
 					>
-						{t.label}
+						{x.label()}
 					</button>
 				))}
 			</div>
-			<p className="analysis-dialog-hint">{info.description}</p>
-			<div className="statistics-list" role="table" aria-label={`${info.label} statistics`}>
-				{entries.length === 0 && <div className="empty-small">The circuit is empty.</div>}
+			<p className="analysis-dialog-hint">{info.description()}</p>
+			<div className="statistics-list" role="table" aria-label={t('statisticsTable', info.label())}>
+				{entries.length === 0 && <div className="empty-small">{t('circuitEmpty')}</div>}
 				{entries.map((e) => (
 					<div key={`${e.subCircuit}:${e.name}`} className="statistics-row" role="row">
 						<span className="statistics-count" role="cell">
-							{e.count}
+							{formatNumber(e.count)}
 						</span>
 						<span className={`statistics-name${e.scripted ? ' scripted' : ''}`} role="cell">
-							{e.subCircuit && <Boxes size={13} aria-label="Sub-circuit" />}
+							{e.subCircuit && <Boxes size={13} aria-label={t('subCircuit')} />}
 							<span className="truncate">{e.name}</span>
 						</span>
 					</div>
 				))}
 			</div>
 			<div className="dialog-actions analysis-dialog-footer">
-				<span className="subtle">
-					{total} {total === 1 ? 'component' : 'components'} · {entries.length} {entries.length === 1 ? 'kind' : 'kinds'} ·{' '}
-					{statistics.nets[tab]} {statistics.nets[tab] === 1 ? 'net' : 'nets'}
-				</span>
+				<span className="subtle">{t('statisticsSummary', total, entries.length, statistics.nets[tab])}</span>
 				<button type="button" className="btn btn-primary" onClick={onClose} autoFocus>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -208,28 +199,25 @@ export function showPropagationDelay() {
 		const delay = await analysisApi.propagationDelay()
 		const circuit = engine.state.circuit?.name ?? ''
 		return (done) => (
-			<DialogFrame title="Propagation delay" onCancel={() => done(null)}>
+			<DialogFrame title={t('propagationDelay')} onCancel={() => done(null)}>
 				<div className="dialog-body">
 					{delay < 0 ? (
 						<div className="analysis-delay undefined">
 							<TriangleAlert size={18} />
-							<span>The propagation delay of “{circuit}” cannot be calculated, because it has no connected inputs or outputs.</span>
+							<span>{t('delayUndefined', circuit)}</span>
 						</div>
 					) : (
 						<div className="analysis-delay">
 							<span className="analysis-delay-value">
-								{delay} <small>ns</small>
+								{formatNumber(delay)} <small>ns</small>
 							</span>
-							<span>
-								The longest time a change at an input of “{circuit}” needs to reach an output, summed up over the
-								components on the way.
-							</span>
+							<span>{t('delayExplanation', circuit)}</span>
 						</div>
 					)}
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn btn-primary" onClick={() => done(null)} autoFocus>
-						Close
+						{t('close')}
 					</button>
 				</div>
 			</DialogFrame>

@@ -6,6 +6,8 @@ import { DialogFrame, dialogs } from '../../Dialogs'
 import { offerUndo } from '../../projectActions'
 import { circuitPath, keepVersion, storeFolder, type Version } from '.'
 import './history.css'
+import { locale } from '../../../i18n'
+import { t } from '../../../i18n/en/historyDialog'
 
 const versions = (path: string) => engine.call<Version[]>(['$host', 'versions'], path)
 const versionContent = (id: number) => engine.call<string | null>(['$host', 'versionContent'], id)
@@ -13,13 +15,13 @@ const versionContent = (id: number) => engine.call<string | null>(['$host', 'ver
 /** The UUID of the circuit stored at [path]. */
 const uuidOf = (path: string) => /([^/]+)\.cir$/.exec(path)?.[1] ?? ''
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
+const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
 
 /** "Today, 14:32" or "12 Dec 2026, 14:32". */
 function when(time: number): string {
 	const date = new Date(time)
-	return date.toDateString() === new Date().toDateString() ? `Today, ${timeFormat.format(date)}` : dateFormat.format(date)
+	return date.toDateString() === new Date().toDateString() ? t('today', timeFormat.format(date)) : dateFormat.format(date)
 }
 
 /** Shows the versions of [circuit], or the deleted circuits of the open project if [circuit] is null. */
@@ -77,18 +79,18 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 			const uuid = uuidOf(selected.path)
 			const xml = await versionContent(selected.id)
 			// The version being replaced is kept too, so restoring can be undone
-			const before = deleted ? null : await keepVersion('Before restoring', uuid)
+			const before = deleted ? null : await keepVersion(t('beforeRestoring'), uuid)
 			if (!xml || !(await engine.api.restoreVersion(uuid, xml))) {
-				engine.message('warning', '', 'This version could not be restored.')
+				engine.message('warning', '', t('couldNotRestore'))
 				return
 			}
 			onClose()
-			const name = circuit?.name ?? selected.name ?? 'the circuit'
+			const name = circuit?.name ?? selected.name ?? t('theCircuit')
 			if (before === null) {
-				engine.message('success', '', `Restored “${name}”`)
+				engine.message('success', '', t('restored', name))
 				return
 			}
-			offerUndo(`Restored “${name}” as of ${when(selected.time)}`, async () => {
+			offerUndo(t('restoredAsOf', name, when(selected.time)), async () => {
 				const previous = await versionContent(before)
 				if (previous) await engine.api.restoreVersion(uuid, previous)
 			})
@@ -97,11 +99,11 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 		}
 	}
 
-	const title = deleted ? 'Deleted circuits' : `Version history of “${circuit.name}”`
+	const title = deleted ? t('deletedCircuits') : t('historyOf', circuit.name)
 	const empty = deleted
-		? 'No deleted circuits of this project are kept in this browser.'
-		: 'No earlier versions yet. While you edit, a version is kept every few minutes, and before changes such as extracting a sub-circuit or applying AI suggestions.'
-	const rows = useMemo(() => versions.map((v) => ({ v, label: deleted ? (v.name ?? 'Unnamed circuit') : when(v.time), detail: deleted ? `Deleted ${when(v.time)}` : v.reason })), [versions, deleted])
+		? t('noDeleted')
+		: t('noVersions')
+	const rows = useMemo(() => versions.map((v) => ({ v, label: deleted ? (v.name ?? t('unnamed')) : when(v.time), detail: deleted ? t('deleted', when(v.time)) : v.reason })), [versions, deleted])
 
 	return (
 		<DialogFrame title={title} onCancel={onClose} wide>
@@ -111,7 +113,7 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 				</div>
 			) : (
 				<div className="history">
-					<div className="history-list" role="listbox" aria-label={deleted ? 'Deleted circuits' : 'Versions'}>
+					<div className="history-list" role="listbox" aria-label={deleted ? t('deletedCircuits') : t('versions')}>
 						{rows.map(({ v, label, detail }) => (
 							<button
 								key={v.id}
@@ -128,25 +130,25 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 					</div>
 					<div className="history-preview">
 						{preview === undefined ? null : preview === null ? (
-							<span className="subtle">No preview</span>
+							<span className="subtle">{t('noPreview')}</span>
 						) : preview === '' ? (
-							<span className="subtle">Empty circuit</span>
+							<span className="subtle">{t('emptyCircuit')}</span>
 						) : (
-							<img src={preview} alt="Preview of the selected version" />
+							<img src={preview} alt={t('previewAlt')} />
 						)}
 					</div>
 				</div>
 			)}
 			<div className="dialog-actions">
 				<span className="subtle history-note">
-					{deleted ? 'Restoring adds the circuit to the project again.' : 'Restoring replaces the circuit; you can undo it.'}
+					{deleted ? t('restoreAddsNote') : t('restoreReplacesNote')}
 				</span>
 				<button type="button" className="btn" onClick={onClose}>
-					{versions.length === 0 ? 'Close' : 'Cancel'}
+					{versions.length === 0 ? t('close') : t('cancel')}
 				</button>
 				{versions.length > 0 && (
 					<button type="button" className="btn btn-primary" disabled={!selected || busy} onClick={() => void restore()}>
-						{deleted ? 'Restore circuit' : 'Restore this version'}
+						{deleted ? t('restoreCircuit') : t('restoreVersion')}
 					</button>
 				)}
 			</div>

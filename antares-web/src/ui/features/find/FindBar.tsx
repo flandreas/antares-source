@@ -6,12 +6,9 @@ import type { DocumentEditorProps } from '../registry'
 import { formatShortcut } from '../../hooks'
 import { findApi, type FindMatch, type FindResult } from './api'
 import { findBar, useFindBar } from './store'
+import { t } from '../../../i18n/en/find'
 
-const MATCH_LABELS: Record<FindMatch, string> = {
-	contains: 'Contains',
-	startsWith: 'Starts with',
-	entireWord: 'Entire word',
-}
+const MATCHES: FindMatch[] = ['contains', 'startsWith', 'entireWord']
 
 const EMPTY: FindResult = { count: 0, current: 0 }
 
@@ -83,10 +80,10 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 	const status = !text.trim()
 		? ''
 		: result.count === 0
-			? 'No matches'
+			? t('noMatches')
 			: result.current > 0
-				? `${result.current} of ${result.count}`
-				: `${result.count} ${result.count === 1 ? 'match' : 'matches'}`
+				? t('matchOf', result.current, result.count)
+				: t('matches', result.count)
 
 	return (
 		<div
@@ -105,8 +102,8 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 				ref={input}
 				className="find-input"
 				value={text}
-				placeholder="Find in circuit"
-				aria-label="Find in circuit"
+				placeholder={t('findInCircuit')}
+				aria-label={t('findInCircuit')}
 				spellCheck={false}
 				onChange={(e) => setText(e.target.value)}
 				onKeyDown={(e) => {
@@ -128,7 +125,7 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 				className={`find-toggle${ignoreCase ? '' : ' on'}`}
 				aria-pressed={!ignoreCase}
 				onClick={() => setIgnoreCase(!ignoreCase)}
-				title="Match case"
+				title={t('matchCase')}
 			>
 				Aa
 			</button>
@@ -136,12 +133,12 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 				className="find-match"
 				value={match}
 				onChange={(e) => setMatch(e.target.value as FindMatch)}
-				aria-label="Match"
-				title="How the text must match"
+				aria-label={t('match')}
+				title={t('howToMatch')}
 			>
-				{(Object.keys(MATCH_LABELS) as FindMatch[]).map((m) => (
+				{MATCHES.map((m) => (
 					<option key={m} value={m}>
-						{MATCH_LABELS[m]}
+						{t(m)}
 					</option>
 				))}
 			</select>
@@ -151,7 +148,7 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 				className="icon-btn small"
 				disabled={result.count === 0}
 				onClick={() => navigate(false)}
-				title="Previous match (Shift+Enter)"
+				title={t('previousMatch')}
 			>
 				<ChevronUp size={15} />
 			</button>
@@ -160,11 +157,11 @@ function FindBarContent({ state, focusRequest }: DocumentEditorProps & { focusRe
 				className="icon-btn small"
 				disabled={result.count === 0}
 				onClick={() => navigate(true)}
-				title="Next match (Enter)"
+				title={t('nextMatch')}
 			>
 				<ChevronDown size={15} />
 			</button>
-			<button type="button" className="icon-btn small" onClick={close} title={`Close (Esc) · reopen with ${formatShortcut('Mod+F')}`}>
+			<button type="button" className="icon-btn small" onClick={close} title={t('closeFind', formatShortcut('Mod+F'))}>
 				<X size={15} />
 			</button>
 		</div>

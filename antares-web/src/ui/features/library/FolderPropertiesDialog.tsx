@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { DialogFrame } from '../../Dialogs'
 import type { FolderInfo, Translations } from './api'
-import { LanguageSwitch, type LanguageCode } from './fields'
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+import { initialLanguage, type LanguageCode, LanguageSwitch } from './fields'
+import { t } from '../../../i18n/en/library'
 
 /** Edits the translated name of a folder, like the desktop's `LibraryFolderPropertiesPanel`. */
 export function FolderPropertiesDialog({
@@ -16,15 +15,15 @@ export function FolderPropertiesDialog({
 	done: (name: Translations | null) => void
 }) {
 	const [name, setName] = useState<Translations>(info.name)
-	const [language, setLanguage] = useState<LanguageCode>('en')
+	const [language, setLanguage] = useState<LanguageCode>(() => initialLanguage(info.name))
 	const missing = !Object.values(name).some((v) => v.trim())
 	const contents = [
-		info.circuits > 0 && plural(info.circuits, 'circuit'),
-		info.items > 0 && plural(info.items, info.circuits > 0 ? 'other item' : 'item'),
-		info.folders > 0 && plural(info.folders, 'sub-folder'),
+		info.circuits > 0 && t('circuits', info.circuits),
+		info.items > 0 && (info.circuits > 0 ? t('otherItems', info.items) : t('items', info.items)),
+		info.folders > 0 && t('subFolders', info.folders),
 	].filter(Boolean)
 	return (
-		<DialogFrame title="Folder properties" onCancel={() => done(null)}>
+		<DialogFrame title={t('folderProperties')} onCancel={() => done(null)}>
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -34,7 +33,7 @@ export function FolderPropertiesDialog({
 				<div className="dialog-body library-form">
 					<div className="field">
 						<div className="field-label-row">
-							<span className="field-label">Name</span>
+							<span className="field-label">{t('name')}</span>
 							<LanguageSwitch value={language} onChange={setLanguage} filled={name} />
 						</div>
 						<input
@@ -42,19 +41,19 @@ export function FolderPropertiesDialog({
 							value={name[language] ?? ''}
 							readOnly={!editable}
 							autoFocus
-							aria-label={`Name (${language})`}
+							aria-label={t('nameIn', language)}
 							onChange={(e) => setName({ ...name, [language]: e.target.value })}
 						/>
-						{missing && <div className="field-error">Please enter a name.</div>}
+						{missing && <div className="field-error">{t('enterName')}</div>}
 					</div>
-					<p className="subtle library-stats">{contents.length > 0 ? `Contains ${contents.join(', ')}.` : 'This folder is empty.'}</p>
+					<p className="subtle library-stats">{contents.length > 0 ? t('contains', contents.join(', ')) : t('folderEmpty')}</p>
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(null)}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-primary" disabled={!editable || missing}>
-						Save
+						{t('save')}
 					</button>
 				</div>
 			</form>

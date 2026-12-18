@@ -299,6 +299,31 @@ async function runSuite(browser, engineMode) {
 		await page.waitForFunction((name) => window.engine.projects.some((p) => p.name === name), projectName, { timeout: 10_000 })
 		console.log(`  [ok] Deleted “${projectName}” and restored it with Undo`)
 
+		// 9. Switch to German and the European symbol style: the editor restarts in German (UI and Kotlin texts),
+		// with the new symbol style, in the same project
+		await page.locator('.project-list button.project-open', { hasText: projectName }).first().click()
+		await page.waitForSelector('.projects-hero', { state: 'detached', timeout: 15_000 })
+		await page.locator('.topbar button[title="Preferences"]').click()
+		const languageSelect = page.locator('.prefs select').first()
+		await languageSelect.selectOption('de')
+		const symbolStyle = page.locator('.prefs .prefs-row', { hasText: 'Symbol style' }).locator('select')
+		await symbolStyle.selectOption('IEC')
+		await Promise.all([
+			page.waitForEvent('load', { timeout: 30_000 }),
+			page.locator('.dialog button', { hasText: 'Apply and restart' }).click(),
+		])
+		await page.waitForFunction((name) => window.engine?.started && window.engine.state.project?.name === name, projectName, {
+			timeout: 30_000,
+		})
+		assert((await page.evaluate(() => document.documentElement.lang)) === 'de', 'the page is German')
+		await page.locator('button[role="tab"]', { hasText: 'Simulieren' }).waitFor({ timeout: 10_000 })
+		await page.locator('.topbar button[title="Einstellungen"]').waitFor({ timeout: 10_000 })
+		const palette = await page.evaluate(() => JSON.stringify(window.engine.palette))
+		assert(palette.includes('Schalter'), 'Kotlin component names are German')
+		const display = await page.evaluate(async () => JSON.parse(await window.engine.api.displayPreferences()))
+		assert(display.some((p) => p.value === 'IEC' && p.label === 'Symbol-Stil'), 'the symbol style is IEC, labelled in German')
+		console.log('  [ok] Switched to German and IEC symbols: UI and component names are German, the project stayed open')
+
 		assert(errors.length === 0, `Console/page errors detected:\n${errors.join('\n')}`)
 		console.log(`=== PASS: ${label} (0 console errors) ===`)
 	} finally {

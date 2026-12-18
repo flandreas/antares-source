@@ -4,6 +4,7 @@ import { EmptyState } from '../../EmptyState'
 import { dialogs } from '../../Dialogs'
 import type { DocumentEditorProps } from '../registry'
 import { paramsApi, useParamDefinitions, type ParamDefinition, type ParamDefinitions, type ParamDraft } from './api'
+import { t } from '../../../i18n/en/paramsPanel'
 
 /**
  * Parameter definitions of the open circuit (desktop: "Parameter Definitions" dialog of the circuit's
@@ -15,16 +16,16 @@ export function ParamsPanel(_: DocumentEditorProps) {
 	const [adding, setAdding] = useState(false)
 
 	if (defs === undefined) return <div className="panel-scroll inspector-body" />
-	if (!defs) return <div className="inspector-empty">Open a circuit to define its parameters.</div>
+	if (!defs) return <div className="inspector-empty">{t('noCircuit')}</div>
 
 	const selected = adding ? null : (defs.items.find((d) => d.name === selectedName) ?? null)
 	const editable = defs.editable
 
 	const remove = async (d: ParamDefinition) => {
 		const ok = await dialogs.confirm({
-			title: 'Remove parameter',
-			message: `Remove the parameter “${d.name}”? Expressions using it will no longer evaluate. You can undo this.`,
-			confirmLabel: 'Remove',
+			title: t('removeTitle'),
+			message: t('removeMessage', d.name),
+			confirmLabel: t('remove'),
 			danger: true,
 		})
 		if (!ok) return
@@ -36,7 +37,7 @@ export function ParamsPanel(_: DocumentEditorProps) {
 		<div className="panel-scroll inspector-body">
 			<section className="prop-group">
 				<div className="params-head">
-					<h3>Parameter definitions</h3>
+					<h3>{t('definitions')}</h3>
 					<button
 						type="button"
 						className="btn btn-sm"
@@ -46,17 +47,20 @@ export function ParamsPanel(_: DocumentEditorProps) {
 							setSelectedName(null)
 						}}
 					>
-						<Plus size={14} /> New parameter
+						<Plus size={14} /> {t('newParameter')}
 					</button>
 				</div>
 				{!editable && <div className="hint params-hint">{readOnlyReason()}</div>}
 				{defs.items.length === 0 && !adding ? (
-					<EmptyState icon={<SlidersHorizontal size={18} />} title="No parameters yet">
-						Parameters make this circuit generic. Define e.g. a bit width <code>n</code> and use it as <code>=n</code> in
-						properties of its parts; each placed instance can then set its own value.
+					<EmptyState icon={<SlidersHorizontal size={18} />} title={t('emptyTitle')}>
+						{t('emptyBefore')}
+						<code>n</code>
+						{t('emptyMiddle')}
+						<code>=n</code>
+						{t('emptyAfter')}
 					</EmptyState>
 				) : (
-					<ul className="params-list" role="listbox" aria-label="Parameters">
+					<ul className="params-list" role="listbox" aria-label={t('parameters')}>
 						{defs.items.map((d) => (
 							<li key={d.name}>
 								<button
@@ -79,7 +83,7 @@ export function ParamsPanel(_: DocumentEditorProps) {
 						))}
 						{adding && (
 							<li>
-								<div className="params-item selected params-new">New parameter</div>
+								<div className="params-item selected params-new">{t('newParameter')}</div>
 							</li>
 						)}
 					</ul>
@@ -87,7 +91,7 @@ export function ParamsPanel(_: DocumentEditorProps) {
 			</section>
 			{(adding || selected) && (
 				<section className="prop-group">
-					<h3>{adding ? 'New parameter' : `Parameter “${selected!.name}”`}</h3>
+					<h3>{adding ? t('newParameter') : t('parameter', selected!.name)}</h3>
 					<ParamForm
 						// Reset the draft when the definition changes, e.g. by undo
 						key={adding ? '+' : JSON.stringify(selected)}
@@ -111,7 +115,7 @@ export function ParamsPanel(_: DocumentEditorProps) {
 }
 
 function readOnlyReason() {
-	return 'Parameters can only be changed in edit mode, for circuits of the project.'
+	return t('readOnly')
 }
 
 function uniqueName(defs: ParamDefinitions) {
@@ -152,7 +156,7 @@ function ParamForm({
 	)
 	const [error, setError] = useState<string | null>(null)
 	const [busy, setBusy] = useState(false)
-	const type = defs.types.find((t) => t.id === draft.type)
+	const type = defs.types.find((x) => x.id === draft.type)
 	const dirty =
 		!definition ||
 		draft.name !== definition.name ||
@@ -181,7 +185,7 @@ function ParamForm({
 				if (editable && dirty && !busy) void save()
 			}}
 		>
-			<Row label="Name">
+			<Row label={t('name')}>
 				<input
 					className="input params-mono"
 					value={draft.name}
@@ -191,24 +195,24 @@ function ParamForm({
 					onChange={(e) => update({ name: e.target.value })}
 				/>
 			</Row>
-			<Row label="Type">
+			<Row label={t('type')}>
 				<select
 					className="input select"
 					value={draft.type}
 					disabled={!editable}
 					onChange={(e) => {
-						const t = defs.types.find((x) => x.id === e.target.value)
-						update({ type: e.target.value, value: t?.initial ?? '' })
+						const chosen = defs.types.find((x) => x.id === e.target.value)
+						update({ type: e.target.value, value: chosen?.initial ?? '' })
 					}}
 				>
-					{defs.types.map((t) => (
-						<option key={t.id} value={t.id}>
-							{t.label}
+					{defs.types.map((x) => (
+						<option key={x.id} value={x.id}>
+							{x.label}
 						</option>
 					))}
 				</select>
 			</Row>
-			<Row label="Default value">
+			<Row label={t('defaultValue')}>
 				{type?.choices ? (
 					<div className="select-wrap">
 						{type.choices.some((c) => c.color) && (
@@ -232,9 +236,9 @@ function ParamForm({
 					/>
 				)}
 			</Row>
-			<Row label="Semantic">
+			<Row label={t('semantic')}>
 				<select className="input select" value={draft.semantic} disabled={!editable} onChange={(e) => update({ semantic: e.target.value })}>
-					<option value="">None</option>
+					<option value="">{t('none')}</option>
 					{defs.semantics.map((s) => (
 						<option key={s.id} value={s.id}>
 							{s.label}
@@ -243,7 +247,7 @@ function ParamForm({
 				</select>
 			</Row>
 			<div className="prop-row stacked">
-				<span className="prop-label">Description</span>
+				<span className="prop-label">{t('description')}</span>
 				<textarea
 					className="input params-desc"
 					rows={3}
@@ -256,16 +260,16 @@ function ParamForm({
 			{editable && (
 				<div className="params-actions">
 					{onRemove && (
-						<button type="button" className="icon-btn params-remove" onClick={onRemove} title="Remove parameter" aria-label="Remove parameter">
+						<button type="button" className="icon-btn params-remove" onClick={onRemove} title={t('removeTitle')} aria-label={t('removeTitle')}>
 							<Trash2 size={15} />
 						</button>
 					)}
 					<span className="params-spacer" />
 					<button type="button" className="btn btn-sm" onClick={onCancel}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-sm btn-primary" disabled={!dirty}>
-						{definition ? 'Apply' : 'Add'}
+						{definition ? t('apply') : t('add')}
 					</button>
 				</div>
 			)}

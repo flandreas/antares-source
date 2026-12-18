@@ -9,6 +9,7 @@ import type { MenuEntry } from '../../Menu'
 import { useQuery, useStoredState } from '../../hooks'
 import { sessionQuery } from '../help/sessionQuery'
 import { circuitPanels, dialogViews, type DialogViewProps, register } from '../registry'
+import { t } from '../../../i18n/en/docs'
 import './docs.css'
 
 interface CircuitDocs {
@@ -30,7 +31,7 @@ const COMMIT_DELAY = 800
 /** Context menu entries for the canvas: "Show documentation" while a single sub-circuit is selected. */
 export function documentationMenuEntries(): MenuEntry[] {
 	if (!canShowSelected()) return []
-	return [{ label: 'Show documentation', icon: <BookOpen size={15} />, onSelect: () => void engine.api.docs.showSelected() }]
+	return [{ label: t('showDocumentation'), icon: <BookOpen size={15} />, onSelect: () => void engine.api.docs.showSelected() }]
 }
 
 /** Rendered Markdown. The Markdown renderer is loaded when first needed. */
@@ -59,13 +60,13 @@ function DocumentationDialog(_: DialogViewProps) {
 	const close = () => void engine.api.docs.closeDialog()
 	if (!doc) return null
 	return (
-		<DialogFrame title={`Documentation of “${doc.title}”`} onCancel={close} wide>
+		<DialogFrame title={t('documentationOf', doc.title)} onCancel={close} wide>
 			<div className="dialog-body docs-dialog-body">
-				<MarkdownView text={doc.text} empty="This circuit has no documentation." />
+				<MarkdownView text={doc.text} empty={t('noDocumentation')} />
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn btn-primary" onClick={close} autoFocus>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -122,25 +123,25 @@ function DocsPanel() {
 	const [mode, setMode] = useStoredState<Mode>('antares.docs.mode', 'preview')
 	const { draft, change, blur } = useDocsDraft(docs?.text ?? '')
 	if (docs === undefined) return <div className="docs-panel" />
-	if (!docs) return <div className="inspector-empty">Open a circuit to see its documentation.</div>
+	if (!docs) return <div className="inspector-empty">{t('openCircuit')}</div>
 	const editable = docs.editable
 	const shown: Mode = editable ? mode : 'preview'
 	return (
 		<div className="docs-panel">
 			<div className="docs-toolbar">
 				{editable ? (
-					<div className="segmented small" role="tablist" aria-label="Documentation mode">
+					<div className="segmented small" role="tablist" aria-label={t('mode')}>
 						{(['write', 'preview'] as const).map((m) => (
 							<button key={m} type="button" role="tab" aria-selected={shown === m} className={shown === m ? 'selected' : ''} onClick={() => setMode(m)}>
-								{m === 'write' ? 'Write' : 'Preview'}
+								{m === 'write' ? t('write') : t('preview')}
 							</button>
 						))}
 					</div>
 				) : (
-					<span className="docs-readonly">Read-only</span>
+					<span className="docs-readonly">{t('readOnly')}</span>
 				)}
 				<span className="docs-spacer" />
-				<button type="button" className="icon-btn small" title="Open in a larger editor" onClick={() => void openLargeEditor()}>
+				<button type="button" className="icon-btn small" title={t('openLarger')} onClick={() => void openLargeEditor()}>
 					<Maximize2 size={14} />
 				</button>
 			</div>
@@ -149,18 +150,18 @@ function DocsPanel() {
 					className="docs-textarea"
 					value={draft}
 					spellCheck
-					placeholder={'Describe what this circuit does, its inputs and outputs…\n\nMarkdown is supported: # Heading, **bold**, *italic*, `code`, - lists, | tables |.'}
+					placeholder={t('placeholder')}
 					onChange={(e) => change(e.target.value)}
 					onBlur={blur}
-					aria-label="Documentation (Markdown)"
+					aria-label={t('markdownLabel')}
 				/>
 			) : (
 				<div className="docs-preview">
 					{draft.trim() ? (
 						<MarkdownView text={draft} empty="" />
 					) : (
-						<EmptyState icon={<BookOpen size={18} />} title="No documentation yet">
-							{editable ? 'Switch to Write to describe what this circuit does, and its inputs and outputs.' : 'This circuit has no documentation.'}
+						<EmptyState icon={<BookOpen size={18} />} title={t('noDocumentationYet')}>
+							{editable ? t('switchToWrite') : t('noDocumentation')}
 						</EmptyState>
 					)}
 				</div>
@@ -182,7 +183,7 @@ function LargeEditor({ onClose }: { onClose: () => void }) {
 		onClose()
 	}
 	return (
-		<DialogFrame title={`Documentation of “${engine.state.circuit?.name ?? ''}”`} onCancel={close} wide>
+		<DialogFrame title={t('documentationOf', engine.state.circuit?.name ?? '')} onCancel={close} wide>
 			<div className={`docs-large${docs?.editable ? '' : ' readonly'}`}>
 				{docs?.editable && (
 					<textarea
@@ -192,17 +193,17 @@ function LargeEditor({ onClose }: { onClose: () => void }) {
 						spellCheck
 						onChange={(e) => change(e.target.value)}
 						onBlur={blur}
-						aria-label="Documentation (Markdown)"
+						aria-label={t('markdownLabel')}
 					/>
 				)}
 				<div className="docs-preview">
-					<MarkdownView text={draft} empty="Nothing to preview yet." />
+					<MarkdownView text={draft} empty={t('nothingToPreview')} />
 				</div>
 			</div>
 			<div className="dialog-actions">
-				<span className="hint subtle docs-hint">Markdown · changes are saved automatically</span>
+				<span className="hint subtle docs-hint">{t('savedHint')}</span>
 				<button type="button" className="btn btn-primary" onClick={close}>
-					Done
+					{t('done')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -210,4 +211,10 @@ function LargeEditor({ onClose }: { onClose: () => void }) {
 }
 
 dialogViews.documentation = DocumentationDialog
-register(circuitPanels, (p) => p.id, { id: 'docs', label: 'Docs', component: DocsPanel })
+register(circuitPanels, (p) => p.id, {
+	id: 'docs',
+	get label() {
+		return t('tab')
+	},
+	component: DocsPanel,
+})

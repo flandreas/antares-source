@@ -40,6 +40,8 @@ import { closeLibrary, deleteFolder, folderProperties, newItemIn } from './actio
 import { showProperties } from './PropertiesDialog'
 import { showLibraryManager } from './LibraryManager'
 import { startDragPreview } from '../../dragPreview'
+import { language } from '../../../i18n'
+import { t } from '../../../i18n/en/library'
 
 const itemIcons: Record<ItemKind, ReactNode> = {
 	circuit: <Cpu size={15} />,
@@ -230,7 +232,7 @@ export function ProjectTree({
 	}, [tree, isFiltering, filterQuery])
 
 	if (tree === undefined) return null
-	if (!tree) return <div className="empty-small">Open a project to see its circuits.</div>
+	if (!tree) return <div className="empty-small">{t('openProjectToSee')}</div>
 
 	const isLibrary = tree.kind === 'library'
 	const rootKey = tree.uuid
@@ -260,7 +262,7 @@ export function ProjectTree({
 	/** Creates a circuit immediately and opens an inline name input in the tree. */
 	const createCircuitInline = async (folder: string, type: 'digital' | 'analog') => {
 		if (!editing) return
-		const defaultName = uniqueName(type === 'analog' ? 'Analog circuit' : 'Circuit', itemNames('circuit'))
+		const defaultName = uniqueName(type === 'analog' ? t('analogCircuit') : t('circuit'), itemNames('circuit'))
 		onInlineCreateState?.('start')
 		const uuid = await libraryApi.createCircuit(defaultName, type, folder)
 		if (!uuid) {
@@ -278,7 +280,7 @@ export function ProjectTree({
 	const createFolderInline = async (parent: string) => {
 		if (!editing) return
 		const names = siblingFolderNames(tree.children, parent)
-		const defaultName = uniqueName('New folder', names)
+		const defaultName = uniqueName(t('newFolder'), names)
 		const newPath = await libraryApi.addFolder(parent, defaultName)
 		if (!newPath) return
 		setFilter('')
@@ -328,17 +330,17 @@ export function ProjectTree({
 			if (target.kind === 'item') {
 				const others = itemNames(target.itemKind).filter((n) => n !== target.initialName)
 				if (others.includes(trimmed)) {
-					engine.message('warning', 'Rename', 'An item with this name already exists.')
+					engine.message('warning', t('rename'), t('itemExists'))
 				} else {
 					engine.renameItem(target.uuid, trimmed)
 				}
 			} else {
 				const others = siblingFolderNames(tree.children, target.parentPath).filter((n) => n !== target.initialName)
 				if (others.includes(trimmed)) {
-					engine.message('warning', 'Rename folder', 'A folder with this name already exists here.')
+					engine.message('warning', t('renameFolder'), t('folderExists'))
 				} else {
 					const info = await libraryApi.folder(target.path)
-					await libraryApi.renameFolder(target.path, { ...(info?.name ?? {}), en: trimmed })
+					await libraryApi.renameFolder(target.path, { ...(info?.name ?? {}), [language]: trimmed })
 				}
 			}
 		}
@@ -349,9 +351,9 @@ export function ProjectTree({
 	}
 
 	const newEntries = (folder: string): MenuEntry[] => [
-		{ label: 'Circuit', icon: <Cpu size={15} />, disabled: !editing, onSelect: () => void createCircuitInline(folder, 'digital') },
-		{ label: 'Analog circuit', icon: <Waves size={15} />, disabled: !editing, onSelect: () => void createCircuitInline(folder, 'analog') },
-		{ label: 'Folder', icon: <FolderPlus size={15} />, disabled: !editing, onSelect: () => void createFolderInline(folder) },
+		{ label: t('circuit'), icon: <Cpu size={15} />, disabled: !editing, onSelect: () => void createCircuitInline(folder, 'digital') },
+		{ label: t('analogCircuit'), icon: <Waves size={15} />, disabled: !editing, onSelect: () => void createCircuitInline(folder, 'analog') },
+		{ label: t('folder'), icon: <FolderPlus size={15} />, disabled: !editing, onSelect: () => void createFolderInline(folder) },
 		...(newItemActions.length > 0 ? (['separator'] as MenuEntry[]) : []),
 		...newItemActions.map(
 			(a): MenuEntry => ({ label: a.label, icon: a.icon, disabled: !editing, onSelect: () => void newItemIn(folder, a.run) }),
@@ -360,34 +362,34 @@ export function ProjectTree({
 
 	/** The "…" menu; new items are in the New button's menu. */
 	const moreMenu = (): MenuEntry[] => [
-		{ label: 'Expand all', icon: <ChevronsUpDown size={15} />, onSelect: () => setAll(false) },
-		{ label: 'Collapse all', icon: <ChevronsDownUp size={15} />, onSelect: () => setAll(true) },
+		{ label: t('expandAll'), icon: <ChevronsUpDown size={15} />, onSelect: () => setAll(false) },
+		{ label: t('collapseAll'), icon: <ChevronsDownUp size={15} />, onSelect: () => setAll(true) },
 		'separator',
-		{ label: 'Deleted circuits…', icon: <History size={15} />, onSelect: () => void showDeletedCircuits() },
+		{ label: t('deletedCircuits'), icon: <History size={15} />, onSelect: () => void showDeletedCircuits() },
 		'separator',
-		{ label: 'Component libraries…', icon: <LibraryIcon size={15} />, onSelect: () => setShowLibraries(true) },
-		{ label: isLibrary ? 'Library properties…' : 'Project properties…', icon: <Settings2 size={15} />, onSelect: () => void showProperties() },
-		...(isLibrary ? ([{ label: 'Close library', icon: <X size={15} />, onSelect: () => void closeLibrary() }] as MenuEntry[]) : []),
+		{ label: t('componentLibrariesEllipsis'), icon: <LibraryIcon size={15} />, onSelect: () => setShowLibraries(true) },
+		{ label: isLibrary ? t('libraryPropertiesEllipsis') : t('projectProperties'), icon: <Settings2 size={15} />, onSelect: () => void showProperties() },
+		...(isLibrary ? ([{ label: t('closeLibrary'), icon: <X size={15} />, onSelect: () => void closeLibrary() }] as MenuEntry[]) : []),
 	]
 
-	const rootMenu = (): MenuEntry[] => [{ heading: 'New' }, ...newEntries(''), 'separator', ...moreMenu()]
+	const rootMenu = (): MenuEntry[] => [{ heading: t('new') }, ...newEntries(''), 'separator', ...moreMenu()]
 
 	const folderMenu = (folder: TreeFolder, key: string): MenuEntry[] => {
 		const isCollapsed = !!collapsed[key]
 		return [
-			{ heading: 'New in this folder' },
+			{ heading: t('newInFolder') },
 			...newEntries(folder.path),
 			'separator',
 			{
-				label: isCollapsed ? 'Expand' : 'Collapse',
+				label: isCollapsed ? t('expand') : t('collapse'),
 				icon: isCollapsed ? <ChevronsUpDown size={15} /> : <ChevronsDownUp size={15} />,
 				onSelect: () => setCollapsed({ ...collapsed, [key]: !isCollapsed }),
 			},
-			{ label: 'Rename', icon: <Pencil size={15} />, disabled: !editing, onSelect: () => startRenameFolder(folder) },
-			{ label: 'Properties…', icon: <Settings2 size={15} />, onSelect: () => void folderProperties(folder.path, editing) },
+			{ label: t('rename'), icon: <Pencil size={15} />, disabled: !editing, onSelect: () => startRenameFolder(folder) },
+			{ label: t('properties'), icon: <Settings2 size={15} />, onSelect: () => void folderProperties(folder.path, editing) },
 			'separator',
 			{
-				label: folder.children.length > 0 ? 'Delete (folder not empty)' : 'Delete…',
+				label: folder.children.length > 0 ? t('deleteFolderNotEmpty') : t('deleteEllipsis'),
 				icon: <Trash2 size={15} />,
 				danger: true,
 				disabled: !editing || folder.children.length > 0,
@@ -398,7 +400,7 @@ export function ProjectTree({
 
 	const itemMenu = (item: TreeItem): MenuEntry[] => [
 		{
-			label: 'Open',
+			label: t('open'),
 			icon: <FolderOpen size={15} />,
 			disabled: item.isOpen,
 			onSelect: () => {
@@ -406,13 +408,13 @@ export function ProjectTree({
 				onItemOpen?.()
 			},
 		},
-		{ label: 'Rename', icon: <Pencil size={15} />, disabled: !editing, onSelect: () => startRenameItem(item) },
+		{ label: t('rename'), icon: <Pencil size={15} />, disabled: !editing, onSelect: () => startRenameItem(item) },
 		...(item.kind === 'circuit'
 			? ([
-					{ label: 'Duplicate', icon: <Copy size={15} />, disabled: !editing, onSelect: () => engine.duplicateCircuit(item.uuid) },
-					{ label: 'Version history…', icon: <History size={15} />, onSelect: () => void showHistory(item.uuid, item.name) },
+					{ label: t('duplicate'), icon: <Copy size={15} />, disabled: !editing, onSelect: () => engine.duplicateCircuit(item.uuid) },
+					{ label: t('versionHistory'), icon: <History size={15} />, onSelect: () => void showHistory(item.uuid, item.name) },
 					{
-						label: isLibrary ? 'Open first when editing' : 'Open on project start',
+						label: isLibrary ? t('openFirstWhenEditing') : t('openOnProjectStart'),
 						icon: <Star size={15} />,
 						checked: item.isDefault,
 						disabled: item.isDefault,
@@ -422,7 +424,7 @@ export function ProjectTree({
 			: []),
 		'separator',
 		{
-			label: 'Delete…',
+			label: t('deleteEllipsis'),
 			icon: <Trash2 size={15} />,
 			danger: true,
 			disabled: !editing || (!isLibrary && item.kind === 'circuit' && item.isOpen && circuitCount <= 1),
@@ -555,7 +557,7 @@ export function ProjectTree({
 		e.preventDefault()
 		e.stopPropagation()
 		const { folder, index } = destination(target)
-		void libraryApi.move(source, folder, index).then((moved) => moved || engine.message('error', '', "This can't be moved there."))
+		void libraryApi.move(source, folder, index).then((moved) => moved || engine.message('error', '', t('cantMove')))
 	}
 
 	const rootDragOver = (e: DragEvent) => {
@@ -634,7 +636,7 @@ export function ProjectTree({
 								<div className="tree-open tree-editing-row">
 									<ChevronRight size={13} className={`chevron${isCollapsed ? '' : ' open'}`} />
 									<span className="tree-icon folder-icon">{isCollapsed ? <Folder size={15} /> : <FolderOpen size={15} />}</span>
-									{renderInlineInput('Folder name')}
+									{renderInlineInput(t('folderName'))}
 								</div>
 							) : (
 								<>
@@ -654,8 +656,8 @@ export function ProjectTree({
 									<MenuButton
 										entries={() => folderMenu(node, key)}
 										className="icon-btn small row-menu"
-										title="Folder actions"
-										ariaLabel={`Actions for folder ${node.name}`}
+										title={t('folderActions')}
+										ariaLabel={t('folderActionsFor', node.name)}
 										align="right"
 									>
 										<MoreHorizontal size={15} />
@@ -668,7 +670,7 @@ export function ProjectTree({
 								{renderNodes(node.children, depth + 1, key)}
 								{node.children.length === 0 && (
 									<div className="tree-empty" style={{ paddingLeft: 26 + (depth + 1) * 14 }}>
-										Empty folder
+										{t('emptyFolder')}
 									</div>
 								)}
 							</div>
@@ -710,7 +712,7 @@ export function ProjectTree({
 							<span className="circuit-icon">
 								{node.kind === 'circuit' && node.type === 'Analog' ? <Waves size={15} /> : itemIcons[node.kind]}
 							</span>
-							{renderInlineInput('Item name')}
+							{renderInlineInput(t('itemName'))}
 						</div>
 					) : (
 						<>
@@ -728,23 +730,23 @@ export function ProjectTree({
 								}}
 								title={
 									node.isOpen
-										? `${node.name} · double-click or press F2 to rename`
+										? t('renameHint', node.name)
 										: node.kind === 'circuit'
-											? `Open “${node.name}” — or drag it onto a circuit to use it as a sub-circuit`
-											: `Open “${node.name}”`
+											? t('openOrDrag', node.name)
+											: t('openNamed', node.name)
 								}
 							>
 								<span className="circuit-icon">
 									{node.kind === 'circuit' && node.type === 'Analog' ? <Waves size={15} /> : itemIcons[node.kind]}
 								</span>
 								<span className="truncate">{node.name}</span>
-								{node.isDefault && <Star size={12} className="default-star" aria-label="Opens on start" />}
+								{node.isDefault && <Star size={12} className="default-star" aria-label={t('opensOnStart')} />}
 							</button>
 							<MenuButton
 								entries={() => itemMenu(node)}
 								className="icon-btn small row-menu"
-								title="More"
-								ariaLabel={`More actions for ${node.name}`}
+								title={t('more')}
+								ariaLabel={t('moreActionsFor', node.name)}
 								align="right"
 							>
 								<MoreHorizontal size={15} />
@@ -762,12 +764,12 @@ export function ProjectTree({
 				<div className="panel-actions">
 					<div className="split-btn">
 						<button type="button" className="btn btn-sm" disabled={!editing} onClick={() => void createCircuitInline('', 'digital')}>
-							<Plus size={14} /> New circuit
+							<Plus size={14} /> {t('newCircuit')}
 						</button>
 						<MenuButton
 							className="btn btn-sm split-btn-menu"
-							title="New analog circuit, folder, truth table, state machine…"
-							ariaLabel="New item options"
+							title={t('newItemTitle')}
+							ariaLabel={t('newItemOptions')}
 							disabled={!editing}
 							entries={() => newEntries('')}
 						>
@@ -775,14 +777,14 @@ export function ProjectTree({
 						</MenuButton>
 					</div>
 					<div className="panel-actions-group">
-						<button type="button" className="icon-btn" title="New folder" aria-label="New folder" disabled={!editing} onClick={() => void createFolderInline('')}>
+						<button type="button" className="icon-btn" title={t('newFolder')} aria-label={t('newFolder')} disabled={!editing} onClick={() => void createFolderInline('')}>
 							<FolderPlus size={16} />
 						</button>
 						<button
 							type="button"
 							className="icon-btn"
-							title={anyExpanded ? 'Collapse all folders' : 'Expand all folders'}
-							aria-label={anyExpanded ? 'Collapse all folders' : 'Expand all folders'}
+							title={anyExpanded ? t('collapseAllFolders') : t('expandAllFolders')}
+							aria-label={anyExpanded ? t('collapseAllFolders') : t('expandAllFolders')}
 							disabled={allFolders.length === 0}
 							onClick={() => setAll(anyExpanded)}
 						>
@@ -790,8 +792,8 @@ export function ProjectTree({
 						</button>
 						<MenuButton
 							className="icon-btn"
-							title={isLibrary ? 'More library actions' : 'More project actions'}
-							ariaLabel={isLibrary ? 'More library actions' : 'More project actions'}
+							title={isLibrary ? t('moreLibraryActions') : t('moreProjectActions')}
+							ariaLabel={isLibrary ? t('moreLibraryActions') : t('moreProjectActions')}
 							align="right"
 							entries={moreMenu}
 						>
@@ -805,14 +807,14 @@ export function ProjectTree({
 						<input
 							value={filter}
 							onChange={(e) => setFilter(e.target.value)}
-							placeholder="Filter items"
-							aria-label="Filter project items"
+							placeholder={t('filterItems')}
+							aria-label={t('filterProjectItems')}
 							onKeyDown={(e) => {
 								if (e.key === 'Escape') setFilter('')
 							}}
 						/>
 						{filter && (
-							<button type="button" className="icon-btn small" onClick={() => setFilter('')} aria-label="Clear filter">
+							<button type="button" className="icon-btn small" onClick={() => setFilter('')} aria-label={t('clearFilter')}>
 								<X size={13} />
 							</button>
 						)}
@@ -824,7 +826,7 @@ export function ProjectTree({
 					ref={treeRef}
 					className={`circuit-list tree${drop?.path === '' ? ' drop-root' : ''}`}
 					role="tree"
-					aria-label={isLibrary ? 'Library contents' : 'Project contents'}
+					aria-label={isLibrary ? t('libraryContents') : t('projectContents')}
 					onKeyDown={onTreeKeyDown}
 					onDragOver={rootDragOver}
 					onDragLeave={(e) => {
@@ -836,17 +838,17 @@ export function ProjectTree({
 					{renderNodes(visibleNodes, 0, rootKey)}
 					{tree.children.length === 0 && (
 						<div className="tree-placeholder">
-							{isLibrary ? 'This library is empty. Create a circuit to reuse it in your projects.' : 'This project is empty.'}
+							{isLibrary ? t('libraryEmpty') : t('projectEmpty')}
 						</div>
 					)}
 					{isFiltering && tree.children.length > 0 && visibleNodes.length === 0 && (
-						<div className="empty-small">No items match “{filter}”.</div>
+						<div className="empty-small">{t('noItemsMatch', filter)}</div>
 					)}
 					<div className="tree-drop-tail" />
 				</div>
 			</div>
 			<p className="tree-footer">
-				Drag circuits onto the canvas as sub-circuits, or onto folders to organize.
+				{t('treeFooter')}
 			</p>
 			{menu && (
 				<Menu
@@ -871,13 +873,13 @@ function LibraryBanner({ tree }: { tree: Tree }) {
 		<div className="library-banner">
 			<BookMarked size={15} />
 			<div className="library-banner-text">
-				<span className="subtle">Editing library</span>
+				<span className="subtle">{t('editingLibrary')}</span>
 				<strong className="truncate">{tree.name}</strong>
 			</div>
-			<button type="button" className="btn btn-sm" onClick={() => void showLibraryManager()} title="Your libraries">
-				Libraries
+			<button type="button" className="btn btn-sm" onClick={() => void showLibraryManager()} title={t('yourLibrariesShort')}>
+				{t('librariesButton')}
 			</button>
-			<button type="button" className="icon-btn small" onClick={() => void closeLibrary()} title="Close library and return to your project">
+			<button type="button" className="icon-btn small" onClick={() => void closeLibrary()} title={t('closeLibraryTitle')}>
 				<X size={14} />
 			</button>
 		</div>

@@ -1,5 +1,15 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { engine, type ConnectMethod } from '../core/engine'
+import { readDisplayPreferences, storeDisplayPreferences } from '../core/settings'
+import {
+	language,
+	readLanguagePreference,
+	storeLanguagePreference,
+	systemLanguage,
+	type Language,
+	type LanguagePreference,
+} from '../i18n'
+import { t } from '../i18n/en/preferences'
 import { DialogFrame } from './Dialogs'
 import { formatShortcut, isTouch } from './hooks'
 
@@ -76,19 +86,36 @@ export function wiringHints(method: ConnectMethod) {
 	const alt = formatShortcut('Alt')
 	return method === 'setPoints'
 		? {
-				connect: 'Click a pin, click to add corners, then click the target pin.',
-				branch: isTouch ? 'To branch a wire, end a new wire on it.' : `To branch a wire, end a new wire on it, or ${alt}-click the wire to start one there.`,
-				status: 'click a pin, then another pin to wire',
-				connectKeys: 'Click a pin, then another pin',
-				branchKeys: `${alt}-click a wire`,
+				connect: t('setPointsConnect'),
+				branch: isTouch ? t('setPointsBranchTouch') : t('setPointsBranch', alt),
+				status: t('setPointsStatus'),
+				connectKeys: t('setPointsConnectKeys'),
+				branchKeys: t('setPointsBranchKeys', alt),
 			}
 		: {
-				connect: 'Drag from a pin to another pin to connect them.',
-				branch: isTouch ? 'To branch a wire, drag from a pin onto it.' : `To branch a wire, drag from a pin onto it, or hold ${alt} and drag from the wire.`,
-				status: 'drag from pin to pin to wire',
-				connectKeys: 'Drag from pin to pin',
-				branchKeys: `${alt} + drag from a wire`,
+				connect: t('autoLayoutConnect'),
+				branch: isTouch ? t('autoLayoutBranchTouch') : t('autoLayoutBranch', alt),
+				status: t('autoLayoutStatus'),
+				connectKeys: t('autoLayoutConnectKeys'),
+				branchKeys: t('autoLayoutBranchKeys', alt),
 			}
+}
+
+/** A circuit display preference as the Kotlin `WebDisplayPreferences` describes it; booleans have no choices. */
+interface DisplayPreference {
+	key: string
+	label: string
+	value: string
+	choices: { id: string; label: string }[] | null
+}
+
+/** Languages by their own names, which aren't translated. */
+const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', de: 'Deutsch' }
+
+/** Saves all changes and reloads the editor, which reopens the open project and circuit. */
+async function restartEditor() {
+	await engine.flush()
+	location.reload()
 }
 
 export function PreferencesDialog({
@@ -104,52 +131,125 @@ export function PreferencesDialog({
 }) {
 	const method = useConnectMethod()
 	const alt = formatShortcut('Alt')
+	const [languagePref, setLanguagePref] = useState(readLanguagePreference)
+	const [display, setDisplay] = useState<DisplayPreference[] | null | 'failed'>(null)
+	// Display preferences changed in this dialog, applied by restarting
+	const [changes, setChanges] = useState<Record<string, string>>({})
+
+	useEffect(() => {
+		engine.api.displayPreferences().then(
+			(json) => setDisplay(JSON.parse(json) as DisplayPreference[]),
+			() => setDisplay('failed'),
+		)
+	}, [])
+
+	const displayChanged =
+		Array.isArray(display) && display.some((p) => changes[p.key] !== undefined && changes[p.key] !== p.value)
+	const languageChanged = (languagePref === 'system' ? systemLanguage() : languagePref) !== language
+	const restart = displayChanged || languageChanged
+
+	const close = () => {
+		storeLanguagePreference(languagePref)
+		if (displayChanged) storeDisplayPreferences({ ...readDisplayPreferences(), ...changes })
+		if (restart) void restartEditor()
+		else onClose()
+	}
+
+	const valueOf = (p: DisplayPreference) => changes[p.key] ?? p.value
+	const change = (key: string, value: string) => setChanges((c) => ({ ...c, [key]: value }))
+
 	return (
-		<DialogFrame title="Preferences" onCancel={onClose}>
+		<DialogFrame title={t('title')} onCancel={close}>
 			<div className="dialog-body prefs">
 				<fieldset>
-					<legend>Drawing wires</legend>
+					<legend>{t('general')}</legend>
+					<label className="prefs-row">
+						<span>{t('language')}</span>
+						<select
+							className="input select"
+							value={languagePref}
+							onChange={(e) => setLanguagePref(e.target.value as LanguagePreference)}
+						>
+							<option value="system">{t('systemDefault', LANGUAGE_NAMES[systemLanguage()])}</option>
+							<option value="en">{LANGUAGE_NAMES.en}</option>
+							<option value="de">{LANGUAGE_NAMES.de}</option>
+						</select>
+					</label>
+					<div className="prefs-row" role="radiogroup" aria-label={t('appearance')}>
+						<span>{t('appearance')}</span>
+						<div className="segmented prefs-segmented">
+							{(['system', 'light', 'dark'] as const).map((value) => (
+								<button
+									key={value}
+									type="button"
+									role="radio"
+									aria-checked={theme === value}
+									className={theme === value ? 'selected' : undefined}
+									title={value === 'system' ? t('systemHint', systemDark) : undefined}
+									onClick={() => onThemeChange(value)}
+								>
+									{t(value)}
+								</button>
+							))}
+						</div>
+					</div>
+				</fieldset>
+				<fieldset>
+					<legend>{t('wires')}</legend>
 					<label className="radio">
 						<input type="radio" name="connect-method" checked={method === 'autoLayout'} onChange={() => setConnectMethod('autoLayout')} />
 						<span>
-							<strong>Drag from pin to pin</strong>
-							<span className="subtle">Wires are routed automatically.{isTouch ? '' : ` Hold ${alt} to place waypoints instead.`}</span>
+							<strong>{t('dragPins')}</strong>
+							<span className="subtle">
+								{t('dragPinsHint')}
+								{isTouch ? '' : t('dragPinsAlt', alt)}
+							</span>
 						</span>
 					</label>
 					<label className="radio">
 						<input type="radio" name="connect-method" checked={method === 'setPoints'} onChange={() => setConnectMethod('setPoints')} />
 						<span>
-							<strong>Click pins and waypoints</strong>
-							<span className="subtle">Click a pin, click to add corners, click the target pin.{isTouch ? '' : ` Hold ${alt} to drag instead.`}</span>
+							<strong>{t('clickPins')}</strong>
+							<span className="subtle">
+								{t('clickPinsHint')}
+								{isTouch ? '' : t('clickPinsAlt', alt)}
+							</span>
 						</span>
 					</label>
 				</fieldset>
 				<fieldset>
-					<legend>Appearance</legend>
-					<label className="radio">
-						<input type="radio" name="theme" checked={theme === 'system'} onChange={() => onThemeChange('system')} />
-						<span>
-							<strong>System</strong>
-							<span className="subtle">Follow your system appearance (currently {systemDark ? 'dark' : 'light'}).</span>
-						</span>
-					</label>
-					<label className="radio">
-						<input type="radio" name="theme" checked={theme === 'light'} onChange={() => onThemeChange('light')} />
-						<span>
-							<strong>Light</strong>
-						</span>
-					</label>
-					<label className="radio">
-						<input type="radio" name="theme" checked={theme === 'dark'} onChange={() => onThemeChange('dark')} />
-						<span>
-							<strong>Dark</strong>
-						</span>
-					</label>
+					<legend>{t('display')}</legend>
+					{display === 'failed' && <p className="subtle">{t('displayUnavailable')}</p>}
+					{Array.isArray(display) &&
+						display.map((p) =>
+							p.choices ? (
+								<label key={p.key} className="prefs-row">
+									<span>{p.label}</span>
+									<select className="input select" value={valueOf(p)} onChange={(e) => change(p.key, e.target.value)}>
+										{p.choices.map((c) => (
+											<option key={c.id} value={c.id}>
+												{c.label}
+											</option>
+										))}
+									</select>
+								</label>
+							) : (
+								<label key={p.key} className="prefs-check">
+									<input
+										type="checkbox"
+										checked={valueOf(p) === 'true'}
+										onChange={(e) => change(p.key, String(e.target.checked))}
+									/>
+									<span>{p.label}</span>
+								</label>
+							),
+						)}
 				</fieldset>
 			</div>
+			{restart && <p className="prefs-restart subtle">{t('restartNote')}</p>}
 			<div className="dialog-actions">
-				<button type="button" className="btn btn-primary" onClick={onClose}>
-					Done
+				<button type="button" className="btn btn-primary" onClick={close}>
+					{restart ? t('apply') : t('done')}
 				</button>
 			</div>
 		</DialogFrame>

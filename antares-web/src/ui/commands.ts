@@ -3,12 +3,14 @@ import { engine } from '../core/engine'
 import type { ActionName, EditorState } from '../core/types'
 import { bottomPanel } from './features/analysis/store'
 import { isMac } from './hooks'
+import { t, type en } from '../i18n/en/menus'
 import { showToast } from './Toasts'
 import { newCircuit } from './projectActions'
 
 export interface Command {
 	id: string
-	label: string
+	/** The translated name (looked up on each read) */
+	readonly label: string
 	group: 'Edit' | 'Arrange' | 'View' | 'Simulation' | 'General'
 	/** e.g. "Mod+Shift+Z"; "Mod" is ⌘ on macOS and Ctrl elsewhere. */
 	shortcut?: string
@@ -18,15 +20,13 @@ export interface Command {
 	run: () => void
 }
 
-const action = (
-	id: ActionName,
-	label: string,
-	group: Command['group'],
-	shortcut?: string,
-	altShortcuts?: string[],
-): Command => ({
+type CommandId = keyof typeof en
+
+const action = (id: ActionName & CommandId, group: Command['group'], shortcut?: string, altShortcuts?: string[]): Command => ({
 	id,
-	label,
+	get label() {
+		return t(id)
+	},
 	group,
 	shortcut,
 	altShortcuts,
@@ -39,7 +39,9 @@ const editing = (s: EditorState) => s.mode === 'edit' && !!s.circuit
 export const commands: Command[] = [
 	{
 		id: 'undo',
-		label: 'Undo',
+		get label() {
+			return t('undo')
+		},
 		group: 'Edit',
 		shortcut: 'Mod+Z',
 		// Documents (truth tables, …) have no drawing view, so the editor's command manager decides
@@ -48,28 +50,32 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'redo',
-		label: 'Redo',
+		get label() {
+			return t('redo')
+		},
 		group: 'Edit',
 		shortcut: 'Mod+Shift+Z',
 		altShortcuts: ['Mod+Y'],
 		enabled: (s) => s.mode === 'edit' && (s.document ? s.canRedo : s.actions.redo),
 		run: () => engine.api.redo(),
 	},
-	action('cut', 'Cut', 'Edit', 'Mod+X'),
-	action('copy', 'Copy', 'Edit', 'Mod+C'),
-	action('paste', 'Paste', 'Edit', 'Mod+V'),
-	action('duplicate', 'Duplicate', 'Edit', 'Mod+D'),
-	action('delete', 'Delete', 'Edit', isMac ? 'Backspace' : 'Delete', ['Delete', 'Backspace']),
-	action('selectAll', 'Select all', 'Edit', 'Mod+A'),
-	action('rotateRight', 'Rotate clockwise', 'Arrange', 'R'),
-	action('rotateLeft', 'Rotate counter-clockwise', 'Arrange', 'Shift+R'),
-	action('toFront', 'Bring to front', 'Arrange', 'Mod+]'),
-	action('toBack', 'Send to back', 'Arrange', 'Mod+['),
-	action('group', 'Group', 'Arrange', 'Mod+G'),
-	action('ungroup', 'Ungroup', 'Arrange', 'Mod+Shift+G'),
+	action('cut', 'Edit', 'Mod+X'),
+	action('copy', 'Edit', 'Mod+C'),
+	action('paste', 'Edit', 'Mod+V'),
+	action('duplicate', 'Edit', 'Mod+D'),
+	action('delete', 'Edit', isMac ? 'Backspace' : 'Delete', ['Delete', 'Backspace']),
+	action('selectAll', 'Edit', 'Mod+A'),
+	action('rotateRight', 'Arrange', 'R'),
+	action('rotateLeft', 'Arrange', 'Shift+R'),
+	action('toFront', 'Arrange', 'Mod+]'),
+	action('toBack', 'Arrange', 'Mod+['),
+	action('group', 'Arrange', 'Mod+G'),
+	action('ungroup', 'Arrange', 'Mod+Shift+G'),
 	{
 		id: 'zoomIn',
-		label: 'Zoom in',
+		get label() {
+			return t('zoomIn')
+		},
 		group: 'View',
 		shortcut: 'Mod+=',
 		altShortcuts: ['Mod++'],
@@ -78,7 +84,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'zoomOut',
-		label: 'Zoom out',
+		get label() {
+			return t('zoomOut')
+		},
 		group: 'View',
 		shortcut: 'Mod+-',
 		enabled: (s) => !!s.circuit,
@@ -86,7 +94,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'zoomFit',
-		label: 'Zoom to fit',
+		get label() {
+			return t('zoomFit')
+		},
 		group: 'View',
 		shortcut: 'Mod+0',
 		altShortcuts: ['Shift+1'],
@@ -95,7 +105,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'zoomSelection',
-		label: 'Zoom to selection',
+		get label() {
+			return t('zoomSelection')
+		},
 		group: 'View',
 		shortcut: 'Shift+2',
 		enabled: (s) => !!s.circuit && !s.document && s.selectionCount > 0,
@@ -103,7 +115,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'zoomNormal',
-		label: 'Zoom to 100%',
+		get label() {
+			return t('zoomNormal')
+		},
 		group: 'View',
 		shortcut: 'Shift+0',
 		enabled: (s) => !!s.circuit,
@@ -111,7 +125,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'toggleSymbol',
-		label: 'Toggle circuit / symbol',
+		get label() {
+			return t('toggleSymbol')
+		},
 		group: 'View',
 		shortcut: 'Mod+Alt+S',
 		enabled: editing,
@@ -119,7 +135,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'simulate',
-		label: 'Start / stop simulation',
+		get label() {
+			return t('simulate')
+		},
 		group: 'Simulation',
 		shortcut: 'Mod+Enter',
 		altShortcuts: ['Ctrl+R'],
@@ -128,7 +146,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'pause',
-		label: 'Pause / resume',
+		get label() {
+			return t('pause')
+		},
 		group: 'Simulation',
 		// Not a plain letter: while simulating, letters also go to keyboard components in the circuit
 		shortcut: 'Mod+P',
@@ -137,7 +157,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'restart',
-		label: 'Restart simulation',
+		get label() {
+			return t('restart')
+		},
 		group: 'Simulation',
 		shortcut: 'Mod+Shift+Enter',
 		enabled: (s) => s.mode === 'simulate',
@@ -148,7 +170,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'step',
-		label: 'Single step',
+		get label() {
+			return t('step')
+		},
 		group: 'Simulation',
 		shortcut: 'Mod+.',
 		enabled: (s) => s.mode === 'simulate',
@@ -156,7 +180,9 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'newCircuit',
-		label: 'New circuit',
+		get label() {
+			return t('newCircuit')
+		},
 		group: 'General',
 		// Mod+N opens a browser window and can't be taken over
 		shortcut: 'Alt+N',
@@ -165,15 +191,17 @@ export const commands: Command[] = [
 	},
 	{
 		id: 'save',
-		label: 'Save now',
+		get label() {
+			return t('save')
+		},
 		group: 'General',
 		shortcut: 'Mod+Shift+S',
 		altShortcuts: ['Mod+S'],
 		enabled: () => true,
 		run: async () => {
 			await engine.flush()
-			if (engine.hasPendingChanges) engine.message('warning', '', 'Changes could not be saved yet; Antares keeps trying')
-			else engine.message('success', '', 'All changes saved in this browser')
+			if (engine.hasPendingChanges) engine.message('warning', '', t('notSavedYet'))
+			else engine.message('success', '', t('allSaved'))
 		},
 	},
 ]
@@ -206,5 +234,5 @@ export function matches(e: KeyboardEvent, shortcut: string): boolean {
 export async function startSimulation(): Promise<void> {
 	if (await engine.setSimulating(true)) return
 	bottomPanel.show('issues')
-	showToast({ type: 'error', title: "Can't start the simulation", text: 'Fix the design errors listed under Issues first.' })
+	showToast({ type: 'error', title: t('cantStart'), text: t('fixDesignErrors') })
 }

@@ -8,6 +8,7 @@ import { appMenuContributions, canvasTopItems, register, shortcutDocs } from '..
 import { showCommandPalette } from './CommandPalette'
 import { FindBar } from './FindBar'
 import { findBar } from './store'
+import { t } from '../../../i18n/en/find'
 import './find.css'
 
 const FIND_SHORTCUT = 'Mod+F'
@@ -22,15 +23,27 @@ register(canvasTopItems, (o) => o.id, { id: 'find', component: FindBar })
 register(appMenuContributions.edit, (c) => c.id, {
 	id: 'find',
 	entries: (state) => [
-		{ label: 'Find…', icon: <Search size={15} />, shortcut: FIND_SHORTCUT, disabled: !canFind(state), onSelect: () => findBar.show() },
+		{ label: t('find'), icon: <Search size={15} />, shortcut: FIND_SHORTCUT, disabled: !canFind(state), onSelect: () => findBar.show() },
 	],
 })
 
 register(
 	shortcutDocs,
-	(d) => `${d.group}/${d.label}`,
-	{ group: 'Edit', label: 'Find in circuit', keys: FIND_SHORTCUT },
-	{ group: 'View', label: 'Command palette', keys: PALETTE_SHORTCUT },
+	(d) => `${d.group}/${d.keys}`,
+	{
+		group: 'Edit',
+		get label() {
+			return t('findInCircuit')
+		},
+		keys: FIND_SHORTCUT,
+	},
+	{
+		group: 'View',
+		get label() {
+			return t('commandPalette')
+		},
+		keys: PALETTE_SHORTCUT,
+	},
 )
 
 function onKeyDown(e: KeyboardEvent) {

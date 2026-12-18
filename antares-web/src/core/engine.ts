@@ -5,7 +5,10 @@ import { attachCanvas, type AttachOptions, type CanvasPort } from './canvasHost'
 import type { SaveStatus } from './fileStore'
 import type { CanvasBinding, CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, SampleEntry, ToWorker } from './protocol'
 import { dataUrlMimeType, svgSize } from './dataUrl'
+import { engineSettings } from './settings'
 import { TabLock } from './tabLock'
+import { language, locale } from '../i18n'
+import { t } from '../i18n/en/core'
 import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet } from './types'
 
 type KotlinEditor = InstanceType<typeof lib.io.antarescircuit.antares.web.AntaresWebEditor>
@@ -55,6 +58,13 @@ export function dragType(key: string): string {
 }
 
 type Listener = () => void
+
+/** An error whose message is looked up when read. */
+function lazyError(message: () => string): Error {
+	const error = new Error()
+	Object.defineProperty(error, 'message', { get: message })
+	return error
+}
 
 /** An empty list that keeps its identity, for React. */
 const NONE: never[] = []
@@ -123,14 +133,15 @@ export class Engine implements CanvasPort {
 
 	private async startImpl(dark: boolean): Promise<void> {
 		if (typeof OffscreenCanvas === 'undefined' || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) {
-			throw new Error('This browser is too old for Antares. Please update it, or use a current Chrome, Edge, Firefox or Safari.')
+			// Checked while the page may still load its language, so the message is looked up when shown
+			throw lazyError(() => t('browserTooOld'))
 		}
 		// Another tab takes over: save, then leave the stored files to it. While starting there is nothing to save,
 		// so starting stops (the page shows that the editor moved to the other tab).
 		let movedAway = false
 		const stopStarting = () => {
 			movedAway = true
-			this.startFailed?.(new Error('The editor moved to another tab'))
+			this.startFailed?.(new Error(t('movedToOtherTab')))
 		}
 		this.tabLock.onTakeover = async () => {
 			if (!this.started) return stopStarting()
@@ -156,8 +167,8 @@ export class Engine implements CanvasPort {
 			await this.launch(dark, 'js')
 		}
 		this.started = true
-		this.worker.onerror = (e) => this.fail(e.message || 'The editor engine stopped unexpectedly')
-		this.worker.onmessageerror = () => this.fail('The editor engine sent an unreadable message')
+		this.worker.onerror = (e) => this.fail(e.message || t('engineStopped'))
+		this.worker.onmessageerror = () => this.fail(t('engineUnreadable'))
 	}
 
 	/**
@@ -170,14 +181,14 @@ export class Engine implements CanvasPort {
 		try {
 			const failed = new Promise<never>((_, reject) => {
 				this.startFailed = reject
-				worker.onerror = (e) => reject(new Error(e.message || 'The engine could not be started'))
-				worker.onmessageerror = () => reject(new Error('The engine sent an unreadable message'))
+				worker.onerror = (e) => reject(new Error(e.message || t('engineCouldNotStart')))
+				worker.onmessageerror = () => reject(new Error(t('engineUnreadableStart')))
 			})
 			const started = new Promise<void>((resolve, reject) => {
 				this.onStarted = (error) => (error ? reject(new Error(error)) : resolve())
 			})
 			worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
-			this.send({ t: 'start', dark, dataUrl: DATA_URL, wasmDir: WASM_DIR, engine: choice })
+			this.send({ t: 'start', dark, settings: engineSettings, dataUrl: DATA_URL, wasmDir: WASM_DIR, engine: choice })
 			await Promise.race([started, failed])
 			const firstState = new Promise<void>((resolve) => (this.onFirstState = resolve))
 			for (const [key, path] of Object.entries(BASE_QUERIES)) this.send({ t: 'watch', key, path, args: [] })
@@ -209,7 +220,7 @@ export class Engine implements CanvasPort {
 					this.engineKind = m.engine
 					document.documentElement.dataset.engine = m.engine
 				}
-				if (m.samples) this.sampleInfos = sampleInfos(m.samples)
+				if (m.samples) this.samples = m.samples
 				this.onStarted?.(m.error)
 				break
 			case 'result': {
@@ -250,7 +261,7 @@ export class Engine implements CanvasPort {
 				// Started once every base query answered (a failing one fails the start, see queryFailed)
 				if (this.onFirstState && Object.keys(BASE_QUERIES).every((key) => this.raw.has(key))) {
 					// The editor answers with an empty object if it can't describe its state
-					if (this.raw.get('state') === '{}') this.startFailed?.(new Error('The editor state could not be read'))
+					if (this.raw.get('state') === '{}') this.startFailed?.(new Error(t('stateUnreadable')))
 					else this.onFirstState()
 					this.onFirstState = null
 				}
@@ -262,7 +273,7 @@ export class Engine implements CanvasPort {
 			}
 			case 'queryFailed':
 				// Without the base queries there is no editor to show
-				if (!this.started && m.key in BASE_QUERIES) this.startFailed?.(new Error(`The editor could not read its ${m.key}: ${m.error}`))
+				if (!this.started && m.key in BASE_QUERIES) this.startFailed?.(new Error(t('queryFailed', m.key, m.error)))
 				break
 			case 'message':
 				this.message(m.type, m.title, m.text)
@@ -684,7 +695,14 @@ export class Engine implements CanvasPort {
 	/** ---- Samples */
 
 	/** Names and descriptions of the bundled sample projects, sorted by name; empty until the engine started. */
-	sampleInfos: SampleInfo[] = []
+	private samples: SampleEntry[] = []
+	private sampleList: SampleInfo[] | null = null
+
+	/** The bundled sample projects in the UI language, by name. */
+	get sampleInfos(): SampleInfo[] {
+		if (!this.sampleList && this.samples.length) this.sampleList = sampleInfos(this.samples)
+		return this.sampleList ?? NONE
+	}
 
 	/** The UUIDs of the samples whose files are stored for offline use (see sw-template.js). */
 	async offlineSamples(): Promise<Set<string>> {
@@ -715,11 +733,12 @@ export class Engine implements CanvasPort {
 
 function sampleInfos(samples: SampleEntry[]): SampleInfo[] {
 	return samples
-		.map(({ uuid, name, description, circuits }) => {
-			const count = `${circuits.length} ${circuits.length === 1 ? 'circuit' : 'circuits'}`
-			return { uuid, name, description: description ? `${description} · ${count}` : count }
+		.map(({ uuid, name, description, circuits, de }) => {
+			const text = language === 'de' && de ? de : { name, description }
+			const count = t('circuits', circuits.length)
+			return { uuid, name: text.name, description: text.description ? `${text.description} · ${count}` : count }
 		})
-		.sort((a, b) => a.name.localeCompare(b.name))
+		.sort((a, b) => a.name.localeCompare(b.name, locale))
 }
 
 /** Decodes an image for the worker, which can't decode SVGs itself. */

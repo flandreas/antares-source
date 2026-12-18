@@ -6,6 +6,7 @@ import type { MenuEntry } from './Menu'
 import { exportMenuActions, projectMenuActions } from './features/registry'
 import { closeLibrary, exportLibrary, renameLibrary } from './features/library/actions'
 import { recentProjects } from './places'
+import { t } from '../i18n/en/menus'
 import { deleteProject, duplicateProject, exportCircuitImage, exportProject, importProject, newProject, renameProject } from './projectActions'
 
 /** Shows the projects screen. */
@@ -29,16 +30,16 @@ export function exportMenuEntries(state: EditorState): MenuEntry[] {
 		onSelect: () => void a.run(),
 	})
 	return [
-		{ heading: state.circuit ? `Circuit “${state.circuit.name}”` : 'Active circuit' },
+		{ heading: state.circuit ? t('circuitHeading', state.circuit.name) : t('activeCircuit') },
 		{
-			label: 'Export circuit image…',
+			label: t('exportCircuitImage'),
 			icon: <Image size={15} />,
 			disabled: !state.circuit || !!state.document,
 			onSelect: exportCircuitImage,
 		},
 		...circuitActions.map(toEntry),
 		...(projectActions.length > 0
-			? (['separator', { heading: state.project?.kind === 'library' ? 'Library' : 'Project' }, ...projectActions.map(toEntry)] as MenuEntry[])
+			? (['separator', { heading: state.project?.kind === 'library' ? t('library') : t('project') }, ...projectActions.map(toEntry)] as MenuEntry[])
 			: []),
 	]
 }
@@ -53,36 +54,36 @@ export function projectMenuEntries(state: EditorState, showProjects: () => void)
 		.map((uuid) => engine.projects.find((p) => p.uuid === uuid))
 		.filter((p) => p !== undefined)
 	return [
-		{ label: 'New project…', icon: <FilePlus2 size={15} />, onSelect: () => void newProject() },
-		{ label: 'Open project…', icon: <FolderOpen size={15} />, shortcut: PROJECTS_SHORTCUT, onSelect: showProjects },
+		{ label: t('newProject'), icon: <FilePlus2 size={15} />, onSelect: () => void newProject() },
+		{ label: t('openProjectItem'), icon: <FolderOpen size={15} />, shortcut: PROJECTS_SHORTCUT, onSelect: showProjects },
 		...(others.length > 0
-			? ([{ heading: 'Recent' }, ...others.slice(0, 6).map((p) => ({ label: p.name, onSelect: () => void engine.openProject(p.uuid) }))] as MenuEntry[])
+			? ([{ heading: t('recent') }, ...others.slice(0, 6).map((p) => ({ label: p.name, onSelect: () => void engine.openProject(p.uuid) }))] as MenuEntry[])
 			: []),
 		'separator',
 		...(isLibrary && project
 			? ([
-					{ label: 'Rename library…', icon: <Pencil size={15} />, onSelect: () => void renameLibrary(project.uuid, project.name) },
-					{ label: 'Export library (.acl)', icon: <Download size={15} />, onSelect: exportOpen },
-					{ label: 'Close library', icon: <FolderOpen size={15} />, onSelect: () => void closeLibrary() },
+					{ label: t('renameLibrary'), icon: <Pencil size={15} />, onSelect: () => void renameLibrary(project.uuid, project.name) },
+					{ label: t('exportLibrary'), icon: <Download size={15} />, onSelect: exportOpen },
+					{ label: t('closeLibrary'), icon: <FolderOpen size={15} />, onSelect: () => void closeLibrary() },
 				] as MenuEntry[])
 			: ([
-					{ label: 'Rename project…', icon: <Pencil size={15} />, disabled: !project, onSelect: () => void renameProject() },
+					{ label: t('renameProject'), icon: <Pencil size={15} />, disabled: !project, onSelect: () => void renameProject() },
 					{
-						label: 'Duplicate project…',
+						label: t('duplicateProject'),
 						icon: <Copy size={15} />,
 						disabled: !project,
 						onSelect: () => project && void duplicateProject(project.uuid, project.name),
 					},
-					{ label: 'Export project (.acp)', icon: <Download size={15} />, disabled: !project, onSelect: exportOpen },
+					{ label: t('exportProject'), icon: <Download size={15} />, disabled: !project, onSelect: exportOpen },
 				] as MenuEntry[])),
-		{ label: 'Import project (.acp)…', icon: <Upload size={15} />, onSelect: () => void importProject() },
+		{ label: t('importProject'), icon: <Upload size={15} />, onSelect: () => void importProject() },
 		...projectMenuActions.map((a): MenuEntry => ({ label: a.label, icon: a.icon, disabled: !a.enabled(state), onSelect: () => void a.run() })),
 		'separator',
 		...(isLibrary
 			? []
 			: ([
 					{
-						label: 'Delete project…',
+						label: t('deleteProject'),
 						icon: <Trash2 size={15} />,
 						danger: true,
 						disabled: !project,

@@ -5,6 +5,7 @@ import { strToU8 } from 'fflate'
 import { zipAsync } from '../../../core/zip'
 import { dataUrlToBytes, imageMimeType } from '../../../core/dataUrl'
 import { ImportError, libraryFiles, libraryName, unzipBounded, xmlRoot } from '../../../core/projectFile'
+import { t } from '../../../i18n/en/libraryFile'
 
 interface ExportedLibrary {
 	format: string
@@ -29,10 +30,10 @@ export function libraryToAcl(json: string): Promise<Uint8Array> {
 export async function aclToLibrary(data: Uint8Array): Promise<{ json: string; name: string }> {
 	const files = libraryFiles(await unzipBounded(data, 'library'), 'library')
 	const root = xmlRoot(files['library.xml'])
-	if (!root) throw new ImportError("The library file is damaged: its library.xml can't be read.")
-	if (root.tagName === 'project') throw new ImportError('The file is a project. Import it with “Import project file”.')
-	if (root.tagName !== 'library') throw new ImportError('The file is not an Antares library file.')
+	if (!root) throw new ImportError(t('damaged'))
+	if (root.tagName === 'project') throw new ImportError(t('isProject'))
+	if (root.tagName !== 'library') throw new ImportError(t('notLibrary'))
 	const uuid = root.getAttribute('uuid') ?? ''
-	const name = libraryName(root) ?? 'Imported library'
+	const name = libraryName(root) ?? t('importedLibrary')
 	return { json: JSON.stringify({ format: LIBRARY_EXPORT_FORMAT, version: 1, uuid, name, files }), name }
 }

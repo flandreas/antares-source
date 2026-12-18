@@ -8,6 +8,7 @@ import { isTypingTarget } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
 import { analysisApi, useIssues, useProbeLog, type Issue } from './api'
 import { bottomPanel, useBottomPanel, type BottomTab } from './store'
+import { t } from '../../../i18n/en/analysis'
 
 export function BottomPanel({ state }: DocumentEditorProps) {
 	const tab = useBottomPanel()
@@ -33,7 +34,7 @@ function BottomPanelContent({ state, tab }: DocumentEditorProps & { tab: BottomT
 	return (
 		<section
 			className="canvas-overlay bottom-left analysis-panel"
-			aria-label={tab === 'issues' ? 'Issues' : 'Probe log'}
+			aria-label={tab === 'issues' ? t('issues') : t('probeLog')}
 			onKeyDown={(e) => {
 				if (e.key === 'Escape') {
 					e.stopPropagation()
@@ -51,7 +52,7 @@ function BottomPanelContent({ state, tab }: DocumentEditorProps & { tab: BottomT
 							className={tab === 'issues' ? 'selected' : ''}
 							onClick={() => bottomPanel.show('issues')}
 						>
-							Issues
+							{t('issues')}
 							{issues.length > 0 && <span className={`analysis-count${errors > 0 ? ' error' : ''}`}>{issues.length}</span>}
 						</button>
 						<button
@@ -61,19 +62,19 @@ function BottomPanelContent({ state, tab }: DocumentEditorProps & { tab: BottomT
 							className={tab === 'log' ? 'selected' : ''}
 							onClick={() => bottomPanel.show('log')}
 						>
-							Probe log
+							{t('probeLog')}
 						</button>
 					</div>
 					<span className="analysis-panel-spacer" />
 					<button
 						type="button"
 						className="icon-btn small"
-						title={tab === 'issues' ? 'Clear the issues found while simulating' : 'Clear log'}
+						title={tab === 'issues' ? t('clearIssues') : t('clearLog')}
 						onClick={() => (tab === 'issues' ? analysisApi.clearIssues() : analysisApi.clearLog())}
 					>
 						<Trash2 size={14} />
 					</button>
-					<button type="button" className="icon-btn small" title="Close (Esc)" onClick={() => bottomPanel.hide()}>
+					<button type="button" className="icon-btn small" title={t('close')} onClick={() => bottomPanel.hide()}>
 						<X size={15} />
 					</button>
 				</header>
@@ -91,15 +92,12 @@ function IssuesList({ issues }: { issues: Issue[] | undefined }) {
 		return (
 			<div className="analysis-empty">
 				{/* One paragraph, as the container lays out its children in a row */}
-				<p>
-					No issues. Unconnected inputs and design errors such as mismatched bit widths show up here while you edit,
-					together with problems found while simulating.
-				</p>
+				<p>{t('noIssues')}</p>
 			</div>
 		)
 	}
 	return (
-		<div className="analysis-scroll" role="listbox" aria-label="Issues">
+		<div className="analysis-scroll" role="listbox" aria-label={t('issues')}>
 			{issues.map((issue) => (
 				<button
 					key={issue.index}
@@ -107,16 +105,16 @@ function IssuesList({ issues }: { issues: Issue[] | undefined }) {
 					role="option"
 					aria-selected={selected === issue.index}
 					className={`issue-row${selected === issue.index ? ' selected' : ''}`}
-					title={issue.canOpen ? 'Show where the issue occurs' : undefined}
+					title={issue.canOpen ? t('showIssue') : undefined}
 					onClick={() => {
 						setSelected(issue.index)
 						analysisApi.openIssue(issue.index)
 					}}
 				>
 					{issue.severity === 'error' ? (
-						<CircleAlert size={14} className="issue-icon error" aria-label="Error" />
+						<CircleAlert size={14} className="issue-icon error" aria-label={t('error')} />
 					) : (
-						<TriangleAlert size={14} className="issue-icon warning" aria-label="Warning" />
+						<TriangleAlert size={14} className="issue-icon warning" aria-label={t('warning')} />
 					)}
 					<span className="issue-text">
 						<span className="issue-name">{issue.name}</span>
@@ -151,7 +149,7 @@ function LogTable({ simulating }: { simulating: boolean }) {
 	if (!log || log.columns.length === 0) {
 		return (
 			<div className="analysis-empty">
-				<ScrollText size={14} /> Probes with logging enabled record their values here while the simulation runs.
+				<ScrollText size={14} /> {t('noLog')}
 			</div>
 		)
 	}
@@ -167,7 +165,7 @@ function LogTable({ simulating }: { simulating: boolean }) {
 			<table className="log-table">
 				<thead>
 					<tr>
-						<th>Time</th>
+						<th>{t('time')}</th>
 						{log.columns.map((c, i) => (
 							<th key={i}>{c}</th>
 						))}
@@ -177,7 +175,7 @@ function LogTable({ simulating }: { simulating: boolean }) {
 					{log.truncated && (
 						<tr>
 							<td colSpan={log.columns.length + 1} className="log-truncated">
-								Older entries are not shown
+								{t('logTruncated')}
 							</td>
 						</tr>
 					)}

@@ -1,0 +1,62 @@
+import { formatNumber, type Translation } from '..'
+import type { en } from '../en/analysisDialogs'
+
+const count = (n: number, one: string, other: string) => (n === 1 ? `1 ${one}` : `${formatNumber(n)} ${other}`)
+
+export default {
+	close: 'Schliessen',
+	findUnconnectedTitle: 'Offene Anschlüsse finden',
+	searchIn: 'Suchen in',
+	scopeCircuit: (name) => `Schaltung «${name}»`,
+	scopeProject: 'Ganzes Projekt',
+	lookFor: 'Suchen nach',
+	typeInputs: 'Eingänge',
+	typeInputsDescription: 'Eingänge von Komponenten ohne Leitung.',
+	typeOutputs: 'Ausgänge',
+	typeOutputsDescription: 'Ausgänge von Komponenten ohne Leitung.',
+	typeAll: 'Alle',
+	typeAllDescription: 'Alle unverbundenen Anschlüsse, dazu Tunnel ohne Gegenstück oder Namen und Leitungen mit offenem Ende.',
+	nothingFoundProject: 'Nichts gefunden – alle Schaltungen sind vollständig verbunden.',
+	nothingFoundCircuit: 'Nichts gefunden – die Schaltung ist vollständig verbunden.',
+	find: 'Suchen',
+	tabImmediate: 'Unmittelbar',
+	tabImmediateDescription: 'Komponenten, die direkt in dieser Schaltung platziert sind.',
+	tabFlat: 'Flach',
+	tabFlatDescription: 'Komponenten auf allen Ebenen von Teilschaltungen; Teilschaltungen, die durch ein Skript implementiert sind, zählen als eine Komponente.',
+	tabDeep: 'Tief',
+	tabDeepDescription: 'Komponenten auf allen Ebenen, inklusive des Inneren von Teilschaltungen mit Skripts.',
+	statisticsOf: (circuit) => `Statistik von «${circuit}»`,
+	statisticsTable: (tab) => `Statistik ${tab}`,
+	circuitEmpty: 'Die Schaltung ist leer.',
+	subCircuit: 'Teilschaltung',
+	statisticsSummary: (components, kinds, nets) =>
+		`${count(components, 'Komponente', 'Komponenten')} · ${count(kinds, 'Art', 'Arten')} · ${count(nets, 'Netz', 'Netze')}`,
+	propagationDelay: 'Schaltverzögerung',
+	delayUndefined: (circuit) =>
+		`Die Schaltverzögerung von «${circuit}» kann nicht berechnet werden, da die Schaltung keine verbundenen Eingänge oder Ausgänge hat.`,
+	delayExplanation: (circuit) =>
+		`Die längste Zeit, die eine Änderung an einem Eingang von «${circuit}» braucht, um einen Ausgang zu erreichen, summiert über die Komponenten auf dem Weg.`,
+	defaultRoot: 'Schaltung',
+	hierarchy: 'Hierarchie der Teilschaltungen',
+	noSubCircuits: 'Diese Schaltung enthält keine Teilschaltungen.',
+	hierarchyHint: 'Klicke auf eine Teilschaltung, um hineinzuschauen',
+	collapse: 'Zuklappen',
+	expand: 'Aufklappen',
+	show: (name) => `«${name}» anzeigen`,
+	openInSideView: 'In einer Seitenansicht öffnen',
+	globalTunnels: 'Globale Tunnel',
+	noGlobalTunnels:
+		'Das Projekt hat keine globalen Tunnel. Als global markierte Tunnel verbinden sich mit gleichnamigen Tunneln in allen Schaltungen.',
+	filterTunnels: 'Tunnel filtern',
+	tunnels: 'Tunnel',
+	noMatchingTunnels: 'Keine passenden Tunnel',
+	circuitsUsing: 'Schaltungen, die den Tunnel verwenden',
+	copied: (name) => `«${name}» kopiert`,
+	copyName: 'Name kopieren',
+	singleCircuit: 'Wird nur in einer einzigen Schaltung verwendet und verbindet deshalb nichts.',
+	openAndFind: (circuit) => `«${circuit}» öffnen und den Tunnel finden`,
+	directionIn: 'Ein',
+	directionOut: 'Aus',
+	directionInOut: 'Ein/Aus',
+	tunnelCount: (n) => `${count(n, 'Tunnel', 'Tunnel')} im Projekt und seinen Bibliotheken`,
+} satisfies Translation<typeof en>

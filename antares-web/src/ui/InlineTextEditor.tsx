@@ -4,6 +4,7 @@ import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import type { ToolsState } from './features/tools/api'
 import { formatShortcut, useQuery } from './hooks'
+import { t } from '../i18n/en/common'
 
 interface Target {
 	x: number
@@ -88,7 +89,7 @@ function InlineEditor({ target, onDone }: { target: Target; onDone: (value: stri
 		<div className="inline-text-editor" style={{ left: target.x, top: target.y }}>
 			<textarea
 				ref={ref}
-				aria-label="Text"
+				aria-label={t('text')}
 				style={{ minWidth: Math.max(target.width, 120), minHeight: Math.max(target.height, 28) }}
 				value={value}
 				rows={target.multiline ? Math.max(2, value.split('\n').length) : 1}
@@ -104,7 +105,7 @@ function InlineEditor({ target, onDone }: { target: Target; onDone: (value: stri
 					}
 				}}
 			/>
-			{target.multiline && <span className="inline-text-editor-hint">{formatShortcut('Mod+Enter')} to finish</span>}
+			{target.multiline && <span className="inline-text-editor-hint">{t('toFinish', formatShortcut('Mod+Enter'))}</span>}
 		</div>
 	)
 }

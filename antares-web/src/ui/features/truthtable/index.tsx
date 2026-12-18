@@ -2,6 +2,7 @@
 import { ScanSearch, Sigma, Table2 } from 'lucide-react'
 import { appMenuContributions, documentEditors, documentInspectors, lazyComponent, newItemActions, register } from '../registry'
 import './truthtable.css'
+import { t } from '../../../i18n/en/truthtable'
 
 const dialogs = () => import('./dialogs')
 const newTruthTable = async () => (await dialogs()).newTruthTable()
@@ -12,15 +13,17 @@ const ExpressionEditor = lazyComponent(() => import('./ExpressionEditor').then((
 const TruthTableInspector = lazyComponent(() => import('./Inspectors').then((m) => m.TruthTableInspector))
 const ExpressionInspector = lazyComponent(() => import('./Inspectors').then((m) => m.ExpressionInspector))
 
-register(newItemActions, (a) => a.label, 
-	{ label: 'Truth table…', icon: <Table2 size={15} />, run: newTruthTable },
-	{ label: 'Boolean expressions…', icon: <Sigma size={15} />, run: newExpression },
+register(
+	newItemActions,
+	(a) => a.id,
+	{ id: 'truthTable', get label() { return t('newTruthTable') }, icon: <Table2 size={15} />, run: newTruthTable },
+	{ id: 'expression', get label() { return t('newExpressions') }, icon: <Sigma size={15} />, run: newExpression },
 )
 register(appMenuContributions.tools, (c) => c.id, {
 	id: 'analyse-circuit',
 	entries: (s) => [
 		{
-			label: 'Analyze circuit…',
+			label: t('analyseCircuit'),
 			icon: <ScanSearch size={15} />,
 			disabled: !s.circuit || s.circuit.type !== 'Digital' || !!s.document,
 			onSelect: () => void analyseCircuit(),

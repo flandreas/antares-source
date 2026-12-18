@@ -8,6 +8,7 @@ import { exportMenuActions, projectMenuActions, register } from '../registry'
 import { simulationApi } from '../simulation/api'
 import { exportApi } from './api'
 import { fileNameOf as safeFileName } from '../../projectActions'
+import { t } from '../../../i18n/en/export'
 import './export.css'
 
 /** Desktop bundles are ZIP files with one XML file (`ExportMetaGraphAction.EXPORT_FILE_EXTENSION`). */
@@ -20,16 +21,12 @@ async function exportVcd() {
 	if ('error' in result) {
 		// The only error: no probe recorded digital signals
 		const shown = simulationApi.current()?.options.oscilloscope.checked
-		engine.message(
-			'info',
-			'No waveforms recorded',
-			`${shown ? '' : 'Show the oscilloscope (View → Show oscilloscope, while editing). '}Drag a numbered marker from the left of the oscilloscope until its tip snaps onto a wire, then simulate and pause before exporting. Stopping the simulation clears the recording.`,
-		)
+		engine.message('info', t('noWaveforms'), `${shown ? '' : t('showOscilloscope')}${t('recordWaveforms')}`)
 		return
 	}
 	const fileName = `${safeFileName(engine.state.circuit?.name ?? '', 'waveforms')}.vcd`
 	download(fileName, result.vcd, 'text/plain')
-	engine.message('success', '', `Exported ${fileName}`)
+	engine.message('success', '', t('exported', fileName))
 }
 
 /** Downloads the open circuit with its sub-circuits as bundle that Antares Desktop can import. */
@@ -39,13 +36,13 @@ async function exportCircuit() {
 	const result = await exportApi.circuitBundle(circuit.uuid)
 	if (!result) return
 	if ('error' in result) {
-		engine.message('error', 'Export circuit', result.error)
+		engine.message('error', t('exportCircuit'), result.error)
 		return
 	}
 	const fileName = `${safeFileName(result.name, 'circuit')}.${BUNDLE_EXTENSION}`
 	const { strToU8, zipSync } = await import('fflate')
 	download(fileName, zipSync({ [`${safeFileName(result.name, 'circuit')}.cir`]: strToU8(result.xml) }, { level: 6 }), 'application/zip')
-	engine.message('success', '', `Exported ${fileName}`)
+	engine.message('success', '', t('exported', fileName))
 }
 
 /** Lets the user pick a circuit bundle and imports it into a new folder of the open project. */
@@ -72,7 +69,7 @@ async function importCircuitFile(file: File) {
 		if (entries.length !== 1) throw new Error('Expected one file')
 		xml = strFromU8(entries[0])
 	} catch {
-		engine.message('error', 'Import circuit', `The file “${file.name}” is not an exported Antares circuit.`)
+		engine.message('error', t('importCircuit'), t('notACircuit', file.name))
 		return
 	}
 	// Like the desktop: each confirmed conflict sets its flag and the import runs again
@@ -83,9 +80,9 @@ async function importCircuitFile(file: File) {
 		const system = result.result === 'systemConflict'
 		if (system ? copySystem : replace) break // already confirmed; avoid asking forever
 		const ok = await dialogs.confirm({
-			title: system ? 'Import copies?' : 'Replace circuits?',
+			title: system ? t('importCopiesTitle') : t('replaceTitle'),
 			message: <div className="export-message">{result.message}</div>,
-			confirmLabel: system ? 'Import copies' : 'Replace',
+			confirmLabel: system ? t('importCopies') : t('replace'),
 			danger: !system,
 		})
 		if (!ok) return
@@ -94,22 +91,29 @@ async function importCircuitFile(file: File) {
 		result = await exportApi.importCircuitBundle(xml, name, replace, copySystem)
 	}
 	if (!result) return
-	if (result.result === 'success') engine.message('success', '', `Imported “${name}” into the folder “Import '${name}'”`)
-	else engine.message('error', 'Import circuit', result.message)
+	if (result.result === 'success') engine.message('success', '', t('imported', name))
+	else engine.message('error', t('importCircuit'), result.message)
 }
 
+// Labels are getters and the actions are keyed without them: messages can't be looked up while modules load
 register(
 	exportMenuActions,
-	(a) => a.label,
+	(a) => a.id,
 	{
-		label: 'Export waveforms (VCD)',
+		id: 'vcd',
+		get label() {
+			return t('exportWaveforms')
+		},
 		icon: <Activity size={15} />,
 		scope: 'circuit',
 		enabled: (state) => state.circuit?.type === 'Digital' && !state.document,
 		run: exportVcd,
 	},
 	{
-		label: 'Export circuit (.zip)',
+		id: 'circuitZip',
+		get label() {
+			return t('exportCircuitZip')
+		},
 		icon: <FileDown size={15} />,
 		scope: 'circuit',
 		enabled: (state) => !!state.circuit && !state.document,
@@ -117,8 +121,11 @@ register(
 	},
 )
 
-register(projectMenuActions, (a) => a.label, {
-	label: 'Import circuit (.zip)…',
+register(projectMenuActions, (a) => a.id, {
+	id: 'importCircuit',
+	get label() {
+		return t('importCircuitZip')
+	},
 	icon: <FileUp size={15} />,
 	enabled: (state) => !!state.project && state.mode !== 'simulate',
 	run: importCircuit,

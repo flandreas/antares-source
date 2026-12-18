@@ -4,6 +4,7 @@ import { AlertCircle, ArrowUp, Eye, EyeOff, Loader2, MessageSquareText, Settings
 import { markdownToHtml } from '../docs/markdown'
 import { chat, useAiInfo, useChat, type ChatEntry } from './chat'
 import { aiSettings } from './openRouter'
+import { t } from '../../../i18n/en/aiPanel'
 
 export function AiChatPanel() {
 	const { busy, entries } = useChat()
@@ -44,22 +45,22 @@ export function AiChatPanel() {
 	return (
 		<section
 			className="ai-panel"
-			aria-label="AI Assistant"
+			aria-label={t('title')}
 			// Keep the browser's own menu for copying text instead of the canvas context menu
 			onContextMenu={(e) => e.stopPropagation()}
 		>
 			<header className="ai-header">
 				<MessageSquareText size={15} className="ai-header-icon" />
-				<span className="ai-title">AI Assistant</span>
-				<span className="ai-model truncate" title={`Model: ${shownModel}`}>
+				<span className="ai-title">{t('title')}</span>
+				<span className="ai-model truncate" title={t('model', shownModel)}>
 					{shownModel}
 				</span>
 				<span className="ai-spacer" />
 				<button
 					type="button"
 					className="icon-btn small"
-					title="New conversation – forget the conversation so far. The circuit is not changed."
-					aria-label="New conversation"
+					title={t('newConversationHint')}
+					aria-label={t('newConversation')}
 					disabled={entries.length === 0 && !busy}
 					onClick={() => {
 						chat.clear()
@@ -71,14 +72,14 @@ export function AiChatPanel() {
 				<button
 					type="button"
 					className={`icon-btn small${settingsOpen ? ' pressed' : ''}`}
-					title="Assistant settings – OpenRouter API key and model"
-					aria-label="Assistant settings"
+					title={t('settingsHint')}
+					aria-label={t('settings')}
 					aria-expanded={settingsOpen}
 					onClick={() => setSettingsOpen(!settingsOpen)}
 				>
 					<Settings2 size={14} />
 				</button>
-				<button type="button" className="icon-btn small" title="Close" aria-label="Close" onClick={() => chat.setOpen(false)}>
+				<button type="button" className="icon-btn small" title={t('close')} aria-label={t('close')} onClick={() => chat.setOpen(false)}>
 					<X size={15} />
 				</button>
 			</header>
@@ -101,10 +102,7 @@ export function AiChatPanel() {
 			<div ref={transcript} className="ai-transcript" aria-live="polite">
 				{entries.length === 0 ? (
 					<div className="ai-intro">
-						<p>
-							Ask about the open circuit, or describe what to build in it. The assistant can add, connect and delete
-							components and change bit widths. Everything it changes can be undone with a single Undo.
-						</p>
+						<p>{t('intro')}</p>
 						<div className="ai-examples">
 							{info?.examples.map((example) => (
 								<button
@@ -127,7 +125,7 @@ export function AiChatPanel() {
 				)}
 				{busy && (
 					<div className="ai-thinking">
-						<Loader2 size={14} className="ai-spin" /> Thinking…
+						<Loader2 size={14} className="ai-spin" /> {t('thinking')}
 					</div>
 				)}
 			</div>
@@ -145,8 +143,8 @@ export function AiChatPanel() {
 					rows={2}
 					value={draft}
 					disabled={busy}
-					placeholder="Describe what to build, or ask about the circuit"
-					aria-label="Message to the assistant"
+					placeholder={t('placeholder')}
+					aria-label={t('message')}
 					onChange={(e) => setDraft(e.target.value)}
 					onKeyDown={(e) => {
 						if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -156,14 +154,14 @@ export function AiChatPanel() {
 					}}
 				/>
 				<div className="ai-composer-bar">
-					<span className="ai-composer-hint">Sent to OpenRouter · Enter to send</span>
+					<span className="ai-composer-hint">{t('composerHint')}</span>
 					{busy ? (
-						<button type="button" className="btn btn-sm" onClick={() => chat.stop()} title="Cancel the running request">
-							<Square size={11} fill="currentColor" /> Stop
+						<button type="button" className="btn btn-sm" onClick={() => chat.stop()} title={t('stopHint')}>
+							<Square size={11} fill="currentColor" /> {t('stop')}
 						</button>
 					) : (
-						<button type="submit" className="btn btn-sm btn-primary" disabled={!draft.trim()} title="Send (Enter)">
-							<ArrowUp size={14} /> Send
+						<button type="submit" className="btn btn-sm btn-primary" disabled={!draft.trim()} title={t('sendHint')}>
+							<ArrowUp size={14} /> {t('send')}
 						</button>
 					)}
 				</div>
@@ -212,7 +210,7 @@ function AiSettings({
 	return (
 		<div className="ai-settings">
 			<label className="ai-field">
-				<span>OpenRouter API key</span>
+				<span>{t('apiKey')}</span>
 				<div className="ai-key">
 					<input
 						className="input"
@@ -230,8 +228,8 @@ function AiSettings({
 					<button
 						type="button"
 						className="icon-btn small"
-						title={visible ? 'Hide key' : 'Show key'}
-						aria-label={visible ? 'Hide key' : 'Show key'}
+						title={visible ? t('hideKey') : t('showKey')}
+						aria-label={visible ? t('hideKey') : t('showKey')}
 						onClick={() => setVisible(!visible)}
 					>
 						{visible ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -239,7 +237,7 @@ function AiSettings({
 				</div>
 			</label>
 			<label className="ai-field">
-				<span>Model</span>
+				<span>{t('modelLabel')}</span>
 				<input
 					className="input"
 					value={model}
@@ -249,10 +247,9 @@ function AiSettings({
 				/>
 			</label>
 			<p className="ai-privacy">
-				The key is stored only in this browser. Your messages and a description of the open circuit (its components
-				and wires) are sent directly to OpenRouter.{' '}
+				{t('privacy')}{' '}
 				<a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">
-					Get a key
+					{t('getKey')}
 				</a>
 			</p>
 			<div className="ai-settings-actions">
@@ -265,11 +262,11 @@ function AiSettings({
 							aiSettings.setApiKey('')
 						}}
 					>
-						Remove key
+						{t('removeKey')}
 					</button>
 				)}
 				<button type="button" className="btn btn-sm" onClick={onDone}>
-					Done
+					{t('done')}
 				</button>
 			</div>
 		</div>

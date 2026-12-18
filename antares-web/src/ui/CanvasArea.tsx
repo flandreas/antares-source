@@ -14,7 +14,8 @@ import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useInlineTextEditor } from './InlineTextEditor'
 import { simulationApi } from './features/simulation/api'
-import { MIN_SPEED, SPEED_TOOLTIP, speedMeta } from './features/simulation'
+import { MIN_SPEED, speedMeta, speedTooltip } from './features/simulation'
+import { t } from '../i18n/en/canvas'
 
 /**
  * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
@@ -80,15 +81,14 @@ function useOverlayInsets(area: MutableRefObject<HTMLElement | null>) {
 /** The state shown in the simulation bar, and an explanation for its tooltip. */
 function runState(state: EditorState): { label: string; title?: string } {
 	const reason = state.pauseReason
-	if (state.stepping) return { label: 'Stepping…', title: 'Running to the next clock edge or breakpoint' }
-	if (!state.paused) return { label: 'Running' }
-	if (state.inBreakpoint || reason?.kind === 'breakpoint')
-		return { label: 'At breakpoint', title: 'A breakpoint paused the simulation. Resume runs on; Step stops at the next one.' }
-	if (reason?.kind === 'issue') return { label: `Paused: ${reason.text}`, title: 'Paused on an issue, see Issues' }
-	if (reason?.kind === 'error') return { label: 'Paused: internal error', title: 'The simulation failed and paused' }
-	if (reason?.text === 'Settled') return { label: 'Paused: settled', title: 'Nothing changes until an input does' }
-	if (reason) return { label: 'Paused', title: `${reason.text} within 2 seconds; the step paused there` }
-	return { label: 'Paused' }
+	if (state.stepping) return { label: t('stepping'), title: t('steppingTitle') }
+	if (!state.paused) return { label: t('running') }
+	if (state.inBreakpoint || reason?.kind === 'breakpoint') return { label: t('atBreakpoint'), title: t('atBreakpointTitle') }
+	if (reason?.kind === 'issue') return { label: t('pausedOn', reason.text), title: t('pausedOnIssueTitle') }
+	if (reason?.kind === 'error') return { label: t('pausedInternalError'), title: t('pausedInternalErrorTitle') }
+	if (reason?.kind === 'settled') return { label: t('pausedSettled'), title: t('pausedSettledTitle') }
+	if (reason) return { label: t('paused'), title: t('pausedStepTitle', reason.text) }
+	return { label: t('paused') }
 }
 
 async function continueWithoutBreakpoints() {
@@ -163,8 +163,8 @@ export function CanvasArea({ state }: { state: EditorState }) {
 		}
 		if (target === 'subCircuit' && canvas) {
 			return [
-				{ label: 'Open circuit', onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, false) },
-				{ label: 'Open in separate view', onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, true) },
+				{ label: t('openCircuit'), onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, false) },
+				{ label: t('openInSeparateView'), onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, true) },
 				'separator',
 				entry('simulate'),
 				entry('pause'),
@@ -178,7 +178,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			const paste = command('paste')
 			return [
 				{
-					label: canvas ? 'Paste here' : paste.label,
+					label: canvas ? t('pasteHere') : paste.label,
 					shortcut: paste.shortcut,
 					disabled: !paste.enabled(state),
 					onSelect: () => (canvas ? void engine.api.pasteAt(canvas.x, canvas.y) : paste.run()),
@@ -201,7 +201,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			'separator',
 			...documentationMenuEntries(),
 			...(state.canOpenInSideView
-				? ([{ label: 'Open in separate view', onSelect: () => void engine.api.openInSideView() }] as MenuEntry[])
+				? ([{ label: t('openInSeparateView'), onSelect: () => void engine.api.openInSideView() }] as MenuEntry[])
 				: []),
 			...canvasContextActions.flatMap((a): MenuEntry[] => {
 				const entries = a.entries(state)
@@ -249,14 +249,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			<canvas
 				ref={circuitCanvas}
 				className={`editor-canvas${symbol || documentShown ? ' hidden' : ''}`}
-				aria-label="Circuit editor"
+				aria-label={t('circuitEditor')}
 				onDoubleClick={() => void textEditor.open()}
 				onKeyDown={openMenuFromKeyboard}
 			/>
 			<canvas
 				ref={symbolCanvas}
 				className={`editor-canvas${symbol && !documentShown ? '' : ' hidden'}`}
-				aria-label="Symbol editor"
+				aria-label={t('symbolEditor')}
 				onDoubleClick={() => void textEditor.open()}
 				onKeyDown={openMenuFromKeyboard}
 			/>
@@ -264,14 +264,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			{state.document && (
 				<div className="document-host">
 					{DocumentEditor ? (
-						<ErrorBoundary key={state.document.uuid} label="This editor">
+						<ErrorBoundary key={state.document.uuid} label={t('thisEditor')}>
 							<DocumentEditor state={state} />
 						</ErrorBoundary>
 					) : (
 						<div className="canvas-empty">
 							<div className="canvas-empty-card">
 								<strong>{state.document.name}</strong>
-								<span>This kind of item can’t be edited in the browser yet.</span>
+								<span>{t('cantEditInBrowser')}</span>
 							</div>
 						</div>
 					)}
@@ -283,12 +283,12 @@ export function CanvasArea({ state }: { state: EditorState }) {
 					<div className="canvas-top-grid">
 						<div className="canvas-top-start">
 							{inSubCircuit ? (
-								<nav className="breadcrumbs" aria-label="Sub-circuit navigation">
+								<nav className="breadcrumbs" aria-label={t('subCircuitNavigation')}>
 									<button
 										type="button"
 										className="icon-btn small"
 										onClick={() => engine.navigateTo(state.breadcrumbs.length - 2)}
-										title="Back to the enclosing circuit (Esc)"
+										title={t('backToEnclosing')}
 									>
 										<ChevronLeft size={15} />
 									</button>
@@ -304,30 +304,30 @@ export function CanvasArea({ state }: { state: EditorState }) {
 											)}
 										</span>
 									))}
-									{!simulating && <span className="pill">Read-only</span>}
+									{!simulating && <span className="pill">{t('readOnly')}</span>}
 									{!simulating && state.subCircuit && (
 										<button
 											type="button"
 											className="btn btn-ghost small"
 											onClick={() => void engine.openItem(state.subCircuit!)}
-											title="Open this circuit to change it"
+											title={t('openToChange')}
 										>
-											Edit {state.breadcrumbs[state.breadcrumbs.length - 1]}
+											{t('editCircuitNamed', state.breadcrumbs[state.breadcrumbs.length - 1])}
 										</button>
 									)}
 								</nav>
 							) : (
 								!simulating && (
-									<div className="segmented small" role="tablist" aria-label="View">
+									<div className="segmented small" role="tablist" aria-label={t('view')}>
 										<button
 											type="button"
 											role="tab"
 											aria-selected={!symbol}
 											className={!symbol ? 'selected' : ''}
 											onClick={() => engine.showSymbol(false)}
-											title="Edit the circuit"
+											title={t('editCircuitTitle')}
 										>
-											Circuit
+											{t('circuit')}
 										</button>
 										<button
 											type="button"
@@ -335,9 +335,9 @@ export function CanvasArea({ state }: { state: EditorState }) {
 											aria-selected={symbol}
 											className={symbol ? 'selected' : ''}
 											onClick={() => engine.showSymbol(true)}
-											title={`Edit the symbol shown when this circuit is used inside other circuits (${formatShortcut('Mod+Alt+S')})`}
+											title={t('editSymbolTitle', formatShortcut('Mod+Alt+S'))}
 										>
-											Symbol
+											{t('symbol')}
 										</button>
 									</div>
 								)
@@ -345,7 +345,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 						</div>
 						<div className="canvas-top-center">
 							{simulating && (
-								<div className="sim-bar" role="toolbar" aria-label="Simulation">
+								<div className="sim-bar" role="toolbar" aria-label={t('simulation')}>
 									<span
 										className={`sim-run-state${state.paused ? ' paused' : ''}${state.pauseReason?.kind === 'error' ? ' failed' : ''}`}
 										title={run.title}
@@ -360,7 +360,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 											className="btn btn-ghost small"
 											onClick={() => void continueWithoutBreakpoints()}
 										>
-											Continue without breakpoints
+											{t('continueWithoutBreakpoints')}
 										</button>
 									)}
 									<span className="sim-bar-divider" />
@@ -368,7 +368,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										type="button"
 										className="icon-btn"
 										onClick={() => engine.togglePause()}
-										title={`${state.paused ? 'Resume' : 'Pause'} (${formatShortcut(command('pause').shortcut ?? '')})`}
+										title={t(state.paused ? 'resume' : 'pause', formatShortcut(command('pause').shortcut ?? ''))}
 									>
 										{state.paused ? <Play size={16} /> : <Pause size={16} />}
 									</button>
@@ -376,7 +376,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										type="button"
 										className="icon-btn"
 										onClick={() => engine.step()}
-										title={`Step to the next clock edge or breakpoint (${formatShortcut('Mod+.')})`}
+										title={t('step', formatShortcut('Mod+.'))}
 									>
 										<SkipForward size={16} />
 									</button>
@@ -384,7 +384,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										type="button"
 										className="icon-btn"
 										onClick={() => void command('restart').run()}
-										title={`Restart from the beginning (${formatShortcut(command('restart').shortcut ?? '')})`}
+										title={t('restart', formatShortcut(command('restart').shortcut ?? ''))}
 									>
 										<RotateCcw size={15} />
 									</button>
@@ -392,19 +392,19 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										type="button"
 										className="icon-btn"
 										onClick={() => engine.setSimulating(false)}
-										title={`Stop simulation (${formatShortcut('Mod+Enter')})`}
+										title={t('stop', formatShortcut('Mod+Enter'))}
 									>
 										<Square size={14} />
 									</button>
 									<span className="sim-bar-divider" />
-									<label className="speed" title={SPEED_TOOLTIP}>
+									<label className="speed" title={speedTooltip()}>
 										<input
 											type="range"
 											min={MIN_SPEED}
 											max={100}
 											value={state.speed}
 											onChange={(e) => engine.setSpeed(Number(e.target.value))}
-											aria-label="Simulation speed"
+											aria-label={t('simulationSpeed')}
 										/>
 										<span>{speedMeta(state.speed).label}</span>
 									</label>
@@ -413,7 +413,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 						</div>
 						<div className="canvas-top-end">
 							{canvasTopItems.map(({ id, component: Item }) => (
-								<ErrorBoundary key={id} label="This control">
+								<ErrorBoundary key={id} label={t('thisControl')}>
 									<Item state={state} />
 								</ErrorBoundary>
 							))}
@@ -425,14 +425,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			{state.circuit && state.componentCount === 0 && !simulating && !symbol && (
 				<div className="canvas-empty">
 					<div className="canvas-empty-card">
-						<strong>Start building</strong>
+						<strong>{t('startBuilding')}</strong>
 						<span>
 							{isTouch
-								? 'Tap a component in the sidebar to add it here.'
-								: 'Drag components from the palette onto the canvas, or click one to add it here.'}
+								? t('tapToAdd')
+								: t('dragToAdd')}
 						</span>
 						<span className="subtle">
-							{wiring.connect} {isTouch ? 'Then tap Simulate to try it.' : `Press ${formatShortcut('Mod+Enter')} to simulate.`}
+							{wiring.connect} {isTouch ? t('tapSimulate') : t('pressToSimulate', formatShortcut('Mod+Enter'))}
 						</span>
 					</div>
 				</div>
@@ -440,22 +440,22 @@ export function CanvasArea({ state }: { state: EditorState }) {
 
 			{state.circuit && (
 				<div className="canvas-overlay bottom-right zoom-controls">
-					<button type="button" className="icon-btn" onClick={() => engine.zoomOut()} title={`Zoom out (${formatShortcut('Mod+-')})`}>
+					<button type="button" className="icon-btn" onClick={() => engine.zoomOut()} title={t('zoomOut', formatShortcut('Mod+-'))}>
 						<Minus size={15} />
 					</button>
 					<button
 						type="button"
 						className="zoom-value"
 						onClick={() => engine.zoomToNormal()}
-						title={`Reset to 100% (${formatShortcut(command('zoomNormal').shortcut ?? '')})`}
+						title={t('zoomReset', formatShortcut(command('zoomNormal').shortcut ?? ''))}
 					>
 						<ZoomLevel />
 					</button>
-					<button type="button" className="icon-btn" onClick={() => engine.zoomIn()} title={`Zoom in (${formatShortcut('Mod+=')})`}>
+					<button type="button" className="icon-btn" onClick={() => engine.zoomIn()} title={t('zoomIn', formatShortcut('Mod+='))}>
 						<Plus size={15} />
 					</button>
 					<span className="zoom-divider" />
-					<button type="button" className="icon-btn" onClick={() => engine.zoomToFit()} title={`Zoom to fit (${formatShortcut('Mod+0')})`}>
+					<button type="button" className="icon-btn" onClick={() => engine.zoomToFit()} title={t('zoomFit', formatShortcut('Mod+0'))}>
 						<Maximize size={14} />
 					</button>
 				</div>
@@ -464,7 +464,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			{state.circuit &&
 				!documentShown &&
 				canvasOverlays.map(({ id, component: Overlay }) => (
-					<ErrorBoundary key={id} label="This overlay">
+					<ErrorBoundary key={id} label={t('thisOverlay')}>
 						<Overlay state={state} />
 					</ErrorBoundary>
 				))}

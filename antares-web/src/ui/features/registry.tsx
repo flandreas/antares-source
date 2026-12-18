@@ -1,5 +1,7 @@
 // Extension points for feature modules (memory, truth tables, state machines, test cases, …).
 // Each feature lives in its own files under `src/ui/features/` and registers itself here.
+// Features register while their modules load, before the message catalogs are there (see src/i18n): labels are
+// getters (`get label() { return t('…') }`), and entries are keyed by ids, never by labels.
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import type { EditorState, ItemKind } from '../../core/types'
 import type { MenuEntry } from '../Menu'
@@ -21,6 +23,7 @@ export const dialogViews: Partial<Record<string, ComponentType<DialogViewProps>>
 
 /** Entries of the "New" menu in the project panel. */
 export interface NewItemAction {
+	id: string
 	label: string
 	icon: ReactNode
 	/** Creates and opens the item, usually after asking for a name. */
@@ -40,6 +43,7 @@ export const circuitPanels: CircuitPanel[] = []
 
 /** Additional entries for the project menu in the top bar (e.g. project properties, libraries). */
 export interface ProjectMenuAction {
+	id: string
 	label: string
 	icon: ReactNode
 	enabled: (state: EditorState) => boolean
@@ -73,7 +77,7 @@ export function lazyComponent<P extends object>(load: () => Promise<ComponentTyp
 
 /**
  * Adds [entries] to a registry list, replacing entries with the same key, so that modules re-evaluated by
- * hot module replacement don't register twice.
+ * hot module replacement don't register twice. [key] runs while modules load, so it must not read translated labels.
  */
 export function register<T>(list: T[], key: (entry: T) => string, ...entries: T[]) {
 	for (const entry of entries) {
@@ -111,5 +115,8 @@ export const canvasOverlays: Array<{ id: string; component: ComponentType<Docume
  */
 export const canvasTopItems: Array<{ id: string; component: ComponentType<DocumentEditorProps> }> = []
 
-/** Shortcuts of feature modules, listed in the keyboard shortcuts dialog. `keys` uses the "Mod+Shift+K" notation. */
+/**
+ * Shortcuts of feature modules, listed in the keyboard shortcuts dialog and registered by `keys`, which uses the
+ * "Mod+Shift+K" notation.
+ */
 export const shortcutDocs: Array<{ group: string; label: string; keys: string }> = []

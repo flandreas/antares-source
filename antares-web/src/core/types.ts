@@ -19,8 +19,11 @@ export type ActionName =
 	| 'ungroup'
 
 export interface PauseReason {
-	/** An issue (with "Pause on issue"), an internal error, a breakpoint, or the end of a single step without one */
-	kind: 'issue' | 'error' | 'breakpoint' | 'step'
+	/**
+	 * An issue (with "Pause on issue"), an internal error, a breakpoint, or the end of a single step: settled (no
+	 * more events due) or not (no clock edge or breakpoint within the step's time)
+	 */
+	kind: 'issue' | 'error' | 'breakpoint' | 'step' | 'settled'
 	text: string
 }
 

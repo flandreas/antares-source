@@ -60,6 +60,15 @@ System libraries, sample projects and translations are copied from the Kotlin mo
 User projects live in the browser's IndexedDB; export them as `.acp` files to back them up or to open them in
 Antares Desktop.
 
+## Languages
+
+The editor is available in English and German (Preferences → Language; by default the browser's language). The
+React UI's texts are in message catalogs: `src/i18n/en/<area>.ts` (English, bundled with the code that uses it) and
+`src/i18n/de/<area>.ts` (German, one chunk loaded only for German), typed so that `tsc` reports missing
+translations; see `src/i18n/index.ts`. The Kotlin core uses the desktop's `*_<lang>.properties` bundles, which
+`prepare-data.mjs` packs into `data/translations-<lang>.json`. Changing the language or a circuit display preference
+reloads the editor, which reopens the open project.
+
 ## Kotlin/JS workaround
 
 Kotlin/JS (2.3.20) creates a property reference on every read of a delegated property and discards it, even when the inline `getValue` (e.g. of `lazy`) ignores it:

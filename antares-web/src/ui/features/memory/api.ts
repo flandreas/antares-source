@@ -105,5 +105,3 @@ export function parseAddress(text: string, format: ValueFormat, maxAddress: numb
 	const address = parseInt(digits, base)
 	return address >= 0 && address <= maxAddress ? address : null
 }
-
-export const formatLabels: Record<ValueFormat, string> = { hex: 'Hex', dec: 'Dec', oct: 'Oct', bin: 'Bin' }

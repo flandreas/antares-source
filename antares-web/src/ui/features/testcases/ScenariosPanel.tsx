@@ -22,9 +22,10 @@ import { useStoredState } from '../../hooks'
 import { scenarioModeLabel } from '../simulation'
 import type { DocumentEditorProps } from '../registry'
 import { scenariosApi, useScenarioState, type ScenarioInfo, type ScenarioState, type ScenarioStepInfo, type UsecaseInfo } from './api'
-import { ScriptEditor } from './ScriptEditor'
+import { CodeText, ScriptEditor } from './ScriptEditor'
 import { FieldRow, NumberField, Switch, TextArea, TextField } from './fields'
 import { uniqueName } from './TestsPanel'
+import { t } from '../../../i18n/en/tests'
 
 const api = () => scenariosApi.raw
 
@@ -33,7 +34,7 @@ export function ScenariosPanel({ state: editorState }: DocumentEditorProps) {
 	const rawState = useScenarioState()
 	const [view, setView] = useStoredState<'scenarios' | 'usecases'>('antares.scenariosView', 'scenarios')
 	if (rawState === undefined) return null
-	if (!rawState) return <div className="inspector-empty">Open a circuit to see its scenarios.</div>
+	if (!rawState) return <div className="inspector-empty">{t('openCircuitForScenarios')}</div>
 	const simulating = rawState.simulating || editorState.mode === 'simulate'
 	const state: ScenarioState = { ...rawState, simulating, editable: rawState.editable && !simulating }
 	return (
@@ -41,11 +42,11 @@ export function ScenariosPanel({ state: editorState }: DocumentEditorProps) {
 			<div className="feature-switch">
 				<div className="segmented small" role="tablist">
 					<button type="button" role="tab" aria-selected={view === 'scenarios'} className={view === 'scenarios' ? 'selected' : ''} onClick={() => setView('scenarios')}>
-						Scenarios
+						{t('scenarios')}
 						{state.scenarios.length > 0 && <span className="count">{state.scenarios.length}</span>}
 					</button>
 					<button type="button" role="tab" aria-selected={view === 'usecases'} className={view === 'usecases' ? 'selected' : ''} onClick={() => setView('usecases')}>
-						Use cases
+						{t('useCases')}
 						{state.usecases.length > 0 && <span className="count">{state.usecases.length}</span>}
 					</button>
 				</div>
@@ -63,25 +64,25 @@ function Scenarios({ state }: { state: ScenarioState }) {
 	const selectedStep = selectedScenario?.steps.find((s) => s.id === state.selectedStep) ?? null
 
 	const addScenario = async () => {
-		const name = await askName('New scenario', uniqueName('Scenario', state.scenarios), 'Create')
+		const name = await askName(t('newScenario'), uniqueName(t('defaultScenarioName'), state.scenarios), t('create'))
 		if (name) api().addScenario(name)
 	}
 
 	const addStep = async (s: ScenarioInfo) => {
-		const name = await askName(`New step of “${s.name}”`, uniqueName('Step', s.steps), 'Add step')
+		const name = await askName(t('newStepOf', s.name), uniqueName(t('defaultStepName'), s.steps), t('addStep'))
 		if (name) api().addStep(s.id, name)
 	}
 
 	const rename = async (s: ScenarioInfo, step?: ScenarioStepInfo) => {
-		const name = await askName(step ? 'Rename step' : 'Rename scenario', (step ?? s).name, 'Rename')
+		const name = await askName(step ? t('renameStep') : t('renameScenario'), (step ?? s).name, t('rename'))
 		if (name) api().setProperty(s.id, step?.id ?? -1, 'name', name)
 	}
 
 	const remove = async (s: ScenarioInfo, step?: ScenarioStepInfo) => {
 		const ok = await dialogs.confirm({
-			title: step ? 'Delete step' : 'Delete scenario',
-			message: step ? `Delete the step “${step.name}” of “${s.name}”?` : `Delete the scenario “${s.name}” and its ${s.steps.length} steps?`,
-			confirmLabel: 'Delete',
+			title: step ? t('deleteStep') : t('deleteScenario'),
+			message: step ? t('deleteStepQuestion', step.name, s.name) : t('deleteScenarioQuestion', s.name, s.steps.length),
+			confirmLabel: t('delete'),
 			danger: true,
 		})
 		if (ok) api().delete(s.id, step?.id ?? -1)
@@ -94,46 +95,45 @@ function Scenarios({ state }: { state: ScenarioState }) {
 	}
 
 	const scenarioMenu = (s: ScenarioInfo, index: number): MenuEntry[] => [
-		{ label: 'Add step…', icon: <Plus size={14} />, disabled: !editable, onSelect: () => void addStep(s) },
-		{ label: 'Rename…', icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(s) },
-		{ label: 'Move up', icon: <ArrowUp size={14} />, disabled: !editable || index === 0, onSelect: () => api().move(s.id, -1, -1) },
-		{ label: 'Move down', icon: <ArrowDown size={14} />, disabled: !editable || index === state.scenarios.length - 1, onSelect: () => api().move(s.id, -1, 1) },
+		{ label: t('addStepEntry'), icon: <Plus size={14} />, disabled: !editable, onSelect: () => void addStep(s) },
+		{ label: t('renameEntry'), icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(s) },
+		{ label: t('moveUp'), icon: <ArrowUp size={14} />, disabled: !editable || index === 0, onSelect: () => api().move(s.id, -1, -1) },
+		{ label: t('moveDown'), icon: <ArrowDown size={14} />, disabled: !editable || index === state.scenarios.length - 1, onSelect: () => api().move(s.id, -1, 1) },
 		'separator',
-		{ label: 'Delete…', icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(s) },
+		{ label: t('deleteEntry'), icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(s) },
 	]
 
 	const stepMenu = (s: ScenarioInfo, step: ScenarioStepInfo, index: number): MenuEntry[] => [
-		{ label: 'Rename…', icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(s, step) },
-		{ label: 'Move up', icon: <ArrowUp size={14} />, disabled: !editable || index === 0, onSelect: () => api().move(s.id, step.id, -1) },
-		{ label: 'Move down', icon: <ArrowDown size={14} />, disabled: !editable || index === s.steps.length - 1, onSelect: () => api().move(s.id, step.id, 1) },
+		{ label: t('renameEntry'), icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(s, step) },
+		{ label: t('moveUp'), icon: <ArrowUp size={14} />, disabled: !editable || index === 0, onSelect: () => api().move(s.id, step.id, -1) },
+		{ label: t('moveDown'), icon: <ArrowDown size={14} />, disabled: !editable || index === s.steps.length - 1, onSelect: () => api().move(s.id, step.id, 1) },
 		'separator',
-		{ label: 'Delete…', icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(s, step) },
+		{ label: t('deleteEntry'), icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(s, step) },
 	]
 
 	return (
 		<>
 			<div className="feature-toolbar">
 				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void addScenario()}>
-					<Plus size={14} /> New scenario
+					<Plus size={14} /> {t('newScenario')}
 				</button>
 				{selectedScenario && !selectedStep && (
 					<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void addStep(selectedScenario)}>
-						<Plus size={14} /> Step
+						<Plus size={14} /> {t('step')}
 					</button>
 				)}
 			</div>
 
 			{simulating && state.scenarios.length > 0 && (
-				<div className="hint">The scenario and step detected in the running simulation are marked.</div>
+				<div className="hint">{t('activeMarked')}</div>
 			)}
 
 			{state.scenarios.length === 0 ? (
-				<EmptyState icon={<Milestone size={18} />} title="No scenarios yet">
-					A scenario explains a situation of the circuit, e.g. “Set” or “Reset” of a latch. While simulating, its
-					description is shown when its condition holds; steps highlight parts of the circuit.
+				<EmptyState icon={<Milestone size={18} />} title={t('noScenariosYet')}>
+					{t('noScenariosText')}
 				</EmptyState>
 			) : (
-				<div className={`feature-list${simulating ? ' simulating' : ''}`} role="tree" aria-label="Scenarios">
+				<div className={`feature-list${simulating ? ' simulating' : ''}`} role="tree" aria-label={t('scenarios')}>
 					{state.scenarios.map((s, i) => {
 						const isSelected = s.id === state.selectedScenario && state.selectedStep === null
 						const isActive = simulating && s.id === state.activeScenario
@@ -147,10 +147,10 @@ function Scenarios({ state }: { state: ScenarioState }) {
 									onDoubleClick={() => editable && void rename(s)}
 								>
 									<Milestone size={14} className="feature-item-icon" />
-									<span className="truncate feature-item-name">{s.name || 'Unnamed'}</span>
-									{isActive && <span className="active-dot" title="Active in the simulation" />}
+									<span className="truncate feature-item-name">{s.name || t('unnamed')}</span>
+									{isActive && <span className="active-dot" title={t('activeInSimulation')} />}
 									<span onClick={(e) => e.stopPropagation()}>
-										<MenuButton entries={() => scenarioMenu(s, i)} className="icon-btn small row-action" title="More" align="right">
+										<MenuButton entries={() => scenarioMenu(s, i)} className="icon-btn small row-action" title={t('more')} align="right">
 											<MoreHorizontal size={15} />
 										</MenuButton>
 									</span>
@@ -168,10 +168,10 @@ function Scenarios({ state }: { state: ScenarioState }) {
 											onDoubleClick={() => editable && void rename(s, step)}
 										>
 											<Footprints size={13} className="feature-item-icon" />
-											<span className="truncate feature-item-name">{step.name || 'Unnamed'}</span>
-											{stepActive && <span className="active-dot" title="Active in the simulation" />}
+											<span className="truncate feature-item-name">{step.name || t('unnamed')}</span>
+											{stepActive && <span className="active-dot" title={t('activeInSimulation')} />}
 											<span onClick={(e) => e.stopPropagation()}>
-												<MenuButton entries={() => stepMenu(s, step, j)} className="icon-btn small row-action" title="More" align="right">
+												<MenuButton entries={() => stepMenu(s, step, j)} className="icon-btn small row-action" title={t('more')} align="right">
 													<MoreHorizontal size={15} />
 												</MenuButton>
 											</span>
@@ -189,9 +189,9 @@ function Scenarios({ state }: { state: ScenarioState }) {
 			)}
 
 			<section className="prop-group feature-settings">
-				<h3>During simulation</h3>
-				<FieldRow label="Show texts" stacked title="When scenario descriptions are shown in the running circuit">
-					<select className="input select" aria-label="Show texts" value={state.mode} onChange={(e) => api().setMode(e.target.value)}>
+				<h3>{t('duringSimulation')}</h3>
+				<FieldRow label={t('showTexts')} stacked title={t('showTextsTitle')}>
+					<select className="input select" aria-label={t('showTexts')} value={state.mode} onChange={(e) => api().setMode(e.target.value)}>
 						{state.modes.map((m) => (
 							<option key={m.id} value={m.id}>
 								{scenarioModeLabel(m)}
@@ -199,7 +199,7 @@ function Scenarios({ state }: { state: ScenarioState }) {
 						))}
 					</select>
 				</FieldRow>
-				<FieldRow label="Pause at steps" inline title="Pause the simulation whenever a scenario step starts (scenarios without steps don't pause)">
+				<FieldRow label={t('pauseAtSteps')} inline title={t('pauseAtStepsTitle')}>
 					<Switch checked={state.breakpoints} onChange={(v) => api().setBreakpoints(v)} />
 				</FieldRow>
 			</section>
@@ -214,41 +214,40 @@ function ScenarioDetails({ scenario: s, step, editable }: { scenario: ScenarioIn
 	const bean = step ?? s
 	const conditionHelp = (
 		<p>
-			An expression over the circuit’s ports, e.g. <code>S == 1 and R == 0</code>. {step ? 'The step' : 'The scenario'} is active while
-			it is true{step ? ' and its scenario is active' : ''}.
+			<CodeText text={step ? t('conditionHelpStep') : t('conditionHelpScenario')} />
 		</p>
 	)
 	return (
 		<section className="prop-group feature-details">
 			<h3 className="truncate">
 				{step ? `${s.name} › ` : ''}
-				{bean.name || 'Unnamed'}
+				{bean.name || t('unnamed')}
 			</h3>
 			<div className="hint subtle">
-				{step ? 'Selected steps highlight their components in the circuit.' : 'The selected scenario’s description is shown in the circuit.'}
+				{step ? t('stepsHighlight') : t('scenarioShown')}
 			</div>
-			<FieldRow label="Description" stacked>
-				<TextArea value={bean.description} disabled={!editable} onCommit={(v) => set('description', v)} placeholder="Shown in the circuit while active" />
+			<FieldRow label={t('description')} stacked>
+				<TextArea value={bean.description} disabled={!editable} onCommit={(v) => set('description', v)} placeholder={t('descriptionPlaceholder')} />
 			</FieldRow>
 			<ScriptEditor
-				label="Condition"
-				title={`Condition of “${bean.name}”`}
+				label={t('condition')}
+				title={t('conditionOf', bean.name)}
 				value={bean.condition}
 				readOnly={!editable}
 				check={check}
 				onCommit={(v) => set('condition', v)}
-				placeholder="e.g. S == 1 and R == 0"
+				placeholder={t('conditionPlaceholder')}
 				help={conditionHelp}
 				rows={3}
 			/>
 			{step && (
 				<>
-					<FieldRow label="Highlight IDs" title="Comma-separated IDs of the components to highlight (shown in the inspector header)">
+					<FieldRow label={t('highlightIds')} title={t('highlightIdsTitle')}>
 						<TextField value={step.highlightIds} disabled={!editable} onCommit={(v) => set('highlightIds', v)} />
 					</FieldRow>
 					<ScriptEditor
-						label="On entry"
-						title={`On entry of “${step.name}”`}
+						label={t('onEntry')}
+						title={t('onEntryOf', step.name)}
 						value={step.onEntry}
 						readOnly={!editable}
 						check={check}
@@ -256,8 +255,8 @@ function ScenarioDetails({ scenario: s, step, editable }: { scenario: ScenarioIn
 						rows={3}
 					/>
 					<ScriptEditor
-						label="On exit"
-						title={`On exit of “${step.name}”`}
+						label={t('onExit')}
+						title={t('onExitOf', step.name)}
 						value={step.onExit}
 						readOnly={!editable}
 						check={check}
@@ -279,22 +278,22 @@ function Usecases({ state }: { state: ScenarioState }) {
 	const canRun = !simulating && !recording
 
 	const add = async () => {
-		const name = await askName('New use case', uniqueName('Use case', state.usecases), 'Create')
+		const name = await askName(t('newUseCase'), uniqueName(t('defaultUseCaseName'), state.usecases), t('create'))
 		if (name) api().addUsecase(name)
 	}
 
 	const rename = async (u: UsecaseInfo) => {
-		const name = await askName('Rename use case', u.name, 'Rename')
+		const name = await askName(t('renameUseCase'), u.name, t('rename'))
 		if (name) api().setUsecaseProperty(u.id, 'name', name)
 	}
 
 	const duplicate = async (u: UsecaseInfo) => {
-		const name = await askName('Duplicate use case', uniqueName(`${u.name} copy`, state.usecases), 'Duplicate')
+		const name = await askName(t('duplicateUseCase'), uniqueName(t('copyName', u.name), state.usecases), t('duplicate'))
 		if (name) api().duplicateUsecase(u.id, name)
 	}
 
 	const remove = async (u: UsecaseInfo) => {
-		const ok = await dialogs.confirm({ title: 'Delete use case', message: `Delete the use case “${u.name}”?`, confirmLabel: 'Delete', danger: true })
+		const ok = await dialogs.confirm({ title: t('deleteUseCase'), message: t('deleteUseCaseQuestion', u.name), confirmLabel: t('delete'), danger: true })
 		if (ok) api().deleteUsecase(u.id)
 	}
 
@@ -305,45 +304,44 @@ function Usecases({ state }: { state: ScenarioState }) {
 	}
 
 	const menu = (u: UsecaseInfo): MenuEntry[] => [
-		{ label: 'Play', icon: <Play size={14} />, disabled: !canRun, onSelect: () => api().runUsecase(u.id) },
-		{ label: 'Run test', icon: <FlaskConical size={14} />, disabled: !canRun || !u.hasTest, onSelect: () => api().runUsecaseTests(u.id) },
-		{ label: 'Record…', icon: <Circle size={14} />, disabled: !editable || !!recording, onSelect: () => void record(u) },
+		{ label: t('play'), icon: <Play size={14} />, disabled: !canRun, onSelect: () => api().runUsecase(u.id) },
+		{ label: t('runTest'), icon: <FlaskConical size={14} />, disabled: !canRun || !u.hasTest, onSelect: () => api().runUsecaseTests(u.id) },
+		{ label: t('recordEntry'), icon: <Circle size={14} />, disabled: !editable || !!recording, onSelect: () => void record(u) },
 		'separator',
-		{ label: 'Rename…', icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(u) },
-		{ label: 'Duplicate…', icon: <Copy size={14} />, disabled: !editable, onSelect: () => void duplicate(u) },
+		{ label: t('renameEntry'), icon: <Pencil size={14} />, disabled: !editable, onSelect: () => void rename(u) },
+		{ label: t('duplicateEntry'), icon: <Copy size={14} />, disabled: !editable, onSelect: () => void duplicate(u) },
 		'separator',
-		{ label: 'Delete…', icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(u) },
+		{ label: t('deleteEntry'), icon: <Trash2 size={14} />, danger: true, disabled: !editable, onSelect: () => void remove(u) },
 	]
 
 	return (
 		<>
 			<div className="feature-toolbar">
 				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void add()}>
-					<Plus size={14} /> New use case
+					<Plus size={14} /> {t('newUseCase')}
 				</button>
 				<button
 					type="button"
 					className="btn btn-sm"
 					disabled={!canRun || !state.usecases.some((u) => u.hasTest)}
 					onClick={() => api().runUsecaseTests(-1)}
-					title="Run the tests of all use cases"
+					title={t('runAllUseCaseTests')}
 				>
-					<FlaskConical size={13} /> Test all
+					<FlaskConical size={13} /> {t('testAll')}
 				</button>
 			</div>
 
 			{recording && <RecordingCard state={state} />}
 			{simulating && !recording && state.usecases.length > 0 && (
-				<div className="hint">Stop the simulation to edit use cases.</div>
+				<div className="hint">{t('stopToEditUseCases')}</div>
 			)}
 
 			{state.usecases.length === 0 ? (
-				<EmptyState icon={<Clapperboard size={18} />} title="No use cases yet">
-					A use case plays a recorded or scripted sequence of clicks and inputs in the simulation, and can check the
-					circuit’s reaction with a test script.
+				<EmptyState icon={<Clapperboard size={18} />} title={t('noUseCasesYet')}>
+					{t('noUseCasesText')}
 				</EmptyState>
 			) : (
-				<div className="feature-list" role="listbox" aria-label="Use cases">
+				<div className="feature-list" role="listbox" aria-label={t('useCases')}>
 					{state.usecases.map((u) => (
 						<div
 							key={u.id}
@@ -354,12 +352,12 @@ function Usecases({ state }: { state: ScenarioState }) {
 							onDoubleClick={() => editable && void rename(u)}
 						>
 							<Clapperboard size={14} className="feature-item-icon" />
-							<span className="truncate feature-item-name">{u.name || 'Unnamed'}</span>
-							{u.hasTest && <FlaskConical size={12} className="feature-item-icon" aria-label="Has a test" />}
+							<span className="truncate feature-item-name">{u.name || t('unnamed')}</span>
+							{u.hasTest && <FlaskConical size={12} className="feature-item-icon" aria-label={t('hasTest')} />}
 							<button
 								type="button"
 								className="icon-btn small row-action"
-								title="Play in the simulation"
+								title={t('playInSimulation')}
 								disabled={!canRun}
 								onClick={(e) => {
 									e.stopPropagation()
@@ -369,7 +367,7 @@ function Usecases({ state }: { state: ScenarioState }) {
 								<Play size={13} />
 							</button>
 							<span onClick={(e) => e.stopPropagation()}>
-								<MenuButton entries={() => menu(u)} className="icon-btn small row-action" title="More" align="right">
+								<MenuButton entries={() => menu(u)} className="icon-btn small row-action" title={t('more')} align="right">
 									<MoreHorizontal size={15} />
 								</MenuButton>
 							</span>
@@ -388,32 +386,32 @@ function UsecaseDetails({ usecase: u, editable, onRecord, canRecord }: { usecase
 	const check = useCallback((script: string) => scenariosApi.checkUsecase(u.id, script), [u.id])
 	return (
 		<section className="prop-group feature-details">
-			<h3 className="truncate">{u.name || 'Unnamed'}</h3>
-			<FieldRow label="Description" stacked>
+			<h3 className="truncate">{u.name || t('unnamed')}</h3>
+			<FieldRow label={t('description')} stacked>
 				<TextArea value={u.description} disabled={!editable} onCommit={(v) => set('description', v)} />
 			</FieldRow>
 			<ScriptEditor
-				label="Actions"
-				title={`Actions of “${u.name}”`}
+				label={t('actions')}
+				title={t('actionsOf', u.name)}
 				value={u.execScript}
 				readOnly={!editable}
 				check={check}
 				onCommit={(v) => set('execScript', v)}
-				placeholder="Record the actions, or script them"
-				help={<p>Statements executed while the use case plays, e.g. clicks recorded with “Record”.</p>}
+				placeholder={t('actionsPlaceholder')}
+				help={<p>{t('actionsHelp')}</p>}
 				rows={6}
 			/>
 			<button type="button" className="btn btn-sm record-btn" disabled={!canRecord} onClick={onRecord}>
-				<Circle size={12} className="record-dot" /> Record actions…
+				<Circle size={12} className="record-dot" /> {t('recordActions')}
 			</button>
 			<ScriptEditor
-				label="Test"
-				title={`Test of “${u.name}”`}
+				label={t('test')}
+				title={t('testOf', u.name)}
 				value={u.testScript}
 				readOnly={!editable}
 				check={check}
 				onCommit={(v) => set('testScript', v)}
-				placeholder="Assertions checked after playing"
+				placeholder={t('testPlaceholder')}
 				rows={4}
 			/>
 		</section>
@@ -430,28 +428,25 @@ interface RecordOptions {
 function RecordDialog({ usecase, defaults, done }: { usecase: UsecaseInfo; defaults: RecordOptions; done: (o: RecordOptions | null) => void }) {
 	const [options, setOptions] = useState(defaults)
 	return (
-		<DialogFrame title={`Record “${usecase.name}”`} onCancel={() => done(null)}>
+		<DialogFrame title={t('recordTitle', usecase.name)} onCancel={() => done(null)}>
 			<div className="dialog-body record-dialog">
-				<p className="record-intro">
-					The simulation starts and your clicks and key presses in the circuit are recorded. Stop the recording in the inspector, then
-					save it as the use case’s actions.
-				</p>
-				<FieldRow label="Realtime" inline title="Keep the real time between your actions">
+				<p className="record-intro">{t('recordIntro')}</p>
+				<FieldRow label={t('realtime')} inline title={t('realtimeTitle')}>
 					<Switch checked={options.realtime} onChange={(realtime) => setOptions({ ...options, realtime })} />
 				</FieldRow>
-				<FieldRow label="Press/release delay (ms)">
+				<FieldRow label={t('pressDelay')}>
 					<NumberField value={options.delay} min={1} onCommit={(delay) => setOptions({ ...options, delay })} />
 				</FieldRow>
-				<FieldRow label="Time between actions (ms)">
+				<FieldRow label={t('betweenActions')}>
 					<NumberField value={options.between} min={1} disabled={options.realtime} onCommit={(between) => setOptions({ ...options, between })} />
 				</FieldRow>
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn" onClick={() => done(null)}>
-					Cancel
+					{t('cancel')}
 				</button>
 				<button type="button" className="btn btn-primary" autoFocus onClick={() => done(options)}>
-					<Circle size={12} className="record-dot" /> Start recording
+					<Circle size={12} className="record-dot" /> {t('startRecording')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -467,26 +462,26 @@ function RecordingCard({ state }: { state: ScenarioState }) {
 			<div className="recording-head">
 				<span className={`record-dot big${recording.active ? ' blinking' : ''}`} />
 				<div className="recording-title">
-					<strong className="truncate">{recording.active ? 'Recording' : 'Recording stopped'}</strong>
+					<strong className="truncate">{recording.active ? t('recording') : t('recordingStopped')}</strong>
 					<span className="truncate">
-						{usecase?.name} · {statements} {statements === 1 ? 'action' : 'actions'}
+						{usecase?.name} · {t('actionCount', statements)}
 					</span>
 				</div>
 				{recording.active && (
 					<button type="button" className="btn btn-sm" onClick={() => api().stopRecording()}>
-						<Square size={11} /> Stop
+						<Square size={11} /> {t('stop')}
 					</button>
 				)}
 			</div>
-			{recording.active && statements === 0 && <div className="recording-tip">Click inputs in the circuit to record them.</div>}
+			{recording.active && statements === 0 && <div className="recording-tip">{t('recordingTip')}</div>}
 			{recording.log && <pre className="recording-log">{recording.log}</pre>}
 			{!recording.active && (
 				<div className="recording-actions">
 					<button type="button" className="btn btn-sm" onClick={() => api().discardRecording()}>
-						Discard
+						{t('discard')}
 					</button>
 					<button type="button" className="btn btn-sm btn-primary" disabled={statements === 0} onClick={() => api().saveRecording()}>
-						Save as actions
+						{t('saveAsActions')}
 					</button>
 				</div>
 			)}
@@ -496,6 +491,6 @@ function RecordingCard({ state }: { state: ScenarioState }) {
 
 function askName(title: string, initial: string, confirmLabel: string): Promise<string | null> {
 	return dialogs
-		.prompt({ title, label: 'Name', initial, confirmLabel, validate: (v) => (v.trim() ? null : 'Please enter a name.') })
+		.prompt({ title, label: t('name'), initial, confirmLabel, validate: (v) => (v.trim() ? null : t('pleaseEnterName')) })
 		.then((v) => v?.trim() || null)
 }

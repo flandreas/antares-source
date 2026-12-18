@@ -2,10 +2,11 @@
 import { engine } from '../../../core/engine'
 import { askNewItemName } from '../../projectActions'
 import { fsmApi } from './api'
+import { t } from '../../../i18n/en/fsm'
 
 /** Asks for a name and creates a new state machine (desktop: NewFSMAction). */
 export async function newStateMachine(): Promise<void> {
-	const name = await askNewItemName('New state machine', 'fsm', 'State machine', 'Create state machine')
+	const name = await askNewItemName(t('newStateMachineTitle'), 'fsm', t('defaultName'), t('createStateMachine'))
 	if (name) fsmApi.create(name)
 }
 
@@ -14,11 +15,11 @@ export async function createCircuit(): Promise<void> {
 	engine.save()
 	const error = await fsmApi.kotlin.truthTableError()
 	if (error) {
-		engine.message('warning', 'Can’t create a circuit', error)
+		engine.message('warning', t('cantCreateCircuit'), error)
 		return
 	}
 	const { createCircuit } = await import('../truthtable/dialogs')
-	await createCircuit('fsm', engine.state.document?.name ?? 'State machine', true)
+	await createCircuit('fsm', engine.state.document?.name ?? t('defaultName'), true)
 }
 
 /**
@@ -29,11 +30,11 @@ export async function createTruthTable(): Promise<void> {
 	engine.save()
 	const error = await fsmApi.kotlin.truthTableError()
 	if (error) {
-		engine.message('warning', 'Can’t create a truth table', error)
+		engine.message('warning', t('cantCreateTruthTable'), error)
 		return
 	}
-	const fsmName = engine.state.document?.name ?? 'State machine'
-	const name = await askNewItemName('Create truth table', 'truthTable', fsmName, 'Create truth table')
+	const fsmName = engine.state.document?.name ?? t('defaultName')
+	const name = await askNewItemName(t('createTruthTable'), 'truthTable', fsmName, t('createTruthTable'))
 	if (!name) return
 	await fsmApi.kotlin.createTruthTable(name)
 }

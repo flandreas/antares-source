@@ -31,9 +31,11 @@ import { isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredStat
 import { itemNames, kindLabel } from './projectActions'
 import { exportOpen, PROJECTS_SHORTCUT } from './projectMenu'
 import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type Place } from './places'
+import { t } from '../i18n/en/app'
+import { t as common } from '../i18n/en/common'
 
 engine.confirmHandler = (question) =>
-	dialogs.confirm({ title: 'Antares', message: question, confirmLabel: 'Yes', cancelLabel: 'No' })
+	dialogs.confirm({ title: 'Antares', message: question, confirmLabel: common('yes'), cancelLabel: common('no') })
 
 let booting: Promise<boolean> | null = null
 
@@ -181,13 +183,10 @@ function OtherTab({ moved, onUseHere }: { moved: boolean; onUseHere: () => void 
 	return (
 		<div className="splash">
 			<AntaresMark size={40} />
-			<div className="splash-title">{moved ? 'Antares was opened in another tab' : 'Antares is open in another tab'}</div>
-			<p className="subtle">
-				Only one tab can edit your projects at a time, so that they don't overwrite each other. This tab continues
-				when the other one is closed.
-			</p>
+			<div className="splash-title">{moved ? t('openedElsewhere') : t('openElsewhere')}</div>
+			<p className="subtle">{t('oneTabOnly')}</p>
 			<button type="button" className="btn btn-primary" onClick={onUseHere}>
-				Use here
+				{t('useHere')}
 			</button>
 		</div>
 	)
@@ -197,10 +196,10 @@ function Failure({ message, started }: { message: string; started: boolean }) {
 	return (
 		<div className="splash">
 			<AlertTriangle size={32} color="var(--danger)" />
-			<div className="splash-title">{started ? 'The editor stopped' : 'The editor could not start'}</div>
+			<div className="splash-title">{started ? t('editorStopped') : t('editorCouldNotStart')}</div>
 			<p className="subtle">{message}</p>
 			<button type="button" className="btn" onClick={() => location.reload()}>
-				Reload
+				{t('reload')}
 			</button>
 		</div>
 	)
@@ -302,13 +301,9 @@ function Editor({
 
 	const createQuickCircuit = () => {
 		const existing = itemNames('circuit')
-		let name = 'Circuit'
-		if (existing.includes(name)) {
-			let i = 2
-			while (existing.includes(`Circuit ${i}`)) i++
-			name = `Circuit ${i}`
-		}
-		engine.createCircuit(name, 'digital')
+		let i = 1
+		while (existing.includes(common('circuitName', i))) i++
+		engine.createCircuit(common('circuitName', i), 'digital')
 	}
 
 	// Reopens the project and item of the URL or of the last visit, and follows Back/Forward. Runs after CanvasArea
@@ -463,11 +458,11 @@ function Editor({
 				{state.project && !state.circuit && !state.document && !restoring && (
 					<div className="canvas-empty no-circuit-overlay">
 						<div className="canvas-empty-card no-circuit-card">
-							<strong>No circuit open</strong>
-							<span>Select a circuit from the project tree, or create a new one to start building.</span>
+							<strong>{t('noCircuitOpen')}</strong>
+							<span>{t('noCircuitHint')}</span>
 							{state.mode === 'edit' && (
 								<button type="button" className="btn btn-primary btn-sm" onClick={createQuickCircuit}>
-									<Plus size={14} /> New circuit
+									<Plus size={14} /> {t('newCircuit')}
 								</button>
 							)}
 						</div>
@@ -526,13 +521,13 @@ function FeatureDialog({ state }: { state: EditorState }) {
 		<ErrorBoundary
 			key={state.dialog?.kind}
 			fallback={() => (
-				<DialogFrame title="Something went wrong" onCancel={close}>
+				<DialogFrame title={t('somethingWentWrong')} onCancel={close}>
 					<div className="dialog-body">
-						<p className="field-error">This dialog could not be shown.</p>
+						<p className="field-error">{t('dialogNotShown')}</p>
 					</div>
 					<div className="dialog-actions">
 						<button type="button" className="btn btn-primary" onClick={close}>
-							Close
+							{common('close')}
 						</button>
 					</div>
 				</DialogFrame>
@@ -548,17 +543,15 @@ function showAbout() {
 	const docsUrl = manualUrl()
 	return dialogs.custom<null>(
 		(done) => (
-			<DialogFrame title="About Antares" onCancel={() => done(null)}>
+			<DialogFrame title={t('aboutTitle')} onCancel={() => done(null)}>
 				<div className="dialog-body about">
 					<AntaresMark size={36} />
 					<p>
 						<strong>Antares</strong> {__APP_VERSION__}
-						<br />A digital and analog circuit editor and simulator for learning how computers work.
+						<br />
+						{t('aboutSummary')}
 					</p>
-					<p className="subtle">
-						This web editor runs the same Kotlin core as Antares Desktop. Projects are stored in this browser; export them
-						as .acp files to open them in the desktop application.
-					</p>
+					<p className="subtle">{t('aboutWeb')}</p>
 					<div className="about-links">
 						<a
 							href={docsUrl}
@@ -570,7 +563,7 @@ function showAbout() {
 								openManual()
 							}}
 						>
-							<BookOpen size={14} /> Documentation
+							<BookOpen size={14} /> {t('documentation')}
 						</a>
 						<a
 							href="https://www.antarescircuit.io"
@@ -578,7 +571,7 @@ function showAbout() {
 							rel="noopener noreferrer"
 							className="btn btn-sm"
 						>
-							<ExternalLink size={14} /> Website
+							<ExternalLink size={14} /> {t('website')}
 						</a>
 						<a
 							href={reportIssueUrl()}
@@ -586,13 +579,13 @@ function showAbout() {
 							rel="noopener noreferrer"
 							className="btn btn-sm"
 						>
-							<Bug size={14} /> Report an issue
+							<Bug size={14} /> {t('reportIssue')}
 						</a>
 					</div>
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn btn-primary" onClick={() => done(null)}>
-						Close
+						{common('close')}
 					</button>
 				</div>
 			</DialogFrame>
@@ -622,35 +615,33 @@ function StatusBar({
 		sheet.properties.some((p) => p.key === 'layout.type' || p.key === 'netView.style')
 	const wiring = wiringHints(useConnectMethod())
 	const hint = (() => {
-		if (state.document) return `Editing ${kindLabel(state.document.kind)} “${state.document.name}” · changes are saved automatically`
-		if (!state.circuit) return 'No circuit open'
+		if (state.document) return t('editingDocument', kindLabel(state.document.kind), state.document.name)
+		if (!state.circuit) return t('noCircuitOpen')
 		if (state.mode === 'simulate')
-			return state.paused
-				? 'Simulation paused'
-				: 'Simulating · click switches and buttons · double-click a sub-circuit to look inside'
-		if (state.breadcrumbs.length > 1) return 'Viewing a sub-circuit — press Esc to go back'
-		if (state.view === 'symbol') return 'Editing the symbol used when this circuit is placed in other circuits'
+			return state.paused ? t('simulationPaused') : t('simulating')
+		if (state.breadcrumbs.length > 1) return t('viewingSubCircuit')
+		if (state.view === 'symbol') return t('editingSymbol')
 		if (state.toolStatus) return state.toolStatus
-		if (state.selectionCount > 1) return `${state.selectionCount} items selected`
+		if (state.selectionCount > 1) return t('itemsSelected', state.selectionCount)
 		if (state.selectionCount === 1) {
-			if (isWire) return 'Drag to reroute · Delete to remove'
-			if (state.actions.rotateRight) return 'R to rotate · Delete to remove · drag to move'
-			return 'Delete to remove · drag to move'
+			if (isWire) return t('wireSelected')
+			if (state.actions.rotateRight) return t('rotatableSelected')
+			return t('componentSelected')
 		}
-		return `Drag components from the palette · ${wiring.status}`
+		return t('idle', wiring.status)
 	})()
 	const library = state.project?.kind === 'library'
 	return (
 		<footer className="statusbar">
-			<button type="button" className={`status-toggle${sidebar ? ' on' : ''}`} onClick={onToggleSidebar} title="Toggle sidebar">
-				Sidebar
+			<button type="button" className={`status-toggle${sidebar ? ' on' : ''}`} onClick={onToggleSidebar} title={t('toggleSidebar')}>
+				{t('sidebar')}
 			</button>
 			{state.project && state.saveStatus === 'failed' ? (
 				<span className="status-save-failed" title={engine.saveErrorMessage ?? undefined}>
 					<AlertTriangle size={12} />
-					<span className="truncate">Changes can’t be saved in this browser right now · retrying</span>
+					<span className="truncate">{t('cantSave')}</span>
 					<button type="button" className="status-action" onClick={exportOpen}>
-						Export {library ? 'library' : 'project'}
+						{library ? t('exportLibrary') : t('exportProject')}
 					</button>
 				</span>
 			) : (
@@ -658,17 +649,17 @@ function StatusBar({
 			)}
 			<span className="status-spacer" />
 			{state.issues > 0 && (
-				<button type="button" className="status-issues" title="Show the issues" onClick={showIssues}>
-					<AlertTriangle size={12} /> {state.issues} {state.issues === 1 ? 'issue' : 'issues'}
+				<button type="button" className="status-issues" title={t('showIssues')} onClick={showIssues}>
+					<AlertTriangle size={12} /> {t('issues', state.issues)}
 				</button>
 			)}
 			<button
 				type="button"
 				className={`status-toggle${inspector ? ' on' : ''}`}
 				onClick={onToggleInspector}
-				title="Toggle inspector"
+				title={t('toggleInspector')}
 			>
-				Inspector
+				{t('inspector')}
 			</button>
 		</footer>
 	)

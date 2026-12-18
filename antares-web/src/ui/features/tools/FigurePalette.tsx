@@ -2,6 +2,7 @@
 // figure in the middle of the symbol.
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../../../core/engine'
+import { t } from '../../../i18n/en/tools'
 
 interface FigureGroup {
 	name: string
@@ -68,7 +69,7 @@ export function FigurePalette({ onClose }: { onClose: () => void }) {
 	}, [onClose])
 
 	return (
-		<div ref={ref} className="figure-palette" role="dialog" aria-label="Figures">
+		<div ref={ref} className="figure-palette" role="dialog" aria-label={t('figures')}>
 			{groups?.map((g) => (
 				<section key={g.name}>
 					<h3>{g.name}</h3>
@@ -87,7 +88,7 @@ export function FigurePalette({ onClose }: { onClose: () => void }) {
 					</div>
 				</section>
 			))}
-			<p className="figure-hint subtle">Click a figure to add it to the symbol.</p>
+			<p className="figure-hint subtle">{t('figuresHint')}</p>
 		</div>
 	)
 }

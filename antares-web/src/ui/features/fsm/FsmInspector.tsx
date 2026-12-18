@@ -3,8 +3,13 @@ import { engine } from '../../../core/engine'
 import type { PropertyDescriptor } from '../../../core/types'
 import type { DocumentEditorProps } from '../registry'
 import { fsmApi, useFsmProperties, useFsmState } from './api'
+import { t } from '../../../i18n/en/fsmEditor'
 
-const groupLabels: Record<string, string> = { general: 'Properties', documentation: 'Documentation', appearance: 'Appearance' }
+const groupLabels: Record<string, () => string> = {
+	general: () => t('groupGeneral'),
+	documentation: () => t('groupDocumentation'),
+	appearance: () => t('groupAppearance'),
+}
 
 /** Properties of the selected states/transitions, or of the state machine (FSM*BeanInfo). */
 export function FsmInspector({ state }: DocumentEditorProps) {
@@ -26,7 +31,7 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 	const isState = single && stateNumber !== undefined
 	const isTransition = single && value('condition') !== undefined
 	// The component id (the sheet's subtitle) means nothing to users; a state is known by its number and name
-	const kind = !single ? 'Selection' : isState ? `State ${String(stateNumber)}` : sheet.title
+	const kind = !single ? t('selection') : isState ? t('state', String(stateNumber)) : sheet.title
 	const subtitle = isState ? String(value('name') ?? '') : ''
 
 	return (
@@ -38,10 +43,10 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 					{subtitle && <span className="inspector-sub">{subtitle}</span>}
 				</div>
 			)}
-			{ordered.length === 0 && <div className="empty-small">No common properties.</div>}
+			{ordered.length === 0 && <div className="empty-small">{t('noCommonProperties')}</div>}
 			{[...groups].map(([group, props]) => (
 				<section key={group} className="prop-group">
-					<h3>{groupLabels[group] ?? group}</h3>
+					<h3>{groupLabels[group]?.() ?? group}</h3>
 					{props.map((p) => (
 						<FsmPropertyRow key={`${beanKey}|${p.key}`} property={p} editable={editable} />
 					))}
@@ -49,25 +54,22 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 			))}
 			{sheet.isCircuit && (
 				<section className="prop-group tips">
-					<h3>
-						{fsm.states} {fsm.states === 1 ? 'state' : 'states'} · {fsm.transitions}{' '}
-						{fsm.transitions === 1 ? 'transition' : 'transitions'}
-					</h3>
+					<h3>{t('summary', fsm.states, fsm.transitions)}</h3>
 					<ul>
-						<li>Exactly one state must be the initial state, with state number 0.</li>
-						{conditionHint}
-						{outputHint}
-						<li>Drag the middle of a transition to bend it.</li>
+						<li>{t('initialStateHint')}</li>
+						<ConditionHint />
+						<OutputHint />
+						<li>{t('bendHint')}</li>
 					</ul>
 				</section>
 			)}
 			{/* The syntax help stays in view while a condition or output is edited */}
 			{(isState || isTransition) && (
 				<section className="prop-group tips">
-					<h3>Syntax</h3>
+					<h3>{t('syntax')}</h3>
 					<ul>
-						{isTransition && conditionHint}
-						{outputHint}
+						{isTransition && <ConditionHint />}
+						<OutputHint />
 					</ul>
 				</section>
 			)}
@@ -75,13 +77,8 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 	)
 }
 
-const conditionHint = (
-	<li>
-		Conditions test inputs: “E” (E is 1), “E=0”, combined with &amp; and |, e.g. “E &amp; R=0”. Without names, “0”
-		or “1” test the input I.
-	</li>
-)
-const outputHint = <li>Outputs go on states (Moore) or transitions (Mealy), e.g. “1” or “A=1, B=0x2”.</li>
+const ConditionHint = () => <li>{t('conditionHint')}</li>
+const OutputHint = () => <li>{t('outputHint')}</li>
 
 /** Properties whose text the engine checks while it is typed. */
 const CHECKED = new Set(['condition', 'output'])
@@ -151,7 +148,7 @@ function FsmTextField({ id, property: p, readOnly }: { id: string; property: Pro
 				(p.max !== null && n > p.max)
 			if (invalid) {
 				setValue(external)
-				engine.message('warning', p.label, p.min === 0 ? 'Please enter a whole number of at least 0.' : 'Please enter a valid number.')
+				engine.message('warning', p.label, p.min === 0 ? t('wholeNumber') : t('validNumber'))
 				return
 			}
 			fsmApi.setProperty(p.key, n)

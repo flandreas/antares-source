@@ -11,6 +11,7 @@ import { appMenuContributions, canvasContextActions, canvasOverlays, register, s
 import { matches } from '../../commands'
 import { isTypingTarget } from '../../hooks'
 import { simulationApi, useSimulationState, type Choice, type SimulationOption, type SimulationState } from './api'
+import { t } from '../../../i18n/en/simulation'
 import './simulation.css'
 
 const circuitOpen = (state: EditorState) => !!state.circuit && !state.document
@@ -21,28 +22,19 @@ const circuitOpen = (state: EditorState) => !!state.circuit && !state.document
  */
 export function speedMeta(speed: number): { label: string; summary: string } {
 	if (speed <= 33) {
-		return {
-			label: 'Slow',
-			summary: 'Signal changes travel visibly along the wires, so simulated time runs far slower than real time. Clicks still apply right away.',
-		}
+		return { label: t('speedSlow'), summary: t('speedSlowSummary') }
 	}
 	if (speed <= 66) {
-		return {
-			label: 'Normal',
-			summary: 'Real time, as far as the circuit allows. Wires show their current values.',
-		}
+		return { label: t('speedNormal'), summary: t('speedNormalSummary') }
 	}
-	return {
-		label: 'Fast',
-		summary: 'Real time also for large circuits, which get more computing time. Wire values show only while paused.',
-	}
+	return { label: t('speedFast'), summary: t('speedFastSummary') }
 }
 
 /** The lowest speed offered: animations stop at 0 (see the Kotlin `AntaresWebEditor.MIN_SPEED`). */
 export const MIN_SPEED = 10
 
-export const SPEED_TOOLTIP =
-	'Slow: signals travel visibly, far slower than real time · Normal: real time, wires show values · Fast: real time for large circuits, wire values hidden while running'
+/** Explains the speed levels, for the speed slider's tooltip. */
+export const speedTooltip = () => t('speedTooltip')
 
 /** Store controlling whether the simulation settings popover is open. */
 let settingsOpen = false
@@ -97,18 +89,16 @@ function choices(heading: string, list: Choice[], current: string, select: (id: 
 }
 
 /** The engine's speed categories under the names of the speed slider. */
-const speedNames: Record<string, string> = { Explore: 'slow', Observe: 'normal', Use: 'fast' }
+const speedNames: Record<string, 'slow' | 'normal' | 'fast'> = { Explore: 'slow', Observe: 'normal', Use: 'fast' }
 
 /** "With speed 'Observe' or slower" in the slider's terms: "At normal speed or slower". */
 export function scenarioModeLabel(c: { id: string; label: string }): string {
-	const category = /'(\w+)'/.exec(c.label)?.[1]
-	return c.id === 'speedLimitOrSlower' && category ? `At ${speedNames[category] ?? category} speed or slower` : c.label
+	const speed = speedNames[/'(\w+)'/.exec(c.label)?.[1] ?? '']
+	return c.id === 'speedLimitOrSlower' && speed ? t('speedOrSlower', speed) : c.label
 }
 
-const noiseLabels: Record<string, string> = {
-	'execution.noiseGenerator.none': 'No noise',
-	'execution.noiseGenerator.random': 'Random noise',
-}
+const noiseLabel = (c: Choice) =>
+	c.id === 'execution.noiseGenerator.none' ? t('noNoise') : c.id === 'execution.noiseGenerator.random' ? t('randomNoise') : c.label
 
 /** Shows or hides the oscilloscope; a shown one is brought into view, as it is wider than most windows. */
 async function toggleOscilloscope(sim: SimulationState) {
@@ -119,7 +109,7 @@ async function toggleOscilloscope(sim: SimulationState) {
 
 async function resetExecutionTime() {
 	const error = await simulationApi.resetExecutionTime()
-	if (error) engine.message('info', 'Reset execution time', error)
+	if (error) engine.message('info', t('resetExecutionTime'), error)
 }
 
 /** All individual simulation option commands, indexed by the command palette (⌘K). */
@@ -127,20 +117,20 @@ export function simulationPaletteEntries(state: EditorState): MenuEntry[] {
 	const sim = circuitOpen(state) ? simulationApi.current() : null
 	if (!sim) return []
 	return [
-		{ heading: 'Execution' },
-		option(sim, 'deepSimulation', 'Deep simulation'),
-		option(sim, 'interactiveDelay', 'Interactive propagation delay'),
-		...choices('On signal conflict', sim.conflictChoices, sim.conflict, simulationApi.setConflictBehaviour),
-		...choices('Noise', sim.noiseChoices, sim.noise, simulationApi.setNoise, (c) => noiseLabels[c.id] ?? c.label),
+		{ heading: t('execution') },
+		option(sim, 'deepSimulation', t('deepSimulation')),
+		option(sim, 'interactiveDelay', t('interactiveDelay')),
+		...choices(t('onSignalConflict'), sim.conflictChoices, sim.conflict, simulationApi.setConflictBehaviour),
+		...choices(t('noise'), sim.noiseChoices, sim.noise, simulationApi.setNoise, noiseLabel),
 		'separator',
-		{ heading: 'Display' },
-		option(sim, 'simulationTime', 'Show simulation time'),
-		...choices('Show scenario texts', sim.scenarioModes, sim.scenarioMode, simulationApi.setScenarioMode, scenarioModeLabel),
+		{ heading: t('display') },
+		option(sim, 'simulationTime', t('showSimulationTime')),
+		...choices(t('showScenarioTexts'), sim.scenarioModes, sim.scenarioMode, simulationApi.setScenarioMode, scenarioModeLabel),
 		'separator',
-		{ heading: 'Breakpoints' },
-		option(sim, 'pauseOnIssue', 'Pause on issue'),
-		option(sim, 'softBreakpoints', 'Step to every change (soft breakpoints)', undefined, SOFT_BREAKPOINTS_SHORTCUT),
-		option(sim, 'scenarioBreakpoints', 'Pause at scenario steps'),
+		{ heading: t('breakpoints') },
+		option(sim, 'pauseOnIssue', t('pauseOnIssue')),
+		option(sim, 'softBreakpoints', t('softBreakpointsEntry'), undefined, SOFT_BREAKPOINTS_SHORTCUT),
+		option(sim, 'scenarioBreakpoints', t('scenarioBreakpoints')),
 	]
 }
 
@@ -154,24 +144,37 @@ const onKey = (e: KeyboardEvent) => {
 	if (!sim) return
 	const id: SimulationOption = oscilloscope ? 'oscilloscope' : 'softBreakpoints'
 	if (!sim.options[id].enabled) {
-		if (oscilloscope && engine.state.mode === 'simulate') engine.message('info', '', 'Stop the simulation to show or hide the oscilloscope.')
+		if (oscilloscope && engine.state.mode === 'simulate') engine.message('info', '', t('stopToToggleOscilloscope'))
 		return
 	}
 	if (oscilloscope) void toggleOscilloscope(sim)
 	else {
 		const on = !sim.options.softBreakpoints.checked
 		void simulationApi.toggle(id)
-		engine.message('info', '', on ? 'Single steps now stop at every change (soft breakpoints)' : 'Single steps stop at clock edges again')
+		engine.message('info', '', on ? t('softBreakpointsOn') : t('softBreakpointsOff'))
 	}
 }
 window.addEventListener('keydown', onKey)
 import.meta.hot?.dispose(() => window.removeEventListener('keydown', onKey))
 
+// Groups are names the shortcuts dialog translates; labels are getters, looked up when shown
 register(
 	shortcutDocs,
-	(d) => d.label,
-	{ group: 'Simulation', label: 'Show or hide the oscilloscope', keys: OSCILLOSCOPE_SHORTCUT },
-	{ group: 'Simulation', label: 'Toggle soft breakpoints', keys: SOFT_BREAKPOINTS_SHORTCUT },
+	(d) => `${d.group}/${d.keys}`,
+	{
+		group: 'Simulation',
+		get label() {
+			return t('shortcutOscilloscope')
+		},
+		keys: OSCILLOSCOPE_SHORTCUT,
+	},
+	{
+		group: 'Simulation',
+		get label() {
+			return t('shortcutSoftBreakpoints')
+		},
+		keys: SOFT_BREAKPOINTS_SHORTCUT,
+	},
 )
 
 register(appMenuContributions.simulate, (c) => c.id, {
@@ -181,12 +184,12 @@ register(appMenuContributions.simulate, (c) => c.id, {
 		if (!sim) return []
 		return [
 			{
-				label: 'Simulation settings…',
+				label: t('settingsMenu'),
 				icon: <SlidersHorizontal size={15} />,
 				onSelect: () => simulationSettings.open(),
 			},
 			{
-				label: 'Reset execution time',
+				label: t('resetExecutionTime'),
 				icon: <Clock3 size={15} />,
 				disabled: !sim.canResetTime,
 				onSelect: () => void resetExecutionTime(),
@@ -205,12 +208,12 @@ register(appMenuContributions.view, (c) => c.id, {
 			option(
 				sim,
 				'oscilloscope',
-				state.mode === 'edit' ? 'Show oscilloscope' : 'Show oscilloscope (while editing)',
+				state.mode === 'edit' ? t('showOscilloscope') : t('showOscilloscopeWhileEditing'),
 				() => void toggleOscilloscope(sim),
 				OSCILLOSCOPE_SHORTCUT,
 			),
-			option(sim, 'animation', 'Animate signal changes'),
-			{ label: 'Show component IDs…', icon: <Hash size={15} />, disabled: !sim.selectedIds, onSelect: () => void showIds() },
+			option(sim, 'animation', t('animate')),
+			{ label: t('showIds'), icon: <Hash size={15} />, disabled: !sim.selectedIds, onSelect: () => void showIds() },
 		]
 	},
 })
@@ -218,7 +221,7 @@ register(appMenuContributions.view, (c) => c.id, {
 register(canvasContextActions, (c) => c.id, {
 	id: 'display-ids',
 	entries: (state) =>
-		state.selectionCount > 0 ? [{ label: 'Show component IDs…', icon: <Hash size={15} />, onSelect: () => void showIds() }] : [],
+		state.selectionCount > 0 ? [{ label: t('showIds'), icon: <Hash size={15} />, onSelect: () => void showIds() }] : [],
 })
 
 /** Shows the IDs of the selected components (desktop: `DisplayIdsAction`). */
@@ -236,16 +239,16 @@ function IdsDialog({ ids, onClose }: { ids: string; onClose: () => void }) {
 		window.setTimeout(onClose, 400)
 	}
 	return (
-		<DialogFrame title="Selected component IDs" onCancel={onClose}>
+		<DialogFrame title={t('idsTitle')} onCancel={onClose}>
 			<div className="dialog-body">
 				<textarea className="input sim-ids" readOnly value={ids} rows={4} onFocus={(e) => e.currentTarget.select()} />
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn" onClick={() => void copy()}>
-					{copied ? 'Copied' : 'Copy to clipboard'}
+					{copied ? t('copied') : t('copyToClipboard')}
 				</button>
 				<button type="button" className="btn btn-primary" autoFocus onClick={onClose}>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -293,10 +296,10 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 							ref={triggerRef}
 							type="button"
 							className={`icon-btn sim-settings-trigger${open ? ' pressed' : ''}`}
-							aria-label="Simulation settings"
+							aria-label={t('settings')}
 							aria-haspopup="dialog"
 							aria-expanded={open}
-							title="Simulation settings"
+							title={t('settings')}
 							onClick={() => simulationSettings.toggle()}
 						>
 							<SlidersHorizontal size={15} />
@@ -315,7 +318,7 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 			{showStatus && (
 				<div className="canvas-overlay sim-status-overlay">
 					{showTime && (
-						<div className="sim-status" title="Simulation time">
+						<div className="sim-status" title={t('simulationTime')}>
 							<Clock3 size={13} />
 							<span className="sim-time">{sim.time?.replace(/_/g, '\u2009')}</span>
 						</div>
@@ -328,7 +331,6 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 }
 
 /** Why options that apply when a simulation starts can't be changed while it runs. */
-const AT_START_HINT = 'Applies when the simulation starts; change it while editing'
 
 function ToggleRow({
 	label,
@@ -441,58 +443,58 @@ function SimulationSettingsPopover({
 			ref={popRef}
 			className="sim-popover"
 			role="dialog"
-			aria-label="Simulation settings"
+			aria-label={t('settings')}
 			style={{ left: pos.left, top: pos.top, maxHeight: pos.maxHeight }}
 		>
 			<header className="sim-pop-header">
-				<h3>Simulation settings</h3>
-				<button type="button" className="icon-btn small" onClick={onClose} aria-label="Close simulation settings">
+				<h3>{t('settings')}</h3>
+				<button type="button" className="icon-btn small" onClick={onClose} aria-label={t('closeSettings')}>
 					<X size={14} />
 				</button>
 			</header>
 			<div className="sim-pop-body">
 				<section className="sim-pop-section">
 					<div className="sim-pop-speed-head">
-						<h4>Speed</h4>
+						<h4>{t('speed')}</h4>
 						<span className="pill">{speed.label}</span>
 					</div>
-					<label className="sim-pop-speed-control" title={SPEED_TOOLTIP}>
+					<label className="sim-pop-speed-control" title={speedTooltip()}>
 						<input
 							type="range"
 							min={MIN_SPEED}
 							max={100}
 							value={state.speed}
 							onChange={(e) => engine.setSpeed(Number(e.target.value))}
-							aria-label="Simulation speed"
+							aria-label={t('simulationSpeed')}
 						/>
 						<div className="sim-pop-speed-ticks" aria-hidden="true">
-							<span>Slow</span>
-							<span>Normal</span>
-							<span>Fast</span>
+							<span>{t('speedSlow')}</span>
+							<span>{t('speedNormal')}</span>
+							<span>{t('speedFast')}</span>
 						</div>
 					</label>
 					<p className="sim-pop-speed-desc">{speed.summary}</p>
 				</section>
 
 				<section className="sim-pop-section">
-					<h4>Execution</h4>
+					<h4>{t('execution')}</h4>
 					<ToggleRow
-						label="Deep simulation"
+						label={t('deepSimulation')}
 						checked={opt('deepSimulation').checked}
 						disabled={!opt('deepSimulation').enabled}
-						hint={AT_START_HINT}
-						title="Simulate scripted sub-circuits through their inner circuits instead of their scripts"
+						hint={t('atStartHint')}
+						title={t('deepSimulationTitle')}
 						onChange={() => void simulationApi.toggle('deepSimulation')}
 					/>
 					<ToggleRow
-						label="Interactive propagation delay"
+						label={t('interactiveDelay')}
 						checked={opt('interactiveDelay').checked}
 						disabled={!opt('interactiveDelay').enabled}
-						title="Switches and buttons react after their own delay, like mechanical parts"
+						title={t('interactiveDelayTitle')}
 						onChange={() => void simulationApi.toggle('interactiveDelay')}
 					/>
 					<label className="sim-pop-select-row">
-						<span className="sim-pop-label">On signal conflict</span>
+						<span className="sim-pop-label">{t('onSignalConflict')}</span>
 						<select
 							className="input select"
 							value={sim.conflict}
@@ -506,11 +508,11 @@ function SimulationSettingsPopover({
 						</select>
 					</label>
 					<label className="sim-pop-select-row">
-						<span className="sim-pop-label">Noise</span>
+						<span className="sim-pop-label">{t('noise')}</span>
 						<select className="input select" value={sim.noise} onChange={(e) => void simulationApi.setNoise(e.target.value)}>
 							{sim.noiseChoices.map((c) => (
 								<option key={c.id} value={c.id}>
-									{noiseLabels[c.id] ?? c.label}
+									{noiseLabel(c)}
 								</option>
 							))}
 						</select>
@@ -521,33 +523,33 @@ function SimulationSettingsPopover({
 						disabled={!sim.canResetTime}
 						onClick={() => void resetExecutionTime()}
 					>
-						<RotateCcw size={13} /> Reset execution time
+						<RotateCcw size={13} /> {t('resetExecutionTime')}
 					</button>
 				</section>
 
 				<section className="sim-pop-section">
-					<h4>Display</h4>
+					<h4>{t('display')}</h4>
 					<ToggleRow
-						label="Animate signal changes"
+						label={t('animate')}
 						checked={opt('animation').checked}
 						disabled={!opt('animation').enabled}
 						onChange={() => void simulationApi.toggle('animation')}
 					/>
 					<ToggleRow
-						label="Show simulation time"
+						label={t('showSimulationTime')}
 						checked={opt('simulationTime').checked}
 						disabled={!opt('simulationTime').enabled}
 						onChange={() => void simulationApi.toggle('simulationTime')}
 					/>
 					<ToggleRow
-						label="Oscilloscope"
+						label={t('oscilloscope')}
 						checked={opt('oscilloscope').checked}
 						disabled={!opt('oscilloscope').enabled}
-						hint="Can be added or removed while editing"
+						hint={t('oscilloscopeHint')}
 						onChange={() => void toggleOscilloscope(sim)}
 					/>
 					<label className="sim-pop-select-row">
-						<span className="sim-pop-label">Show scenario texts</span>
+						<span className="sim-pop-label">{t('showScenarioTexts')}</span>
 						<select
 							className="input select"
 							value={sim.scenarioMode}
@@ -563,27 +565,27 @@ function SimulationSettingsPopover({
 				</section>
 
 				<section className="sim-pop-section">
-					<h4>Breakpoints</h4>
+					<h4>{t('breakpoints')}</h4>
 					<ToggleRow
-						label="Pause on issue"
+						label={t('pauseOnIssue')}
 						checked={opt('pauseOnIssue').checked}
 						disabled={!opt('pauseOnIssue').enabled}
-						hint={AT_START_HINT}
-						title="Pause when an issue such as a signal conflict or an oscillation occurs"
+						hint={t('atStartHint')}
+						title={t('pauseOnIssueTitle')}
 						onChange={() => void simulationApi.toggle('pauseOnIssue')}
 					/>
 					<ToggleRow
-						label="Step to every change"
+						label={t('softBreakpoints')}
 						checked={opt('softBreakpoints').checked}
 						disabled={!opt('softBreakpoints').enabled}
-						title="Single steps stop at every change in the shown circuit, not only at clock edges (soft breakpoints)"
+						title={t('softBreakpointsTitle')}
 						onChange={() => void simulationApi.toggle('softBreakpoints')}
 					/>
 					<ToggleRow
-						label="Pause at scenario steps"
+						label={t('scenarioBreakpoints')}
 						checked={opt('scenarioBreakpoints').checked}
 						disabled={!opt('scenarioBreakpoints').enabled}
-						title="Pause whenever a step of a scenario starts (scenarios without steps don't pause)"
+						title={t('scenarioBreakpointsTitle')}
 						onChange={() => void simulationApi.toggle('scenarioBreakpoints')}
 					/>
 				</section>
@@ -607,12 +609,12 @@ function CurrentFlow({ flow }: { flow: SimulationState['currentFlow'] }) {
 	return (
 		<div className="sim-status">
 			<label className="sim-flow">
-				<span>Current speed</span>
+				<span>{t('currentSpeed')}</span>
 				<input type="range" min={flow.min} max={flow.max} value={Math.min(speed, flow.max)} onChange={(e) => set(Number(e.target.value), turbo)} />
 			</label>
-			<label className="sim-turbo" title="× 1,000 for small currents">
+			<label className="sim-turbo" title={t('turboTitle')}>
 				<input type="checkbox" checked={turbo} onChange={(e) => set(speed, e.target.checked)} />
-				Turbo
+				{t('turbo')}
 			</label>
 		</div>
 	)

@@ -9,6 +9,7 @@ import { useEngine, useStoredState } from './hooks'
 import { startDragPreview } from './dragPreview'
 import { paletteHelpEntries } from './features/help'
 import { ProjectTree } from './features/library/ProjectTree'
+import { t } from '../i18n/en/canvas'
 
 export type SidebarTab = 'components' | 'circuits'
 
@@ -29,7 +30,7 @@ export function Sidebar({
 	onInlineCreateState?: (state: 'start' | 'done') => void
 }) {
 	return (
-		<aside className="sidebar" aria-label="Sidebar">
+		<aside className="sidebar" aria-label={t('sidebar')}>
 			<div className="tabs" role="tablist">
 				<button
 					type="button"
@@ -38,7 +39,7 @@ export function Sidebar({
 					className={tab === 'components' ? 'selected' : ''}
 					onClick={() => onTabChange('components')}
 				>
-					Components
+					{t('components')}
 				</button>
 				<button
 					type="button"
@@ -47,10 +48,10 @@ export function Sidebar({
 					className={tab === 'circuits' ? 'selected' : ''}
 					onClick={() => onTabChange('circuits')}
 				>
-					{state.project?.kind === 'library' ? 'Library' : 'Project'}
+					{state.project?.kind === 'library' ? t('library') : t('project')}
 				</button>
 				{onClose && (
-					<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label="Close sidebar" title="Close sidebar">
+					<button type="button" className="icon-btn small panel-close" onClick={onClose} aria-label={t('closeSidebar')} title={t('closeSidebar')}>
 						<X size={15} />
 					</button>
 				)}
@@ -102,7 +103,7 @@ function Palette({ state, onPlaced }: { state: EditorState; onPlaced?: () => voi
 		const q = query.trim().toLowerCase()
 		if (!q) return null
 		const byKey = new Map<string, PaletteItem & { folder: string; own?: boolean }>()
-		const isFrequent = (folder: string) => folder.toLowerCase().startsWith('frequently')
+		const isFrequent = isFrequentFolder
 		const walk = (nodes: PaletteNode[], folder: string) =>
 			nodes.forEach((n) => {
 				if (n.kind === 'folder') walk(n.children, n.name)
@@ -125,7 +126,7 @@ function Palette({ state, onPlaced }: { state: EditorState; onPlaced?: () => voi
 					(!circuitType || n.type === circuitType) &&
 					n.name.toLowerCase().includes(q)
 				) {
-					byKey.set(n.key, { kind: 'circuit', key: n.key, name: n.name, type: n.type ?? '', folder: 'This project', own: true })
+					byKey.set(n.key, { kind: 'circuit', key: n.key, name: n.name, type: n.type ?? '', folder: t('thisProject'), own: true })
 				}
 			})
 		own(items ?? [])
@@ -140,35 +141,35 @@ function Palette({ state, onPlaced }: { state: EditorState; onPlaced?: () => voi
 				<input
 					value={query}
 					onChange={(e) => setQuery(e.target.value)}
-					placeholder="Search components"
-					aria-label="Search components"
+					placeholder={t('searchComponents')}
+					aria-label={t('searchComponents')}
 					onKeyDown={(e) => {
 						if (e.key === 'Escape') setQuery('')
 						if (e.key === 'Enter' && results?.[0] && canPlace) place(results[0].key)
 					}}
 				/>
 				{query && (
-					<button type="button" className="icon-btn small" onClick={() => setQuery('')} aria-label="Clear search">
+					<button type="button" className="icon-btn small" onClick={() => setQuery('')} aria-label={t('clearSearch')}>
 						<X size={13} />
 					</button>
 				)}
 			</div>
 			{!state.project ? (
-				<div className="hint">Open a project to add components.</div>
+				<div className="hint">{t('openProjectToAdd')}</div>
 			) : !canPlace && (
 				<div className="hint">
 					{!state.circuit || state.document
-						? 'Open a circuit to add components.'
+						? t('openCircuitToAdd')
 						: state.mode === 'simulate'
-						? 'Stop the simulation to add components.'
+						? t('stopSimulationToAdd')
 						: state.view === 'symbol'
-							? 'Switch to the circuit view to add components.'
-							: 'This circuit can’t be edited here.'}
+							? t('switchToCircuitToAdd')
+							: t('cantEditHere')}
 				</div>
 			)}
 			{results ? (
 				results.length === 0 ? (
-					<div className="empty-small">No components match “{query}”.</div>
+					<div className="empty-small">{t('noMatch', query)}</div>
 				) : (
 					<div className="palette-list">
 						{results.map((item) => (
@@ -196,14 +197,20 @@ function Palette({ state, onPlaced }: { state: EditorState; onPlaced?: () => voi
 					),
 				)}
 				{state.project && roots.length === 0 && (
-					<div className="empty-small">No components for {circuitType?.toLowerCase()} circuits yet. Add a library below.</div>
+					<div className="empty-small">
+						{circuitType?.toLowerCase() === 'digital'
+							? t('noComponentsDigital')
+							: circuitType?.toLowerCase() === 'analog'
+								? t('noComponentsAnalog')
+								: t('noComponents')}
+					</div>
 				)}
 				</>
 			)}
 			{state.project && (
 				<div className="palette-footer">
 					<button type="button" className="link-btn" onClick={() => setShowLibraries(true)}>
-						<Library size={14} /> Component libraries…
+						<Library size={14} /> {t('componentLibraries')}
 					</button>
 				</div>
 			)}
@@ -232,7 +239,7 @@ function PaletteFolder({
 	depth: number
 }) {
 	// Library roots (shown when several libraries are used) and "Frequently used" start expanded
-	const isCollapsed = collapsed[path] ?? !(defaultOpen || path.startsWith('Frequently'))
+	const isCollapsed = collapsed[path] ?? !(defaultOpen || isFrequentFolder(path))
 	return (
 		<section className={`palette-folder depth-${depth}`}>
 			<button
@@ -269,6 +276,9 @@ function PaletteFolder({
 	)
 }
 
+/** Whether a palette folder (name or path) is "Frequently used", in the library's English or German name. */
+const isFrequentFolder = (name: string) => /^(frequently|häufig)/i.test(name)
+
 const countItems = (nodes: PaletteNode[]): number =>
 	nodes.reduce((n, c) => n + (c.kind === 'folder' ? countItems(c.children) : 1), 0)
 
@@ -291,7 +301,7 @@ const PaletteRow = memo(function PaletteRow({
 				className="palette-item"
 				draggable={!disabled}
 				aria-disabled={disabled}
-				title={disabled ? item.name : `${item.name} — click to add, or drag onto the circuit`}
+				title={disabled ? item.name : t('clickOrDrag', item.name)}
 				onClick={() => !disabled && onPlace(item.key)}
 				onContextMenu={(e) => {
 					e.preventDefault()
@@ -324,7 +334,7 @@ const PaletteRow = memo(function PaletteRow({
 			{menu && (
 				<Menu
 					entries={[
-						{ label: 'Add to circuit', icon: <Plus size={15} />, disabled, onSelect: () => onPlace(item.key) },
+						{ label: t('addToCircuit'), icon: <Plus size={15} />, disabled, onSelect: () => onPlace(item.key) },
 						'separator',
 						...paletteHelpEntries(item.key),
 					]}

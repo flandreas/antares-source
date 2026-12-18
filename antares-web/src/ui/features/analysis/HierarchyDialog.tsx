@@ -4,12 +4,13 @@ import { useState } from 'react'
 import { Boxes, ChevronRight, CircuitBoard, PanelRight } from 'lucide-react'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { analysisApi, type HierarchyNode } from './api'
+import { t } from '../../../i18n/en/analysisDialogs'
 
 export function showHierarchy() {
 	return dialogs.unique<null>('subcircuit-hierarchy', async () => {
 		const [nodes, rootName] = await Promise.all([analysisApi.hierarchy(''), analysisApi.hierarchyRootName()])
 		if (!nodes) return null
-		const root = rootName ?? 'Circuit'
+		const root = rootName ?? t('defaultRoot')
 		return (done) => <HierarchyDialog root={root} nodes={nodes} onClose={() => done(null)} />
 	})
 }
@@ -20,8 +21,8 @@ function HierarchyDialog({ root, nodes, onClose }: { root: string; nodes: Hierar
 		analysisApi.navigateHierarchy(path)
 	}
 	return (
-		<DialogFrame title="Sub-circuit hierarchy" onCancel={onClose}>
-			<div className="hierarchy" role="tree" aria-label="Sub-circuit hierarchy">
+		<DialogFrame title={t('hierarchy')} onCancel={onClose}>
+			<div className="hierarchy" role="tree" aria-label={t('hierarchy')}>
 				<div className="hierarchy-row root" role="treeitem" aria-expanded="true" aria-level={1}>
 					<span className="hierarchy-toggle" />
 					<button type="button" className="hierarchy-label" onClick={() => navigate('')} autoFocus>
@@ -30,15 +31,15 @@ function HierarchyDialog({ root, nodes, onClose }: { root: string; nodes: Hierar
 					</button>
 				</div>
 				{nodes.length === 0 ? (
-					<div className="empty-small hierarchy-empty">This circuit contains no sub-circuits.</div>
+					<div className="empty-small hierarchy-empty">{t('noSubCircuits')}</div>
 				) : (
 					nodes.map((c) => <HierarchyItem key={c.path} node={c} level={2} onNavigate={navigate} onClose={onClose} />)
 				)}
 			</div>
 			<div className="dialog-actions analysis-dialog-footer">
-				<span className="subtle">Click a sub-circuit to look inside</span>
+				<span className="subtle">{t('hierarchyHint')}</span>
 				<button type="button" className="btn btn-primary" onClick={onClose}>
-					Close
+					{t('close')}
 				</button>
 			</div>
 		</DialogFrame>
@@ -81,7 +82,7 @@ function HierarchyItem({
 						type="button"
 						className={`hierarchy-toggle${expanded ? ' expanded' : ''}`}
 						onClick={() => void toggle()}
-						aria-label={expanded ? 'Collapse' : 'Expand'}
+						aria-label={expanded ? t('collapse') : t('expand')}
 						tabIndex={-1}
 					>
 						<ChevronRight size={13} />
@@ -89,7 +90,7 @@ function HierarchyItem({
 				) : (
 					<span className="hierarchy-toggle" />
 				)}
-				<button type="button" className="hierarchy-label" onClick={() => onNavigate(node.path)} title={`Show “${node.name}”`}>
+				<button type="button" className="hierarchy-label" onClick={() => onNavigate(node.path)} title={t('show', node.name)}>
 					<Boxes size={14} />
 					<span className="truncate">{node.name}</span>
 					{showCircuit && <span className="hierarchy-circuit truncate">{node.circuit}</span>}
@@ -97,7 +98,7 @@ function HierarchyItem({
 				<button
 					type="button"
 					className="icon-btn small hierarchy-side"
-					title="Open in a side view"
+					title={t('openInSideView')}
 					onClick={() => {
 						onClose()
 						analysisApi.openHierarchyInSideView(node.path)

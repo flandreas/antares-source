@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { DocumentEditorProps } from '../registry'
 import { truthTableApi, useExpression, useTable } from './api'
+import { t } from '../../../i18n/en/truthtableEditor'
+import { formatNumber } from '../../../i18n'
 
 /** A text field that commits on blur or Enter (Mod+Enter for multiline) and reverts on Escape. */
 function CommitField({
@@ -56,10 +58,10 @@ export function TruthTableInspector({ state }: DocumentEditorProps) {
 	return (
 		<>
 			<section className="prop-group">
-				<h3>Properties</h3>
+				<h3>{t('properties')}</h3>
 				<div className="prop-row">
 					<label className="prop-label" htmlFor="tt-name">
-						Name
+						{t('name')}
 					</label>
 					<div className="prop-control">
 						<CommitField id="tt-name" value={table.name} readOnly={readOnly} onCommit={(v) => v.trim() && truthTableApi.setName(v.trim())} />
@@ -67,7 +69,7 @@ export function TruthTableInspector({ state }: DocumentEditorProps) {
 				</div>
 				<div className="prop-row stacked">
 					<label className="prop-label" htmlFor="tt-description">
-						Description
+						{t('description')}
 					</label>
 					<div className="prop-control">
 						<CommitField id="tt-description" value={table.description} readOnly={readOnly} multiline onCommit={(v) => truthTableApi.setDescription(v)} />
@@ -75,28 +77,28 @@ export function TruthTableInspector({ state }: DocumentEditorProps) {
 				</div>
 			</section>
 			<section className="prop-group">
-				<h3>Structure</h3>
+				<h3>{t('structure')}</h3>
 				<dl className="tt-facts">
-					<dt>Inputs</dt>
+					<dt>{t('inputs')}</dt>
 					<dd>{table.inputs.join(', ')}</dd>
-					<dt>Outputs</dt>
+					<dt>{t('outputs')}</dt>
 					<dd>{table.outputs.map((o) => o.label).join(', ')}</dd>
-					<dt>Rows</dt>
-					<dd>{table.rows}</dd>
+					<dt>{t('rows')}</dt>
+					<dd>{formatNumber(table.rows)}</dd>
 					{table.stateColumnCount > 0 && (
 						<>
-							<dt>State bits</dt>
+							<dt>{t('stateBits')}</dt>
 							<dd>{table.stateColumnCount}</dd>
 						</>
 					)}
 				</dl>
 			</section>
 			<section className="prop-group tips">
-				<h3>Tips</h3>
+				<h3>{t('tips')}</h3>
 				<ul>
-					<li>X marks a don’t-care output; minimization may choose 0 or 1.</li>
-					<li>Prefix an output name with ! to synthesize its inverted function.</li>
-					<li>All edits can be undone with ⌘Z.</li>
+					<li>{t('tipDontCare')}</li>
+					<li>{t('tipInverted')}</li>
+					<li>{t('tipUndo')}</li>
 				</ul>
 			</section>
 		</>
@@ -111,10 +113,10 @@ export function ExpressionInspector({ state }: DocumentEditorProps) {
 	return (
 		<>
 			<section className="prop-group">
-				<h3>Properties</h3>
+				<h3>{t('properties')}</h3>
 				<div className="prop-row">
 					<label className="prop-label" htmlFor="expr-name">
-						Name
+						{t('name')}
 					</label>
 					<div className="prop-control">
 						<CommitField id="expr-name" value={expression.name} readOnly={readOnly} onCommit={(v) => v.trim() && truthTableApi.setName(v.trim())} />
@@ -122,7 +124,7 @@ export function ExpressionInspector({ state }: DocumentEditorProps) {
 				</div>
 				<div className="prop-row inline">
 					<label className="prop-label" htmlFor="expr-single">
-						One-character variables
+						{t('singleChar')}
 					</label>
 					<div className="prop-control">
 						<label className="switch">
@@ -139,12 +141,12 @@ export function ExpressionInspector({ state }: DocumentEditorProps) {
 				</div>
 			</section>
 			<section className="prop-group tips">
-				<h3>Syntax</h3>
+				<h3>{t('syntax')}</h3>
 				<ul>
-					<li>One assignment per line, e.g. Y = A * B' + C.</li>
-					<li>AND: * ∧ && AND, OR: + ∨ || OR, NOT: ' ¬ ! NOT.</li>
-					<li>With one-character variables, AND can be omitted: Y = AB' + C.</li>
-					<li>Constants: 0 and 1.</li>
+					<li>{t('syntaxAssignment')}</li>
+					<li>{t('syntaxOperators')}</li>
+					<li>{t('syntaxOmitAnd')}</li>
+					<li>{t('syntaxConstants')}</li>
 				</ul>
 			</section>
 		</>

@@ -1,0 +1,98 @@
+// Message catalogs of the React UI. Each area of the UI has an English catalog in `en/<area>.ts`, bundled with the
+// code that uses it, and a German one in `de/<area>.ts`. The German catalogs are one chunk that loads only when the UI
+// is German (see loadLanguage). The language is fixed for a page: changing it reloads the editor.
+//
+// A message is a string, or a function for messages with values (interpolation, plurals):
+//   export const en = { save: 'Save', items: (n: number) => (n === 1 ? '1 item' : `${formatNumber(n)} items`) } satisfies Catalog
+//   export const t = translator('area', en)
+//   t('save'), t('items', 3)
+// German catalogs are typed against the English ones, so `tsc` reports missing, extra or mistyped translations.
+
+import type { default as German } from './de'
+
+export type Language = 'en' | 'de'
+export type LanguagePreference = 'system' | Language
+
+type Message = string | ((...args: never[]) => string)
+export type Catalog = Record<string, Message>
+
+/** The translation of English catalog [C]: the same keys, with functions taking the same parameters. */
+export type Translation<C extends Catalog> = { [K in keyof C]: C[K] extends string ? string : C[K] }
+
+type Area = keyof typeof German
+
+const LANGUAGE_KEY = 'antares.language'
+
+export function readLanguagePreference(): LanguagePreference {
+	try {
+		const stored = localStorage.getItem(LANGUAGE_KEY)
+		if (stored === 'en' || stored === 'de') return stored
+	} catch {
+		// Storage unavailable
+	}
+	return 'system'
+}
+
+export function storeLanguagePreference(pref: LanguagePreference) {
+	try {
+		if (pref === 'system') localStorage.removeItem(LANGUAGE_KEY)
+		else localStorage.setItem(LANGUAGE_KEY, pref)
+	} catch {
+		// Storage unavailable
+	}
+}
+
+/** The browser's preferred language among the supported ones, English if none is. */
+export function systemLanguage(): Language {
+	const languages = navigator.languages?.length ? navigator.languages : [navigator.language]
+	for (const tag of languages) {
+		const code = tag.slice(0, 2).toLowerCase()
+		if (code === 'de' || code === 'en') return code
+	}
+	return 'en'
+}
+
+/** The language of the UI and the editor engine during this page's lifetime. */
+export const language: Language = (() => {
+	const pref = readLanguagePreference()
+	return pref === 'system' ? systemLanguage() : pref
+})()
+
+/** The locale for numbers and dates: the browser's if it's of the UI language, otherwise Swiss German or English. */
+export const locale: string = navigator.language?.toLowerCase().startsWith(language)
+	? navigator.language
+	: language === 'de'
+		? 'de-CH'
+		: 'en'
+
+let translations: Partial<Record<Area, Catalog>> = {}
+let loaded = language === 'en'
+
+/** Loads the UI language's catalogs; called once before the UI renders. */
+export async function loadLanguage(): Promise<void> {
+	document.documentElement.lang = language
+	try {
+		if (language === 'de') translations = (await import('./de')).default
+	} catch (e) {
+		console.warn('The translations could not be loaded, using English:', e)
+	}
+	loaded = true
+}
+
+/**
+ * Returns the message lookup of [area], whose English catalog is [en]: `t(key, ...values)`. Falls back to English
+ * if the language's catalogs failed to load.
+ */
+export function translator<C extends Catalog>(area: Area, en: C) {
+	return <K extends keyof C & string>(key: K, ...args: C[K] extends (...a: infer P) => string ? P : []): string => {
+		// Messages must be looked up when shown, not when a module loads (which is before the catalogs are there)
+		if (!loaded) console.error(`Message ${area}.${key} was looked up before the catalogs loaded`)
+		const message = (translations[area] as C | undefined)?.[key] ?? en[key]
+		return typeof message === 'function' ? (message as (...a: unknown[]) => string)(...args) : (message as string)
+	}
+}
+
+const numberFormat = new Intl.NumberFormat(locale)
+
+/** [n] with the locale's digit grouping, e.g. 65’536 in Swiss German. */
+export const formatNumber = (n: number): string => numberFormat.format(n)

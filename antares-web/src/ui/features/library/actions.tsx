@@ -5,6 +5,8 @@ import { download, fileNameOf, itemNames, offerUndo } from '../../projectActions
 import { libraryApi, type Translations, type TreeNode } from './api'
 import { FolderPropertiesDialog } from './FolderPropertiesDialog'
 import { recentProjects } from '../../places'
+import { language } from '../../../i18n'
+import { t } from '../../../i18n/en/library'
 
 function uniqueName(base: string, existing: string[]): string {
 	if (!existing.includes(base)) return base
@@ -31,11 +33,11 @@ async function childrenOf(path: string): Promise<TreeNode[] | undefined> {
 export async function newFolder(parent: string): Promise<void> {
 	const names = folderNames(await childrenOf(parent))
 	const name = await dialogs.prompt({
-		title: 'New folder',
-		label: 'Folder name',
-		initial: uniqueName('New folder', names),
-		confirmLabel: 'Create folder',
-		validate: (v) => (names.includes(v) ? 'A folder with this name already exists here.' : null),
+		title: t('newFolder'),
+		label: t('folderName'),
+		initial: uniqueName(t('newFolder'), names),
+		confirmLabel: t('createFolder'),
+		validate: (v) => (names.includes(v) ? t('folderExists') : null),
 	})
 	if (name) await libraryApi.addFolder(parent, name)
 }
@@ -45,15 +47,15 @@ export async function renameFolder(path: string, current: string): Promise<void>
 	const parent = path.includes('.') ? path.slice(0, path.lastIndexOf('.')) : ''
 	const names = folderNames(await childrenOf(parent)).filter((n) => n !== current)
 	const name = await dialogs.prompt({
-		title: 'Rename folder',
-		label: 'Folder name',
+		title: t('renameFolder'),
+		label: t('folderName'),
 		initial: current,
-		confirmLabel: 'Rename',
-		validate: (v) => (names.includes(v) ? 'A folder with this name already exists here.' : null),
+		confirmLabel: t('rename'),
+		validate: (v) => (names.includes(v) ? t('folderExists') : null),
 	})
 	if (!name || name === current) return
 	const info = await libraryApi.folder(path)
-	await libraryApi.renameFolder(path, { ...(info?.name ?? {}), en: name })
+	await libraryApi.renameFolder(path, { ...(info?.name ?? {}), [language]: name })
 }
 
 /** Shows the properties of folder [path] (desktop: `LibraryFolderPropertiesAction`). */
@@ -66,13 +68,15 @@ export async function folderProperties(path: string, editable: boolean): Promise
 
 export async function deleteFolder(path: string, name: string): Promise<void> {
 	const ok = await dialogs.confirm({
-		title: 'Delete folder',
+		title: t('deleteFolder'),
 		message: (
 			<>
-				Delete the folder <strong>{name}</strong>?
+				{t('deleteFolderBefore')}
+				<strong>{name}</strong>
+				{t('deleteFolderAfter')}
 			</>
 		),
-		confirmLabel: 'Delete',
+		confirmLabel: t('delete'),
 		danger: true,
 	})
 	if (ok) await libraryApi.deleteFolder(path)
@@ -82,11 +86,11 @@ export async function deleteFolder(path: string, name: string): Promise<void> {
 export async function newCircuitIn(folder: string, type: 'digital' | 'analog'): Promise<void> {
 	const names = itemNames('circuit')
 	const name = await dialogs.prompt({
-		title: type === 'analog' ? 'New analog circuit' : 'New circuit',
-		label: 'Circuit name',
-		initial: uniqueName(type === 'analog' ? 'Analog circuit' : 'Circuit', names),
-		confirmLabel: 'Create circuit',
-		validate: (v) => (names.includes(v) ? 'A circuit with this name already exists.' : null),
+		title: type === 'analog' ? t('newAnalogCircuit') : t('newCircuit'),
+		label: t('circuitName'),
+		initial: uniqueName(type === 'analog' ? t('analogCircuit') : t('circuit'), names),
+		confirmLabel: t('createCircuit'),
+		validate: (v) => (names.includes(v) ? t('circuitExists') : null),
 	})
 	if (name) await libraryApi.createCircuit(name, type, folder)
 }
@@ -127,11 +131,11 @@ export async function closeLibrary(): Promise<void> {
 export async function renameLibrary(uuid: string, current: string): Promise<void> {
 	const names = (await libraryApi.list()).filter((l) => l.uuid !== uuid).map((l) => l.name)
 	const name = await dialogs.prompt({
-		title: 'Rename library',
-		label: 'Library name',
+		title: t('renameLibrary'),
+		label: t('libraryName'),
 		initial: current,
-		confirmLabel: 'Rename',
-		validate: (v) => (names.includes(v) ? 'A library with this name already exists.' : null),
+		confirmLabel: t('rename'),
+		validate: (v) => (names.includes(v) ? t('libraryExists') : null),
 	})
 	if (name && name !== current) await libraryApi.rename(uuid, name)
 }
@@ -139,27 +143,25 @@ export async function renameLibrary(uuid: string, current: string): Promise<void
 export async function deleteLibrary(uuid: string, name: string): Promise<boolean> {
 	const users = await libraryApi.usedBy(uuid)
 	const ok = await dialogs.confirm({
-		title: 'Delete library',
+		title: t('deleteLibrary'),
 		message: (
 			<>
 				<p className="dialog-p">
-					Delete the library <strong>{name}</strong> and all its circuits from this browser?
+					{t('deleteLibraryBefore')}
+					<strong>{name}</strong>
+					{t('deleteLibraryAfter')}
 				</p>
-				{users.length > 0 && (
-					<p className="dialog-p library-warning">
-						Used by {users.join(', ')}. Circuits there that use components of this library will no longer work.
-					</p>
-				)}
+				{users.length > 0 && <p className="dialog-p library-warning">{t('usedBy', users.join(', '))}</p>}
 			</>
 		),
-		confirmLabel: 'Delete library',
+		confirmLabel: t('deleteLibrary'),
 		danger: true,
 	})
 	if (!ok) return false
 	const backup = await libraryApi.exportLibrary(uuid)
 	await libraryApi.delete(uuid)
 	await engine.call(['$host', 'removeFiles'], `user/${uuid}/`)
-	if (backup) offerUndo(`Deleted “${name}”`, async () => void (await libraryApi.importLibrary(backup, false)))
+	if (backup) offerUndo(t('deleted', name), async () => void (await libraryApi.importLibrary(backup, false)))
 	return true
 }
 
@@ -169,7 +171,7 @@ export async function exportLibrary(uuid: string, name: string): Promise<void> {
 	const fileName = `${fileNameOf(name, 'library')}.acl`
 	const { libraryToAcl } = await import('./libraryFile')
 	download(fileName, await libraryToAcl(json), 'application/zip')
-	engine.message('success', '', `Exported ${fileName}`)
+	engine.message('success', '', t('exported', fileName))
 }
 
 /** Lets the user pick a `.acl` library file and imports it (desktop: `LibraryImportProcess`). */
@@ -187,36 +189,37 @@ export function importLibrary(): Promise<void> {
 				parsed = await aclToLibrary(new Uint8Array(await file.arrayBuffer()))
 			} catch (e) {
 				const { ImportError } = await import('../../../core/projectFile')
-				const text = e instanceof ImportError ? e.message : 'The file is not an Antares library (.acl).'
-				engine.message('error', 'Import failed', text)
+				const text = e instanceof ImportError ? e.message : t('notAcl')
+				engine.message('error', t('importFailed'), text)
 				return resolve()
 			}
 			let result = await libraryApi.importLibrary(parsed.json, false)
 			if (result.status === 'exists') {
 				const replace = await dialogs.confirm({
-					title: 'Replace library?',
+					title: t('replaceLibrary'),
 					message: (
 						<>
-							The library <strong>{result.name}</strong> already exists in this browser. Importing replaces it with
-							the version from the file.
+							{t('libraryExistsBefore')}
+							<strong>{result.name}</strong>
+							{t('libraryExistsAfter')}
 						</>
 					),
-					confirmLabel: 'Replace',
+					confirmLabel: t('replace'),
 					danger: true,
 				})
 				if (!replace) return resolve()
 				result = await libraryApi.importLibrary(parsed.json, true)
 			}
 			const messages: Record<typeof result.status, [string, string]> = {
-				ok: ['success', `Imported “${result.name}”`],
+				ok: ['success', t('imported', result.name)],
 				exists: ['error', ''],
-				open: ['error', `“${result.name}” is open. Close it before replacing it.`],
-				nameExists: ['error', `A different library named “${result.name}” already exists. Rename it first.`],
-				staleReference: ['error', `“${result.name}” uses a library that doesn't exist in this browser. Import that library first.`],
-				invalid: ['error', 'The file is not a valid Antares library.'],
+				open: ['error', t('importOpen', result.name)],
+				nameExists: ['error', t('importNameExists', result.name)],
+				staleReference: ['error', t('importStaleReference', result.name)],
+				invalid: ['error', t('importInvalid')],
 			}
 			const [type, text] = messages[result.status]
-			if (text) engine.message(type as 'success' | 'error', result.status === 'ok' ? '' : 'Import failed', text)
+			if (text) engine.message(type as 'success' | 'error', result.status === 'ok' ? '' : t('importFailed'), text)
 			resolve()
 		}
 		input.click()

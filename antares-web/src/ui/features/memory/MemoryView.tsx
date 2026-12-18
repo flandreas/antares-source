@@ -10,7 +10,6 @@ import { showToast } from '../../Toasts'
 import { formatShortcut, isMac, useStoredState } from '../../hooks'
 import {
 	formatAddress,
-	formatLabels,
 	memoryApi,
 	parseAddress,
 	useMemoryCells,
@@ -22,6 +21,7 @@ import {
 	type MemoryTarget,
 	type ValueFormat,
 } from './api'
+import { t } from '../../../i18n/en/memoryView'
 
 const ROW_H = 24
 const HEAD_H = 28
@@ -31,6 +31,7 @@ const OVERSCAN = 6
 const LAYOUTS = [1, 4, 8, 16]
 /** Most cells copied at once */
 const MAX_COPY = 1 << 16
+const FORMATS: ValueFormat[] = ['hex', 'dec', 'oct', 'bin']
 
 type Field = 'value' | 'comment'
 
@@ -247,7 +248,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 				return true
 			}
 			const error = await memoryApi.setValues(target, e.address, [e.text], e.format)
-			if (error) engine.message('error', 'Invalid value', error)
+			if (error) engine.message('error', t('invalidValue'), error)
 			return !error
 		} finally {
 			setPending((p) => p.filter((x) => x !== e))
@@ -281,7 +282,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	const setRange = async (from: number, texts: string[]) => {
 		const error = await memoryApi.setValues(target, from, texts, format)
-		if (error) engine.message('error', 'Invalid value', error)
+		if (error) engine.message('error', t('invalidValue'), error)
 		return !error
 	}
 
@@ -371,7 +372,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		e.preventDefault()
 		e.stopPropagation()
 		if (selCount > MAX_COPY) {
-			engine.message('info', '', `At most ${MAX_COPY} cells can be copied at once.`)
+			engine.message('info', '', t('tooManyToCopy', MAX_COPY))
 			return
 		}
 		const toText = (data: MemoryCells) => {
@@ -444,7 +445,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	const doGoTo = () => {
 		const address = parseAddress(goTo, addressFormat, maxAddress)
 		if (address === null) {
-			engine.message('error', '', `Enter an address between 0 and ${formatAddress(maxAddress, addressWidth, addressFormat)} (${formatLabels[addressFormat].toLowerCase()}, or 0x… for hex).`)
+			engine.message('error', '', t('invalidAddress', formatAddress(maxAddress, addressWidth, addressFormat), addressFormat))
 			return
 		}
 		select(address, false, 'value')
@@ -455,7 +456,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		const result = await askFill(info, format, selFrom, selCount > 1 ? selTo : maxAddress)
 		if (!result) return
 		const error = await memoryApi.fill(target, result.from, result.to, result.value, format)
-		if (error) engine.message('error', 'Fill failed', error)
+		if (error) engine.message('error', t('fillFailed'), error)
 		else setSel({ anchor: result.from, focus: result.to, field: 'value' })
 	}
 
@@ -463,15 +464,15 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		if (!info.editable) return
 		// RAM contents can't be restored by undo
 		if (info.type === 'ram') {
-			const ok = await dialogs.confirm({ title: 'Clear memory', message: 'Set all cells of this RAM to zero?', confirmLabel: 'Clear', danger: true })
+			const ok = await dialogs.confirm({ title: t('clearMemory'), message: t('clearRamQuestion'), confirmLabel: t('clear'), danger: true })
 			if (!ok) return
 			await memoryApi.clear(target)
-			showToast({ type: 'info', text: 'Cleared RAM contents' })
+			showToast({ type: 'info', text: t('ramCleared') })
 			return
 		}
 		await memoryApi.clear(target)
 		// No undo button: it would undo whatever was changed last by the time it is clicked, not this
-		showToast({ type: 'info', text: `Memory cleared · ${formatShortcut('Mod+Z')} undoes it`, duration: 6000 })
+		showToast({ type: 'info', text: t('memoryCleared', formatShortcut('Mod+Z')), duration: 6000 })
 	}
 
 	const importDump = () => {
@@ -482,8 +483,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 			const file = input.files?.[0]
 			if (!file) return
 			const error = await memoryApi.importDump(target, await file.text(), file.name)
-			if (error) engine.message('error', 'Import failed', error)
-			else engine.message('success', '', `Imported ${file.name}`)
+			if (error) engine.message('error', t('importFailed'), error)
+			else engine.message('success', '', t('imported', file.name))
 		}
 		input.click()
 	}
@@ -493,20 +494,20 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		const safe = info.title.replace(/[^\w\- ]+/g, '').trim() || 'memory'
 		const fileName = `${safe}.${dumpFormat}`
 		download(fileName, text, 'text/plain')
-		engine.message('success', '', `Exported ${fileName}`)
+		engine.message('success', '', t('exported', fileName))
 	}
 
 	const exportEntries = (): MenuEntry[] => [
-		{ label: 'Antares memory dump (.amd)', onSelect: () => void exportDump('amd') },
-		{ label: 'Logisim raw image (.raw)', onSelect: () => void exportDump('raw') },
-		{ label: 'Logisim addressed words (.hex)', onSelect: () => void exportDump('hex') },
+		{ label: t('exportAmd'), onSelect: () => void exportDump('amd') },
+		{ label: t('exportRaw'), onSelect: () => void exportDump('raw') },
+		{ label: t('exportHex'), onSelect: () => void exportDump('hex') },
 	]
 
 	const overflowEntries = (): MenuEntry[] => [
 		...(info.simulating
 			? ([
 					{
-						label: 'Go to current address',
+						label: t('goToCurrent'),
 						icon: <Locate size={14} />,
 						disabled: current < 0,
 						onSelect: () => {
@@ -517,10 +518,10 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					'separator',
 				] as MenuEntry[])
 			: []),
-		{ label: 'Fill…', icon: <PaintBucket size={14} />, disabled: !editable, onSelect: () => void fill() },
-		{ label: 'Clear', icon: <Eraser size={14} />, disabled: !editable, onSelect: () => void clear() },
+		{ label: t('fillEntry'), icon: <PaintBucket size={14} />, disabled: !editable, onSelect: () => void fill() },
+		{ label: t('clear'), icon: <Eraser size={14} />, disabled: !editable, onSelect: () => void clear() },
 		'separator',
-		{ label: 'Import…', icon: <Upload size={14} />, disabled: !editable, onSelect: importDump },
+		{ label: t('importEntry'), icon: <Upload size={14} />, disabled: !editable, onSelect: importDump },
 	]
 
 	const collapseActions = toolbarWidth < (info.simulating ? 760 : 700)
@@ -612,14 +613,14 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	const header = single ? (
 		<>
-			<div className="mem-address">Address</div>
-			<div className="mem-head-cell">Value</div>
-			{cells?.disassembly && <div className="mem-head-cell left">Disassembly</div>}
-			<div className="mem-head-cell left">Comment</div>
+			<div className="mem-address">{t('address')}</div>
+			<div className="mem-head-cell">{t('value')}</div>
+			{cells?.disassembly && <div className="mem-head-cell left">{t('disassembly')}</div>}
+			<div className="mem-head-cell left">{t('comment')}</div>
 		</>
 	) : (
 		<>
-			<div className="mem-address">Address</div>
+			<div className="mem-address">{t('address')}</div>
 			{Array.from({ length: cols }, (_, c) => (
 				<div key={c} className="mem-head-cell">
 					{c.toString(radix).toUpperCase()}
@@ -631,43 +632,43 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	const selectionText =
 		selCount > 1
-			? `${formatAddress(selFrom, addressWidth, addressFormat)}–${formatAddress(selTo, addressWidth, addressFormat)} · ${selCount.toLocaleString()} cells`
-			: `Address ${formatAddress(sel.focus, addressWidth, addressFormat)}`
+			? t('selectedRange', formatAddress(selFrom, addressWidth, addressFormat), formatAddress(selTo, addressWidth, addressFormat), selCount)
+			: t('addressAt', formatAddress(sel.focus, addressWidth, addressFormat))
 	const readOnlyText = editable
 		? null
 		: info.simulating && info.type !== 'ram'
-			? 'Read-only while simulating'
+			? t('readOnlyWhileSimulating')
 			: !info.simulating && info.type === 'ram'
-				? 'Editable while simulating'
-				: 'Read-only'
+				? t('editableWhileSimulating')
+				: t('readOnly')
 
 	return (
 		<div ref={viewRef} className="memory-view">
 			<div className="mem-toolbar">
-				<div className="segmented small" role="radiogroup" aria-label="Cells per row">
+				<div className="segmented small" role="radiogroup" aria-label={t('cellsPerRow')}>
 					{LAYOUTS.map((n) => (
 						<button
 							key={n}
 							type="button"
 							className={n === cols ? 'selected' : ''}
 							aria-pressed={n === cols}
-							title={n === 1 ? 'One cell per row, with comments' : `${n} cells per row`}
+							title={n === 1 ? t('oneCellPerRow') : t('nCellsPerRow', n)}
 							onClick={() => {
 								setLayout(n)
 								focusGrid()
 							}}
 						>
-							{n === 1 ? 'List' : n}
+							{n === 1 ? t('list') : n}
 						</button>
 					))}
 				</div>
-				<div className="segmented small" role="radiogroup" aria-label="Number format">
-					{(Object.keys(formatLabels) as ValueFormat[]).map((f) => (
+				<div className="segmented small" role="radiogroup" aria-label={t('numberFormat')}>
+					{FORMATS.map((f) => (
 						<button key={f} type="button" className={f === format ? 'selected' : ''} aria-pressed={f === format} onClick={() => {
 							setFormat(f)
 							focusGrid()
 						}}>
-							{formatLabels[f]}
+							{t('formatLabel', f)}
 						</button>
 					))}
 				</div>
@@ -682,9 +683,9 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 						ref={goToInput}
 						className="input"
 						value={goTo}
-						placeholder={`Address (${formatLabels[addressFormat].toLowerCase()})`}
-						aria-label={`Go to address (${formatNames[addressFormat]})`}
-						title={`${addressFormat === format ? `Address in ${formatNames[format]}` : `Addresses are ${formatNames[addressFormat]} in ${formatLabels[format]} mode`}${addressFormat === 'hex' ? '' : ', or 0x… for hex'} (${isMac ? '⌘' : 'Ctrl+'}G)`}
+						placeholder={t('addressPlaceholder', addressFormat)}
+						aria-label={t('goToAddress', addressFormat)}
+						title={t('goToTitle', addressFormat, format, `${isMac ? '⌘' : 'Ctrl+'}G`)}
 						onChange={(e) => setGoTo(e.target.value)}
 						onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), focusGrid())}
 					/>
@@ -694,34 +695,34 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 						type="button"
 						className="btn btn-sm"
 						disabled={current < 0}
-						title="Select the cell the simulation accesses"
+						title={t('currentTitle')}
 						onClick={() => {
 							select(current, false, 'value')
 							focusGrid()
 						}}
 					>
-						<Locate size={14} /> Current
+						<Locate size={14} /> {t('current')}
 					</button>
 				)}
 				<span className="mem-spacer" />
 				{!collapseActions ? (
 					<>
-						<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void fill()} title="Fill a range of cells with a value">
-							<PaintBucket size={14} /> Fill…
+						<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void fill()} title={t('fillTitle')}>
+							<PaintBucket size={14} /> {t('fillEntry')}
 						</button>
-						<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void clear()} title="Set all cells to zero and remove comments">
-							<Eraser size={14} /> Clear
+						<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void clear()} title={t('clearTitle')}>
+							<Eraser size={14} /> {t('clear')}
 						</button>
-						<button type="button" className="btn btn-sm" disabled={!editable} onClick={importDump} title="Load an Antares or Logisim memory image">
-							<Upload size={14} /> Import…
+						<button type="button" className="btn btn-sm" disabled={!editable} onClick={importDump} title={t('importTitle')}>
+							<Upload size={14} /> {t('importEntry')}
 						</button>
 					</>
 				) : (
 					<MenuButton
 						entries={overflowEntries}
 						className="btn btn-sm mem-overflow-btn"
-						title="Fill, clear, and import"
-						ariaLabel="More memory actions"
+						title={t('overflowTitle')}
+						ariaLabel={t('moreActions')}
 						align="right"
 					>
 						<MoreHorizontal size={14} />
@@ -730,11 +731,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 				<MenuButton
 					entries={exportEntries}
 					className="btn btn-sm mem-export-btn"
-					title="Export memory dump"
-					ariaLabel="Export memory"
+					title={t('exportTitle')}
+					ariaLabel={t('exportMemory')}
 					align="right"
 				>
-					<Download size={14} /> Export <ChevronDown size={13} />
+					<Download size={14} /> {t('export')} <ChevronDown size={13} />
 				</MenuButton>
 			</div>
 			{notice}
@@ -744,7 +745,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					className={`mem-grid${single ? ' single' : ''}${editable ? '' : ' readonly'}`}
 					tabIndex={0}
 					role="grid"
-					aria-label="Memory cells"
+					aria-label={t('memoryCells')}
 					aria-readonly={!editable}
 					onKeyDown={onKeyDown}
 					onCopy={onCopy}
@@ -765,11 +766,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 				<span className="mem-status-text">{selectionText}</span>
 				{pages > 1 && (
 					<span className="mem-pager">
-						<button type="button" className="icon-btn small" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Previous page">
+						<button type="button" className="icon-btn small" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label={t('previousPage')}>
 							<ChevronLeft size={14} />
 						</button>
 						{formatAddress(pageStart * cols, addressWidth, addressFormat)}–{formatAddress(Math.min(maxAddress, (pageStart + pageRows) * cols - 1), addressWidth, addressFormat)}
-						<button type="button" className="icon-btn small" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label="Next page">
+						<button type="button" className="icon-btn small" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label={t('nextPage')}>
 							<ChevronRight size={14} />
 						</button>
 					</span>
@@ -777,14 +778,12 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 				<span className="mem-spacer" />
 				{readOnlyText && <span className="mem-status-text">{readOnlyText}</span>}
 				<span className="mem-status-text">
-					{(maxAddress + 1).toLocaleString()} × {dataWidth} bit
+					{t('size', maxAddress + 1, dataWidth)}
 				</span>
 			</div>
 		</div>
 	)
 }
-
-const formatNames: Record<ValueFormat, string> = { hex: 'hexadecimal', dec: 'decimal', oct: 'octal', bin: 'binary' }
 
 /** Binary addresses would be unreadably long, so they are shown in hex like in most hex editors. */
 const addressFormatFor = (format: ValueFormat): ValueFormat => (format === 'bin' ? 'hex' : format)
@@ -816,9 +815,9 @@ function FillDialog({
 	const [value, setValue] = useState('0')
 	const a = parseAddress(start, addressFormat, info.maxAddress)
 	const b = parseAddress(end, addressFormat, info.maxAddress)
-	const error = a === null || b === null ? 'Enter valid addresses.' : a > b ? 'The first address must not be after the last.' : null
+	const error = a === null || b === null ? t('enterValidAddresses') : a > b ? t('firstAfterLast') : null
 	return (
-		<DialogFrame title="Fill cells" onCancel={() => done(null)}>
+		<DialogFrame title={t('fillCells')} onCancel={() => done(null)}>
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -827,25 +826,25 @@ function FillDialog({
 			>
 				<div className="dialog-body mem-fill">
 					<label className="field">
-						<span className="field-label">From address</span>
+						<span className="field-label">{t('fromAddress')}</span>
 						<input className="input mono" value={start} onChange={(e) => setStart(e.target.value)} />
 					</label>
 					<label className="field">
-						<span className="field-label">To address</span>
+						<span className="field-label">{t('toAddress')}</span>
 						<input className="input mono" value={end} onChange={(e) => setEnd(e.target.value)} />
 					</label>
 					<label className="field">
-						<span className="field-label">Value ({formatLabels[format].toLowerCase()})</span>
+						<span className="field-label">{t('valueIn', format)}</span>
 						<input className="input mono" value={value} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setValue(e.target.value)} />
 					</label>
 					{error && <div className="field-error">{error}</div>}
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={() => done(null)}>
-						Cancel
+						{t('cancel')}
 					</button>
 					<button type="submit" className="btn btn-primary" disabled={!!error}>
-						Fill
+						{t('fill')}
 					</button>
 				</div>
 			</form>

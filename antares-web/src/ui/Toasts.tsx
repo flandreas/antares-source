@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { Message } from '../core/types'
 import { modalCount, useModalCount } from './Dialogs'
+import { t } from '../i18n/en/common'
 
 const icons = {
 	info: <Info size={16} />,
@@ -87,7 +88,7 @@ export function Toasts() {
 						{m.action.label}
 					</button>
 				)}
-				<button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => dismiss(m.id)}>
+				<button type="button" className="icon-btn" aria-label={t('dismiss')} onClick={() => dismiss(m.id)}>
 					<X size={14} />
 				</button>
 			</div>

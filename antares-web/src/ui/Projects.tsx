@@ -20,6 +20,7 @@ import { byRecency } from './places'
 import { useUserLibraries } from './features/library/api'
 import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary } from './features/library/actions'
 import { createLibrary } from './features/library/LibraryManager'
+import { t } from '../i18n/en/projects'
 
 function countCircuits(nodes: ProjectNode[] | null): number {
 	if (!nodes) return 0
@@ -31,9 +32,7 @@ function countCircuits(nodes: ProjectNode[] | null): number {
 	return count
 }
 
-function circuitCountLabel(count: number): string {
-	return `${count} ${count === 1 ? 'circuit' : 'circuits'}`
-}
+const circuitCountLabel = (count: number) => t('circuitCount', count)
 
 /**
  * Whether the browser is offline. `navigator.onLine` alone can be wrong (some embedded browsers always report false),
@@ -117,19 +116,19 @@ export function ProjectsScreen({
 	}
 
 	const projectRowMenu = (p: { uuid: string; name: string }): MenuEntry[] => [
-		{ label: 'Rename…', icon: <Pencil size={15} />, onSelect: () => void renameProject(p) },
-		{ label: 'Export (.acp)', icon: <Download size={15} />, onSelect: () => void exportProject(p) },
-		{ label: 'Duplicate…', icon: <Copy size={15} />, onSelect: () => void run(`copy:${p.uuid}`, () => duplicateProject(p.uuid, p.name)) },
+		{ label: t('rename'), icon: <Pencil size={15} />, onSelect: () => void renameProject(p) },
+		{ label: t('exportAcp'), icon: <Download size={15} />, onSelect: () => void exportProject(p) },
+		{ label: t('duplicate'), icon: <Copy size={15} />, onSelect: () => void run(`copy:${p.uuid}`, () => duplicateProject(p.uuid, p.name)) },
 		'separator',
-		{ label: 'Delete…', icon: <Trash2 size={15} />, danger: true, onSelect: () => void deleteProject(p.uuid, p.name) },
+		{ label: t('delete'), icon: <Trash2 size={15} />, danger: true, onSelect: () => void deleteProject(p.uuid, p.name) },
 	]
 
 	const libraryRowMenu = (lib: { uuid: string; name: string; isOpen: boolean }): MenuEntry[] => [
-		{ label: 'Rename…', icon: <Pencil size={15} />, onSelect: () => void renameLibrary(lib.uuid, lib.name) },
-		{ label: 'Export (.acl)', icon: <Download size={15} />, onSelect: () => void exportLibrary(lib.uuid, lib.name) },
+		{ label: t('rename'), icon: <Pencil size={15} />, onSelect: () => void renameLibrary(lib.uuid, lib.name) },
+		{ label: t('exportAcl'), icon: <Download size={15} />, onSelect: () => void exportLibrary(lib.uuid, lib.name) },
 		'separator',
 		{
-			label: 'Delete…',
+			label: t('delete'),
 			icon: <Trash2 size={15} />,
 			danger: true,
 			disabled: lib.isOpen,
@@ -142,21 +141,21 @@ export function ProjectsScreen({
 			<div className="projects-hero">
 				<AntaresMark size={34} />
 				<div>
-					<h1>Antares circuit editor</h1>
-					<p>Design digital and analog circuits, then bring them to life in the simulator. Your projects are stored in this browser.</p>
+					<h1>{t('heroTitle')}</h1>
+					<p>{t('heroText')}</p>
 				</div>
 			</div>
 
 			<div className="projects-actions">
 				<button type="button" className="btn btn-primary" onClick={() => void run('new', newProject)}>
-					<FilePlus2 size={15} /> New project
+					<FilePlus2 size={15} /> {t('newProject')}
 				</button>
 				<button type="button" className="btn" onClick={() => void run('import', importProject)}>
-					<Upload size={15} /> Import project file
+					<Upload size={15} /> {t('importProjectFile')}
 				</button>
 				{projects.length > 0 && (
-					<button type="button" className="btn" onClick={() => void exportAllProjects()} title="Download all projects as one .zip of .acp files">
-						<Download size={15} /> Export all projects
+					<button type="button" className="btn" onClick={() => void exportAllProjects()} title={t('exportAllTitle')}>
+						<Download size={15} /> {t('exportAll')}
 					</button>
 				)}
 			</div>
@@ -164,9 +163,9 @@ export function ProjectsScreen({
 			<div className="projects-columns">
 				<div className="projects-left-col">
 					<section>
-						<h2>Your projects</h2>
+						<h2>{t('yourProjects')}</h2>
 						{projects.length === 0 ? (
-							<p className="empty-small">No projects yet. Create one, or start from an example.</p>
+							<p className="empty-small">{t('noProjects')}</p>
 						) : (
 							<ul className="project-list">
 								{projects.map((p) => {
@@ -182,13 +181,13 @@ export function ProjectsScreen({
 												<FolderOpen size={16} />
 												<span className="truncate">{p.name}</span>
 												{circuits !== null && <span className="project-meta">{circuitCountLabel(circuits)}</span>}
-												{isCurrent && <span className="pill">Open</span>}
+												{isCurrent && <span className="pill">{t('open')}</span>}
 											</button>
 											<MenuButton
 												entries={() => projectRowMenu(p)}
 												className="icon-btn small row-menu"
-												title={`Actions for “${p.name}”`}
-												ariaLabel={`More actions for ${p.name}`}
+												title={t('actionsFor', p.name)}
+												ariaLabel={t('moreActionsFor', p.name)}
 												align="right"
 											>
 												<MoreHorizontal size={15} />
@@ -202,18 +201,18 @@ export function ProjectsScreen({
 
 					<section className="projects-libraries-section">
 						<div className="projects-section-head">
-							<h2>Your libraries</h2>
+							<h2>{t('yourLibraries')}</h2>
 							<div className="projects-section-actions">
 								<button type="button" className="link-btn" onClick={() => void createNewLibrary()}>
-									<Plus size={13} /> New
+									<Plus size={13} /> {t('new')}
 								</button>
 								<button type="button" className="link-btn" onClick={() => void importLibrary()}>
-									<Upload size={13} /> Import
+									<Upload size={13} /> {t('import')}
 								</button>
 							</div>
 						</div>
 						{libraries === undefined ? null : libraries.length === 0 ? (
-							<p className="empty-small">No custom libraries yet. Create one to reuse sub-circuits across projects.</p>
+							<p className="empty-small">{t('noLibraries')}</p>
 						) : (
 							<ul className="project-list">
 								{libraries.map((lib) => {
@@ -229,15 +228,15 @@ export function ProjectsScreen({
 											>
 												<BookMarked size={16} className="library-row-icon" />
 												<span className="truncate">{lib.name}</span>
-												<span className="badge badge-library">Library</span>
+												<span className="badge badge-library">{t('libraryBadge')}</span>
 												{circuits !== null && <span className="project-meta">{circuitCountLabel(circuits)}</span>}
-												{isCurrent && <span className="pill">Open</span>}
+												{isCurrent && <span className="pill">{t('open')}</span>}
 											</button>
 											<MenuButton
 												entries={() => libraryRowMenu(lib)}
 												className="icon-btn small row-menu"
-												title={`Actions for “${lib.name}”`}
-												ariaLabel={`More actions for ${lib.name}`}
+												title={t('actionsFor', lib.name)}
+												ariaLabel={t('moreActionsFor', lib.name)}
 												align="right"
 											>
 												<MoreHorizontal size={15} />
@@ -251,8 +250,8 @@ export function ProjectsScreen({
 				</div>
 
 				<section>
-					<h2>Examples</h2>
-					{offline && <p className="empty-small">You're offline. Examples you haven't opened before need an internet connection.</p>}
+					<h2>{t('examples')}</h2>
+					{offline && <p className="empty-small">{t('offline')}</p>}
 					<ul className="sample-list">
 						{samples.map((s) => {
 							const isCurrent = currentProject?.kind === 'project' && s.uuid === current
@@ -264,7 +263,7 @@ export function ProjectsScreen({
 										type="button"
 										className={`sample${unavailable ? ' unavailable' : ''}`}
 										disabled={busy !== null || unavailable}
-										title={unavailable ? 'Needs an internet connection' : undefined}
+										title={unavailable ? t('needsInternet') : undefined}
 										onClick={() => {
 											if (isCurrent) onClose()
 											else if (imported) void run(s.uuid, () => engine.openProject(s.uuid))
@@ -276,9 +275,9 @@ export function ProjectsScreen({
 											<span className="sample-title-row">
 												<strong>{s.name}</strong>
 												{isCurrent ? (
-													<span className="pill">Open</span>
+													<span className="pill">{t('open')}</span>
 												) : imported ? (
-													<span className="pill">Imported</span>
+													<span className="pill">{t('imported')}</span>
 												) : null}
 											</span>
 											{s.description && <span className="subtle">{s.description}</span>}
@@ -303,7 +302,7 @@ export function ProjectsScreen({
 						<span>Antares</span>
 					</div>
 					{onToggleTheme && (
-						<button type="button" className="icon-btn" onClick={onToggleTheme} title={dark ? 'Light theme' : 'Dark theme'} aria-label={dark ? 'Light theme' : 'Dark theme'}>
+						<button type="button" className="icon-btn" onClick={onToggleTheme} title={dark ? t('lightTheme') : t('darkTheme')} aria-label={dark ? t('lightTheme') : t('darkTheme')}>
 							{dark ? <Sun size={17} /> : <Moon size={17} />}
 						</button>
 					)}
@@ -314,7 +313,7 @@ export function ProjectsScreen({
 	}
 
 	return (
-		<DialogFrame title="Projects" onCancel={onClose} closable wide>
+		<DialogFrame title={t('projectsTitle')} onCancel={onClose} closable wide>
 			{body}
 		</DialogFrame>
 	)

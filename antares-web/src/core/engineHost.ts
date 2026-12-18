@@ -2,7 +2,7 @@
 // and serves the page's requests (see protocol.ts).
 import { FileStore } from './fileStore'
 import { History } from './history'
-import type { CanvasMetrics, DataIndex, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
+import type { CanvasMetrics, DataIndex, EngineChoice, EngineKind, EngineSettings, FromWorker, InputEvent, ToWorker } from './protocol'
 
 /** The `CanvasSurface` the Kotlin `CanvasJs` draws on: an OffscreenCanvas fed with input from the page. */
 export interface Surface extends CanvasMetrics {
@@ -27,7 +27,7 @@ export interface EngineBackend {
 		onMessage: (type: string, title: string, text: string) => void,
 		onConfirm: (question: string, answer: (yes: boolean) => void) => void,
 	): void
-	startAntaresEditor(dark: boolean, onDone: () => void, onError: (error: string) => void): void
+	startAntaresEditor(dark: boolean, settingsJson: string, onDone: () => void, onError: (error: string) => void): void
 	callAntares(path: string, argsJson: string): string
 	callAntaresAsync(
 		path: string,
@@ -133,17 +133,17 @@ async function loadBackend(choice: EngineChoice, wasmDir: string): Promise<Engin
 }
 
 /**
- * Answers the Kotlin translation service's requests for `<dataUrl>/translations/<bundle>_en.properties` from
- * `translations.json`, which is fetched together with the engine rather than file by file after it started.
+ * Answers the Kotlin translation service's requests for `<dataUrl>/translations/<bundle>_<lang>.properties` from
+ * `translations-<lang>.json`, which are fetched together with the engine rather than file by file after it started.
  */
-function serveTranslations(dataUrl: string, bundle: Promise<Record<string, string>>) {
+function serveTranslations(dataUrl: string, bundles: Promise<Record<string, string>>) {
 	const prefix = `${dataUrl}/translations/`
 	const fetchFile = globalThis.fetch.bind(globalThis)
 	globalThis.fetch = async (input, init) => {
 		const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 		if (url.startsWith(prefix)) {
-			const text = (await bundle.catch(() => undefined))?.[url.slice(prefix.length)]
-			if (text !== undefined) return new Response(text)
+			const text = (await bundles.catch(() => undefined))?.[url.slice(prefix.length)]
+			return text !== undefined ? new Response(text) : new Response(null, { status: 404 })
 		}
 		return fetchFile(input, init)
 	}
@@ -183,7 +183,7 @@ export class EngineHost {
 	handle = (message: ToWorker) => {
 		switch (message.t) {
 			case 'start':
-				this.start(message.dark, message.dataUrl, message.wasmDir, message.engine).then(
+				this.start(message.dark, message.settings, message.dataUrl, message.wasmDir, message.engine).then(
 					(engine) => this.post({ t: 'started', engine, samples: this.index.samples }),
 					(e: unknown) => this.post({ t: 'started', error: errorText(e) }),
 				)
@@ -245,10 +245,20 @@ export class EngineHost {
 		}
 	}
 
-	private async start(dark: boolean, dataUrl: string, wasmDir: string, choice: EngineChoice): Promise<EngineKind> {
+	private async start(
+		dark: boolean,
+		settings: EngineSettings,
+		dataUrl: string,
+		wasmDir: string,
+		choice: EngineChoice,
+	): Promise<EngineKind> {
 		this.dataUrl = dataUrl
 		const json = async <T,>(name: string) => (await (await fetch(`${dataUrl}/${name}`)).json()) as T
-		serveTranslations(dataUrl, json<Record<string, string>>('translations.json'))
+		const languages = [...new Set(['en', settings.language])]
+		serveTranslations(
+			dataUrl,
+			Promise.all(languages.map((l) => json<Record<string, string>>(`translations-${l}.json`))).then((all) => Object.assign({}, ...all)),
+		)
 		const [index, system, backend] = await Promise.all([
 			json<DataIndex>('index.json'),
 			json<Record<string, string>>('system.json'),
@@ -283,6 +293,7 @@ export class EngineHost {
 		await new Promise<void>((resolve, reject) => {
 			backend.startAntaresEditor(
 				dark,
+				JSON.stringify(settings),
 				() => resolve(),
 				(err) => reject(new Error(err)),
 			)

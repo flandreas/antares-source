@@ -4,6 +4,7 @@ import { History } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { Version } from '../../../core/history'
 import { appMenuContributions, register } from '../registry'
+import { t } from '../../../i18n/en/history'
 
 export type { Version }
 
@@ -43,7 +44,7 @@ register(appMenuContributions.edit, (c) => c.id, {
 		const circuit = state.circuit
 		return [
 			{
-				label: 'Version history…',
+				label: t('versionHistory'),
 				icon: <History size={15} />,
 				disabled: !circuit || !!state.document,
 				onSelect: () => circuit && void showHistory(circuit.uuid, circuit.name),

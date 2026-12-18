@@ -7,6 +7,7 @@ import { showCommandPalette } from './features/find/CommandPalette'
 import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
 import { exportMenuEntries } from './projectMenu'
 import { newCircuit, newProject } from './projectActions'
+import { t } from '../i18n/en/menus'
 
 export interface MenuBarActions {
 	showProjects: () => void
@@ -18,14 +19,17 @@ export interface MenuBarActions {
 	showAbout: () => void
 }
 
-const titles: Record<AppMenuId, string> = {
-	new: 'New',
-	edit: 'Edit',
-	view: 'View',
-	simulate: 'Simulation',
-	tools: 'Tools',
-	help: 'Help',
-}
+const titles = {
+	new: 'menuNew',
+	edit: 'menuEdit',
+	view: 'menuView',
+	simulate: 'menuSimulate',
+	tools: 'menuTools',
+	help: 'menuHelp',
+} as const satisfies Record<AppMenuId, string>
+
+/** The translated title of [menu]. */
+const title = (menu: AppMenuId) => t(titles[menu])
 
 /** Turns a command into a menu entry for the current state. */
 const entry = (state: EditorState, id: string, label?: string): MenuEntry => {
@@ -39,11 +43,11 @@ function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): 
 			// Items are created in the open project (or library) while editing, like with the project panel's New button
 			const disabled = !state.project || state.mode !== 'edit'
 			return [
-				{ label: 'Circuit…', icon: <Cpu size={15} />, shortcut: command('newCircuit').shortcut, disabled, onSelect: () => void newCircuit() },
-				{ label: 'Analog circuit…', icon: <Waves size={15} />, disabled, onSelect: () => void newCircuit('analog') },
+				{ label: t('newCircuitItem'), icon: <Cpu size={15} />, shortcut: command('newCircuit').shortcut, disabled, onSelect: () => void newCircuit() },
+				{ label: t('newAnalogCircuit'), icon: <Waves size={15} />, disabled, onSelect: () => void newCircuit('analog') },
 				...newItemActions.map((a): MenuEntry => ({ label: a.label, icon: a.icon, disabled, onSelect: () => void a.run() })),
 				'separator',
-				{ label: 'Project…', icon: <FolderPlus size={15} />, onSelect: () => void newProject() },
+				{ label: t('newProjectItem'), icon: <FolderPlus size={15} />, onSelect: () => void newProject() },
 			]
 		}
 		case 'edit':
@@ -72,27 +76,27 @@ function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): 
 				entry(state, 'zoomSelection'),
 				entry(state, 'zoomNormal'),
 				'separator',
-				entry(state, 'toggleSymbol', state.view === 'symbol' ? 'Show circuit' : 'Show symbol'),
+				entry(state, 'toggleSymbol', state.view === 'symbol' ? t('showCircuit') : t('showSymbol')),
 				'separator',
-				{ label: 'Toggle sidebar', shortcut: 'Mod+\\', onSelect: actions.toggleSidebar },
-				{ label: 'Toggle inspector', onSelect: actions.toggleInspector },
-				{ label: 'Toggle dark theme', onSelect: actions.toggleTheme },
+				{ label: t('toggleSidebar'), shortcut: 'Mod+\\', onSelect: actions.toggleSidebar },
+				{ label: t('toggleInspector'), onSelect: actions.toggleInspector },
+				{ label: t('toggleDarkTheme'), onSelect: actions.toggleTheme },
 			]
 		case 'simulate':
 			return [
-				entry(state, 'simulate', state.mode === 'simulate' ? 'Stop simulation' : 'Start simulation'),
-				entry(state, 'pause', state.paused ? 'Resume' : 'Pause'),
+				entry(state, 'simulate', state.mode === 'simulate' ? t('stopSimulation') : t('startSimulation')),
+				entry(state, 'pause', state.paused ? t('resume') : t('pauseSimulation')),
 				entry(state, 'step'),
 				entry(state, 'restart'),
 			]
 		case 'tools':
-			return [{ label: 'Preferences…', onSelect: actions.showPreferences }]
+			return [{ label: t('preferences'), onSelect: actions.showPreferences }]
 		case 'help':
 			return [
-				{ label: 'Keyboard shortcuts', shortcut: '?', onSelect: actions.showShortcuts },
+				{ label: t('shortcuts'), shortcut: '?', onSelect: actions.showShortcuts },
 				'separator',
-				{ label: 'Antares website', onSelect: () => window.open('https://www.antarescircuit.io', '_blank', 'noopener') },
-				{ label: 'About Antares', onSelect: actions.showAbout },
+				{ label: t('website'), onSelect: () => window.open('https://www.antarescircuit.io', '_blank', 'noopener') },
+				{ label: t('about'), onSelect: actions.showAbout },
 			]
 	}
 }
@@ -141,11 +145,11 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 	const entries = ({ id, x, y }: { id: AppMenuId | 'all' | 'export'; x: number; y: number }): MenuEntry[] => {
 		if (id === 'all') {
 			return [
-				{ label: 'Find command…', icon: <Search size={15} />, shortcut: 'Mod+K', onSelect: showCommandPalette },
+				{ label: t('findCommand'), icon: <Search size={15} />, shortcut: 'Mod+K', onSelect: showCommandPalette },
 				'separator',
 				...ids.map(
 					(menu): MenuEntry => ({
-						label: titles[menu],
+						label: title(menu),
 						submenu: true,
 						keepOpen: true,
 						onSelect: () => setOpen({ id: menu, x, y }),
@@ -155,7 +159,7 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 					? ([
 							'separator',
 							{
-								label: 'Export',
+								label: t('export'),
 								submenu: true,
 								keepOpen: true,
 								onSelect: () => setOpen({ id: 'export', x, y }),
@@ -167,7 +171,7 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 		if (id === 'export') {
 			return [
 				{
-					label: 'Back',
+					label: t('back'),
 					icon: <ArrowLeft size={15} />,
 					back: true,
 					keepOpen: true,
@@ -179,26 +183,26 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 		}
 		return [
 			{
-				label: 'Back',
+				label: t('back'),
 				icon: <ArrowLeft size={15} />,
 				back: true,
 				keepOpen: true,
 				onSelect: () => setOpen({ id: 'all', x, y }),
 			},
 			'separator',
-			{ heading: titles[id] },
+			{ heading: title(id) },
 			...menuEntries(id, state, actions),
 		]
 	}
 
 	return (
-		<nav className="menubar" aria-label="Main menu">
+		<nav className="menubar" aria-label={t('mainMenu')}>
 			<button
 				ref={buttonRef}
 				type="button"
 				className={`icon-btn menubar-trigger${open ? ' pressed' : ''}`}
-				aria-label="Menu"
-				title="Menu"
+				aria-label={t('menu')}
+				title={t('menu')}
 				aria-haspopup="menu"
 				aria-expanded={!!open}
 				onClick={toggle}
