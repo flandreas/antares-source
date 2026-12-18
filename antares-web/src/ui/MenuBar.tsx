@@ -6,6 +6,7 @@ import { appMenuContributions, newItemActions, type AppMenuId } from './features
 import { showCommandPalette } from './features/find/CommandPalette'
 import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
 import { exportMenuEntries } from './projectMenu'
+import { useMediaQuery } from './hooks'
 import { newCircuit, newProject } from './projectActions'
 import { t } from '../i18n/en/menus'
 
@@ -106,7 +107,8 @@ const builtInLast: AppMenuId[] = ['tools', 'help']
 
 /** Combines built-in entries with feature contributions (separators are normalized by [Menu]). */
 export function menuEntries(menu: AppMenuId, state: EditorState, actions: MenuBarActions): MenuEntry[] {
-	const contributed = appMenuContributions[menu].map((c) => c.entries(state))
+	const contributions = appMenuContributions[menu]
+	const contributed = [...contributions.filter((c) => !c.last), ...contributions.filter((c) => c.last)].map((c) => c.entries(state))
 	const own = builtIn(menu, state, actions)
 	const groups = builtInLast.includes(menu) ? [...contributed, own] : [own, ...contributed]
 	const result: MenuEntry[] = []
@@ -124,11 +126,68 @@ let currentActions: MenuBarActions | null = null
 export const menuBarActions = (): MenuBarActions | null => currentActions
 
 /**
- * Compact application menu containing Edit, View, Simulation, Tools, and Help submenus.
- * Keeps the top bar uncluttered across desktop, tablet, and phone widths.
+ * The application menus New, Edit, View, Simulation, Tools and Help: a menu bar on wide screens, otherwise behind one
+ * menu button, which keeps the top bar uncluttered on laptops, tablets and phones.
  */
 export function MenuBar({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
 	currentActions = actions
+	const wide = useMediaQuery('(min-width: 1400px) and (pointer: fine)')
+	return wide ? <InlineMenus state={state} actions={actions} /> : <CompactMenu state={state} actions={actions} />
+}
+
+/** One button per menu; while one is open, pointing at another (or ←/→) switches to it. */
+function InlineMenus({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
+	const [open, setOpen] = useState<{ id: AppMenuId; x: number; y: number } | null>(null)
+	const nav = useRef<HTMLElement>(null)
+	const buttons = useRef<Partial<Record<AppMenuId, HTMLButtonElement | null>>>({})
+	const ids = Object.keys(titles) as AppMenuId[]
+	const show = (id: AppMenuId) => {
+		const r = buttons.current[id]!.getBoundingClientRect()
+		setOpen({ id, x: r.left, y: r.bottom + 4 })
+	}
+	const step = (delta: number) => open && show(ids[(ids.indexOf(open.id) + delta + ids.length) % ids.length])
+	return (
+		<nav ref={nav} className="menubar inline" aria-label={t('mainMenu')}>
+			{ids.map((id) => (
+				<button
+					key={id}
+					ref={(el) => {
+						buttons.current[id] = el
+					}}
+					type="button"
+					className={`menubar-item${open?.id === id ? ' pressed' : ''}`}
+					aria-haspopup="menu"
+					aria-expanded={open?.id === id}
+					onClick={() => (open?.id === id ? setOpen(null) : show(id))}
+					onPointerEnter={() => open && open.id !== id && show(id)}
+				>
+					{title(id)}
+				</button>
+			))}
+			{open && (
+				<Menu
+					key={`menu-${open.id}`}
+					entries={menuEntries(open.id, state, actions)}
+					x={open.x}
+					y={open.y}
+					minWidth={230}
+					plain
+					triggerRef={nav}
+					onBack={() => step(-1)}
+					onForward={() => step(1)}
+					onClose={(reason) => {
+						const id = open.id
+						setOpen(null)
+						if (reason === 'escape' || reason === 'tab') buttons.current[id]?.focus({ preventScroll: true })
+						else if (reason === 'select') focusActiveCanvas()
+					}}
+				/>
+			)}
+		</nav>
+	)
+}
+
+function CompactMenu({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
 	const [open, setOpen] = useState<{ id: AppMenuId | 'all' | 'export'; x: number; y: number } | null>(null)
 	const buttonRef = useRef<HTMLButtonElement | null>(null)
 	const ids = Object.keys(titles) as AppMenuId[]

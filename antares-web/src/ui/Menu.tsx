@@ -61,10 +61,15 @@ interface MenuProps {
 	onClose: (reason?: MenuCloseReason) => void
 	/** Optional handler for ArrowLeft (e.g. returning to a parent menu). */
 	onBack?: () => void
+	/** Optional handler for ArrowRight on an entry without submenu (e.g. the next menu of a menu bar). */
+	onForward?: () => void
 	/** Trigger element so clicking it toggles closed instead of closing and immediately reopening. */
 	triggerRef?: RefObject<HTMLElement | null>
 	minWidth?: number
-	/** Leaves out the icons (check marks stay), for menus whose entries come from several places. */
+	/**
+	 * Leaves out the icons (check marks stay). Menus of commands are plain, like the menu bar; menus that create items
+	 * keep the item kinds' icons.
+	 */
 	plain?: boolean
 }
 
@@ -114,6 +119,7 @@ function MenuPanel({
 	y,
 	onClose,
 	onBack,
+	onForward,
 	triggerRef,
 	minWidth = 200,
 	plain,
@@ -147,8 +153,8 @@ function MenuPanel({
 	}
 	useLayoutEffect(updateMore)
 
-	const stateRef = useRef({ entries, selectable, active, onClose, onBack })
-	stateRef.current = { entries, selectable, active, onClose, onBack }
+	const stateRef = useRef({ entries, selectable, active, onClose, onBack, onForward })
+	stateRef.current = { entries, selectable, active, onClose, onBack, onForward }
 
 	const focusIndex = (index: number) => {
 		setActive(index)
@@ -211,7 +217,7 @@ function MenuPanel({
 		}
 		const onBlur = () => stateRef.current.onClose('outside')
 		const onKeyDown = (e: KeyboardEvent) => {
-			const { entries: list, selectable: enabled, active: cur, onClose: close, onBack: back } = stateRef.current
+			const { entries: list, selectable: enabled, active: cur, onClose: close, onBack: back, onForward: forward } = stateRef.current
 			if (e.key === 'Escape') {
 				e.preventDefault()
 				e.stopPropagation()
@@ -239,12 +245,16 @@ function MenuPanel({
 				e.preventDefault()
 				e.stopPropagation()
 				back()
-			} else if (e.key === 'ArrowRight' && cur >= 0) {
-				const entry = list[cur]
+			} else if (e.key === 'ArrowRight') {
+				const entry = cur >= 0 ? list[cur] : undefined
 				if (typeof entry === 'object' && 'onSelect' in entry && entry.submenu && !entry.disabled) {
 					e.preventDefault()
 					e.stopPropagation()
 					selectEntry(entry)
+				} else if (forward) {
+					e.preventDefault()
+					e.stopPropagation()
+					forward()
 				}
 			} else if ((e.key === 'Enter' || e.key === ' ') && cur >= 0) {
 				e.preventDefault()
@@ -326,6 +336,7 @@ export function MenuButton({
 	align = 'left',
 	disabled,
 	returnFocusToCanvas,
+	plain,
 }: {
 	entries: () => MenuEntry[]
 	children: ReactNode
@@ -335,6 +346,8 @@ export function MenuButton({
 	align?: 'left' | 'right'
 	disabled?: boolean
 	returnFocusToCanvas?: boolean
+	/** See [MenuProps.plain] */
+	plain?: boolean
 }) {
 	const ref = useRef<HTMLButtonElement>(null)
 	const [open, setOpen] = useState<{ x: number; y: number } | null>(null)
@@ -363,6 +376,7 @@ export function MenuButton({
 					x={open.x}
 					y={open.y}
 					minWidth={220}
+					plain={plain}
 					triggerRef={ref}
 					onClose={(reason) => {
 						setOpen(null)

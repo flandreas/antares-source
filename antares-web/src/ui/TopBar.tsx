@@ -200,6 +200,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 				<MenuButton
 					entries={() => projectMenuEntries(state, onShowProjects)}
 					className="btn btn-ghost project-btn"
+					plain
 					title={project ? (project.kind === 'library' ? t('libraryTitle', project.name) : t('projectTitle', project.name)) : t('project')}
 					returnFocusToCanvas
 				>
@@ -268,6 +269,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 				<MenuButton
 					entries={() => exportMenuEntries(state)}
 					className="btn btn-ghost topbar-export"
+					plain
 					title={t('exportTitle')}
 					ariaLabel={t('export')}
 					align="right"
