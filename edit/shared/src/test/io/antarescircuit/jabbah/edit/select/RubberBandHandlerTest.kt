@@ -1,6 +1,7 @@
 package io.antarescircuit.jabbah.edit.select
 
 import kotlin.test.BeforeTest
+import io.antarescircuit.jabbah.base.event.KeyEvent
 import io.antarescircuit.jabbah.base.event.Modifier
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -33,5 +34,16 @@ class RubberBandHandlerTest : AbstractRubberBandHandlerTest() {
 
 		driver.dragMouseTo(16, 16, Modifier.Alt.mask)
 		assertTrue(editor.view.selectionManager.isSelected(rectangle))
+	}
+
+	@Test
+	fun shouldCancelWithEscape() {
+		fullyEncloseRectangle()
+		driver.pressKey(KeyEvent.VK_ESCAPE)
+		assertFalse(editor.view.selectionManager.isSelected(rectangle))
+
+		driver.dragMouseTo(120, 120)
+		driver.releaseMouseAt(120, 120)
+		assertFalse(editor.view.selectionManager.isSelected(rectangle))
 	}
 }

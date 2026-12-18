@@ -36,6 +36,9 @@ interface DragManager : InputEventHandler<InputEventContext> {
 	 */
 	fun moveByKeyEvent(event: KeyEvent)
 
+	/** Moves the [Component]s dragged since [prepareDrag] back to where they were and ends the drag (e.g. Escape). */
+	fun cancelDrag()
+
 	/**
 	 * Sets and/or moves a [Component] to be dragged into the [Editor]'s [Drawing] from the
 	 * outside (native) drag&drop system.

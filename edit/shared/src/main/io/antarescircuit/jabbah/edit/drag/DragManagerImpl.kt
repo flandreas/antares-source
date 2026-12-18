@@ -1,6 +1,7 @@
 package io.antarescircuit.jabbah.edit.drag
 
 import io.antarescircuit.jabbah.base.event.KeyEvent
+import io.antarescircuit.jabbah.base.event.Modifier
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.logger
@@ -23,6 +24,9 @@ class DragManagerImpl(
 
 	companion object {
 		private val LOG by logger(DragManagerImpl::class)
+
+		/** How many grid steps Shift + arrow key moves the selection. */
+		const val LARGE_KEY_MOVE_STEPS = 10
 	}
 
 	private val plugins = mutableSetOf<DragManagerPlugin>()
@@ -235,15 +239,18 @@ class DragManagerImpl(
 
 	override fun isMoveKey(event: KeyEvent): Boolean =
 		when(event.key) {
-			KeyEvent.VK_RIGHT, KeyEvent.VK_LEFT, KeyEvent.VK_UP, KeyEvent.VK_DOWN -> event.modifiers == 0 || event.isAltDown
+			KeyEvent.VK_RIGHT, KeyEvent.VK_LEFT, KeyEvent.VK_UP, KeyEvent.VK_DOWN ->
+				event.modifiers == 0 || event.modifiers == Modifier.Alt.mask || event.modifiers == Modifier.Shift.mask
 			else -> false
 		}
 
+	/** Arrow keys move by a grid step, with Alt by one unit and with Shift by [LARGE_KEY_MOVE_STEPS] grid steps. */
 	override fun moveByKeyEvent(event: KeyEvent) {
-		val offset = if (event.isAltDown) {
-			getKeyMoveDirection(event).toPoint2D()
-		} else {
-			getKeyMoveDirection(event).toPoint2D().multiply(editor.view.grid.distance)
+		val direction = getKeyMoveDirection(event).toPoint2D()
+		val offset = when {
+			event.isAltDown -> direction
+			event.isShiftDown -> direction.multiply(editor.view.grid.distance * LARGE_KEY_MOVE_STEPS)
+			else -> direction.multiply(editor.view.grid.distance)
 		}
 		logMove("key", offset, 0)
 		drawingAppService.move(
@@ -252,6 +259,16 @@ class DragManagerImpl(
 			editor,
 			register = false
 		)
+	}
+
+	override fun cancelDrag() {
+		val reference = movedReferenceComponent ?: return
+		val selection = editor.view.selectionManager.selection
+		if (!(selection.size == 1 && selection.first().isDragManager)) {
+			Movable.moveBy(selection, moveStartLocation.subtract(reference.location))
+		}
+		involvePluginsDragTerminated()
+		editor.drawing.validate()
 	}
 
 	override fun setDropComponent(component: Component?, location: Point2D?) {

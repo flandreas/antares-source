@@ -54,6 +54,13 @@ class RubberBandHandler(
 	/** ---- [InputEventHandler] */
 
 	override fun keyPressed(context: EditInputEventContext): InputEventHandler<EditInputEventContext>? {
+		if (context.keyEvent?.key == KeyEvent.VK_ESCAPE) {
+			// Cancels: removes the rubber band and restores the selection from before
+			delaySelectTimer?.stop()
+			rubberBand.inputEventHandler.mouseReleased(context)
+			context.drawingView.selectionManager.replace { currentSelection.contains(it) }
+			return null
+		}
 		if (context.keyEvent?.key == KeyEvent.VK_ALT) {
 			this.context = context
 			performSelection(true)
