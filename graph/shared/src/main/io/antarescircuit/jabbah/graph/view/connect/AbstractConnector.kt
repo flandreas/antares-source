@@ -9,8 +9,8 @@ import io.antarescircuit.jabbah.edit.EditInputEventContext
 import io.antarescircuit.jabbah.edit.model.ComponentMessage
 import io.antarescircuit.jabbah.edit.model.ComponentMessageType
 import io.antarescircuit.jabbah.graph.view.EdgeView
+import io.antarescircuit.jabbah.graph.view.EdgeViewSnapLocatorResult
 import io.antarescircuit.jabbah.graph.view.GraphView
-import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.connect.highlight.ConnectionPointHighlighter
 import io.antarescircuit.jabbah.graph.view.connect.highlight.ConnectionPointHighlighter.displayPortViewHighlight
 import io.antarescircuit.jabbah.graph.view.net.edge.EdgeViewEndpointType
@@ -37,11 +37,42 @@ abstract class AbstractConnector(
 
 	protected var targetEdgeViewSegmentIndex: Int? = null
 
+	/**
+	 * The [PortView] of [targetEdgeView] if the pointer is on that already connected pin: the new wire then joins
+	 * its wire next to it.
+	 */
+	private var targetConnectedPortView: PortView<*>? = null
+
 	protected open fun reset() {
 		edgeView = null
 		targetPortView = null
 		targetEdgeView = null
 		targetEdgeViewSegmentIndex = null
+		targetConnectedPortView = null
+	}
+
+	/**
+	 * Returns the wire to which the dragged end connects at the pointer: the wire of an already connected pin there,
+	 * else the wire nearest the pointer. Sets [targetConnectedPortView].
+	 */
+	private fun findTargetEdgeView(context: EditInputEventContext, preferred: EdgeView<*>? = null): EdgeView<*>? {
+		val graphView = context.drawingView.drawing as GraphView
+		WireTargets.portViewAt(graphView, context.location)?.let { pv ->
+			val ev = if (pv.port.isConnected) graphView.getEdgeView(pv.port) else null
+			targetConnectedPortView = if (ev != null && ev.model !== edgeView?.model) pv else null
+			return if (targetConnectedPortView != null) ev else null
+		}
+		targetConnectedPortView = null
+		return WireTargets.edgeViewAt(graphView, context.location, edgeView?.model, preferred)
+	}
+
+	/** Snaps the dragged end to [targetEdgeView]: next to [targetConnectedPortView], or at the pointer but off crossings. */
+	protected fun snapTargetEdgeView(context: EditInputEventContext): EdgeViewSnapLocatorResult? {
+		val target = targetEdgeView ?: return null
+		val outgoing = draggedEndpointType == ORIGIN
+		targetConnectedPortView?.let { return WireTargets.branchPointNearPort(target, it, outgoing) }
+		val result = target.snap(context.x, context.y, outgoing, context.editor.snapManager) ?: return null
+		return WireTargets.avoidCrossing(context.drawingView.drawing as GraphView, target, edgeView, result, context.location, outgoing)
 	}
 
 	protected fun displayPortViewHighlight(context: EditInputEventContext, location: Point2D, alternativeView: Boolean = false) {
@@ -63,13 +94,7 @@ abstract class AbstractConnector(
 	}
 
 	protected fun insideTargetPortView(type: EdgeViewEndpointType, context: EditInputEventContext): Boolean {
-		val destVerticeView = context.drawingView.drawing.getDrawable { it.contains(context.location) && it !== edgeView }
-		if (destVerticeView == null || destVerticeView !is VerticeView<*>) {
-			clearTargetPortView()
-			return false
-		}
-
-		val pv = (destVerticeView).getPortViewAtConnectionPoint(context.x, context.y)
+		val pv = WireTargets.portViewAt(context.drawingView.drawing as GraphView, context.location)
 		if (pv == null || pv.port.isConnected || !pv.connectable || !type.canConnectTo(pv.port, edgeView!!.net!!, context.drawingView.drawing as GraphView)) {
 			clearTargetPortView()
 			return false
@@ -81,13 +106,7 @@ abstract class AbstractConnector(
 	}
 
 	protected fun insideDenyingPortView(type: EdgeViewEndpointType, context: EditInputEventContext): Boolean {
-		val destVerticeView = context.drawingView.drawing.getDrawable { it.contains(context.location) && it !== edgeView }
-		if (destVerticeView == null || destVerticeView !is VerticeView<*>) {
-			clearTargetPortView()
-			return false
-		}
-
-		val pv = (destVerticeView).getPortViewAtConnectionPoint(context.x, context.y)
+		val pv = WireTargets.portViewAt(context.drawingView.drawing as GraphView, context.location)
 		if (pv == null || pv.port.isConnected || type.canConnectTo(pv.port, edgeView!!.net!!, context.drawingView.drawing as GraphView)) {
 			clearTargetPortView()
 			return false
@@ -130,8 +149,8 @@ abstract class AbstractConnector(
 	}
 
 	protected fun insideTargetEdgeView(type: EdgeViewEndpointType, context: EditInputEventContext): Boolean {
-		val destEdgeView = context.drawingView.drawing.getDrawable { it is EdgeView<*> && it.model !== edgeView?.model && it.contains(context.location) }
-		if (destEdgeView == null || !canConnectTo(type, destEdgeView as EdgeView<*>, context.drawingView.drawing as GraphView)) {
+		val destEdgeView = findTargetEdgeView(context)
+		if (destEdgeView == null || !canConnectTo(type, destEdgeView, context.drawingView.drawing as GraphView) || !canSnapTo(destEdgeView, context)) {
 			clearTargetEdgeView()
 			return false
 		}
@@ -148,12 +167,14 @@ abstract class AbstractConnector(
 			return false
 		}
 
-		return targetEdgeView!!.contains(context.location)
+		val current = targetEdgeView
+		// Keeps the last snap location while the pointer stays on the wire, e.g. moving over a junction
+		return findTargetEdgeView(context, current) === current
 	}
 
 	protected fun insideTargetEdgeView(context: EditInputEventContext): Boolean {
-		val destEdgeView = context.drawingView.drawing.getDrawable { it is EdgeView<*> && it.model !== edgeView?.model && it.contains(context.location) }
-		if (destEdgeView == null || !canConnectTo(destEdgeView as EdgeView<*>, context.drawingView.drawing as GraphView)) {
+		val destEdgeView = findTargetEdgeView(context)
+		if (destEdgeView == null || !canConnectTo(destEdgeView, context.drawingView.drawing as GraphView) || !canSnapTo(destEdgeView, context)) {
 			clearTargetEdgeView()
 			return false
 		}
@@ -173,7 +194,7 @@ abstract class AbstractConnector(
 	}
 
 	protected fun snapToTargetEdgeView(context: EditInputEventContext) {
-		targetEdgeView!!.snap(context.x, context.y, draggedEndpointType == ORIGIN, context.editor.snapManager)?.let { snapResult ->
+		snapTargetEdgeView(context)?.let { snapResult ->
 			targetEdgeViewSegmentIndex = snapResult.segmentIndex
 			displayPortViewHighlight(context.drawingView, snapResult.location)
 			draggedEndpointType.moveTo(edgeView!!, snapResult.location)
@@ -183,8 +204,8 @@ abstract class AbstractConnector(
 	}
 
 	protected fun insideDenyingEdgeView(type: EdgeViewEndpointType, context: EditInputEventContext): Boolean {
-		val destEdgeView = context.drawingView.drawing.getDrawable { it is EdgeView<*> && it.model !== edgeView?.model && it.contains(context.location) }
-		if (destEdgeView == null || canConnectTo(type, destEdgeView as EdgeView<*>, context.drawingView.drawing as GraphView)) {
+		val destEdgeView = findTargetEdgeView(context)
+		if (destEdgeView == null || canConnectTo(type, destEdgeView, context.drawingView.drawing as GraphView)) {
 			clearTargetEdgeView()
 			return false
 		}
@@ -196,8 +217,8 @@ abstract class AbstractConnector(
 	}
 
 	protected fun insideDenyingEdgeView(context: EditInputEventContext): Boolean {
-		val destEdgeView = context.drawingView.drawing.getDrawable { it is EdgeView<*> && it.model !== edgeView?.model && it.contains(context.location) }
-		if (destEdgeView == null || canConnectTo(destEdgeView as EdgeView<*>, context.drawingView.drawing as GraphView)) {
+		val destEdgeView = findTargetEdgeView(context)
+		if (destEdgeView == null || canConnectTo(destEdgeView, context.drawingView.drawing as GraphView)) {
 			clearTargetEdgeView()
 			return false
 		}
@@ -207,7 +228,7 @@ abstract class AbstractConnector(
 	}
 
 	protected fun snapToDenyingEdgeView(context: EditInputEventContext) {
-		targetEdgeView!!.snap(context.x, context.y, draggedEndpointType == ORIGIN, context.editor.snapManager)?.let { snapResult ->
+		snapTargetEdgeView(context)?.let { snapResult ->
 			targetEdgeViewSegmentIndex = snapResult.segmentIndex
 			displayPortViewHighlight(context.drawingView, snapResult.location, highlight = DrawModule.properties.get(PortView.PROP_CONNECT_DENY))
 			draggedEndpointType.moveTo(edgeView!!, snapResult.location)
@@ -217,6 +238,16 @@ abstract class AbstractConnector(
 
 	private fun clearTargetEdgeView() {
 		targetEdgeView = null
+		targetConnectedPortView = null
+	}
+
+	/** Whether the dragged end can snap to [ev] at the pointer, so that a release would connect. */
+	private fun canSnapTo(ev: EdgeView<*>, context: EditInputEventContext): Boolean {
+		val previous = targetEdgeView
+		targetEdgeView = ev
+		val result = snapTargetEdgeView(context) != null
+		targetEdgeView = previous
+		return result
 	}
 
 	protected fun postConnectorErrorMessage(e: Exception) {

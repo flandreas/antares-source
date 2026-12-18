@@ -168,7 +168,7 @@ abstract class AbstractCreateEdgeViewConnector(
 	}
 
 	protected fun adjustToTargetEdgeView(context: EditInputEventContext) {
-		targetEdgeView?.snap(context.x, context.y, draggedEndpointType == ORIGIN, context.editor.snapManager)?.let { snapResult ->
+		snapTargetEdgeView(context)?.let { snapResult ->
 			targetEdgeViewSegmentIndex = snapResult.segmentIndex
 			val ownLayoutIndex = adjustment!!.model.current
 			when (draggedEndpointType) {

@@ -30,6 +30,7 @@ import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
 import io.antarescircuit.jabbah.graph.view.net.edge.EdgeViewEndpointType
 import io.antarescircuit.jabbah.graph.view.net.edge.EdgeViewEndpointType.ORIGIN
 import io.antarescircuit.jabbah.graph.view.net.edge.EdgeViewFactory
+import io.antarescircuit.jabbah.graph.view.port.PortView
 
 class EdgeToPortOrEdgeConnector(
 	private val connectService: GraphViewConnectService = GraphViewModule.graphViewConnectService,
@@ -79,6 +80,9 @@ class EdgeToPortOrEdgeConnector(
 
 	/** The index of the segment in [branchedEdgeView] at which splitting takes place.*/
 	private var branchedSegmentIndex: Int? = null
+
+	/** The connected pin of [branchedEdgeView] next to which to branch while the pointer is on it; `null` to branch at the pointer. */
+	private var branchPortView: PortView<*>? = null
 
 	/**
 	 * The [SplitEdgeViewCommand] created when clicking on the target [EdgeView].
@@ -485,9 +489,11 @@ class EdgeToPortOrEdgeConnector(
 		}
 	)
 
-	fun useFor(edgeView: EdgeView<*>, context: EditInputEventContext) {
+	/** Prepares to branch off [edgeView]: next to its pin [branchPortView] if not `null`, else where the pointer is. */
+	fun useFor(edgeView: EdgeView<*>, context: EditInputEventContext, branchPortView: PortView<*>? = null) {
 		reset()
 		branchedEdgeView = edgeView
+		this.branchPortView = branchPortView
 		handler.sm.start(context)
 	}
 
@@ -528,8 +534,12 @@ class EdgeToPortOrEdgeConnector(
 	override fun createAdjustment(): EdgeViewAdjustmentView =
 		SimpleEdgeViewAdjustmentView.forDestinationAdjustmentOf(edgeView!!)
 
-	private fun snap(context: EditInputEventContext): EdgeViewSnapLocatorResult? =
-		snap(context.x, context.y, context.editor.snapManager)
+	private fun snap(context: EditInputEventContext): EdgeViewSnapLocatorResult? {
+		val pin = branchPortView ?: return snap(context.x, context.y, context.editor.snapManager)
+		if (!WireTargets.isNearPin(pin, context.location)) return null
+		val location = WireTargets.branchPointNearPort(branchedEdgeView!!, pin, outgoing = false)?.location ?: return null
+		return snap(location.x, location.y, context.editor.snapManager)
+	}
 
 	private fun snap(x: Double, y: Double, snapManager: SnapManager): EdgeViewSnapLocatorResult? {
 		val result = branchedEdgeView?.snap(x, y, draggedEndpointType == ORIGIN, snapManager)
