@@ -1,7 +1,9 @@
 // Lists kept versions of a circuit (or the deleted circuits of the project) with a preview, and restores one.
 import { useEffect, useMemo, useState } from 'react'
 import { engine } from '../../../core/engine'
-import type { ProjectNode } from '../../../core/types'
+import type { EditorState, ProjectNode } from '../../../core/types'
+import { undoBefore } from '../../commands'
+import { formatShortcut } from '../../hooks'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { offerUndo } from '../../projectActions'
 import { circuitPath, keepVersion, storeFolder, type Version } from '.'
@@ -22,6 +24,17 @@ const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
 function when(time: number): string {
 	const date = new Date(time)
 	return date.toDateString() === new Date().toDateString() ? t('today', timeFormat.format(date)) : dateFormat.format(date)
+}
+
+/** Forgets undo [step] of a restore once circuit [uuid] is left (its later edits aren't in any undo history). */
+function forgetOnLeaving(uuid: string, step: NonNullable<typeof undoBefore.current>) {
+	const unsubscribe = engine.subscribe(() => {
+		if (undoBefore.current !== step) return unsubscribe()
+		if (engine.state.circuit?.uuid !== uuid || engine.state.document) {
+			undoBefore.current = null
+			unsubscribe()
+		}
+	})
 }
 
 /** Shows the versions of [circuit], or the deleted circuits of the open project if [circuit] is null. */
@@ -90,10 +103,16 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 				engine.message('success', '', t('restored', name))
 				return
 			}
-			offerUndo(t('restoredAsOf', name, when(selected.time)), async () => {
+			// Undone from the notification, or with Undo while the circuit's new undo history is empty
+			const undo = async () => {
+				if (undoBefore.current === step) undoBefore.current = null
 				const previous = await versionContent(before)
 				if (previous) await engine.api.restoreVersion(uuid, previous)
-			})
+			}
+			const step = { available: (s: EditorState) => s.circuit?.uuid === uuid, run: () => void undo() }
+			undoBefore.current = step
+			forgetOnLeaving(uuid, step)
+			offerUndo(t('restoredAsOf', name, when(selected.time)), undo)
 		} finally {
 			setBusy(false)
 		}
@@ -141,7 +160,7 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 			)}
 			<div className="dialog-actions">
 				<span className="subtle history-note">
-					{deleted ? t('restoreAddsNote') : t('restoreReplacesNote')}
+					{deleted ? t('restoreAddsNote') : t('restoreReplacesNote', formatShortcut('Mod+Z'))}
 				</span>
 				<button type="button" className="btn" onClick={onClose}>
 					{versions.length === 0 ? t('close') : t('cancel')}

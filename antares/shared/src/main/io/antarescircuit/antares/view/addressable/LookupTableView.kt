@@ -13,11 +13,14 @@ import io.antarescircuit.jabbah.draw.InputEventContext
 import io.antarescircuit.jabbah.draw.InputEventHandler
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
+import io.antarescircuit.jabbah.edit.DrawingView
 import io.antarescircuit.jabbah.execution.actor.ActorInteractionContext
 import io.antarescircuit.jabbah.execution.actor.ActorInteractionHandler
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
 import io.antarescircuit.jabbah.graph.model.vertice.ImmediateVerticeLink
 import io.antarescircuit.jabbah.graph.model.vertice.ObjectLink
+import io.antarescircuit.jabbah.graph.view.GraphElementView
+import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
 
@@ -25,7 +28,7 @@ class LookupTableView(
 	styleProvider: StyleProvider = DrawStyleModule.styleProvider,
 	model: LookupTable = LookupTable(),
 	eventBus: EventBus = BaseModule.eventBus
-) : BoxGateView<LookupTable>(styleProvider, "LUT", model, minWidth = 10) {
+) : BoxGateView<LookupTable>(styleProvider, "LUT", model, minWidth = 10), MemoryContentsOpener {
 
 	private val inputEventHandler = AddressableInputEventHandler(
 		eventBus,
@@ -40,6 +43,9 @@ class LookupTableView(
 			newDesktopView
 		)
 	}
+
+	override fun openContents(view: DrawingView<GraphElementView<*>, GraphView>) =
+		inputEventHandler.requestOpenMemoryContents(view, false)
 
 	init {
 		initExternalLabel(Direction.NORTH)

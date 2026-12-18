@@ -283,3 +283,8 @@
 		display: none;
 	}
 }
+
+/* The selected row's darker background needs the stronger secondary color for contrast */
+.cmd-item.active .cmd-path {
+	color: var(--text-muted);
+}

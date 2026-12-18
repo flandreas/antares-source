@@ -35,6 +35,8 @@ const GROUP_NAMES = {
 	Canvas: 'groupCanvas',
 	Tools: 'groupTools',
 	'Drawing tools': 'groupDrawingTools',
+	'State machine': 'groupStateMachine',
+	'Truth table': 'groupTruthTable',
 } as const
 
 /** The translated name of shortcut [group]; groups given already translated are kept. */
@@ -102,7 +104,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 					)}
 				</div>
 			</div>
-			<div className="shortcuts">
+			<div className="shortcuts" tabIndex={0} role="region" aria-label={t('shortcuts')}>
 				{groups.length === 0 ? (
 					<div className="empty-small">{t('noShortcutMatch', query)}</div>
 				) : (

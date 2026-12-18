@@ -11,6 +11,8 @@ import { SideViews } from './SideViews'
 import { useConnectMethod, wiringHints } from './Preferences'
 import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors } from './features/registry'
 import { documentationMenuEntries } from './features/docs'
+import { memoryMenuEntries } from './features/memory'
+import { selectionHelpEntries } from './features/help'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useInlineTextEditor } from './InlineTextEditor'
 import { simulationApi } from './features/simulation/api'
@@ -194,7 +196,15 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				entry('zoomNormal'),
 			]
 		}
+		// What opens the part first, then the clipboard, then arranging; rarer groups open in place (see tools)
 		return [
+			...memoryMenuEntries(),
+			...documentationMenuEntries(),
+			...(state.canOpenInSideView
+				? ([{ label: t('openInSeparateView'), onSelect: () => void engine.api.openInSideView() }] as MenuEntry[])
+				: []),
+			...selectionHelpEntries(),
+			'separator',
 			entry('cut'),
 			entry('copy'),
 			entry('paste'),
@@ -203,11 +213,6 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			'separator',
 			entry('rotateRight'),
 			entry('rotateLeft'),
-			'separator',
-			...documentationMenuEntries(),
-			...(state.canOpenInSideView
-				? ([{ label: t('openInSeparateView'), onSelect: () => void engine.api.openInSideView() }] as MenuEntry[])
-				: []),
 			...canvasContextActions.flatMap((a): MenuEntry[] => {
 				const entries = a.entries(state)
 				return entries.length > 0 ? ['separator', ...entries] : []
@@ -229,6 +234,8 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	return (
 		<main
 			ref={areaRef}
+			id="editor"
+			tabIndex={-1}
 			className={`canvas-area${simulating ? ' simulating' : ''}${dragOver ? ' drag-over' : ''}${state.sideViews.length > 0 && !documentShown ? ' has-side' : ''}`}
 			onContextMenu={(e) => {
 				if (!state.circuit) return

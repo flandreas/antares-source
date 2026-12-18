@@ -1,6 +1,6 @@
 // Memory items and the contents of RAM/ROM/lookup table components.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ExternalLink, MemoryStick, X } from 'lucide-react'
+import { ExternalLink, MemoryStick, TableProperties, X } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { itemNames } from '../../projectActions'
@@ -15,6 +15,9 @@ import {
 	type DocumentEditorProps,
 } from '../registry'
 import { memoryApi, useMemoryInfo, type MemoryInfo } from './api'
+import { useBottomPanel } from '../analysis/store'
+import { sessionQuery } from '../help/sessionQuery'
+import type { MenuEntry } from '../../Menu'
 import { locale } from '../../../i18n'
 import { t } from '../../../i18n/en/memory'
 import './memory.css'
@@ -326,26 +329,55 @@ function contentsNotice(info: MemoryInfo, onClose: () => void) {
  */
 function MemoryContentsPanel({ state }: DocumentEditorProps) {
 	const open = state.dialog?.kind === 'memoryContents'
-	return open ? <MemoryContentsDock /> : null
+	// The component is only on the circuit: the panel closes with the symbol view or a document
+	const away = state.view !== 'circuit' || !!state.document
+	useEffect(() => {
+		if (open && away) engine.closeDialog()
+	}, [open, away])
+	return open && !away ? <MemoryContentsDock /> : null
 }
+
+/** Smallest dock height, and the canvas height kept free above it (sim bar and a view of the circuit). */
+const DOCK_MIN = 160
+const DOCK_RESERVED = 200
+/** Height of the Issues/Probe log panel when it is open above the dock. */
+const ISSUES_PANEL = 240
 
 function MemoryContentsDock() {
 	const info = useMemoryInfo('dialog')
 	const close = () => engine.closeDialog()
 	const [height, setHeight] = useStoredState('antares.memory.dockHeight', 320)
 	const ref = useRef<HTMLElement>(null)
+	// The stored height, limited to the canvas area (also after the window shrinks), with room for the Issues panel
+	const [areaHeight, setAreaHeight] = useState(0)
+	useLayoutEffect(() => {
+		const area = ref.current?.parentElement
+		if (!area) return
+		const observer = new ResizeObserver(() => setAreaHeight(area.clientHeight))
+		observer.observe(area)
+		return () => observer.disconnect()
+	}, [!!info])
+	const bottomPanelOpen = !!useBottomPanel()
+	const maxHeight = Math.max(DOCK_MIN, areaHeight - DOCK_RESERVED - (bottomPanelOpen ? ISSUES_PANEL : 0))
+	const shown = areaHeight ? Math.min(height, maxHeight) : height
 	// Lifts the canvas controls at the bottom (e.g. zoom) above the panel
 	useLayoutEffect(() => {
 		const area = ref.current?.parentElement
-		area?.style.setProperty('--memory-dock-height', `${height}px`)
+		area?.style.setProperty('--memory-dock-height', `${shown}px`)
 		return () => {
 			area?.style.removeProperty('--memory-dock-height')
 		}
-	}, [height, !!info])
+	}, [shown, !!info])
 	// Close when the component no longer exists, e.g. after deleting it or opening another circuit
 	useEffect(() => {
 		if (info === null) close()
 	}, [info === null])
+	// Scroll the (selected) component above the panel when it opens
+	const shownRef = useRef(shown)
+	shownRef.current = shown
+	useEffect(() => {
+		if (info) void revealAbove(ref.current, shownRef.current)
+	}, [!!info])
 	if (!info) return null
 	const kind = typeLabel(info.type)
 
@@ -353,9 +385,8 @@ function MemoryContentsDock() {
 	const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
 		e.preventDefault()
 		const startY = e.clientY
-		const startHeight = height
-		const max = (e.currentTarget.closest('main')?.clientHeight ?? 800) - 80
-		const move = (m: PointerEvent) => setHeight(Math.round(Math.max(160, Math.min(max, startHeight + startY - m.clientY))))
+		const startHeight = shown
+		const move = (m: PointerEvent) => setHeight(Math.round(Math.max(DOCK_MIN, Math.min(maxHeight, startHeight + startY - m.clientY))))
 		const up = () => {
 			window.removeEventListener('pointermove', move)
 			window.removeEventListener('pointerup', up)
@@ -368,7 +399,7 @@ function MemoryContentsDock() {
 		<section
 			ref={ref}
 			className="memory-dock"
-			style={{ height }}
+			style={{ height: shown }}
 			aria-label={info.title}
 			// Keys and clipboard events inside belong to the memory, not to the circuit's shortcuts. Escape closes the
 			// panel, unless a field inside handled it (e.g. cancelling a cell edit)
@@ -394,6 +425,26 @@ function MemoryContentsDock() {
 			<MemoryView target="dialog" notice={(i) => contentsNotice(i, close)} />
 		</section>
 	)
+}
+
+/** Pans the canvas so the selected component (the memory) isn't hidden under a dock [dockHeight] high. */
+async function revealAbove(dock: HTMLElement | null, dockHeight: number) {
+	const canvas = dock?.parentElement?.querySelector<HTMLCanvasElement>('canvas.editor-canvas:not(.hidden)')
+	const bounds = JSON.parse(await engine.api.selectionBounds()) as { y: number; height: number } | null
+	if (!canvas || !bounds) return
+	const margin = 24
+	const hidden = bounds.y + bounds.height - (canvas.clientHeight - dockHeight - margin)
+	// Up by what is hidden, but not so far that its top leaves the view (sim bar included)
+	const dy = Math.min(hidden, bounds.y - 72)
+	if (hidden > 0 && dy > 0) engine.api.panBy(0, -dy)
+}
+
+const canOpenSelected = sessionQuery<boolean>('memory.canOpenSelected')
+
+/** "Edit contents…" for a selected RAM, ROM or lookup table, which double-clicking also opens. */
+export function memoryMenuEntries(): MenuEntry[] {
+	if (!canOpenSelected()) return []
+	return [{ label: t('editContents'), icon: <TableProperties size={15} />, onSelect: () => void engine.api.memory.openSelected() }]
 }
 
 // Keyed by the action's code, not its label, which is looked up when shown

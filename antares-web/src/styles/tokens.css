@@ -49,8 +49,11 @@
 	/* Filled "running" surfaces with white text */
 	--run-fill: #1a7f4f;
 	--run-soft: #e2f4ea;
-	--warn: #b7791f;
+	/* Warnings are also text (e.g. "2 issues"), so dark enough for 4.5:1 on panels */
+	--warn: #8f5d14;
 	--danger: #c53030;
+	/* Filled danger buttons with white text */
+	--danger-fill: #c53030;
 	--shadow-pop: 0 8px 28px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08);
 	--shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
 	color-scheme: light;
@@ -81,6 +84,7 @@
 	--run-soft: #1d3329;
 	--warn: #d69e2e;
 	--danger: #ef6b6b;
+	--danger-fill: #c53a3a;
 	--shadow-pop: 0 10px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
 	--shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
 	color-scheme: dark;

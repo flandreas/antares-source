@@ -11,6 +11,7 @@ export const en = {
 	extractVersion: 'Before extracting a sub-circuit',
 	extractMenu: 'Extract as sub-circuit…',
 	changeGateType: 'Change gate type',
+	arrange: 'Arrange',
 	editUseSymbol: 'Edit symbol of this use…',
 	resetSymbol: 'Reset symbol',
 	bringForward: 'Bring forward',
@@ -27,6 +28,7 @@ export const en = {
 
 	// Drawing tools
 	drawingTools: 'Drawing tools',
+	drawingToolsCurrent: (tool: string) => `Drawing tools: ${tool}`,
 	toolSelect: 'Select',
 	toolText: 'Text',
 	toolTextInSymbols: 'Text (label in symbols)',
@@ -36,7 +38,7 @@ export const en = {
 	toolPolyline: 'Polyline',
 	toolQuadCurve: 'Quadratic curve',
 	toolCubicCurve: 'Cubic curve',
-	toolDilCase: 'DIL case',
+	toolDilCase: 'DIL package',
 	backToSelection: 'Back to selection',
 	hintText: 'Click to place a text, then edit it in the inspector',
 	hintLabel: 'Click to place a label, then edit it in the inspector',
@@ -45,7 +47,7 @@ export const en = {
 	hintPolyline: 'Click to add points, double-click to finish',
 	hintQuadCurve: 'Drag from start to end (or click both), then click to set the bend',
 	hintCubicCurve: 'Drag from start to end (or click both), then click twice to set the bends',
-	hintDilCase: 'Click to place a DIL case',
+	hintDilCase: 'Click to place a DIL package',
 	toolTitle: (label: string, shortcut: string) => `${label} (${shortcut})`,
 	figuresTitle: 'Figures: gate shapes, multiplexer, ALU, …',
 	figures: 'Figures',

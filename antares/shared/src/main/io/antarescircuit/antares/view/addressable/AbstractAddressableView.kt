@@ -20,6 +20,7 @@ import io.antarescircuit.jabbah.draw.graphics.Stroke
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.edit.Component
+import io.antarescircuit.jabbah.edit.DrawingView
 import io.antarescircuit.jabbah.edit.model.text.*
 import io.antarescircuit.jabbah.edit.model.text.RotationDisplayStrategy.ROTATE_HALF
 import io.antarescircuit.jabbah.execution.actor.ActorInteractionContext
@@ -37,6 +38,8 @@ import io.antarescircuit.jabbah.graph.model.vertice.VerticeLink
 import io.antarescircuit.jabbah.graph.view.AbstractGraphElementView
 import io.antarescircuit.jabbah.graph.view.ControlView
 import io.antarescircuit.jabbah.graph.view.ControlViewSource
+import io.antarescircuit.jabbah.graph.view.GraphElementView
+import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView
@@ -49,7 +52,8 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 	model: T
 ) : OrientableRectangularVerticeView<T>(styleProvider, model),
 	ControlView<T>,
-	ControlViewSource<T>
+	ControlViewSource<T>,
+	MemoryContentsOpener
 {
 
 	companion object {
@@ -96,6 +100,9 @@ abstract class AbstractAddressableView<T : AddressableVertice>(
 			verticeLink as ObjectLink<Addressable>,
 			newDesktopView)
 	}
+
+	override fun openContents(view: DrawingView<GraphElementView<*>, GraphView>) =
+		inputEventHandler.requestOpenMemoryContents(view, false)
 
 	/** ---- UI properties */
 

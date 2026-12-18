@@ -1,9 +1,10 @@
 // Command search (desktop: `FindMenuAction` + `MenuCommandSearch`): lists all menu bar entries, the project menu
 // and the project's items, filtered by the typed words; Enter runs the selected command.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CornerDownLeft, FileText, Plus, Search } from 'lucide-react'
 import { engine } from '../../../core/engine'
-import type { EditorState, PaletteNode, ProjectNode } from '../../../core/types'
+import type { EditorState, PaletteItem, PaletteNode, ProjectNode } from '../../../core/types'
+import { isFrequentFolder, rankCommands, uniqueIds } from './rank'
 import { dialogs, useModal } from '../../Dialogs'
 import { formatShortcut } from '../../hooks'
 import { menuBarActions, menuEntries } from '../../MenuBar'
@@ -50,6 +51,11 @@ function collect(state: EditorState): PaletteCommand[] {
 				heading = e.heading
 				continue
 			}
+			if ('children' in e) {
+				add(id, title, [{ heading: e.label }, ...e.children])
+				heading = ''
+				continue
+			}
 			// The palette's own menu entry is not listed
 			if (e.onSelect === showCommandPalette) continue
 			result.push({
@@ -86,70 +92,46 @@ function collect(state: EditorState): PaletteCommand[] {
 		}
 	}
 	if (state.project) visit(engine.items ?? [], '')
-	// Components of the palette, placed in the middle of the view (next to what is there)
+	// Components of the palette that fit the circuit's type, placed in the middle of the view (next to what is there).
+	// Each is listed once, under its group rather than under "Frequently used".
 	const canPlace = state.mode === 'edit' && !!state.circuit?.editable && !state.document && state.view === 'circuit' && state.breadcrumbs.length <= 1
-	const visitPalette = (nodes: PaletteNode[], folder: string) => {
+	const circuitType = state.circuit?.type
+	const placeable = new Map<string, { item: PaletteItem; folder: string }>()
+	const visitPalette = (nodes: PaletteNode[], folder: string, frequent: boolean) => {
 		for (const node of nodes) {
 			if (node.kind === 'folder') {
-				visitPalette(node.children, folder ? `${folder} › ${node.name}` : node.name)
-				continue
+				visitPalette(node.children, folder ? `${folder} › ${node.name}` : node.name, frequent || isFrequentFolder(node.name))
+			} else if ((!circuitType || node.type === circuitType) && !(frequent && placeable.has(node.key))) {
+				placeable.set(node.key, { item: node, folder })
 			}
-			result.push({
-				id: `place:${node.key}`,
-				label: node.name,
-				path: `${node.kind === 'circuit' ? t('placeSubCircuit') : t('placeComponent')}${folder ? ` · ${folder}` : ''}`,
-				icon: <Plus size={14} />,
-				enabled: canPlace,
-				searchOnly: true,
-				run: () => engine.placeAtCenter(node.key),
-			})
 		}
 	}
-	if (state.circuit) visitPalette(engine.palette, '')
-	return result
-}
-
-const words = (text: string) => text.trim().toLowerCase().split(/\s+/).filter(Boolean)
-
-/** Whether the letters of [word] occur in [text] in order. */
-function isSubsequence(word: string, text: string): boolean {
-	let i = 0
-	for (const c of text) if (c === word[i] && ++i === word.length) return true
-	return word.length === 0
-}
-
-/**
- * Filters like the desktop's `MenuCommandSearch` (all words in name or path, or the acronym), plus a fuzzy fallback
- * where the letters of each word occur in order; better matches come first.
- */
-export function filterCommands(commands: PaletteCommand[], query: string): PaletteCommand[] {
-	const ws = words(query)
-	// Without a query, commands that can run now come first (the sort is stable)
-	if (ws.length === 0) return commands.filter((c) => !c.searchOnly).sort((a, b) => Number(!a.enabled) - Number(!b.enabled))
-	const joined = ws.join(' ')
-	const scored: Array<[PaletteCommand, number]> = []
-	for (const c of commands) {
-		const name = c.label.toLowerCase()
-		const path = c.path.toLowerCase()
-		const acronym = name
-			.split(/[^\p{L}\p{N}]+/u)
-			.filter(Boolean)
-			.map((w) => w[0])
-			.join('')
-		let score: number
-		if (ws.every((w) => name.includes(w) || path.includes(w) || acronym.startsWith(w))) {
-			if (name === joined) score = 0
-			else if (name.startsWith(joined)) score = 1
-			else if (ws.every((w) => name.includes(w))) score = 2
-			else if (ws.length === 1 && acronym.startsWith(ws[0])) score = 3
-			else score = 4
-		} else if (ws.every((w) => isSubsequence(w, name))) {
-			score = 5
-		} else continue
-		// Disabled commands sink below enabled ones with the same score
-		scored.push([c, score * 2 + (c.enabled ? 0 : 1)])
+	// The project's own circuits (except the open one), placeable as sub-circuits; listed before the library's parts,
+	// which may have the same name
+	const visitOwn = (nodes: ProjectNode[]) => {
+		for (const node of nodes) {
+			if (node.kind === 'folder') visitOwn(node.children)
+			else if (node.kind === 'circuit' && node.key && !node.isOpen && (!circuitType || node.type === circuitType)) {
+				const item: PaletteItem = { kind: 'circuit', key: node.key, name: node.name, type: node.type ?? '' }
+				placeable.set(node.key, { item, folder: t('thisProject') })
+			}
+		}
 	}
-	return scored.sort((a, b) => a[1] - b[1]).map(([c]) => c)
+	if (state.circuit && state.project) visitOwn(engine.items ?? [])
+	if (state.circuit) visitPalette(engine.palette, '', false)
+	for (const { item, folder } of placeable.values()) {
+		result.push({
+			id: `place:${item.key}`,
+			label: item.name,
+			path: `${item.kind === 'circuit' ? t('placeSubCircuit') : t('placeComponent')}${folder ? ` · ${folder}` : ''}`,
+			icon: <Plus size={14} />,
+			enabled: canPlace,
+			searchOnly: true,
+			run: () => engine.placeAtCenter(item.key),
+		})
+	}
+	// Ids are React keys: menus may repeat a label
+	return uniqueIds(result)
 }
 
 /** Opens the command search. */
@@ -163,7 +145,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 	const [active, setActive] = useState(0)
 	const list = useRef<HTMLDivElement>(null)
 	const modal = useModal<HTMLDivElement>(onClose)
-	const matches = useMemo(() => filterCommands(commands, query), [commands, query])
+	const matches = useMemo(() => rankCommands(commands, query), [commands, query])
 
 	useEffect(() => setActive(0), [query])
 	useEffect(() => {
@@ -175,6 +157,25 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 		onClose()
 		// Let the dialog close before the command opens its own dialogs or moves focus
 		requestAnimationFrame(() => c.run())
+	}
+
+	// Keys of the search field; the results list (focusable, as it scrolls) handles them the same way
+	const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+		// Keep typing away from editor shortcuts; Escape still reaches the dialog
+		if (e.key !== 'Escape') e.stopPropagation()
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault()
+			if (matches.length === 0) return
+			const delta = e.key === 'ArrowDown' ? 1 : -1
+			setActive((active + delta + matches.length) % matches.length)
+		} else if (e.key === 'PageDown' || e.key === 'PageUp') {
+			e.preventDefault()
+			const delta = e.key === 'PageDown' ? 8 : -8
+			setActive(Math.max(0, Math.min(matches.length - 1, active + delta)))
+		} else if (e.key === 'Enter') {
+			e.preventDefault()
+			execute(matches[active])
+		}
 	}
 
 	return (
@@ -191,27 +192,11 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 						aria-activedescendant={matches[active] ? `cmd-${active}` : undefined}
 						spellCheck={false}
 						onChange={(e) => setQuery(e.target.value)}
-						onKeyDown={(e) => {
-							// Keep typing away from editor shortcuts; Escape still reaches the dialog
-							if (e.key !== 'Escape') e.stopPropagation()
-							if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-								e.preventDefault()
-								if (matches.length === 0) return
-								const delta = e.key === 'ArrowDown' ? 1 : -1
-								setActive((active + delta + matches.length) % matches.length)
-							} else if (e.key === 'PageDown' || e.key === 'PageUp') {
-								e.preventDefault()
-								const delta = e.key === 'PageDown' ? 8 : -8
-								setActive(Math.max(0, Math.min(matches.length - 1, active + delta)))
-							} else if (e.key === 'Enter') {
-								e.preventDefault()
-								execute(matches[active])
-							}
-						}}
+						onKeyDown={onKeyDown}
 					/>
 				</div>
-				<div className="cmd-results" id="cmd-results" role="listbox" ref={list}>
-					{matches.length === 0 && <div className="empty-small">{t('noMatchingCommands')}</div>}
+				<div className="cmd-results" id="cmd-results" role="listbox" aria-label={t('results', matches.length)} tabIndex={0} onKeyDown={onKeyDown} ref={list}>
+					{matches.length === 0 && <div className="empty-small">{t('noMatchingCommands', query.trim())}</div>}
 					{matches.map((c, i) => (
 						<div
 							key={c.id}

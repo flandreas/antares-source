@@ -43,6 +43,8 @@ export default {
 	groupCanvas: 'Zeichenfläche',
 	groupTools: 'Werkzeuge',
 	groupDrawingTools: 'Zeichenwerkzeuge',
+	groupStateMachine: 'Zustandsautomat',
+	groupTruthTable: 'Wahrheitstabelle',
 
 	shortcuts: 'Tastenkürzel',
 	filterShortcuts: 'Tastenkürzel filtern…',

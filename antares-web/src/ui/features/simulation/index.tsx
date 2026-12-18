@@ -7,7 +7,7 @@ import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { registerOpenMenu, type MenuEntry } from '../../Menu'
-import { appMenuContributions, canvasContextActions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
+import { appMenuContributions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
 import { matches } from '../../commands'
 import { isTypingTarget } from '../../hooks'
 import { simulationApi, useSimulationState, type Choice, type SimulationOption, type SimulationState } from './api'
@@ -68,8 +68,9 @@ function useSimulationSettingsOpen(): boolean {
 	)
 }
 
-const OSCILLOSCOPE_SHORTCUT = 'Mod+Shift+O'
-const SOFT_BREAKPOINTS_SHORTCUT = 'Mod+Shift+B'
+// Not Mod+Shift+O/B: those open the bookmarks manager and bar in Chrome, Firefox and Safari
+const OSCILLOSCOPE_SHORTCUT = 'Alt+Shift+O'
+const SOFT_BREAKPOINTS_SHORTCUT = 'Alt+Shift+B'
 
 /** A checkable menu entry for a simulation option, toggled by [onSelect]. */
 function option(
@@ -216,12 +217,6 @@ register(appMenuContributions.view, (c) => c.id, {
 			{ label: t('showIds'), icon: <Hash size={15} />, disabled: !sim.selectedIds, onSelect: () => void showIds() },
 		]
 	},
-})
-
-register(canvasContextActions, (c) => c.id, {
-	id: 'display-ids',
-	entries: (state) =>
-		state.selectionCount > 0 ? [{ label: t('showIds'), icon: <Hash size={15} />, onSelect: () => void showIds() }] : [],
 })
 
 /** Shows the IDs of the selected components (desktop: `DisplayIdsAction`). */
@@ -446,12 +441,12 @@ function SimulationSettingsPopover({
 			aria-label={t('settings')}
 			style={{ left: pos.left, top: pos.top, maxHeight: pos.maxHeight }}
 		>
-			<header className="sim-pop-header">
+			<div className="sim-pop-header">
 				<h3>{t('settings')}</h3>
 				<button type="button" className="icon-btn small" onClick={onClose} aria-label={t('closeSettings')}>
 					<X size={14} />
 				</button>
-			</header>
+			</div>
 			<div className="sim-pop-body">
 				<section className="sim-pop-section">
 					<div className="sim-pop-speed-head">

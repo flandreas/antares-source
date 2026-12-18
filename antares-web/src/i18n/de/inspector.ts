@@ -58,4 +58,6 @@ export default {
 	enterName: 'Bitte gib einen Namen ein.',
 	itemExists: 'Es gibt bereits ein Element mit diesem Namen.',
 	newTunnelName: 'Noch kein anderer Tunnel hat diesen Namen',
+	tunnelNameCase: 'Gross- und Kleinschreibung zählt. Meintest Du',
+	tunnelNamesInUse: 'Verwendete Tunnelnamen',
 } satisfies Translation<typeof en>

@@ -457,8 +457,8 @@ run {
             <translation lang='en' text='Negative edge-triggered D flip-flop with asynchronous negated set and reset inputs'/>
           </desc>
           <name>
-            <translation lang='de' text='D-Flipflop !(PRE)\/!(CRL) (Neg)'/>
-            <translation lang='en' text='D Flip-Flop !(PRE)\/!(CRL) (Neg)'/>
+            <translation lang='de' text='D-Flipflop !(PRE)\/!(CLR) (Neg)'/>
+            <translation lang='en' text='D Flip-Flop !(PRE)\/!(CLR) (Neg)'/>
           </name>
           <ports>
             <subCircuitPort _id='119' portId='1' name='D' logic='positive' bitWidth='1' trigger='level' type='input' representation='binary'/>

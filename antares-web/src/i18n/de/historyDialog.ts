@@ -20,7 +20,7 @@ export default {
 	emptyCircuit: 'Leere Schaltung',
 	previewAlt: 'Vorschau der ausgewählten Version',
 	restoreAddsNote: 'Beim Wiederherstellen wird die Schaltung wieder zum Projekt hinzugefügt.',
-	restoreReplacesNote: 'Beim Wiederherstellen wird die Schaltung ersetzt; Du kannst es rückgängig machen.',
+	restoreReplacesNote: (shortcut) => `Beim Wiederherstellen wird die Schaltung ersetzt; «Rückgängig» (${shortcut}) holt sie zurück.`,
 	close: 'Schliessen',
 	cancel: 'Abbrechen',
 	restoreCircuit: 'Schaltung wiederherstellen',

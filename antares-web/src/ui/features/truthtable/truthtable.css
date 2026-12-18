@@ -611,3 +611,12 @@
 	font-family: var(--font-mono);
 	overflow-wrap: anywhere;
 }
+
+/* Indices of generated names ("Z_1^n", see RichName), without changing the line height */
+.tt-grid :is(sub, sup),
+.tt-expressions :is(sub, sup),
+.kmap :is(sub, sup),
+.tt-facts :is(sub, sup) {
+	font-size: 0.72em;
+	line-height: 0;
+}

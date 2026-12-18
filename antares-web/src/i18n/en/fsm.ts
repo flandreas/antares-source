@@ -8,6 +8,10 @@ export const en = {
 	cantCreateCircuit: 'Can’t create a circuit',
 	cantCreateTruthTable: 'Can’t create a truth table',
 	createTruthTable: 'Create truth table',
+	shortcutSelect: 'Select and move',
+	shortcutState: 'Add states',
+	shortcutTransition: 'Add transitions',
+	shortcutBackToSelect: 'Back to selecting',
 } satisfies Catalog
 
 export const t = translator('fsm', en)

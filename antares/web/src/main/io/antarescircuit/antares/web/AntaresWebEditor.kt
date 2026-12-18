@@ -1429,6 +1429,11 @@ class AntaresWebEditor(
 		} ?: return p
 		val grid = editor.view.grid.distance
 		val occupied = editor.view.drawing.drawables.map { io.antarescircuit.jabbah.base.geom.Rectangle2D(it.boundingBox).expandBy(grid * 2) }
+		// Within the uncovered part of the view, so a new part (and its label) isn't hidden under the tool strip
+		val area = editor.view.space.area
+		val topLeft = editor.view.viewToModel(Point2D(area.minX, area.minY))
+		val bottomRight = editor.view.viewToModel(Point2D(area.maxX, area.maxY))
+		val visible = io.antarescircuit.jabbah.base.geom.Rectangle2D(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
 		val step = grid * 2
 		for (ring in 0..MAX_PLACEMENT_RINGS) {
 			for (dy in -ring..ring) {
@@ -1436,7 +1441,7 @@ class AntaresWebEditor(
 					if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) != ring) continue
 					probe.location = snap(p.add(dx * step, dy * step))
 					val box = probe.boundingBox
-					if (occupied.none { it.intersects(box) }) return probe.location
+					if (occupied.none { it.intersects(box) } && visible.contains(io.antarescircuit.jabbah.base.geom.Rectangle2D(box).expandBy(grid * 2))) return probe.location
 				}
 			}
 		}

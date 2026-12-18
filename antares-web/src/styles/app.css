@@ -61,6 +61,31 @@ kbd {
 	font-family: var(--font-ui);
 }
 
+/* "Skip to editor": the first Tab stop, shown only while focused */
+.skip-link {
+	position: fixed;
+	top: 6px;
+	left: 6px;
+	z-index: 1000;
+	padding: 6px 12px;
+	border: 2px solid var(--focus);
+	border-radius: var(--radius-md);
+	background: var(--bg-raised);
+	color: var(--text);
+	font-weight: 600;
+	text-decoration: none;
+	transform: translateY(-200%);
+}
+
+.skip-link:focus {
+	transform: none;
+}
+
+/* The skip link's target when no canvas is shown; its controls show their own focus */
+main.canvas-area:focus {
+	outline: none;
+}
+
 /* Read by screen readers only */
 .sr-only {
 	position: absolute;
@@ -167,14 +192,14 @@ kbd {
 }
 
 .btn-danger {
-	background: var(--danger);
-	border-color: var(--danger);
+	background: var(--danger-fill);
+	border-color: var(--danger-fill);
 	color: #fff;
 }
 
 .btn-danger:hover:not(:disabled) {
 	filter: brightness(1.08);
-	background: var(--danger);
+	background: var(--danger-fill);
 }
 
 .btn-ghost {
@@ -458,6 +483,17 @@ kbd {
 .menubar-item.pressed {
 	background: var(--bg-hover);
 	color: var(--text);
+}
+
+/* With the menu bar shown, the brand is just the mark, and up to 1800 px the names leave out the document's kind */
+.topbar:has(.menubar.inline) .brand span {
+	display: none;
+}
+
+@media (max-width: 1799px) {
+	.topbar:has(.menubar.inline) .badge-kind {
+		display: none;
+	}
 }
 
 .about {
@@ -1669,6 +1705,51 @@ input[type='range'] {
 	color: var(--warn);
 }
 
+/* Suggestions under a text field, e.g. tunnel names in use (Inspector's TextField) */
+.combobox {
+	position: relative;
+}
+
+.combobox-list {
+	position: absolute;
+	top: calc(100% + 2px);
+	left: 0;
+	right: 0;
+	z-index: 20;
+	max-height: 180px;
+	overflow-y: auto;
+	margin: 0;
+	padding: 4px;
+	list-style: none;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--bg-raised);
+	box-shadow: var(--shadow-pop);
+}
+
+.combobox-list li {
+	padding: 4px 8px;
+	border-radius: var(--radius-sm);
+	font-size: var(--text-sm);
+	cursor: default;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.combobox-list li:hover,
+.combobox-list li.active {
+	background: var(--bg-active);
+}
+
+.prop-hint .link-btn {
+	padding: 0;
+	font-size: inherit;
+	color: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
 .prop-static {
 	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;
@@ -1841,6 +1922,9 @@ textarea.input {
 }
 
 .status-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 	height: 20px;
 	padding: 0 8px;
 	border: 0;
@@ -1850,13 +1934,22 @@ textarea.input {
 	font-size: var(--text-xs);
 }
 
-.status-toggle:hover {
-	background: var(--bg-hover);
+/* Shown panels: pressed, like a toggle button */
+.status-toggle[aria-pressed='true'] {
+	background: var(--bg-active);
 	color: var(--text);
 }
 
-.status-toggle.on {
-	color: var(--text-muted);
+/* No hover on touch screens, where it would stick after a tap and read as pressed */
+@media (hover: hover) {
+	.status-toggle:hover {
+		background: var(--bg-hover);
+		color: var(--text);
+	}
+
+	.status-toggle[aria-pressed='true']:hover {
+		background: var(--border);
+	}
 }
 
 .status-save-failed {

@@ -56,6 +56,8 @@ export const en = {
 	enterName: 'Please enter a name.',
 	itemExists: 'An item with this name already exists.',
 	newTunnelName: 'No other tunnel has this name yet',
+	tunnelNameCase: 'Names are case-sensitive. Did you mean',
+	tunnelNamesInUse: 'Tunnel names in use',
 } satisfies Catalog
 
 export const t = translator('inspector', en)

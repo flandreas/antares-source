@@ -108,9 +108,10 @@ export type AppMenuId = 'new' | 'edit' | 'view' | 'simulate' | 'tools' | 'help'
 
 /**
  * Additional entries for the menu bar. Each contributor returns the entries to show for the current state
- * (use `'separator'` to start a group); contributions are shown in registration order after the built-in entries.
+ * (use `'separator'` to start a group); contributions are shown in registration order after the built-in entries,
+ * those marked [last] at the end.
  */
-export const appMenuContributions: Record<AppMenuId, Array<{ id: string; entries: (state: EditorState) => MenuEntry[] }>> = {
+export const appMenuContributions: Record<AppMenuId, Array<{ id: string; entries: (state: EditorState) => MenuEntry[]; last?: boolean }>> = {
 	new: [],
 	edit: [],
 	view: [],

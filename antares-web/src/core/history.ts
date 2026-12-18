@@ -24,6 +24,12 @@ export interface Version {
 	size: number
 }
 
+/** Whether circuit file [content] has no components (its graph's first element list is empty), like a new circuit. */
+function isEmptyCircuit(content: string): boolean {
+	const at = content.indexOf('<elements')
+	return at >= 0 && /^<elements\s*(\/>|>\s*<\/elements>)/.test(content.slice(at, at + 40))
+}
+
 const isCircuit = (path: string) => /^(projects|user)\/[^/]+\/[^/]+\.cir$/.test(path)
 
 function request<T>(r: IDBRequest): Promise<T> {
@@ -65,9 +71,9 @@ export class History {
 		return result
 	}
 
-	/** Called before circuit file [path] is overwritten with [next]: keeps the [previous] content now and then. */
+	/** Called before circuit file [path] is overwritten with [next]: keeps the [previous] content now and then, unless empty. */
 	beforeWrite(path: string, previous: string | null, next: string) {
-		if (previous === null || previous === next || !isCircuit(path)) return
+		if (previous === null || previous === next || !isCircuit(path) || isEmptyCircuit(previous)) return
 		const now = Date.now()
 		if (now - (this.lastAuto.get(path) ?? 0) < AUTO_INTERVAL) return
 		this.lastAuto.set(path, now)

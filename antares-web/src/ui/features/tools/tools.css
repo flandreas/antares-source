@@ -116,7 +116,15 @@
 .figure-name {
 	max-width: 100%;
 	font-size: var(--text-xs);
+	line-height: 1.25;
+	text-align: center;
 	color: var(--text-muted);
+	/* Long names wrap to a second line rather than being cut off */
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	overflow-wrap: break-word;
 }
 
 .figure-hint {

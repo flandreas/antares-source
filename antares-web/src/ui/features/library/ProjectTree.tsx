@@ -656,6 +656,7 @@ export function ProjectTree({
 									<MenuButton
 										entries={() => folderMenu(node, key)}
 										className="icon-btn small row-menu"
+										plain
 										title={t('folderActions')}
 										ariaLabel={t('folderActionsFor', node.name)}
 										align="right"
@@ -745,6 +746,7 @@ export function ProjectTree({
 							<MenuButton
 								entries={() => itemMenu(node)}
 								className="icon-btn small row-menu"
+								plain
 								title={t('more')}
 								ariaLabel={t('moreActionsFor', node.name)}
 								align="right"
@@ -855,6 +857,7 @@ export function ProjectTree({
 					entries={menu.entries}
 					x={menu.x}
 					y={menu.y}
+					plain
 					onClose={(reason) => {
 						const trigger = menu.trigger
 						setMenu(null)

@@ -115,13 +115,13 @@ function ResultDetails({ result }: { result: TestResult }) {
 
 	return (
 		<div className="test-results-detail">
-			<header className="test-results-header">
+			<div className="test-results-header">
 				<StatusIcon status={status} size={16} />
 				<div className="test-results-title">
 					<h3 className="truncate">{result.testcase}</h3>
 					<span className={`test-results-summary ${status}`}>{summary}</span>
 				</div>
-			</header>
+			</div>
 			{result.general.length > 0 && (
 				<ul className="test-general">
 					{result.general.map((g, i) => (

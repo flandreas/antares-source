@@ -19,7 +19,7 @@ export const en = {
 	emptyCircuit: 'Empty circuit',
 	previewAlt: 'Preview of the selected version',
 	restoreAddsNote: 'Restoring adds the circuit to the project again.',
-	restoreReplacesNote: 'Restoring replaces the circuit; you can undo it.',
+	restoreReplacesNote: (shortcut: string) => `Restoring replaces the circuit; Undo (${shortcut}) brings it back.`,
 	close: 'Close',
 	cancel: 'Cancel',
 	restoreCircuit: 'Restore circuit',

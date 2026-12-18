@@ -130,7 +130,8 @@ function FsmTextField({ id, property: p, readOnly }: { id: string; property: Pro
 	}, [external, focused])
 
 	const numeric = p.type === 'integer' || p.type === 'number'
-	const error = useCheck(CHECKED.has(p.key) && !readOnly ? p.key : null, value)
+	const checked = CHECKED.has(p.key) && !readOnly ? p.key : null
+	const error = useCheck(checked, value)
 	const commit = () => {
 		if (reverting.current) {
 			reverting.current = false
@@ -162,7 +163,13 @@ function FsmTextField({ id, property: p, readOnly }: { id: string; property: Pro
 			reverting.current = true
 			e.currentTarget.blur()
 		}
-		if (e.key === 'Enter' && (p.type !== 'multiline' || e.metaKey || e.ctrlKey)) e.currentTarget.blur()
+		if (e.key === 'Enter' && (p.type !== 'multiline' || e.metaKey || e.ctrlKey)) {
+			const field = e.currentTarget
+			// Enter keeps an invalid condition or output in the field (its error shows below); leaving the field still
+			// commits it, so nothing typed is lost
+			if (checked) void fsmApi.kotlin.check(checked, value).then((message) => !message && field.blur())
+			else field.blur()
+		}
 	}
 	const common = {
 		id,

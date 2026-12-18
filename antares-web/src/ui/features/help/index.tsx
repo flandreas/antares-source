@@ -2,7 +2,7 @@
 import { BookOpen, Bug, CircleHelp } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { MenuEntry } from '../../Menu'
-import { appMenuContributions, canvasContextActions, register, shortcutDocs } from '../registry'
+import { appMenuContributions, register, shortcutDocs } from '../registry'
 import { sessionQuery } from './sessionQuery'
 import { t } from '../../../i18n/en/help'
 
@@ -81,15 +81,11 @@ export function paletteHelpEntries(key: string): MenuEntry[] {
 	]
 }
 
-register(canvasContextActions, (a) => a.id, {
-	id: 'help',
-	entries: () => {
-		const url = selectionUrl()
-		return url
-			? [{ label: t('helpForComponent'), icon: <CircleHelp size={15} />, shortcut: SHORTCUT, onSelect: () => openPage(url) }]
-			: []
-	},
-})
+/** Context menu entry for the selected component: its help page, if it has one. */
+export function selectionHelpEntries(): MenuEntry[] {
+	const url = selectionUrl()
+	return url ? [{ label: t('helpForComponent'), icon: <CircleHelp size={15} />, shortcut: SHORTCUT, onSelect: () => openPage(url) }] : []
+}
 
 register(appMenuContributions.help, (c) => c.id, {
 	id: 'help',

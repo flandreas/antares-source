@@ -1,10 +1,10 @@
 // The drawing tools strip (desktop: the drawing toolbar of GraphPanelViewSwing and ContainerToolBarBuilder) with
 // the grid and snap toggles of the desktop's settings toolbar, plus the tools' keyboard shortcuts.
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Circle, Grid3x3, Magnet, Microchip, MousePointer2, Shapes, Square, Type } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { matches } from '../../commands'
-import { formatShortcut, isTypingTarget } from '../../hooks'
+import { formatShortcut, isTypingTarget, useMediaQuery } from '../../hooks'
 import { lazyComponent } from '../registry'
 import { toolsApi, type ToolId, type ToolsState } from './api'
 import { t } from '../../../i18n/en/tools'
@@ -96,8 +96,36 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 	const [figures, setFigures] = useState(false)
 	const closeFigures = useCallback(() => setFigures(false), [])
 	const showFigures = figures && !disabled && tools.target !== 'circuit'
+	// On phones the strip is one button showing the current tool, which opens the strip until a tool is chosen
+	const compact = useMediaQuery('(max-width: 560px)') && !className.includes('in-dialog')
+	const [expanded, setExpanded] = useState(false)
+	const strip = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		if (!expanded) return
+		const onDown = (e: PointerEvent) => !strip.current?.contains(e.target as Node) && setExpanded(false)
+		window.addEventListener('pointerdown', onDown, true)
+		return () => window.removeEventListener('pointerdown', onDown, true)
+	}, [expanded])
+	if (compact && !expanded) {
+		const current = toolInfo[tools.tool]
+		return (
+			<div className={`tool-strip ${className}`} role="toolbar" aria-label={t('drawingTools')}>
+				<button
+					type="button"
+					className={`icon-btn${tools.tool !== 'select' ? ' active' : ''}`}
+					aria-expanded={false}
+					disabled={disabled}
+					title={t('drawingToolsCurrent', t(current.label))}
+					aria-label={t('drawingToolsCurrent', t(current.label))}
+					onClick={() => setExpanded(true)}
+				>
+					{current.icon}
+				</button>
+			</div>
+		)
+	}
 	return (
-		<div className={`tool-strip ${className}`} role="toolbar" aria-label={t('drawingTools')} aria-orientation="vertical">
+		<div ref={strip} className={`tool-strip ${className}`} role="toolbar" aria-label={t('drawingTools')} aria-orientation="vertical">
 			{tools.tools.map((id) => {
 				const info = toolInfo[id]
 				const active = tools.tool === id
@@ -109,7 +137,10 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 						aria-pressed={active}
 						disabled={disabled}
 						title={t('toolTitle', t(info.label), formatShortcut(info.shortcut))}
-						onClick={() => void toolsApi.setTool(id)}
+						onClick={() => {
+							void toolsApi.setTool(id)
+							setExpanded(false)
+						}}
 					>
 						{info.icon}
 					</button>

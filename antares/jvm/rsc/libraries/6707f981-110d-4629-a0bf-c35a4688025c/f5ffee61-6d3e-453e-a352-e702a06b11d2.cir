@@ -444,8 +444,8 @@ if (^C) {
             <translation lang='en' text='Edge-triggered D flip-flop with asynchronous negated set and reset inputs'/>
           </desc>
           <name>
-            <translation lang='de' text='D-Flipflop !(PRE)\/!(CRL)'/>
-            <translation lang='en' text='D Flip-Flop !(PRE)\/!(CRL)'/>
+            <translation lang='de' text='D-Flipflop !(PRE)\/!(CLR)'/>
+            <translation lang='en' text='D Flip-Flop !(PRE)\/!(CLR)'/>
           </name>
           <ports>
             <subCircuitPort _id='119' portId='1' name='D' logic='positive' bitWidth='1' trigger='level' type='input' representation='binary'/>

@@ -40,6 +40,7 @@ export const showDeletedCircuits = async () => (await dialog()).showHistory(null
 
 register(appMenuContributions.edit, (c) => c.id, {
 	id: 'history',
+	last: true,
 	entries: (state) => {
 		const circuit = state.circuit
 		return [
