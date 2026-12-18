@@ -63,16 +63,23 @@ abstract class AbstractConnector(
 			return if (targetConnectedPortView != null) ev else null
 		}
 		targetConnectedPortView = null
+		// Also where the dragged end snaps to, so that it never ends on a wire without connecting to it
 		return WireTargets.edgeViewAt(graphView, context.location, edgeView?.model, preferred)
+			?: WireTargets.edgeViewAt(graphView, snappedLocation(context), edgeView?.model, preferred)
 	}
+
+	/** The grid point that the dragged end snaps to at the pointer. */
+	private fun snappedLocation(context: EditInputEventContext): Point2D =
+		context.location.add(context.editor.snapManager.snap(context.x, context.y))
 
 	/** Snaps the dragged end to [targetEdgeView]: next to [targetConnectedPortView], or at the pointer but off crossings. */
 	protected fun snapTargetEdgeView(context: EditInputEventContext): EdgeViewSnapLocatorResult? {
 		val target = targetEdgeView ?: return null
 		val outgoing = draggedEndpointType == ORIGIN
-		targetConnectedPortView?.let { return WireTargets.branchPointNearPort(target, it, outgoing) }
-		val result = target.snap(context.x, context.y, outgoing, context.editor.snapManager) ?: return null
-		return WireTargets.avoidCrossing(context.drawingView.drawing as GraphView, target, edgeView, result, context.location, outgoing)
+		targetConnectedPortView?.let { return WireTargets.branchPointNearPort(target, it, outgoing, clearOfOtherNets = true, ignoredEdgeView = edgeView) }
+		val location = if (target.contains(context.location)) context.location else snappedLocation(context)
+		val result = target.snap(location.x, location.y, outgoing, context.editor.snapManager) ?: return null
+		return WireTargets.avoidCrossing(context.drawingView.drawing as GraphView, target, edgeView, result, location, outgoing)
 	}
 
 	protected fun displayPortViewHighlight(context: EditInputEventContext, location: Point2D, alternativeView: Boolean = false) {
@@ -94,8 +101,11 @@ abstract class AbstractConnector(
 	}
 
 	protected fun insideTargetPortView(type: EdgeViewEndpointType, context: EditInputEventContext): Boolean {
-		val pv = WireTargets.portViewAt(context.drawingView.drawing as GraphView, context.location)
-		if (pv == null || pv.port.isConnected || !pv.connectable || !type.canConnectTo(pv.port, edgeView!!.net!!, context.drawingView.drawing as GraphView)) {
+		val graphView = context.drawingView.drawing as GraphView
+		val pv = WireTargets.portViewAt(graphView, context.location)
+			?: if (WireTargets.edgeViewAt(graphView, context.location, edgeView?.model) != null) null
+			else WireTargets.pinNearInBody(graphView, context.location) { type.canConnectTo(it.port, edgeView!!.net!!, graphView) }
+		if (pv == null || pv.port.isConnected || !pv.connectable || !type.canConnectTo(pv.port, edgeView!!.net!!, graphView)) {
 			clearTargetPortView()
 			return false
 		}

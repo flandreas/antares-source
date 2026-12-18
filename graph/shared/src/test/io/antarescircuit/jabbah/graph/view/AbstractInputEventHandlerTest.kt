@@ -54,11 +54,8 @@ abstract class AbstractInputEventHandlerTest(): InputEventDriver() {
 	override fun mouseMoveTo(x: Int, y: Int, modifiers: Int): InputEventDriver {
 		val context = context(MouseEventType.MOVED, x, y, modifiers)
 
-		target = if (target != null) {
-			target!!.mouseMoved(context)
-		} else {
-			builder.graphView.getInputEventHandler(context).mouseMoved(context)
-		}
+		// Like the selection tool: a move the current target lets go of is offered to what is under the pointer
+		target = target?.mouseMoved(context) ?: builder.graphView.getInputEventHandler(context).mouseMoved(context)
 
 		return this
 	}

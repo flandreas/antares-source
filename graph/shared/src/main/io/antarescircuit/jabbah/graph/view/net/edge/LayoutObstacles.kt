@@ -41,11 +41,17 @@ internal class LayoutObstacles(graphView: GraphView) {
 	/** The points of each of [edgeViews]. */
 	private val wires = ArrayList<List<Point2D>>(edgeViews.size)
 
+	/** The net of each of [edgeViews]. */
+	private val nets = ArrayList<Any?>(edgeViews.size)
+
 	/** minX, minY, maxX, maxY of each of [wires]. */
 	private val wireBoxes = DoubleArray(4 * edgeViews.size)
 
 	/** The index in [edgeViews] of the wire being laid out, which is no obstacle to itself. */
 	private var laidOut = -1
+
+	/** The net of the wire being laid out, whose other wires it may touch; `null` if unknown. */
+	private var laidOutNet: Any? = null
 
 	/** The begin point of the wire being laid out, whose pin is not an obstacle. */
 	private var begin = Point2D.ZERO
@@ -67,6 +73,7 @@ internal class LayoutObstacles(graphView: GraphView) {
 	init {
 		for (i in edgeViews.indices) {
 			wires.add(edgeViews[i].polyline.getPointList())
+			nets.add(edgeViews[i].model)
 			putBox(wireBoxes, i, edgeViews[i].polyline.boundingBox)
 		}
 		val verticeViews = graphView.getVerticeViews()
@@ -94,6 +101,7 @@ internal class LayoutObstacles(graphView: GraphView) {
 	 */
 	fun use(edgeView: EdgeView<*>?, begin: Point2D, end: Point2D): LayoutObstacles {
 		laidOut = if (edgeView == null) -1 else edgeViews.indexOfFirst { it === edgeView }
+		laidOutNet = edgeView?.model
 		this.begin = begin
 		this.end = end
 
@@ -123,6 +131,7 @@ internal class LayoutObstacles(graphView: GraphView) {
 		val i = edgeViews.indexOfFirst { it === edgeView }
 		if (i >= 0) {
 			wires[i] = edgeView.polyline.getPointList()
+			nets[i] = edgeView.model
 			putBox(wireBoxes, i, edgeView.polyline.boundingBox)
 		}
 	}
@@ -135,15 +144,16 @@ internal class LayoutObstacles(graphView: GraphView) {
 	}
 
 	/** The scores of a candidate route, see [score]. */
-	class Score(val pinHits: Int, val bodyCrossings: Int, val overlaps: Int, val intersections: Int, val crowding: Int, val length: Double) {
+	class Score(val pinHits: Int, val netConflicts: Int, val bodyCrossings: Int, val overlaps: Int, val intersections: Int, val crowding: Int, val length: Double) {
 		companion object {
-			val ZERO = Score(0, 0, 0, 0, 0, 0.0)
+			val ZERO = Score(0, 0, 0, 0, 0, 0, 0.0)
 		}
 	}
 
 	/**
-	 * Scores the route [points]. Wire [overlaps][Score.overlaps], [intersections][Score.intersections] and
-	 * [crowding][Score.crowding] (parallel segments closer than [CLEARANCE]) are only counted if [withWires].
+	 * Scores the route [points]. [Net conflicts][Score.netConflicts], wire [overlaps][Score.overlaps],
+	 * [intersections][Score.intersections] and [crowding][Score.crowding] (parallel segments closer than [CLEARANCE])
+	 * are only counted if [withWires].
 	 */
 	fun score(points: List<Point2D>, withWires: Boolean): Score {
 		var length = 0.0
@@ -152,6 +162,7 @@ internal class LayoutObstacles(graphView: GraphView) {
 		}
 		return Score(
 			pinHits = countPinHits(points, 0, points.size - 1),
+			netConflicts = if (withWires) countNetConflicts(points, 0, points.size - 1) else 0,
 			bodyCrossings = countBodyCrossings(points, 0, points.size - 1),
 			overlaps = if (withWires) countWireConflicts(points, 0, points.size - 1, Polyline.OVERLAPS_SIZE.toDouble(), 0.0) else 0,
 			intersections = if (withWires) countWireConflicts(points, 0, points.size - 1, null, 0.0) else 0,
@@ -168,6 +179,51 @@ internal class LayoutObstacles(graphView: GraphView) {
 		countPinHits(points, from, to) == 0
 			&& countBodyCrossings(points, from, to) == 0
 			&& (wireClearance == null || countWireConflicts(points, from, to, wireClearance, 0.0) == 0)
+
+	/**
+	 * Counts the places where the segments [from] until [to] of [points] would look connected to a wire of another
+	 * net: running along it, or a corner or end of one lying on the other (a T, a corner touch, or passing a junction
+	 * dot). Plain crossings don't count, nor the begin and end points of the route being laid out.
+	 */
+	fun countNetConflicts(points: List<Point2D>, from: Int, to: Int): Int {
+		var count = 0
+		val route = routeBox(points, from, to)
+		for (i in 0 until nearWireCount) {
+			val w = nearWires[i]
+			if (laidOutNet != null && nets[w] === laidOutNet) continue
+			if (!intersects(route, wireBoxes, w, EPS)) continue
+			val other = wires[w]
+			for (s in from until to) {
+				val a = points[s]
+				val b = points[s + 1]
+				if (min(a.x, b.x) > wireBoxes[4 * w + 2] + EPS || max(a.x, b.x) < wireBoxes[4 * w] - EPS
+					|| min(a.y, b.y) > wireBoxes[4 * w + 3] + EPS || max(a.y, b.y) < wireBoxes[4 * w + 1] - EPS) continue
+				for (o in 0 until other.size - 1) {
+					if (touches(a, b, other[o], other[o + 1])) count++
+				}
+			}
+		}
+		return count
+	}
+
+	/**
+	 * Whether the orthogonal segments [a]-[b] and [c]-[d] look connected: they run along each other (or meet end to
+	 * end), or meet where one of them ends or turns, other than at [begin] or [end].
+	 */
+	private fun touches(a: Point2D, b: Point2D, c: Point2D, d: Point2D): Boolean {
+		if (areParallelAndClose(a, b, c, d, Polyline.OVERLAPS_SIZE.toDouble(), EPS)) return true
+		val x: Double
+		val y: Double
+		if (a.y == b.y && c.x == d.x) {
+			x = c.x; y = a.y
+		} else if (a.x == b.x && c.y == d.y) {
+			x = a.x; y = c.y
+		} else {
+			return false
+		}
+		if (!isOnSegment(x, y, a, b) || !isOnSegment(x, y, c, d) || isNear(x, y, begin) || isNear(x, y, end)) return false
+		return isNear(x, y, a) || isNear(x, y, b) || isNear(x, y, c) || isNear(x, y, d)
+	}
 
 	/**
 	 * Returns the extent (min, max) along the y axis if [alongY], else along the x axis, of the components that

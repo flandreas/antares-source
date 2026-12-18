@@ -431,7 +431,8 @@ abstract class AbstractPortViewStartConnector(
 					}
 				}
 			}
-		}
+		},
+		idleState = sense
 	)
 
 	protected abstract fun connectEdgeViewToStartPort()

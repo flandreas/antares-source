@@ -2,15 +2,16 @@ package io.antarescircuit.jabbah.graph.view.connect
 
 import io.antarescircuit.jabbah.base.event.MouseEventType
 import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.graph.view.AbstractInputEventHandlerTest
 import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.TestVerticeView
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -74,10 +75,108 @@ class WiringTargetsTest : AbstractInputEventHandlerTest() {
 		assertNotNull(net)
 		assertTrue(net === v1.model.getOutput<Any>().net || net === v3.model.getOutput<Any>().net)
 		val junction = builder.graphView.getNodeViews().single().location
-		assertNotEquals(crossing, junction)
+		// Two grid steps away, so that the new wire keeps clear of the crossing one
+		assertEquals(2.0 * Look.GRID, abs(junction.x - crossing.x) + abs(junction.y - crossing.y))
 		// No wire of another net runs through the junction
 		for (ev in builder.graphView.getEdgeViews()) {
 			if (ev.model !== net) assertEquals(null, ev.polyline.findSegment(junction.x, junction.y, 1), "$ev")
+		}
+	}
+
+	@Test
+	fun shouldGiveBranchesFromAlignedPinsColumnsOfTheirOwn() {
+		// Two inputs one above the other, each wired to a gate, then both branched to two gates further down
+		val a = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("a", 0, 300))
+		val b = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("b", 0, 342))
+		val g1 = builder.addVerticeView(TestVerticeView("g1", loc = Point2D(301, 300)))
+		val g2 = builder.addVerticeView(TestVerticeView("g2", loc = Point2D(301, 342)))
+		val g3 = builder.addVerticeView(TestVerticeView("g3", loc = Point2D(301, 503)))
+		val g4 = builder.addVerticeView(TestVerticeView("g4", loc = Point2D(301, 545)))
+		wire(a.output(), g1.input())
+		wire(b.output(), g2.input())
+
+		wire(a.output(), g3.input())
+		wire(b.output(), g4.input())
+
+		assertSame(a.model.getOutput<Any>().net, g3.model.getInput<Any>().net)
+		assertSame(b.model.getOutput<Any>().net, g4.model.getInput<Any>().net)
+		assertNoNetConflicts()
+	}
+
+	@Test
+	fun shouldRouteWiresToNeighbouringPinsInColumnsOfTheirOwn() {
+		// Two pins one above the other, both wired from sources further right and below: the wires turn up next to
+		// the pins, the second one in a column of its own instead of along the first one's
+		val t1 = builder.addVerticeView(TestVerticeView("t1", loc = Point2D(301, 301)))
+		val t2 = builder.addVerticeView(TestVerticeView("t2", loc = Point2D(301, 329)))
+		val s1 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("s1", 490, 504))
+		val s2 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("s2", 490, 546))
+		wire(s1.output(), t2.input())
+		wire(s2.output(), t1.input())
+
+		assertSame(s1.model.getOutput<Any>().net, t2.model.getInput<Any>().net)
+		assertSame(s2.model.getOutput<Any>().net, t1.model.getInput<Any>().net)
+		assertNoNetConflicts()
+	}
+
+	@Test
+	fun shouldWireFromPinReachedInOneMove() {
+		val v3 = builder.addVerticeView(TestVerticeView("v3", loc = Point2D(300, 300)))
+		// Hover v1's input, then reach its output in a single move, as a fast pointer does
+		mouseMoveTo(v1.input().xInt, v1.input().yInt)
+		wire(v1.output(), v3.input())
+
+		assertNotNull(v1.model.getOutput<Any>().net)
+		assertSame(v1.model.getOutput<Any>().net, v3.model.getInput<Any>().net)
+		assertEquals(Point2D(100, 100), v1.location)
+	}
+
+	@Test
+	fun shouldConnectWireReleasedOnBodyToNearestFreePin() {
+		val v3 = builder.addVerticeView(TestVerticeView("v3", loc = Point2D(300, 300), width = 40, height = 40))
+		val onBody = v3.input().add(Point2D(18, -8))
+		assertTrue(v3.contains(onBody))
+
+		wire(v1.output(), onBody)
+
+		assertNotNull(v1.model.getOutput<Any>().net)
+		assertSame(v1.model.getOutput<Any>().net, v3.model.getInput<Any>().net)
+	}
+
+	@Test
+	fun shouldNotLeaveOpenWireEndInsideComponent() {
+		val v3 = builder.addVerticeView(TestVerticeView("v3", loc = Point2D(300, 300), width = 40, height = 40))
+		builder.connect(v2, v3)
+		val onBody = v3.input().add(Point2D(18, -8))
+
+		wire(v1.output(), onBody)
+
+		assertEquals(null, v1.model.getOutput<Any>().net)
+		assertEquals(1, builder.graphView.getEdgeViews().size)
+	}
+
+	/** Asserts that no wire runs along a wire of another net, or over its junctions. */
+	private fun assertNoNetConflicts() {
+		val edgeViews = builder.graphView.getEdgeViews()
+		for (e in edgeViews) for (f in edgeViews) {
+			if (e.model === f.model) continue
+			val pe = e.polyline.getPointList()
+			val pf = f.polyline.getPointList()
+			for (i in 0 until pe.size - 1) for (j in 0 until pf.size - 1) {
+				val (a, b) = pe[i] to pe[i + 1]
+				val (c, d) = pf[j] to pf[j + 1]
+				val overlap = if (a.x == b.x && c.x == d.x && a.x == c.x) {
+					minOf(maxOf(a.y, b.y), maxOf(c.y, d.y)) - maxOf(minOf(a.y, b.y), minOf(c.y, d.y))
+				} else if (a.y == b.y && c.y == d.y && a.y == c.y) {
+					minOf(maxOf(a.x, b.x), maxOf(c.x, d.x)) - maxOf(minOf(a.x, b.x), minOf(c.x, d.x))
+				} else 0.0
+				assertTrue(overlap <= 0.0, "$pe overlaps $pf")
+			}
+		}
+		for (node in builder.graphView.getNodeViews()) {
+			for (e in edgeViews) {
+				if (e.model !== node.model) assertEquals(null, e.polyline.findSegment(node.location.x, node.location.y, 1), "$e runs over junction ${node.location}")
+			}
 		}
 	}
 

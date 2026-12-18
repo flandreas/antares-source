@@ -486,7 +486,8 @@ class EdgeToPortOrEdgeConnector(
 					}
 				}
 			}
-		}
+		},
+		idleState = sense
 	)
 
 	/** Prepares to branch off [edgeView]: next to its pin [branchPortView] if not `null`, else where the pointer is. */
@@ -537,7 +538,7 @@ class EdgeToPortOrEdgeConnector(
 	private fun snap(context: EditInputEventContext): EdgeViewSnapLocatorResult? {
 		val pin = branchPortView ?: return snap(context.x, context.y, context.editor.snapManager)
 		if (!WireTargets.isNearPin(pin, context.location)) return null
-		val location = WireTargets.branchPointNearPort(branchedEdgeView!!, pin, outgoing = false)?.location ?: return null
+		val location = WireTargets.branchPointNearPort(branchedEdgeView!!, pin, outgoing = false, clearOfOtherNets = true)?.location ?: return null
 		return snap(location.x, location.y, context.editor.snapManager)
 	}
 

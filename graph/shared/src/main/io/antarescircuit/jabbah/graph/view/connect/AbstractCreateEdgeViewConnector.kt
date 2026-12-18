@@ -36,7 +36,15 @@ abstract class AbstractCreateEdgeViewConnector(
 
 	private var oldStatus: String? = null
 
-	protected val isValidEdgeView: Boolean get() = edgeView != null && edgeView!!.isSufficientlyLarge
+	/**
+	 * Whether releasing leaves a sensible open-ended wire: long enough, and with its free end neither on another wire
+	 * nor inside a component, where it would look connected.
+	 */
+	protected val isValidEdgeView: Boolean get() {
+		val ev = edgeView ?: return false
+		val graphView = ev.parent as? GraphView ?: return ev.isSufficientlyLarge
+		return ev.isSufficientlyLarge && WireTargets.isFreeSpot(graphView, draggedEndpointType.getLocation(ev), ev)
+	}
 
 	/**
 	 * The indices of the points in [edgeView] that have been manually set (i.e. adjusted) by the user.

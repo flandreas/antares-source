@@ -35,6 +35,9 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 
 	private const val CLEARANCE = LayoutObstacles.CLEARANCE
 
+	/** How many grid steps the stub at a pin may be extended to keep a route off another net, see [layout]. */
+	private const val MAX_STUB_EXTENSION = 3
+
 	private fun checkDirections(boundary: LayoutBoundary, directions: Set<Direction>): Boolean {
 		return boundary.isPort
 			|| boundary.directions.isEmpty()
@@ -53,19 +56,21 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 
 		// Create possible solutions by first creating a Point list that only contains the first and last segments,
 		// and by then completing these lists in all possible ways, which yields the different solutions.
-
-		if (checkDirections(begin, beginDirectionsD) && checkDirections(end, endDirectionsD)) {
-			createSolutions(solutions, begin, end) { a, b -> createD(a, b, graphView.snapper, obstacles) }
+		val create = { beginStub: Double, endStub: Double ->
+			if (checkDirections(begin, beginDirectionsD) && checkDirections(end, endDirectionsD)) {
+				createSolutions(solutions, begin, end, beginStub, endStub) { a, b -> createD(a, b, graphView.snapper, obstacles) }
+			}
+			if (checkDirections(begin, beginDirectionsC) && checkDirections(end, endDirectionsC)) {
+				createSolutions(solutions, begin, end, beginStub, endStub) { a, b -> createC(a, b, graphView.snapper, obstacles) }
+			}
+			if (checkDirections(begin, beginDirectionsB) && checkDirections(end, endDirectionsB)) {
+				createSolutions(solutions, begin, end, beginStub, endStub) { a, b -> createB(a, b) }
+			}
+			if (checkDirections(begin, beginDirectionsA) && checkDirections(end, endDirectionsA)) {
+				createSolutions(solutions, begin, end, beginStub, endStub) { a, b -> createA(a, b) }
+			}
 		}
-		if (checkDirections(begin, beginDirectionsC) && checkDirections(end, endDirectionsC)) {
-			createSolutions(solutions, begin, end) { a, b -> createC(a, b, graphView.snapper, obstacles) }
-		}
-		if (checkDirections(begin, beginDirectionsB) && checkDirections(end, endDirectionsB)) {
-			createSolutions(solutions, begin, end) { a, b -> createB(a, b) }
-		}
-		if (checkDirections(begin, beginDirectionsA) && checkDirections(end, endDirectionsA)) {
-			createSolutions(solutions, begin, end) { a, b -> createA(a, b) }
-		}
+		create(END_LENGTH.toDouble(), END_LENGTH.toDouble())
 
 		if (LOG.isTraceEnabled()) {
 			LOG.trace("solutions:")
@@ -77,15 +82,42 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 			LOG.trace("using fallback solution")
 			return createFallbackSolution(begin.point, end.point)
 		}
+		// Where the best route looks connected to another net next to a pin, e.g. along the stub of the pin next to its
+		// own, longer stubs at that pin may give it a column (or row) of its own. Skipped while dragging many wires.
+		val refine = useAdvancedLayout && !EdgeLayoutBatch.isLarge
+		val extendAt = { points: List<Point2D> ->
+			Pair(
+				begin.isPort && points.size > 2 && obstacles.countNetConflicts(points, 0, 2) > 0,
+				end.isPort && points.size > 2 && obstacles.countNetConflicts(points, points.size - 3, points.size - 1) > 0
+			)
+		}
 		if (solutions.size == 1) {
-			return solutions[0].polyline.points
+			if (!refine) return solutions[0].polyline.points
+			val (atBegin, atEnd) = extendAt(solutions[0].polyline.points)
+			if (!atBegin && !atEnd) return solutions[0].polyline.points
 		}
 
 		for (solution in solutions) {
 			solution.score = obstacles.score(solution.polyline.points, withWires = useAdvancedLayout)
 		}
+		val evaluator = SolutionEvaluator(edgeView)
+		solutions.sortWith(evaluator)
 
-		solutions.sortWith(SolutionEvaluator(edgeView))
+		if (refine && solutions[0].score.netConflicts > 0) {
+			val (atBegin, atEnd) = extendAt(solutions[0].polyline.points)
+			if (atBegin || atEnd) {
+				val count = solutions.size
+				for (k in 1..MAX_STUB_EXTENSION) {
+					val longer = END_LENGTH + k * DISPLACEMENT.toDouble()
+					if (atBegin) create(longer, END_LENGTH.toDouble())
+					if (atEnd) create(END_LENGTH.toDouble(), longer)
+				}
+				for (i in count until solutions.size) {
+					solutions[i].score = obstacles.score(solutions[i].polyline.points, withWires = true)
+				}
+				solutions.sortWith(evaluator)
+			}
+		}
 		val minIndex = 0
 
 		if (LOG.isTraceEnabled()) {
@@ -131,9 +163,12 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 				else if (a.isCounterDirective && !b.isCounterDirective) 1 else 0
 			}
 
-			// Never run over a pin end, which would look connected; avoid running through components
+			// Never run over a pin end or along another net, which would look connected; avoid running through components
 			if (a.score.pinHits != b.score.pinHits) {
 				return a.score.pinHits.compareTo(b.score.pinHits)
+			}
+			if (a.score.netConflicts != b.score.netConflicts) {
+				return a.score.netConflicts.compareTo(b.score.netConflicts)
 			}
 			if (a.score.bodyCrossings != b.score.bodyCrossings) {
 				return a.score.bodyCrossings.compareTo(b.score.bodyCrossings)
@@ -191,11 +226,13 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 		solutions: MutableList<Solution>,
 		begin: LayoutBoundary,
 		end: LayoutBoundary,
+		beginStub: Double,
+		endStub: Double,
 		layoutSupplier: (Point2D, Point2D) -> Collection<List<Point2D>>
 	) {
 		val product = Pair.cartesianProduct(begin.directions.ifEmpty { Direction.ALL }, end.directions.ifEmpty { Direction.ALL })
 		for (pair in product) {
-			val pointList = createPointList(begin.point, pair.first, begin.isPort, end.point, pair.second, end.isPort)
+			val pointList = createPointList(begin.point, pair.first, if (begin.isPort) beginStub else 0.0, end.point, pair.second, if (end.isPort) endStub else 0.0)
 
 			val layouts = layoutSupplier(pointList[1], pointList[2])
 			layouts.forEach { layout ->
@@ -340,18 +377,15 @@ object OrthoEdgeViewLayouter : EdgeViewLayouter {
 		return point
 	}
 
+	/** The begin and end points with the stubs of [beginStub] and [endStub] length that the route keeps straight there. */
 	private fun createPointList(
-		beginPoint: Point2D, beginDir: Direction, isBeginPort: Boolean,
-		endPoint: Point2D, endDir: Direction, isEndPort: Boolean
+		beginPoint: Point2D, beginDir: Direction, beginStub: Double,
+		endPoint: Point2D, endDir: Direction, endStub: Double
 	): MutableList<Point2D> {
 		val list = mutableListOf<Point2D>()
 		list.add(beginPoint)
-		list.add(Point2D(
-			beginPoint.x + beginDir.dx * (if (isBeginPort) END_LENGTH.toDouble() else 0.0),
-			beginPoint.y + beginDir.dy * (if (isBeginPort) END_LENGTH.toDouble() else 0.0)))
-		list.add(Point2D(
-			endPoint.x - endDir.dx * (if (isEndPort) END_LENGTH.toDouble() else 0.0),
-			endPoint.y - endDir.dy * (if (isEndPort) END_LENGTH.toDouble() else 0.0)))
+		list.add(Point2D(beginPoint.x + beginDir.dx * beginStub, beginPoint.y + beginDir.dy * beginStub))
+		list.add(Point2D(endPoint.x - endDir.dx * endStub, endPoint.y - endDir.dy * endStub))
 		list.add(endPoint)
 		return list
 	}

@@ -22,6 +22,16 @@ internal object EdgeLayoutBatch {
 	/** `true` while components are moved together and wire layouts are deferred. */
 	val isActive: Boolean get() = depth > 0
 
+	/**
+	 * `true` while laying out the wires of a large selection that is being moved, which skips refinements of the
+	 * routes so that dragging stays smooth (see [OrthoEdgeViewLayouter.layout]).
+	 */
+	var isLarge: Boolean = false
+		private set
+
+	/** From how many wires on a flush [isLarge] is `true`. */
+	private const val LARGE = 24
+
 	/** Runs [move], deferring the layouts of the wires it affects until it's done. */
 	fun run(move: () -> Unit) {
 		depth++
@@ -50,6 +60,7 @@ internal object EdgeLayoutBatch {
 			while (pending.isNotEmpty()) {
 				val layouts = pending.toList()
 				pending.clear()
+				isLarge = layouts.size >= LARGE
 				for ((layout, ends) in layouts) {
 					val graphView = layout.graphView ?: continue
 					if (snapshotGraphView !== graphView) {
@@ -61,6 +72,7 @@ internal object EdgeLayoutBatch {
 				}
 			}
 		} finally {
+			isLarge = false
 			pending.clear()
 			snapshot = null
 			snapshotGraphView = null

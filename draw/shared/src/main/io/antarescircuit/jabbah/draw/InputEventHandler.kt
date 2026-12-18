@@ -77,10 +77,14 @@ open class InputEventHandlerAdapter<in T : InputEventContext>(
 /**
  * Implements [InputEventHandler] logic using the specified non-strict [StateMachine],
  * forwarding unhandled events to an optional successor [InputEventHandler].
+ *
+ * A mouse move that leaves the [StateMachine] in its [idleState] is passed on as well, so that the caller offers it
+ * to whatever is under the pointer now: e.g. a move from one pin straight onto another hands over to the new pin.
  */
 class StateMachineInputEventHandler<T : InputEventContext>(
 	val sm: StateMachine<T>,
-	val successor: InputEventHandler<T>? = null
+	val successor: InputEventHandler<T>? = null,
+	private val idleState: String? = null
 ) : InputEventHandler<T> {
 
 	companion object {
@@ -114,7 +118,7 @@ class StateMachineInputEventHandler<T : InputEventContext>(
 	}
 
 	override fun mouseMoved(context: T): InputEventHandler<T>? {
-		return if (sm.handle(context)) this else successor?.mouseMoved(context)
+		return if (sm.handle(context) && (idleState == null || sm.currentState.name != idleState)) this else successor?.mouseMoved(context)
 	}
 
 	override fun mousePressed(context: T): InputEventHandler<T>? {
