@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, SkipForw
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import { remeasureCanvases } from '../core/canvasHost'
 import type { EditorState } from '../core/types'
+import { bottomPanel } from './features/analysis/store'
 import { command } from './commands'
 import { formatShortcut, useEngineCanvas } from './hooks'
 import { Menu, type MenuEntry } from './Menu'
@@ -13,7 +14,7 @@ import { documentationMenuEntries } from './features/docs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useInlineTextEditor } from './InlineTextEditor'
 import { simulationApi } from './features/simulation/api'
-import { SPEED_TOOLTIP, speedMeta } from './features/simulation'
+import { MIN_SPEED, SPEED_TOOLTIP, speedMeta } from './features/simulation'
 
 /**
  * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
@@ -76,6 +77,20 @@ function useOverlayInsets(area: MutableRefObject<HTMLElement | null>) {
 }
 
 /** Turns off the soft and scenario breakpoints that are on, then resumes. */
+/** The state shown in the simulation bar, and an explanation for its tooltip. */
+function runState(state: EditorState): { label: string; title?: string } {
+	const reason = state.pauseReason
+	if (state.stepping) return { label: 'Stepping…', title: 'Running to the next clock edge or breakpoint' }
+	if (!state.paused) return { label: 'Running' }
+	if (state.inBreakpoint || reason?.kind === 'breakpoint')
+		return { label: 'At breakpoint', title: 'A breakpoint paused the simulation. Resume runs on; Step stops at the next one.' }
+	if (reason?.kind === 'issue') return { label: `Paused: ${reason.text}`, title: 'Paused on an issue, see Issues' }
+	if (reason?.kind === 'error') return { label: 'Paused: internal error', title: 'The simulation failed and paused' }
+	if (reason?.text === 'Settled') return { label: 'Paused: settled', title: 'Nothing changes until an input does' }
+	if (reason) return { label: 'Paused', title: `${reason.text} within 2 seconds; the step paused there` }
+	return { label: 'Paused' }
+}
+
 async function continueWithoutBreakpoints() {
 	const options = simulationApi.current()?.options
 	for (const id of ['softBreakpoints', 'scenarioBreakpoints'] as const) {
@@ -118,6 +133,13 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	const simulating = state.mode === 'simulate'
 	const inSubCircuit = state.breadcrumbs.length > 1
 	const wiring = wiringHints(useConnectMethod())
+	const run = runState(state)
+
+	// A pause on an issue shows the issue, like a failed start shows the design errors
+	const issuePause = state.paused && state.pauseReason?.kind === 'issue' ? state.pauseReason.text : null
+	useEffect(() => {
+		if (issuePause) bottomPanel.show('issues')
+	}, [issuePause])
 
 	const contextMenu = (): MenuEntry[] => {
 		const entry = (id: string): MenuEntry => {
@@ -272,17 +294,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 							{simulating && (
 								<div className="sim-bar" role="toolbar" aria-label="Simulation">
 									<span
-										className={`sim-run-state${state.paused ? ' paused' : ''}`}
-										title={
-											state.inBreakpoint
-												? 'A breakpoint stopped the simulation. Resume runs to the next one; single-stepping stops at each.'
-												: undefined
-										}
+										className={`sim-run-state${state.paused ? ' paused' : ''}${state.pauseReason?.kind === 'error' ? ' failed' : ''}`}
+										title={run.title}
+										role="status"
 									>
 										<span className="pulse" />
-										{state.inBreakpoint ? 'At breakpoint' : state.paused ? 'Paused' : 'Running'}
+										<span className="sim-run-label">{run.label}</span>
 									</span>
-									{state.inBreakpoint && (
+									{(state.inBreakpoint || (state.paused && state.pauseReason?.kind === 'breakpoint')) && (
 										<button
 											type="button"
 											className="btn btn-ghost small"
@@ -320,7 +339,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 									<label className="speed" title={SPEED_TOOLTIP}>
 										<input
 											type="range"
-											min={0}
+											min={MIN_SPEED}
 											max={100}
 											value={state.speed}
 											onChange={(e) => engine.setSpeed(Number(e.target.value))}

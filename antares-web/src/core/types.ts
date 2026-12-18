@@ -18,11 +18,21 @@ export type ActionName =
 	| 'group'
 	| 'ungroup'
 
+export interface PauseReason {
+	/** An issue (with "Pause on issue"), an internal error, a breakpoint, or the end of a single step without one */
+	kind: 'issue' | 'error' | 'breakpoint' | 'step'
+	text: string
+}
+
 export interface EditorState {
 	mode: Mode
 	paused: boolean
 	/** Paused because the simulation reached a breakpoint (in single-step mode) */
 	inBreakpoint: boolean
+	/** Running a single step, which pauses at the next clock edge or breakpoint */
+	stepping: boolean
+	/** Why the simulation paused by itself, if it did */
+	pauseReason: PauseReason | null
 	speed: number
 	speedCategory: string
 	view: 'circuit' | 'symbol'

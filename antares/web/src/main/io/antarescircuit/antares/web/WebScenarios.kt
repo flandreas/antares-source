@@ -47,8 +47,10 @@ class WebScenarios internal constructor(private val ctx: WebEditorContext) {
 
 	private val dataHolder: ApplicationDataHolder get() = controller.applicationDataHolder
 
+	/** The shown circuit's view: while simulating, that of a sub-circuit looked into, whose scenarios are detected. */
 	private val graphView: GraphView?
-		get() = controller.graphView ?: (dataHolder.data?.content as? MetaGraph)?.graph?.graphView
+		get() = (ctx.editor.view.drawing as? GraphView)?.takeIf { modeHolder.currentMode.isExecute() }
+			?: controller.graphView ?: (dataHolder.data?.content as? MetaGraph)?.graph?.graphView
 
 	private val editable: Boolean
 		get() = dataHolder.data?.content is MetaGraph && dataHolder.data?.savable?.editable == true && modeHolder.currentMode.isEdit()

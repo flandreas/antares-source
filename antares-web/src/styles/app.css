@@ -1194,6 +1194,21 @@ input[type='range'] {
 	color: var(--warn);
 }
 
+.sim-run-state.failed {
+	color: var(--danger);
+}
+
+.sim-run-state.failed .pulse {
+	background: var(--danger);
+}
+
+.sim-run-label {
+	max-width: 260px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .sim-run-state.paused .pulse {
 	background: var(--warn);
 	animation: none;
