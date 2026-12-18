@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { engine, type ConnectMethod } from '../core/engine'
 import { DialogFrame } from './Dialogs'
-import { formatShortcut } from './hooks'
+import { formatShortcut, isTouch } from './hooks'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
@@ -77,14 +77,14 @@ export function wiringHints(method: ConnectMethod) {
 	return method === 'setPoints'
 		? {
 				connect: 'Click a pin, click to add corners, then click the target pin.',
-				branch: `To branch a wire, end a new wire on it, or ${alt}-click the wire to start one there.`,
+				branch: isTouch ? 'To branch a wire, end a new wire on it.' : `To branch a wire, end a new wire on it, or ${alt}-click the wire to start one there.`,
 				status: 'click a pin, then another pin to wire',
 				connectKeys: 'Click a pin, then another pin',
 				branchKeys: `${alt}-click a wire`,
 			}
 		: {
 				connect: 'Drag from a pin to another pin to connect them.',
-				branch: `To branch a wire, drag from a pin onto it, or hold ${alt} and drag from the wire.`,
+				branch: isTouch ? 'To branch a wire, drag from a pin onto it.' : `To branch a wire, drag from a pin onto it, or hold ${alt} and drag from the wire.`,
 				status: 'drag from pin to pin to wire',
 				connectKeys: 'Drag from pin to pin',
 				branchKeys: `${alt} + drag from a wire`,
@@ -113,14 +113,14 @@ export function PreferencesDialog({
 						<input type="radio" name="connect-method" checked={method === 'autoLayout'} onChange={() => setConnectMethod('autoLayout')} />
 						<span>
 							<strong>Drag from pin to pin</strong>
-							<span className="subtle">Wires are routed automatically. Hold {alt} to place waypoints instead.</span>
+							<span className="subtle">Wires are routed automatically.{isTouch ? '' : ` Hold ${alt} to place waypoints instead.`}</span>
 						</span>
 					</label>
 					<label className="radio">
 						<input type="radio" name="connect-method" checked={method === 'setPoints'} onChange={() => setConnectMethod('setPoints')} />
 						<span>
 							<strong>Click pins and waypoints</strong>
-							<span className="subtle">Click a pin, click to add corners, click the target pin. Hold {alt} to drag instead.</span>
+							<span className="subtle">Click a pin, click to add corners, click the target pin.{isTouch ? '' : ` Hold ${alt} to drag instead.`}</span>
 						</span>
 					</label>
 				</fieldset>

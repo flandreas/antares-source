@@ -34,14 +34,20 @@
 	--border: #d9dde3;
 	--border-strong: #c3c9d1;
 	--text: #1d232b;
-	--text-muted: #5d6773;
-	--text-faint: #8d96a1;
+	--text-muted: #525b67;
+	/* Secondary text that still meets WCAG AA (4.5:1) on panels */
+	--text-faint: #687180;
 	--accent: #c8432f;
 	--accent-hover: #b13a28;
+	/* Filled accent buttons with white text */
+	--accent-fill: #c8432f;
+	--accent-fill-hover: #b13a28;
 	--accent-soft: #fbe9e6;
 	--accent-text: #ffffff;
 	--focus: #3d7be0;
-	--run: #1f8f5a;
+	--run: #1a7f4f;
+	/* Filled "running" surfaces with white text */
+	--run-fill: #1a7f4f;
 	--run-soft: #e2f4ea;
 	--warn: #b7791f;
 	--danger: #c53030;
@@ -62,13 +68,16 @@
 	--border-strong: #464a50;
 	--text: #e3e5e8;
 	--text-muted: #a1a7b0;
-	--text-faint: #737a84;
+	--text-faint: #959ca6;
 	--accent: #e0634d;
 	--accent-hover: #ea7561;
+	--accent-fill: #c4452f;
+	--accent-fill-hover: #b33d2a;
 	--accent-soft: #3a2622;
 	--accent-text: #ffffff;
 	--focus: #5b93ec;
 	--run: #3cbf7f;
+	--run-fill: #1e8452;
 	--run-soft: #1d3329;
 	--warn: #d69e2e;
 	--danger: #ef6b6b;
