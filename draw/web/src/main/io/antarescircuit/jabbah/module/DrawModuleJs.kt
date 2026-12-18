@@ -4,6 +4,7 @@ import io.antarescircuit.jabbah.base.AbstractModule
 import io.antarescircuit.jabbah.base.Properties
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.base.module.BaseModuleJs
+import io.antarescircuit.jabbah.draw.graphics.RasterImageJs
 import io.antarescircuit.jabbah.draw.module.DrawModule
 import io.antarescircuit.jabbah.draw.view.TooltipHandler
 import io.antarescircuit.jabbah.draw.view.ZoomPanController
@@ -16,6 +17,7 @@ object DrawModuleJs : AbstractModule() {
 	override fun initialize() {
 		BaseModuleJs.require()
 		DrawModule.require()
+		DrawModule.rasterImageFactory = { width, height -> RasterImageJs(width, height) }
 
 		fillProperties(BaseModule.properties)
 	}

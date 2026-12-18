@@ -89,7 +89,7 @@ class CanvasJs(
 
 	private val events = surface.events
 
-    private val dragListener: (Event) -> Unit = { event ->
+    private val dragListener: (Event) -> Unit = { event -> JsGlobal.guard {
         dragTargetHandler?.let { handler ->
             val e = event.unsafeCast<WebDragEvent>()
             when (event.type) {
@@ -99,7 +99,7 @@ class CanvasJs(
                 "dragleave" -> handler.onDragLeave(e)
             }
         }
-    }
+    } }
 
 	/** The insets applied to the view's space, in device pixels (declared before `init`, which applies them first). */
 	private var appliedTopInset = 0

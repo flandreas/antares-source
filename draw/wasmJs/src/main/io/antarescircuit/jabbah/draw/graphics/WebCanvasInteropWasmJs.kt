@@ -132,6 +132,15 @@ internal actual fun ctxGetLineDash(ctx: WebCanvasContext2D): FloatArray {
 internal actual fun ctxDrawImage(ctx: WebCanvasContext2D, img: WebImageSource, x: Double, y: Double, w: Double, h: Double): Unit =
     js("ctx.drawImage(img, x, y, w, h)")
 
+internal actual fun ctxGetImageData(ctx: WebCanvasContext2D, width: Int, height: Int): WebImageData =
+    js("ctx.getImageData(0, 0, width, height)")
+
+internal actual fun ctxPutImageData(ctx: WebCanvasContext2D, data: WebImageData): Unit =
+    js("ctx.putImageData(data, 0, 0)")
+
+internal actual fun webImageDataSetPixel(data: WebImageData, index: Int, r: Int, g: Int, b: Int): Unit =
+    js("{ const d = data.data; d[index] = r; d[index + 1] = g; d[index + 2] = b; }")
+
 internal actual fun ctxDrawCanvas(ctx: WebCanvasContext2D, canvas: WebCanvasElement, dx: Double, dy: Double): Unit =
     js("ctx.drawImage(canvas, dx, dy)")
 
