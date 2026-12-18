@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react'
 import { ChevronRight, Library, Plus, Search, X } from 'lucide-react'
 import { dragType, engine } from '../core/engine'
-import type { EditorState, PaletteItem, PaletteNode } from '../core/types'
+import type { EditorState, PaletteItem, PaletteNode, ProjectNode } from '../core/types'
 import { Menu } from './Menu'
 import { LibrariesDialog } from './Libraries'
 import { Thumbnail } from './Thumbnail'
@@ -67,6 +67,7 @@ export function Sidebar({
 
 function Palette({ state }: { state: EditorState }) {
 	const palette = useEngine(() => engine.palette)
+	const items = useEngine(() => engine.items)
 	const [query, setQuery] = useState('')
 	const [collapsed, setCollapsed] = useStoredState<Record<string, boolean>>('antares.paletteCollapsed', {})
 	const canPlace = !!state.circuit && !state.document && state.mode === 'edit' && state.editable && state.view === 'circuit'
@@ -92,7 +93,7 @@ function Palette({ state }: { state: EditorState }) {
 	const results = useMemo(() => {
 		const q = query.trim().toLowerCase()
 		if (!q) return null
-		const byKey = new Map<string, PaletteItem & { folder: string }>()
+		const byKey = new Map<string, PaletteItem & { folder: string; own?: boolean }>()
 		const isFrequent = (folder: string) => folder.toLowerCase().startsWith('frequently')
 		const walk = (nodes: PaletteNode[], folder: string) =>
 			nodes.forEach((n) => {
@@ -105,10 +106,24 @@ function Palette({ state }: { state: EditorState }) {
 				}
 			})
 		walk(roots, '')
-		return [...byKey.values()].sort(
-			(a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)),
-		)
-	}, [query, roots])
+		// The project's own circuits, placeable as sub-circuits (except the open one), listed before library parts
+		const own = (nodes: ProjectNode[]) =>
+			nodes.forEach((n) => {
+				if (n.kind === 'folder') own(n.children)
+				else if (
+					n.kind === 'circuit' &&
+					n.key &&
+					!n.isOpen &&
+					(!circuitType || n.type === circuitType) &&
+					n.name.toLowerCase().includes(q)
+				) {
+					byKey.set(n.key, { kind: 'circuit', key: n.key, name: n.name, type: n.type ?? '', folder: 'This project', own: true })
+				}
+			})
+		own(items ?? [])
+		const rank = (i: { name: string; own?: boolean }) => (i.name.toLowerCase().startsWith(q) ? 0 : 2) + (i.own ? 0 : 1)
+		return [...byKey.values()].sort((a, b) => rank(a) - rank(b))
+	}, [query, roots, items, circuitType])
 
 	return (
 		<div className="panel-scroll palette">
