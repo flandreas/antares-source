@@ -2,11 +2,25 @@
 // figure in the middle of the symbol.
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../../../core/engine'
+import { language } from '../../../i18n'
 import { t } from '../../../i18n/en/tools'
 
 interface FigureGroup {
 	name: string
 	figures: Array<{ id: string; name: string }>
+}
+
+/**
+ * A figure or group name as shown here: without the "(ANSI)" of the gate outlines, and in English in the app's
+ * sentence case ("Counter control block"), where the engine's names are in the desktop's Title Case.
+ */
+function shownName(name: string): string {
+	const plain = name.replace(/\s*\(ANSI\)$/, '')
+	if (language !== 'en') return plain
+	return plain
+		.split(' ')
+		.map((word, i) => (i === 0 || word === word.toUpperCase() ? word : word.toLowerCase()))
+		.join(' ')
 }
 
 const THUMB_W = 64
@@ -36,7 +50,7 @@ function Figure({ id, name, onPick }: { id: string; name: string; onPick: () => 
 	return (
 		<button type="button" className="figure-item" title={name} aria-label={name} onClick={onPick}>
 			{url ? <img src={url} alt="" width={THUMB_W} height={THUMB_H} /> : <span className="figure-placeholder" />}
-			<span className="figure-name truncate">{name}</span>
+			<span className="figure-name">{name}</span>
 		</button>
 	)
 }
@@ -72,13 +86,13 @@ export function FigurePalette({ onClose }: { onClose: () => void }) {
 		<div ref={ref} className="figure-palette" role="dialog" aria-label={t('figures')}>
 			{groups?.map((g) => (
 				<section key={g.name}>
-					<h3>{g.name}</h3>
+					<h3>{shownName(g.name)}</h3>
 					<div className="figure-grid">
 						{g.figures.map((f) => (
 							<Figure
 								key={f.id}
 								id={f.id}
-								name={f.name}
+								name={shownName(f.name)}
 								onPick={() => {
 									void engine.api.tools.placeFigure(f.id)
 									onClose()

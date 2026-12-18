@@ -470,7 +470,8 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		val groups = io.antarescircuit.jabbah.edit.figure.FigureRegistry.groups.asSequence().toList()
 		toJson(groups.withIndex().filter { it.value.name != geometrical }.map { (g, group) ->
 			val name = displayName(group.name)
-			val figures = group.providers.asSequence().withIndex().map { (i, provider) ->
+			// The DIL package has its own drawing tool
+			val figures = group.providers.asSequence().withIndex().filter { it.value.name != DilCase.TYPE }.map { (i, provider) ->
 				val id = "$g/$i"
 				val figureName = displayName(provider.name)
 				jObj {
@@ -509,9 +510,21 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		val center = view.viewToModel(io.antarescircuit.jabbah.base.geom.Point2D(view.width / 2, view.height / 2))
 		figure.location = io.antarescircuit.jabbah.base.geom.Point2D(0, 0)
 		val box = figure.boundingBox
-		val location = center.add(-box.centerX, -box.centerY)
-		val snap = editor.snapManager.snap(location.x, location.y)
-		figure.location = location.add(snap.x, snap.y)
+		val start = center.add(-box.centerX, -box.centerY)
+		// Next to what is on the symbol (body, pins, texts) rather than on top of it, searching outwards in rings
+		val step = view.grid.distance * 2
+		val occupied = view.drawing.drawables.map { io.antarescircuit.jabbah.base.geom.Rectangle2D(it.boundingBox).expandBy(step / 2) }
+		fun snapped(p: io.antarescircuit.jabbah.base.geom.Point2D) = editor.snapManager.snap(p.x, p.y).let { p.add(it.x, it.y) }
+		figure.location = snapped(start)
+		search@ for (ring in 0..MAX_FIGURE_RINGS) {
+			for (dy in -ring..ring) for (dx in -ring..ring) {
+				if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) != ring) continue
+				figure.location = snapped(start.add(dx * step, dy * step))
+				val bounds = figure.boundingBox
+				if (occupied.none { it.intersects(bounds) }) break@search
+			}
+			if (ring == MAX_FIGURE_RINGS) figure.location = snapped(start)
+		}
 		val added = io.antarescircuit.jabbah.edit.module.EditModule.drawingAppService.add(figure, view)
 		view.selectionManager.deselectAll()
 		view.selectionManager.select(added)
@@ -603,3 +616,6 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		""".trimMargin()
 	}
 }
+
+/** How far [WebTools.placeFigure] looks for free space, in rings of two grid steps. */
+private const val MAX_FIGURE_RINGS = 12
