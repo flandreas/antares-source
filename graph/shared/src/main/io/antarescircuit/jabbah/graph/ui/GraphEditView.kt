@@ -62,4 +62,10 @@ class GraphEditViewController(
 		scenarioViewController.graphView = graphView
 		usecaseViewController.graphView = graphView
 	}
+
+	/** Forgets the shown [GraphView] when no graph is open any more, so that it can be freed. */
+	fun clearGraphView() {
+		scenarioViewController.graphView = null
+		usecaseViewController.graphView = null
+	}
 }

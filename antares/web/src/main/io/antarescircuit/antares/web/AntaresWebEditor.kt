@@ -1522,11 +1522,20 @@ class AntaresWebEditor(
 			dataController.closeData()
 			LibraryModule.libraryHolder.l = null
 		}
+		// After a failed import, the replaced project is open again, as before
+		val reopen = {
+			if (replacesOpen && ProjectModule.projectDictionaryService.contains(UUID(uuid!!))) {
+				dataController.openProject(LibraryIdentification(UUID(uuid), LOCAL_USER))
+			}
+		}
 		try {
 			toJson(jObj { "uuid" to library.importProject(json) })
 		} catch (e: ImportException) {
-			if (replacesOpen) dataController.openProject(LibraryIdentification(UUID(uuid!!), LOCAL_USER))
+			reopen()
 			toJson(jObj { "error" to e.message })
+		} catch (t: Throwable) {
+			runCatching(reopen)
+			throw t
 		}
 	}
 
