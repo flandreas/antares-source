@@ -76,16 +76,21 @@ function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): 
 		case 'help':
 			return [
 				{ label: 'Keyboard shortcuts', shortcut: '?', onSelect: actions.showShortcuts },
-				{ label: 'Antares website', onSelect: () => window.open('https://www.antarescircuit.io', '_blank', 'noopener') },
 				'separator',
+				{ label: 'Antares website', onSelect: () => window.open('https://www.antarescircuit.io', '_blank', 'noopener') },
 				{ label: 'About Antares', onSelect: actions.showAbout },
 			]
 	}
 }
 
+/** Menus whose built-in entries (Preferences, About) come last, after those of the features. */
+const builtInLast: AppMenuId[] = ['tools', 'help']
+
 /** Combines built-in entries with feature contributions (separators are normalized by [Menu]). */
 export function menuEntries(menu: AppMenuId, state: EditorState, actions: MenuBarActions): MenuEntry[] {
-	const groups = [builtIn(menu, state, actions), ...appMenuContributions[menu].map((c) => c.entries(state))]
+	const contributed = appMenuContributions[menu].map((c) => c.entries(state))
+	const own = builtIn(menu, state, actions)
+	const groups = builtInLast.includes(menu) ? [...contributed, own] : [own, ...contributed]
 	const result: MenuEntry[] = []
 	for (const group of groups) {
 		if (group.length === 0) continue
@@ -193,6 +198,7 @@ export function MenuBar({ state, actions }: { state: EditorState; actions: MenuB
 					x={open.x}
 					y={open.y}
 					minWidth={230}
+					plain
 					triggerRef={buttonRef}
 					onBack={open.id !== 'all' ? () => setOpen({ id: 'all', x: open.x, y: open.y }) : undefined}
 					onClose={(reason) => {

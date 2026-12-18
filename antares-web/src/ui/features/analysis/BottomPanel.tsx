@@ -2,6 +2,9 @@
 // values logged by probes (desktop: `LogViewSwing`). It stays open while working, so issues can be visited in turn.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CircleAlert, ScrollText, Trash2, TriangleAlert, X } from 'lucide-react'
+import { engine } from '../../../core/engine'
+import { isModalOpen } from '../../Dialogs'
+import { isTypingTarget } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
 import { analysisApi, useIssues, useProbeLog, type Issue } from './api'
 import { bottomPanel, useBottomPanel, type BottomTab } from './store'
@@ -13,6 +16,17 @@ export function BottomPanel({ state }: DocumentEditorProps) {
 }
 
 function BottomPanelContent({ state, tab }: DocumentEditorProps & { tab: BottomTab }) {
+	// Escape also closes the panel from the canvas, once there is no selection that Escape clears first
+	const hasSelection = state.selectionCount > 0
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== 'Escape' || e.defaultPrevented || hasSelection || isTypingTarget(e.target) || isModalOpen()) return
+			if (document.querySelector('.menu') || engine.state.breadcrumbs.length > 1) return
+			bottomPanel.hide()
+		}
+		window.addEventListener('keydown', onKey)
+		return () => window.removeEventListener('keydown', onKey)
+	}, [hasSelection])
 	const loaded = useIssues()
 	const issues = loaded ?? []
 	const errors = issues.filter((i) => i.severity === 'error').length

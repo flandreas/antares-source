@@ -1,7 +1,6 @@
 package io.antarescircuit.jabbah.draw.style
 
 import io.antarescircuit.jabbah.base.Properties
-import io.antarescircuit.jabbah.base.resettableLazy
 import io.antarescircuit.jabbah.draw.graphics.*
 
 /**
@@ -87,7 +86,6 @@ class StylableImpl(
                 invalidator?.invoke()
                 field = value
                 invalidator?.invoke()
-                _color.reset()
             }
         }
 
@@ -119,7 +117,6 @@ class StylableImpl(
                 invalidator?.invoke()
 	            customColorIdentity = value?.identity
                 invalidator?.invoke()
-                _color.reset()
             }
         }
 
@@ -153,9 +150,8 @@ class StylableImpl(
 			}
 		}
 
-    private val _color = resettableLazy { CompositeColor(foregroundColor, backgroundColor, textColor) }
-
-    override val color: CompositeColor get() = _color.value
+    // Not cached: the style and predefined colors change when the theme changes
+    override val color: CompositeColor get() = customColor?.color ?: style.color
 
     override val foregroundColor: Color get() = customColor?.color?.foregroundColor ?: style.color.foregroundColor
 

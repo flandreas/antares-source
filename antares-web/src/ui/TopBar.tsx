@@ -188,6 +188,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 
 	return (
 		<header className="topbar">
+			<h1 className="sr-only">{state.circuit?.name ?? state.document?.name ?? 'Antares'}</h1>
 			<div className="topbar-left">
 				<button type="button" className="brand" onClick={onShowProjects} title="All projects">
 					<AntaresMark />

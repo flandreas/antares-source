@@ -1,5 +1,8 @@
 // Small form controls committing on blur/Enter, styled like the inspector's property rows.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+
+/** The id of the label of the enclosing [FieldRow], which names its control. */
+const FieldLabel = createContext<string | undefined>(undefined)
 
 export function FieldRow({
 	label,
@@ -14,18 +17,24 @@ export function FieldRow({
 	stacked?: boolean
 	title?: string
 }) {
+	const id = useId()
 	return (
 		<div className={`prop-row${inline ? ' inline' : ''}${stacked ? ' stacked' : ''}`} title={title}>
-			<span className="prop-label">{label}</span>
-			<div className="prop-control">{children}</div>
+			<span className="prop-label" id={id}>
+				{label}
+			</span>
+			<div className="prop-control">
+				<FieldLabel.Provider value={id}>{children}</FieldLabel.Provider>
+			</div>
 		</div>
 	)
 }
 
 export function Switch({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+	const labelledBy = useContext(FieldLabel)
 	return (
 		<label className="switch">
-			<input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+			<input type="checkbox" checked={checked} disabled={disabled} aria-labelledby={labelledBy} onChange={(e) => onChange(e.target.checked)} />
 			<span className="switch-track" />
 		</label>
 	)
@@ -41,11 +50,13 @@ function useDraft(value: string, onCommit: (value: string) => boolean | void, re
 	const reverting = useRef(false)
 	// The value when the draft was committed: the draft stays until the engine reports the new value
 	const committedOver = useRef<string | null>(null)
+	const labelledBy = useContext(FieldLabel)
 	useEffect(() => {
 		if (value !== committedOver.current) committedOver.current = null
 		if (!focused && committedOver.current === null) setDraft(value)
 	}, [value, focused])
 	return {
+		'aria-labelledby': labelledBy,
 		value: draft,
 		onChange: (e: { target: { value: string } }) => {
 			if (!readOnly) setDraft(e.target.value)

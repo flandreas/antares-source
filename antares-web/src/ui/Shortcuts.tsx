@@ -82,7 +82,6 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 						</button>
 					)}
 				</div>
-				<span className="shortcuts-note subtle">Changes are saved automatically in this browser.</span>
 			</div>
 			<div className="shortcuts">
 				{groups.length === 0 ? (

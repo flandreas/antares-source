@@ -42,14 +42,39 @@ export function useSimulationState() {
 	return useQuery<SimulationState | null>('simulation.state')
 }
 
+/** Set once the user turned signal animations on themselves, which then also applies under reduced motion. */
+const ANIMATE_KEY = 'antares.animateSignals'
+
 export const simulationApi = {
 	/** The latest simulation state, available while a circuit canvas (and so `SimulationStatus`) is shown. */
 	current: (): SimulationState | null => engine.value<SimulationState | null>(['simulation', 'state']) ?? null,
-	toggle: (option: SimulationOption) => api().toggle(option),
+	toggle: (option: SimulationOption) => {
+		if (option === 'animation') {
+			try {
+				if (simulationApi.current()?.options.animation.checked) localStorage.removeItem(ANIMATE_KEY)
+				else localStorage.setItem(ANIMATE_KEY, 'on')
+			} catch {
+				// Storage unavailable
+			}
+		}
+		return api().toggle(option)
+	},
 	setNoise: (id: string) => api().setNoise(id),
 	setConflictBehaviour: (id: string) => api().setConflictBehaviour(id),
 	setScenarioMode: (id: string) => api().setScenarioMode(id),
 	setCurrentFlow: (speed: number, turbo: boolean) => api().setCurrentFlow(speed, turbo),
 	/** Returns an error message, or an empty string on success. */
 	resetExecutionTime: (): Promise<string> => api().resetExecutionTime(),
+}
+
+/** Starts without animated signal changes when the system asks for reduced motion, unless the user turned them on. */
+export async function applyReducedMotion() {
+	if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+	try {
+		if (localStorage.getItem(ANIMATE_KEY) === 'on') return
+	} catch {
+		// Storage unavailable: use the reduced-motion default
+	}
+	const state = JSON.parse(await api().state()) as SimulationState | null
+	if (state?.options.animation.checked) await api().toggle('animation')
 }

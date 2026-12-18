@@ -145,6 +145,8 @@ export interface PropertyDescriptor {
 	type: PropertyType
 	group: string
 	value: string | number | boolean | null
+	/** The selected items have different values (`value` is then null) */
+	mixed?: boolean
 	choices: PropertyChoice[] | null
 	min: number | null
 	max: number | null

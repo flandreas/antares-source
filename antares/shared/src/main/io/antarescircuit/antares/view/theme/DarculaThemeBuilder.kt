@@ -13,8 +13,9 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 		foregroundColor = Color(162, 162, 162),
 		backgroundColor = Color(48, 48, 48))
 
+	// The grid color: a bit brighter than BACKGROUND_FOREGROUND so the grid stays visible on the dark background
 	private val BACKGROUND_COLOR = CompositeColor(
-		foregroundColor = BACKGROUND_FOREGROUND,
+		foregroundColor = Color(44, 44, 44),
 		backgroundColor = BACKGROUND_BACKGROUND,
 		textColor = MAIN_COLOR.textColor
 	)
@@ -62,7 +63,8 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 		backgroundColor = DARK_BUS_FILL_COLOR,
 		textColor = Color.WHITE)
 
-	private val SELECTION_COLOR = CompositeColor(foregroundColor = DARK_SELECTION_COLOR, backgroundColor = MAIN_COLOR.backgroundColor)
+	/** The selection and hover color of the Darcula theme built from now on (the web editor uses one that differs from yellow wires). */
+	var selectionColor = CompositeColor(foregroundColor = DARK_SELECTION_COLOR, backgroundColor = MAIN_COLOR.backgroundColor)
 
 	private val BACKGROUND_STYLE = BasicStyle(color = BACKGROUND_COLOR, stroke = ANNOTATION_STROKE, font = FONT)
 
@@ -75,8 +77,6 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 	private val EDGE_STYLE = EdgeStyle(color = MAIN_COLOR, stroke = EDGE_STROKE, executionStroke = EDGE_EXECUTION_STROKE, busStroke = BUS_STROKE, font = ANNOTATION_FONT)
 
 	private val ANNOTATION_STYLE = BasicStyle(color = MAIN_COLOR, stroke = ANNOTATION_STROKE, font = ANNOTATION_FONT)
-
-	private val SELECTION_STYLE = BasicStyle(color = SELECTION_COLOR)
 
 	private val TOOLTIP_STYLE = BasicStyle(color = TOOLTIP_COLOR, stroke = TOOLTIP_STROKE, font = TOOLTIP_FONT)
 
@@ -108,7 +108,7 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 			messageError = MESSAGE_ERROR_STYLE,
 			messageInfo = MESSAGE_INFO_STYLE,
 			subsystem = SUBSYSTEM_STYLE,
-			selection = SELECTION_STYLE,
+			selection = BasicStyle(color = selectionColor),
 			zero = DARK_ZERO_COLOR,
 			one = DARK_ONE_COLOR,
 			undefined = DARK_UNDEFINED_COLOR,
@@ -119,7 +119,7 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 			overlay = OVERLAY_COLOR,
 			screen = SCREEN_COLOR,
 			shadow = CompositeColor(SHADOW_COLOR, SHADOW_COLOR),
-			hover = SELECTION_COLOR
+			hover = selectionColor
 		)
 	}
 }

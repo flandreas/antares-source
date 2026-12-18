@@ -182,6 +182,18 @@ async function runSuite(browser, engineMode) {
 		const countBeforeWire = await page.evaluate(() => window.engine.state.componentCount)
 		console.log(`  [ok] Placed Input and LED from palette (components=${countBeforeWire})`)
 
+		// Nothing copied yet: Paste is disabled. Both parts selected: their different locations show as "Mixed".
+		assert((await page.evaluate(() => window.engine.state.actions.paste)) === false, 'Paste is disabled before copying')
+		await page.evaluate(() => window.engine.perform('selectAll'))
+		const location = page.locator('#prop-location')
+		await location.waitFor({ state: 'visible', timeout: 10_000 })
+		assert((await location.getAttribute('placeholder')) === 'Mixed' && (await location.inputValue()) === '', 'differing locations show "Mixed"')
+		await page.evaluate(() => window.engine.perform('copy'))
+		await page.waitForFunction(() => window.engine.state.actions.paste === true, null, { timeout: 10_000 })
+		await page.mouse.click(box.x + 40, box.y + box.height - 40)
+		await page.waitForFunction(() => window.engine.state.selectionCount === 0, null, { timeout: 10_000 })
+		console.log('  [ok] Paste follows the clipboard, multi-selection shows "Mixed"')
+
 		// Wire Input pin (cx - 210, cy) to LED pin (cx, cy)
 		await page.mouse.move(cx - 210, cy)
 		await page.mouse.down()

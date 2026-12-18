@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { EmptyState } from '../../EmptyState'
 import { dialogs } from '../../Dialogs'
 import type { DocumentEditorProps } from '../registry'
 import { paramsApi, useParamDefinitions, type ParamDefinition, type ParamDefinitions, type ParamDraft } from './api'
@@ -45,18 +46,15 @@ export function ParamsPanel(_: DocumentEditorProps) {
 							setSelectedName(null)
 						}}
 					>
-						<Plus size={14} /> Add
+						<Plus size={14} /> New parameter
 					</button>
 				</div>
 				{!editable && <div className="hint params-hint">{readOnlyReason()}</div>}
 				{defs.items.length === 0 && !adding ? (
-					<div className="params-empty">
-						<SlidersHorizontal size={18} />
-						<p>
-							Parameters make this circuit generic. Define e.g. a bit width <code>n</code> and use it as <code>=n</code> in
-							properties of its parts; each placed instance can then set its own value.
-						</p>
-					</div>
+					<EmptyState icon={<SlidersHorizontal size={18} />} title="No parameters yet">
+						Parameters make this circuit generic. Define e.g. a bit width <code>n</code> and use it as <code>=n</code> in
+						properties of its parts; each placed instance can then set its own value.
+					</EmptyState>
 				) : (
 					<ul className="params-list" role="listbox" aria-label="Parameters">
 						{defs.items.map((d) => (

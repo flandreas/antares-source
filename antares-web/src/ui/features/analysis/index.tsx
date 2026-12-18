@@ -28,11 +28,16 @@ register(appMenuContributions.simulate, (c) => c.id, {
 register(appMenuContributions.tools, (c) => c.id, {
 	id: 'analysis',
 	entries: (state) => [
-		{ heading: 'Analyze' },
 		{ label: 'Find unconnected ports…', icon: <Unplug size={15} />, disabled: !state.project || state.mode !== 'edit', onSelect: () => void dialogs().then((m) => m.showFindUnconnected()) },
 		{ label: 'Circuit statistics', icon: <ChartColumn size={15} />, disabled: !circuitShown(state), onSelect: () => void dialogs().then((m) => m.showStatistics()) },
 		{ label: 'Propagation delay', icon: <Timer size={15} />, disabled: !editing(state), onSelect: () => void dialogs().then((m) => m.showPropagationDelay()) },
-		{ heading: 'Navigate' },
+	],
+})
+
+// Overviews of the project's structure
+register(appMenuContributions.view, (c) => c.id, {
+	id: 'analysis',
+	entries: (state) => [
 		{ label: 'Sub-circuit hierarchy', icon: <ListTree size={15} />, disabled: !circuitShown(state), onSelect: () => void import('./HierarchyDialog').then((m) => m.showHierarchy()) },
 		{ label: 'Global tunnels', icon: <Waypoints size={15} />, disabled: !state.project, onSelect: () => void import('./TunnelsDialog').then((m) => m.showGlobalTunnels()) },
 	],

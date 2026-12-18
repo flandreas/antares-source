@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { EmptyState } from '../../EmptyState'
 import {
 	ArrowDown,
 	ArrowUp,
@@ -127,13 +128,10 @@ function Scenarios({ state }: { state: ScenarioState }) {
 			)}
 
 			{state.scenarios.length === 0 ? (
-				<div className="empty-small tests-empty">
-					<Milestone size={20} />
-					<p>
-						No scenarios yet. A scenario explains a situation of the circuit, e.g. “Set” or “Reset” of a latch. While
-						simulating, its description is shown when its condition holds; steps highlight parts of the circuit.
-					</p>
-				</div>
+				<EmptyState icon={<Milestone size={18} />} title="No scenarios yet">
+					A scenario explains a situation of the circuit, e.g. “Set” or “Reset” of a latch. While simulating, its
+					description is shown when its condition holds; steps highlight parts of the circuit.
+				</EmptyState>
 			) : (
 				<div className={`feature-list${simulating ? ' simulating' : ''}`} role="tree" aria-label="Scenarios">
 					{state.scenarios.map((s, i) => {
@@ -193,7 +191,7 @@ function Scenarios({ state }: { state: ScenarioState }) {
 			<section className="prop-group feature-settings">
 				<h3>During simulation</h3>
 				<FieldRow label="Show texts" stacked title="When scenario descriptions are shown in the running circuit">
-					<select className="input select" value={state.mode} onChange={(e) => api().setMode(e.target.value)}>
+					<select className="input select" aria-label="Show texts" value={state.mode} onChange={(e) => api().setMode(e.target.value)}>
 						{state.modes.map((m) => (
 							<option key={m.id} value={m.id}>
 								{scenarioModeLabel(m)}
@@ -340,13 +338,10 @@ function Usecases({ state }: { state: ScenarioState }) {
 			)}
 
 			{state.usecases.length === 0 ? (
-				<div className="empty-small tests-empty">
-					<Clapperboard size={20} />
-					<p>
-						No use cases yet. A use case plays a recorded or scripted sequence of clicks and inputs in the simulation, and can
-						check the circuit’s reaction with a test script.
-					</p>
-				</div>
+				<EmptyState icon={<Clapperboard size={18} />} title="No use cases yet">
+					A use case plays a recorded or scripted sequence of clicks and inputs in the simulation, and can check the
+					circuit’s reaction with a test script.
+				</EmptyState>
 			) : (
 				<div className="feature-list" role="listbox" aria-label="Use cases">
 					{state.usecases.map((u) => (

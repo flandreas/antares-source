@@ -135,20 +135,6 @@
 	animation: pulse 1.6s ease-in-out infinite;
 }
 
-.tests-empty {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: var(--space-2);
-	padding: var(--space-5) var(--space-4);
-	text-align: center;
-	line-height: 1.45;
-}
-
-.tests-empty p {
-	margin: 0;
-}
-
 .feature-details {
 	border-top: 1px solid var(--border);
 	margin-top: var(--space-2);
@@ -475,14 +461,6 @@
 }
 
 .script-help code,
-.tests-empty code {
-	padding: 0 3px;
-	border-radius: 3px;
-	background: var(--bg-active);
-	font-family: var(--font-mono);
-	font-size: 11px;
-}
-
 /* ---- Test results dialog */
 
 .test-results {

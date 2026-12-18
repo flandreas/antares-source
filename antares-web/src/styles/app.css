@@ -61,6 +61,16 @@ kbd {
 	font-family: var(--font-ui);
 }
 
+/* Read by screen readers only */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
 .truncate {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -146,13 +156,14 @@ kbd {
 }
 
 .btn-primary {
-	background: var(--accent);
-	border-color: var(--accent);
+	background: var(--accent-fill);
+	border-color: var(--accent-fill);
 	color: var(--accent-text);
 }
 
 .btn-primary:hover:not(:disabled) {
-	background: var(--accent-hover);
+	background: var(--accent-fill-hover);
+	border-color: var(--accent-fill-hover);
 }
 
 .btn-danger {
@@ -514,7 +525,7 @@ kbd {
 }
 
 .segmented button.selected.run {
-	background: var(--run);
+	background: var(--run-fill);
 	color: #fff;
 }
 
@@ -714,6 +725,49 @@ input[type='range'] {
 	color: var(--text-faint);
 }
 
+/* See EmptyState.tsx */
+.empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	padding: var(--space-5) var(--space-4);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	line-height: 1.45;
+	text-align: center;
+	text-wrap: pretty;
+}
+
+.empty-state-icon {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	margin-bottom: 4px;
+	border-radius: 50%;
+	background: var(--bg-active);
+	color: var(--text-muted);
+}
+
+.empty-state strong {
+	color: var(--text);
+	font-weight: 600;
+}
+
+.empty-state p {
+	margin: 0;
+	max-width: 32ch;
+}
+
+.empty-state code {
+	padding: 0 3px;
+	border-radius: 3px;
+	background: var(--bg-active);
+	font-family: var(--font-mono);
+	font-size: 11px;
+}
+
 .empty-small {
 	padding: var(--space-4) var(--space-3);
 	color: var(--text-faint);
@@ -837,8 +891,22 @@ input[type='range'] {
 	flex: 1;
 }
 
+.item-text {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	line-height: 1.3;
+}
+
+.palette-item:has(.item-text) {
+	height: auto;
+	min-height: 40px;
+	padding-top: 4px;
+	padding-bottom: 4px;
+}
+
 .item-detail {
-	max-width: 40%;
 	color: var(--text-faint);
 	font-size: var(--text-xs);
 }
@@ -939,6 +1007,12 @@ input[type='range'] {
 	display: block;
 	outline: none;
 	touch-action: none;
+}
+
+/* Keyboard users see that the canvas has focus (arrow keys move the selection, the context menu key opens the menu) */
+.editor-canvas:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
 }
 
 .editor-canvas.hidden {
@@ -1306,11 +1380,15 @@ input[type='range'] {
 	animation: dive-out 140ms cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* No movement when the system asks for reduced motion: animations and transitions end at once */
 @media (prefers-reduced-motion: reduce) {
-	.pulse,
-	.editor-canvas.dive-in,
-	.editor-canvas.dive-out {
-		animation: none;
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
 	}
 }
 
@@ -1616,6 +1694,13 @@ textarea.input {
 	border-color: var(--focus);
 }
 
+/* The same 2 px ring as buttons, for fields reached with the keyboard */
+.input:focus-visible,
+.search input:focus-visible {
+	border-color: var(--focus);
+	box-shadow: 0 0 0 1px var(--focus);
+}
+
 .input[readonly],
 .input:disabled {
 	background: transparent;
@@ -1699,8 +1784,14 @@ textarea.input {
 	transform: translateX(14px);
 }
 
+.switch input:indeterminate + .switch-track::after {
+	transform: translateX(7px);
+}
+
 .switch input:disabled + .switch-track {
-	opacity: 0.5;
+	opacity: 0.45;
+	/* A disabled switch that is on mustn't look like a warning */
+	filter: saturate(0);
 }
 
 .switch input:focus-visible + .switch-track {
@@ -1812,6 +1903,29 @@ textarea.input {
 	box-shadow: var(--shadow-pop);
 	outline: none;
 	animation: pop-in 110ms var(--ease);
+}
+
+/* Long menus on short screens: the edges with more entries to scroll to fade out */
+.menu.more-above::before,
+.menu.more-below::after {
+	content: '';
+	position: sticky;
+	z-index: 1;
+	display: block;
+	height: 28px;
+	pointer-events: none;
+}
+
+.menu.more-above::before {
+	top: -4px;
+	margin: -4px 0 -24px;
+	background: linear-gradient(var(--bg-raised), transparent);
+}
+
+.menu.more-below::after {
+	bottom: -4px;
+	margin: -24px 0 -4px;
+	background: linear-gradient(transparent, var(--bg-raised));
 }
 
 .menu-item.menu-back {
@@ -2086,7 +2200,7 @@ textarea.input {
 	padding-top: var(--space-4);
 }
 
-.projects-columns h3 {
+.projects-columns h2 {
 	margin-bottom: var(--space-2);
 	color: var(--text-muted);
 	font-size: var(--text-sm);
@@ -2132,7 +2246,7 @@ textarea.input {
 	margin-bottom: var(--space-2);
 }
 
-.projects-section-head h3 {
+.projects-section-head h2 {
 	margin-bottom: 0;
 }
 
@@ -2269,10 +2383,6 @@ textarea.input {
 	padding: 0;
 	background: transparent;
 	flex: 1 1 220px;
-}
-
-.shortcuts-note {
-	font-size: var(--text-xs);
 }
 
 .shortcuts {
@@ -2471,6 +2581,7 @@ textarea.input {
 	}
 
 	.cmd-trigger-label,
+	.cmd-trigger-kbd,
 	.export-btn-label,
 	.export-btn-chevron {
 		display: none;
@@ -2481,6 +2592,16 @@ textarea.input {
 		padding: 0;
 		justify-content: center;
 	}
+
+	/* Only the search icon is left, so it looks like the other icon buttons */
+	.cmd-trigger {
+		width: 30px;
+		padding: 0;
+		margin-right: 0;
+		justify-content: center;
+		border-color: transparent;
+		background: transparent;
+	}
 }
 
 @media (max-width: 1100px) {
@@ -2488,10 +2609,51 @@ textarea.input {
 		--sidebar-w: 232px;
 		--inspector-w: 248px;
 	}
+}
 
-	/* A failed save stays visible at every width */
+/* "Saved" gives way first when the bar gets tight (touch devices have larger buttons); a failed save stays visible */
+@media (max-width: 1100px), (max-width: 1280px) and (pointer: coarse) {
 	.save-status:not(.failed) {
 		display: none;
+	}
+}
+
+/* The keyboard and theme buttons are also in the menu; the names need the room */
+@media (max-width: 900px) {
+	.topbar .optional,
+	.topbar-right .topbar-divider {
+		display: none;
+	}
+
+	.topbar-left > .circuit-name {
+		min-width: 96px;
+	}
+}
+
+/* The project name gives way to the circuit name (the project menu keeps its folder icon), and the mode switch
+   shows icons only */
+@media (max-width: 760px) {
+	.seg-label {
+		display: none;
+	}
+
+	.topbar-center .segmented button {
+		padding: 0 10px;
+	}
+
+	.project-btn .truncate,
+	.project-btn > svg:last-child {
+		display: none;
+	}
+
+	.project-icon {
+		display: block;
+	}
+
+	.topbar-left > .project-btn {
+		flex: none;
+		min-width: 0;
+		padding: 0 6px;
 	}
 }
 
@@ -2681,6 +2843,11 @@ textarea.input {
 		display: none;
 	}
 
+	/* Keeps the empty-canvas card clear of the drawing tools on the left */
+	.canvas-empty {
+		padding: 0 var(--space-3) 0 64px;
+	}
+
 	.app:not(.no-inspector) .canvas-overlay.bottom-right {
 		right: calc(min(var(--inspector-w), 85vw) + var(--space-2));
 	}
@@ -2771,6 +2938,34 @@ textarea.input {
 	.tabs-measure > * {
 		min-height: 40px;
 		padding: 0 6px;
+	}
+
+	/* Rows and fields people tap */
+	.folder-header,
+	.palette-item,
+	.search input,
+	.tree-open,
+	.tree-filter input,
+	.input,
+	.link-btn {
+		min-height: 40px;
+	}
+
+	.palette-item:has(.item-text) {
+		min-height: 44px;
+	}
+
+	/* Keyboard hints mean nothing without a keyboard */
+	.menu-shortcut,
+	.cmd-trigger-kbd {
+		display: none;
+	}
+}
+
+@media (max-width: 460px) {
+	/* "Open project…" in the project menu replaces the brand button */
+	.topbar .brand {
+		display: none;
 	}
 }
 

@@ -64,6 +64,19 @@ class StylableImplTest {
         assertSame(color1, color2)
     }
 
+	@Test
+	fun shouldFollowStyleChangesOfThemeSwitch() {
+		StyleRepository.INSTANCE.registerStyle(StyleType.FIGURE, specifiedStyle)
+		val stylable = StylableImpl(styleProvider = StyleRepository.INSTANCE, styleType = StyleType.FIGURE)
+		assertSame(specifiedStyle.color, stylable.color)
+
+		// A theme switch registers new styles
+		val darkStyle = BasicStyle(color = CompositeColor(Color(200, 200, 200), Color(30, 30, 30)))
+		StyleRepository.INSTANCE.registerStyle(StyleType.FIGURE, darkStyle)
+
+		assertSame(darkStyle.color, stylable.color)
+	}
+
     @Test
     fun shouldUpdateColorForCustomColor() {
         StyleRepository.INSTANCE.registerStyle(StyleType.FIGURE, specifiedStyle)

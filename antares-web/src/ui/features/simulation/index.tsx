@@ -498,7 +498,7 @@ function SimulationSettingsPopover({
 						label="Oscilloscope"
 						checked={opt('oscilloscope').checked}
 						disabled={!opt('oscilloscope').enabled}
-						hint="Part of the circuit, so it is added or removed while editing"
+						hint="Can be added or removed while editing"
 						onChange={() => void toggleOscilloscope(sim)}
 					/>
 					<label className="sim-pop-select-row">

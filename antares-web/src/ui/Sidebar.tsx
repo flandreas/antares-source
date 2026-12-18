@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Library, Plus, Search, X } from 'lucide-react'
 import { dragType, engine } from '../core/engine'
 import type { EditorState, PaletteItem, PaletteNode, ProjectNode } from '../core/types'
@@ -24,11 +24,12 @@ export function Sidebar({
 	tab: SidebarTab
 	onTabChange: (tab: SidebarTab) => void
 	onClose?: () => void
+	/** Called after an item was opened or a component added, e.g. to close the floating sidebar on phones. */
 	onItemOpen?: () => void
 	onInlineCreateState?: (state: 'start' | 'done') => void
 }) {
 	return (
-		<aside className="sidebar">
+		<aside className="sidebar" aria-label="Sidebar">
 			<div className="tabs" role="tablist">
 				<button
 					type="button"
@@ -55,7 +56,7 @@ export function Sidebar({
 				)}
 			</div>
 			{tab === 'components' ? (
-				<Palette state={state} />
+				<Palette state={state} onPlaced={onItemOpen} />
 			) : (
 				<ProjectTree state={state} onItemOpen={onItemOpen} onInlineCreateState={onInlineCreateState} />
 			)}
@@ -65,12 +66,19 @@ export function Sidebar({
 
 /** ---- Palette */
 
-function Palette({ state }: { state: EditorState }) {
+function Palette({ state, onPlaced }: { state: EditorState; onPlaced?: () => void }) {
 	const palette = useEngine(() => engine.palette)
 	const items = useEngine(() => engine.items)
 	const [query, setQuery] = useState('')
 	const [collapsed, setCollapsed] = useStoredState<Record<string, boolean>>('antares.paletteCollapsed', {})
 	const canPlace = !!state.circuit && !state.document && state.mode === 'edit' && state.editable && state.view === 'circuit'
+	// Stable, so the memoized rows don't re-render
+	const onPlacedRef = useRef(onPlaced)
+	onPlacedRef.current = onPlaced
+	const place = useCallback((key: string) => {
+		engine.placeAtCenter(key)
+		onPlacedRef.current?.()
+	}, [])
 
 	const [showLibraries, setShowLibraries] = useState(false)
 	const circuitType = state.circuit?.type
@@ -136,7 +144,7 @@ function Palette({ state }: { state: EditorState }) {
 					aria-label="Search components"
 					onKeyDown={(e) => {
 						if (e.key === 'Escape') setQuery('')
-						if (e.key === 'Enter' && results?.[0] && canPlace) engine.placeAtCenter(results[0].key)
+						if (e.key === 'Enter' && results?.[0] && canPlace) place(results[0].key)
 					}}
 				/>
 				{query && (
@@ -164,7 +172,7 @@ function Palette({ state }: { state: EditorState }) {
 				) : (
 					<div className="palette-list">
 						{results.map((item) => (
-							<PaletteRow key={item.key} item={item} detail={item.folder} disabled={!canPlace} />
+							<PaletteRow key={item.key} item={item} detail={item.folder} disabled={!canPlace} onPlace={place} />
 						))}
 					</div>
 				)
@@ -179,11 +187,12 @@ function Palette({ state }: { state: EditorState }) {
 							collapsed={collapsed}
 							setCollapsed={setCollapsed}
 							disabled={!canPlace}
+							onPlace={place}
 							depth={0}
 							defaultOpen={libraryRoots}
 						/>
 					) : (
-						<PaletteRow key={node.key} item={node} disabled={!canPlace} />
+						<PaletteRow key={node.key} item={node} disabled={!canPlace} onPlace={place} />
 					),
 				)}
 				{state.project && roots.length === 0 && (
@@ -209,10 +218,12 @@ function PaletteFolder({
 	collapsed,
 	setCollapsed,
 	disabled,
+	onPlace,
 	depth,
 	defaultOpen = false,
 }: {
 	defaultOpen?: boolean
+	onPlace: (key: string) => void
 	node: Extract<PaletteNode, { kind: 'folder' }>
 	path: string
 	collapsed: Record<string, boolean>
@@ -245,10 +256,11 @@ function PaletteFolder({
 								collapsed={collapsed}
 								setCollapsed={setCollapsed}
 								disabled={disabled}
+								onPlace={onPlace}
 								depth={depth + 1}
 							/>
 						) : (
-							<PaletteRow key={child.key} item={child} disabled={disabled} />
+							<PaletteRow key={child.key} item={child} disabled={disabled} onPlace={onPlace} />
 						),
 					)}
 				</div>
@@ -264,10 +276,12 @@ const PaletteRow = memo(function PaletteRow({
 	item,
 	detail,
 	disabled,
+	onPlace,
 }: {
 	item: PaletteItem
 	detail?: string
 	disabled: boolean
+	onPlace: (key: string) => void
 }) {
 	const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 	return (
@@ -278,7 +292,7 @@ const PaletteRow = memo(function PaletteRow({
 				draggable={!disabled}
 				aria-disabled={disabled}
 				title={disabled ? item.name : `${item.name} — click to add, or drag onto the circuit`}
-				onClick={() => !disabled && engine.placeAtCenter(item.key)}
+				onClick={() => !disabled && onPlace(item.key)}
 				onContextMenu={(e) => {
 					e.preventDefault()
 					setMenu({ x: e.clientX, y: e.clientY })
@@ -297,13 +311,20 @@ const PaletteRow = memo(function PaletteRow({
 				}}
 			>
 				<Thumbnail itemKey={item.key} kind={item.kind} />
-				<span className="item-name truncate">{item.name}</span>
-				{detail && <span className="item-detail truncate">{detail}</span>}
+				{detail ? (
+					// Search results: the full name (similar names differ at the end) above the folder
+					<span className="item-text">
+						<span className="item-name">{item.name}</span>
+						<span className="item-detail truncate">{detail}</span>
+					</span>
+				) : (
+					<span className="item-name truncate">{item.name}</span>
+				)}
 			</button>
 			{menu && (
 				<Menu
 					entries={[
-						{ label: 'Add to circuit', icon: <Plus size={15} />, disabled, onSelect: () => engine.placeAtCenter(item.key) },
+						{ label: 'Add to circuit', icon: <Plus size={15} />, disabled, onSelect: () => onPlace(item.key) },
 						'separator',
 						...paletteHelpEntries(item.key),
 					]}

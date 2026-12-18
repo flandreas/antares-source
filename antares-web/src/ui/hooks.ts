@@ -47,6 +47,9 @@ export function useEngineCanvas(path: string, args: unknown[] = [], options?: At
 	}, [])
 }
 
+/** Whether the primary pointer is a finger, where keyboard shortcuts and modifier keys aren't available. */
+export const isTouch = window.matchMedia('(pointer: coarse)').matches
+
 /** Whether the platform uses ⌘ (macOS) rather than Ctrl as primary modifier. */
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
