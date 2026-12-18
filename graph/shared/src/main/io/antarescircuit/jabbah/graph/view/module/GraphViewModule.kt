@@ -27,7 +27,9 @@ import io.antarescircuit.jabbah.edit.module.EditModule
 import io.antarescircuit.jabbah.edit.select.BoundingBoxBelowSelectionModel
 import io.antarescircuit.jabbah.edit.select.EditSelectModule
 import io.antarescircuit.jabbah.edit.select.SelectionModelFactory
+import io.antarescircuit.jabbah.edit.select.SelectedColorSelectionModel
 import io.antarescircuit.jabbah.edit.select.selectedColorSelectionModelFactory
+import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.edit.style.EditStyleType
 import io.antarescircuit.jabbah.edit.style.EditTheme
 import io.antarescircuit.jabbah.execution.scheduler.Scheduler
@@ -245,6 +247,12 @@ object GraphViewModule : AbstractModule() {
 		factory.register(SelectionDrawingStrategy.REPLACE, PortViewComponent::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, ControlViewComponent::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, OscilloscopeProbeVerticeView::class, selectedColorSelectionModelFactory)
+		// As it is, marked by its BELOW model: in the selection colours its background would turn into a solid block
+		factory.register(SelectionDrawingStrategy.REPLACE, OscilloscopeView::class) { component ->
+			object : SelectedColorSelectionModel<Component>(component) {
+				override fun draw(context: DrawContext) = component.draw(context)
+			}
+		}
 
 		factory.register(SelectionDrawingStrategy.BELOW, EdgeViewImpl::class) { EdgeViewBelowSelectionModel(it as EdgeView<*>) }
 		factory.register(SelectionDrawingStrategy.BELOW, SubGraphVerticeViewImpl::class) { BoundingBoxBelowSelectionModel(it) }

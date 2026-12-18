@@ -34,6 +34,14 @@ open class RectangularReplaceSelectionModel(
 			}
 		},
 
+		/** Draws the [Component] as it is with its shape in selection color, for images, which the shape would hide. */
+		OUTLINED {
+			override fun draw(component: AbstractRectangularComponent, context: DrawContext) {
+				component.draw(context)
+				SHAPE.draw(component, context)
+			}
+		},
+
 		/** Draws the entire [Component] in selection color.*/
 		COMPONENT {
 			override fun draw(component: AbstractRectangularComponent, context: DrawContext) {

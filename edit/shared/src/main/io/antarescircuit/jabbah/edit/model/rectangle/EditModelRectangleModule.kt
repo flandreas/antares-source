@@ -57,7 +57,7 @@ object EditModelRectangleModule : AbstractModule() {
 		) { RectangularReplaceSelectionModel(it as AbstractRectangularComponent) }
 
 		EditSelectModule.selectionModelFactory.register(SelectionDrawingStrategy.BELOW, ImageComponent::class) { RectangularBelowSelectionModel(it as AbstractRectangularComponent) }
-		EditSelectModule.selectionModelFactory.register(SelectionDrawingStrategy.REPLACE, ImageComponent::class) { RectangularReplaceSelectionModel(it as AbstractRectangularComponent) }
+		EditSelectModule.selectionModelFactory.register(SelectionDrawingStrategy.REPLACE, ImageComponent::class) { RectangularReplaceSelectionModel(it as AbstractRectangularComponent, RectangularReplaceSelectionModel.DrawStrategy.OUTLINED) }
 		EditSelectModule.selectionModelFactory.register(SelectionDrawingStrategy.ABOVE, ImageComponent::class) { RectangularHandleSelectionModel(it as AbstractRectangularComponent) }
 
 	}
