@@ -1,10 +1,11 @@
 // The drawing tools strip (desktop: the drawing toolbar of GraphPanelViewSwing and ContainerToolBarBuilder) with
 // the grid and snap toggles of the desktop's settings toolbar, plus the tools' keyboard shortcuts.
-import { useEffect, type ReactNode } from 'react'
-import { Circle, Grid3x3, Magnet, Microchip, MousePointer2, Square, Type } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Circle, Grid3x3, Magnet, Microchip, MousePointer2, Shapes, Square, Type } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { matches } from '../../commands'
 import { formatShortcut, isTypingTarget } from '../../hooks'
+import { lazyComponent } from '../registry'
 import { toolsApi, type ToolId, type ToolsState } from './api'
 
 /** A line icon in the style of lucide's icons. */
@@ -83,10 +84,15 @@ export function useToolShortcuts(enabled: boolean, inDialog = false) {
 	}, [enabled, inDialog])
 }
 
+const FigurePalette = lazyComponent(() => import('./FigurePalette').then((m) => m.FigurePalette))
+
 /** The vertical strip of drawing tools and snap toggles for the editor described by [tools]. */
 export function ToolStrip({ tools, className = '' }: { tools: ToolsState; className?: string }) {
 	const disabled = !tools.toolsEnabled
 	const hint = toolHints[tools.tool]
+	const [figures, setFigures] = useState(false)
+	const closeFigures = useCallback(() => setFigures(false), [])
+	const showFigures = figures && !disabled && tools.target !== 'circuit'
 	return (
 		<div className={`tool-strip ${className}`} role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
 			{tools.tools.map((id) => {
@@ -106,6 +112,19 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 					</button>
 				)
 			})}
+			{tools.target !== 'circuit' && (
+				<button
+					type="button"
+					className={`icon-btn figure-toggle${showFigures ? ' active' : ''}`}
+					aria-pressed={showFigures}
+					aria-haspopup="dialog"
+					disabled={disabled}
+					title="Figures: gate shapes, multiplexer, ALU, …"
+					onClick={() => setFigures(!figures)}
+				>
+					<Shapes size={16} />
+				</button>
+			)}
 			<span className="tool-strip-divider" />
 			<button
 				type="button"
@@ -127,7 +146,8 @@ export function ToolStrip({ tools, className = '' }: { tools: ToolsState; classN
 			>
 				<Magnet size={16} />
 			</button>
-			{hint && !disabled && <div className="tool-strip-hint">{hint}</div>}
+			{hint && !disabled && !showFigures && <div className="tool-strip-hint">{hint}</div>}
+			{showFigures && <FigurePalette onClose={closeFigures} />}
 		</div>
 	)
 }

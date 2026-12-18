@@ -54,7 +54,7 @@ function BottomPanelContent({ state, tab }: DocumentEditorProps & { tab: BottomT
 					<button
 						type="button"
 						className="icon-btn small"
-						title={tab === 'issues' ? 'Clear issues' : 'Clear log'}
+						title={tab === 'issues' ? 'Clear the issues found while simulating' : 'Clear log'}
 						onClick={() => (tab === 'issues' ? analysisApi.clearIssues() : analysisApi.clearLog())}
 					>
 						<Trash2 size={14} />
@@ -78,8 +78,8 @@ function IssuesList({ issues }: { issues: Issue[] | undefined }) {
 			<div className="analysis-empty">
 				{/* One paragraph, as the container lays out its children in a row */}
 				<p>
-					No issues. Problems found while simulating, and the results of <em>Find unconnected ports</em>, are listed
-					here.
+					No issues. Unconnected inputs and design errors such as mismatched bit widths show up here while you edit,
+					together with problems found while simulating.
 				</p>
 			</div>
 		)

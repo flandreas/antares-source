@@ -1,5 +1,5 @@
 import { type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, SkipForward, Square } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Square } from 'lucide-react'
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import { remeasureCanvases } from '../core/canvasHost'
 import type { EditorState } from '../core/types'
@@ -364,6 +364,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										title={`Step to the next clock edge or breakpoint (${formatShortcut('Mod+.')})`}
 									>
 										<SkipForward size={16} />
+									</button>
+									<button
+										type="button"
+										className="icon-btn"
+										onClick={() => void command('restart').run()}
+										title={`Restart from the beginning (${formatShortcut(command('restart').shortcut ?? '')})`}
+									>
+										<RotateCcw size={15} />
 									</button>
 									<button
 										type="button"

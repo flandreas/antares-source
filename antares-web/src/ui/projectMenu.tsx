@@ -8,6 +8,9 @@ import { closeLibrary, exportLibrary, renameLibrary } from './features/library/a
 import { recentProjects } from './places'
 import { deleteProject, duplicateProject, exportCircuitImage, exportProject, importProject, newProject, renameProject } from './projectActions'
 
+/** Shows the projects screen. */
+export const PROJECTS_SHORTCUT = 'Mod+Alt+O'
+
 /** Exports the open project, or the open library, as file. */
 export function exportOpen() {
 	const project = engine.state.project
@@ -51,7 +54,7 @@ export function projectMenuEntries(state: EditorState, showProjects: () => void)
 		.filter((p) => p !== undefined)
 	return [
 		{ label: 'New project…', icon: <FilePlus2 size={15} />, onSelect: () => void newProject() },
-		{ label: 'Open project…', icon: <FolderOpen size={15} />, onSelect: showProjects },
+		{ label: 'Open project…', icon: <FolderOpen size={15} />, shortcut: PROJECTS_SHORTCUT, onSelect: showProjects },
 		...(others.length > 0
 			? ([{ heading: 'Recent' }, ...others.slice(0, 6).map((p) => ({ label: p.name, onSelect: () => void engine.openProject(p.uuid) }))] as MenuEntry[])
 			: []),

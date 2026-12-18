@@ -432,6 +432,17 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 		return () => engine.setDraft(owner, null)
 	}, [dirty])
 
+	// The names of the other tunnels, for a tunnel's name (loaded when the field is focused)
+	const [tunnelNames, setTunnelNames] = useState<string[] | null>(null)
+	const isTunnelName = p.key === 'tunnelName' && !readOnly
+	useEffect(() => {
+		if (!isTunnelName || !focused) return
+		let cancelled = false
+		void engine.api.analysis.tunnelNames().then((json) => !cancelled && setTunnelNames(JSON.parse(json) as string[]))
+		return () => {
+			cancelled = true
+		}
+	}, [isTunnelName, focused])
 	const numeric = p.type === 'integer' || p.type === 'number'
 	// Bounds beyond JS's exact integers are the 64-bit limits, shown as unbounded
 	const bound = (b: number | null, infinite: string) => (b === null || Math.abs(b) > Number.MAX_SAFE_INTEGER ? infinite : b)
@@ -546,10 +557,11 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			/>
 		)
 	}
-	return (
+	const field = (
 		<input
 			{...common}
 			ref={input}
+			list={tunnelNames ? `${id}-names` : undefined}
 			type={numeric ? 'number' : 'text'}
 			min={p.min ?? undefined}
 			max={p.max ?? undefined}
@@ -565,5 +577,20 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 				}
 			}}
 		/>
+	)
+	if (!tunnelNames) return field
+	// Tunnels connect by name, so a typo silently splits the net: suggest the names in use and point out new ones
+	const typed = value.trim()
+	const isNew = focused && typed !== '' && typed !== external && !tunnelNames.includes(typed)
+	return (
+		<>
+			{field}
+			<datalist id={`${id}-names`}>
+				{tunnelNames.map((n) => (
+					<option key={n} value={n} />
+				))}
+			</datalist>
+			{isNew && <div className="prop-hint">No other tunnel has this name yet</div>}
+		</>
 	)
 }

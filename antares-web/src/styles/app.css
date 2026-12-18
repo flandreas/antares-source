@@ -1584,6 +1584,12 @@ input[type='range'] {
 	min-width: 0;
 }
 
+.prop-hint {
+	margin-top: 4px;
+	font-size: var(--text-xs);
+	color: var(--warn);
+}
+
 .prop-static {
 	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;

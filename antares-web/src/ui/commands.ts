@@ -4,6 +4,7 @@ import type { ActionName, EditorState } from '../core/types'
 import { bottomPanel } from './features/analysis/store'
 import { isMac } from './hooks'
 import { showToast } from './Toasts'
+import { newCircuit } from './projectActions'
 
 export interface Command {
 	id: string
@@ -135,12 +136,32 @@ export const commands: Command[] = [
 		run: () => engine.togglePause(),
 	},
 	{
+		id: 'restart',
+		label: 'Restart simulation',
+		group: 'Simulation',
+		shortcut: 'Mod+Shift+Enter',
+		enabled: (s) => s.mode === 'simulate',
+		run: async () => {
+			await engine.setSimulating(false)
+			await startSimulation()
+		},
+	},
+	{
 		id: 'step',
 		label: 'Single step',
 		group: 'Simulation',
 		shortcut: 'Mod+.',
 		enabled: (s) => s.mode === 'simulate',
 		run: () => engine.step(),
+	},
+	{
+		id: 'newCircuit',
+		label: 'New circuit',
+		group: 'General',
+		// Mod+N opens a browser window and can't be taken over
+		shortcut: 'Alt+N',
+		enabled: (s) => !!s.project && s.mode === 'edit',
+		run: () => void newCircuit(),
 	},
 	{
 		id: 'save',

@@ -1,6 +1,6 @@
 // Truth tables, boolean expressions, circuit analysis and synthesis.
 import { ScanSearch, Sigma, Table2 } from 'lucide-react'
-import { documentEditors, documentInspectors, lazyComponent, newItemActions, projectMenuActions, register } from '../registry'
+import { appMenuContributions, documentEditors, documentInspectors, lazyComponent, newItemActions, register } from '../registry'
 import './truthtable.css'
 
 const dialogs = () => import('./dialogs')
@@ -16,11 +16,16 @@ register(newItemActions, (a) => a.label,
 	{ label: 'Truth table…', icon: <Table2 size={15} />, run: newTruthTable },
 	{ label: 'Boolean expressions…', icon: <Sigma size={15} />, run: newExpression },
 )
-register(projectMenuActions, (a) => a.label, {
-	label: 'Analyze circuit…',
-	icon: <ScanSearch size={15} />,
-	enabled: (s) => !!s.circuit && s.circuit.type === 'Digital' && !s.document,
-	run: analyseCircuit,
+register(appMenuContributions.tools, (c) => c.id, {
+	id: 'analyse-circuit',
+	entries: (s) => [
+		{
+			label: 'Analyze circuit…',
+			icon: <ScanSearch size={15} />,
+			disabled: !s.circuit || s.circuit.type !== 'Digital' || !!s.document,
+			onSelect: () => void analyseCircuit(),
+		},
+	],
 })
 documentEditors.truthTable = TruthTableEditor
 documentInspectors.truthTable = TruthTableInspector

@@ -5,10 +5,12 @@ import { DialogFrame } from './Dialogs'
 import { shortcutDocs } from './features/registry'
 import { formatShortcut } from './hooks'
 import { useConnectMethod, wiringHints } from './Preferences'
+import { PROJECTS_SHORTCUT } from './projectMenu'
 
 /** Canvas gestures and global shortcuts not tied to a single command entry. */
 const extraShortcuts = (wiring: ReturnType<typeof wiringHints>) => [
 	{ group: 'View', label: 'Toggle sidebar', keys: formatShortcut('Mod+\\') },
+	{ group: 'General', label: 'Open a project', keys: formatShortcut(PROJECTS_SHORTCUT) },
 	{ group: 'Help', label: 'Keyboard shortcuts', keys: '?' },
 	{ group: 'Canvas', label: 'Pan', keys: 'Space + drag, scroll, or two-finger swipe' },
 	{ group: 'Canvas', label: 'Zoom at pointer', keys: `Pinch or ${formatShortcut('Mod')} + scroll` },
