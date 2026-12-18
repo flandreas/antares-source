@@ -64,7 +64,10 @@ internal class WebMemoryContentsCommand(
 	}
 }
 
-/** Changes the address or data width of the open [MemoryStorable] (desktop: `MemoryStorableBeanInfo`). */
+/**
+ * Changes the address or data width of the open [MemoryStorable] (desktop: `MemoryStorableBeanInfo`). Shrinking
+ * cuts off what no longer fits: the upper bits of every value, or the cells above the last address.
+ */
 internal class WebMemoryWidthCommand(
 	private val storable: () -> MemoryStorable,
 	private val isAddress: Boolean,
@@ -72,15 +75,31 @@ internal class WebMemoryWidthCommand(
 ) : AbstractCommand(if (isAddress) "element.property.addressBitWidth.name" else "element.property.dataBitWidth.name"), Undoable {
 
 	private var oldValue: BitWidth? = null
+	/** The contents before a shrink, restored on undo. */
+	private var oldContents: Memory? = null
 
 	override fun execute() {
 		val s = storable()
-		oldValue = if (isAddress) s.addressWidth else s.dataWidth
+		val old = if (isAddress) s.addressWidth else s.dataWidth
+		oldValue = old
+		if (newValue.width < old.width) {
+			oldContents = s.memory.copy()
+			val truncated = Memory()
+			val cells = s.memory.getNonZeroCells()
+			while (cells.hasNext()) {
+				val cell = cells.next()
+				if (isAddress && cell.address.toULong() > newValue.maxValue) continue
+				val value = if (isAddress) cell.value else cell.value and newValue.maxValue
+				truncated.writeCommentedValue(cell.address, value, cell.comment)
+			}
+			s.memory.replaceWith(truncated)
+		}
 		set(newValue)
 	}
 
 	override fun undo() {
 		set(oldValue!!)
+		oldContents?.let { storable().memory.replaceWith(it) }
 	}
 
 	private fun set(value: BitWidth) {

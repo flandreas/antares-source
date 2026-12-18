@@ -282,14 +282,13 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 	/** Sets the address width (in bits) of the open memory item as undoable change. */
 	fun setAddressWidth(width: Int) = setWidth(true, width)
 
-	/** Sets the data width (in bits) of the open memory item; fails if existing values don't fit. */
+	/** Sets the data width (in bits) of the open memory item; shrinking cuts off the upper bits of every value. */
 	fun setDataWidth(width: Int) = setWidth(false, width)
 
 	private fun setWidth(isAddress: Boolean, width: Int) = ctx.guarded(Unit) {
 		val t = documentTarget()?.takeIf { it.editable } ?: return@guarded
 		val storable = t.addressable as MemoryStorable
 		val bitWidth = BitWidth.of(width)
-		if (!isAddress) storable.validateDataBitWidth(bitWidth)
 		if ((if (isAddress) storable.addressWidth else storable.dataWidth) == bitWidth) return@guarded
 		run(t, WebMemoryWidthCommand({ ctx.dataController().data!!.content as MemoryStorable }, isAddress, bitWidth))
 	}
