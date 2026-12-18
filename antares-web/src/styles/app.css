@@ -1668,6 +1668,51 @@ input[type='range'] {
 	color: var(--warn);
 }
 
+/* Suggestions under a text field, e.g. tunnel names in use (Inspector's TextField) */
+.combobox {
+	position: relative;
+}
+
+.combobox-list {
+	position: absolute;
+	top: calc(100% + 2px);
+	left: 0;
+	right: 0;
+	z-index: 20;
+	max-height: 180px;
+	overflow-y: auto;
+	margin: 0;
+	padding: 4px;
+	list-style: none;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--bg-raised);
+	box-shadow: var(--shadow-pop);
+}
+
+.combobox-list li {
+	padding: 4px 8px;
+	border-radius: var(--radius-sm);
+	font-size: var(--text-sm);
+	cursor: default;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.combobox-list li:hover,
+.combobox-list li.active {
+	background: var(--bg-active);
+}
+
+.prop-hint .link-btn {
+	padding: 0;
+	font-size: inherit;
+	color: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
 .prop-static {
 	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;

@@ -470,6 +470,12 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 	// The names of the other tunnels, for a tunnel's name (loaded when the field is focused)
 	const [tunnelNames, setTunnelNames] = useState<string[] | null>(null)
 	const isTunnelName = p.key === 'tunnelName' && !readOnly
+	const [activeSuggestion, setActiveSuggestion] = useState(-1)
+	const [suggestionsClosed, setSuggestionsClosed] = useState(false)
+	useEffect(() => {
+		if (focused) setSuggestionsClosed(false)
+		setActiveSuggestion(-1)
+	}, [focused])
 	useEffect(() => {
 		if (!isTunnelName || !focused) return
 		let cancelled = false
@@ -593,19 +599,57 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 			/>
 		)
 	}
+	// Tunnels connect by name, so a typo silently splits the net: suggest the other names in use (a combobox) and point
+	// out new names, or a name in use with other capitals
+	const typed = value.trim()
+	const suggestions =
+		tunnelNames && focused && !suggestionsClosed
+			? tunnelNames.filter((n) => n !== external && n !== typed && n.toLowerCase().includes(typed.toLowerCase()))
+			: []
+	const pick = (name: string) => {
+		setValue(name)
+		setSuggestionsClosed(true)
+		// Commits once the picked name is rendered
+		requestAnimationFrame(() => input.current?.blur())
+	}
+	const listId = `${id}-names`
 	const field = (
 		<input
 			{...common}
 			ref={input}
-			list={tunnelNames ? `${id}-names` : undefined}
+			role={tunnelNames ? 'combobox' : undefined}
+			aria-autocomplete={tunnelNames ? 'list' : undefined}
+			aria-expanded={tunnelNames ? suggestions.length > 0 : undefined}
+			aria-controls={suggestions.length > 0 ? listId : undefined}
+			aria-activedescendant={suggestions[activeSuggestion] ? `${listId}-${activeSuggestion}` : undefined}
+			autoComplete={tunnelNames ? 'off' : undefined}
 			type={numeric ? 'number' : 'text'}
 			min={p.min ?? undefined}
 			max={p.max ?? undefined}
 			step={p.type === 'integer' ? 1 : 'any'}
 			placeholder={p.mixed ? t('mixed') : numeric && p.optional ? t('none') : undefined}
 			inputMode={numeric ? 'decimal' : undefined}
-			onChange={(e) => setValue(e.target.value)}
+			onChange={(e) => {
+				setValue(e.target.value)
+				setSuggestionsClosed(false)
+				setActiveSuggestion(-1)
+			}}
 			onKeyDown={(e) => {
+				if (suggestions.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+					e.preventDefault()
+					const n = suggestions.length
+					setActiveSuggestion(e.key === 'ArrowDown' ? (activeSuggestion + 1) % n : activeSuggestion <= 0 ? n - 1 : activeSuggestion - 1)
+					return
+				}
+				if (e.key === 'Enter' && suggestions[activeSuggestion]) {
+					e.preventDefault()
+					pick(suggestions[activeSuggestion])
+					return
+				}
+				if (e.key === 'Escape' && suggestions.length > 0) {
+					setSuggestionsClosed(true)
+					return
+				}
 				if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
 				if (e.key === 'Escape') {
 					reverting.current = true
@@ -615,18 +659,40 @@ function TextField({ id, property: p, readOnly, isCircuit }: { id: string; prope
 		/>
 	)
 	if (!tunnelNames) return field
-	// Tunnels connect by name, so a typo silently splits the net: suggest the names in use and point out new ones
-	const typed = value.trim()
 	const isNew = focused && typed !== '' && typed !== external && !tunnelNames.includes(typed)
+	const sameButCase = isNew ? tunnelNames.find((n) => n.toLowerCase() === typed.toLowerCase()) : undefined
 	return (
-		<>
+		<div className="combobox">
 			{field}
-			<datalist id={`${id}-names`}>
-				{tunnelNames.map((n) => (
-					<option key={n} value={n} />
-				))}
-			</datalist>
-			{isNew && <div className="prop-hint">{t('newTunnelName')}</div>}
-		</>
+			{suggestions.length > 0 && (
+				<ul className="combobox-list" id={listId} role="listbox" aria-label={t('tunnelNamesInUse')}>
+					{suggestions.map((n, i) => (
+						<li
+							key={n}
+							id={`${listId}-${i}`}
+							role="option"
+							aria-selected={i === activeSuggestion}
+							className={i === activeSuggestion ? 'active' : undefined}
+							// Keeps the focus in the field, which commits on blur
+							onPointerDown={(e) => e.preventDefault()}
+							onClick={() => pick(n)}
+						>
+							{n}
+						</li>
+					))}
+				</ul>
+			)}
+			{sameButCase ? (
+				<div className="prop-hint">
+					{t('tunnelNameCase')}{' '}
+					<button type="button" className="link-btn" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(sameButCase)}>
+						{sameButCase}
+					</button>
+					?
+				</div>
+			) : (
+				isNew && <div className="prop-hint">{t('newTunnelName')}</div>
+			)}
+		</div>
 	)
 }
