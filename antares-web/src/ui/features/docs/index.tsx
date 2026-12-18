@@ -6,7 +6,7 @@ import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { EmptyState } from '../../EmptyState'
 import type { MenuEntry } from '../../Menu'
-import { useQuery, useStoredState } from '../../hooks'
+import { useEngine, useQuery, useStoredState } from '../../hooks'
 import { sessionQuery } from '../help/sessionQuery'
 import { circuitPanels, dialogViews, type DialogViewProps, register } from '../registry'
 import { t } from '../../../i18n/en/docs'
@@ -121,18 +121,28 @@ type Mode = 'write' | 'preview'
 function DocsPanel() {
 	const docs = useCircuitDocs()
 	const [mode, setMode] = useStoredState<Mode>('antares.docs.mode', 'preview')
+	// A circuit without documentation opens in Write, ready to type (also while typing its first words), until a mode
+	// is chosen; by circuit
+	const circuit = useEngine(() => engine.state.circuit?.uuid) ?? ''
+	const writeFirst = useRef(new Map<string, boolean>()).current
+	const [, rerender] = useState(0)
+	if (docs && !writeFirst.has(circuit)) writeFirst.set(circuit, !docs.text.trim())
 	const { draft, change, blur } = useDocsDraft(docs?.text ?? '')
 	if (docs === undefined) return <div className="docs-panel" />
 	if (!docs) return <div className="inspector-empty">{t('openCircuit')}</div>
 	const editable = docs.editable
-	const shown: Mode = editable ? mode : 'preview'
+	const shown: Mode = !editable ? 'preview' : writeFirst.get(circuit) ? 'write' : mode
 	return (
 		<div className="docs-panel">
 			<div className="docs-toolbar">
 				{editable ? (
 					<div className="segmented small" role="tablist" aria-label={t('mode')}>
 						{(['write', 'preview'] as const).map((m) => (
-							<button key={m} type="button" role="tab" aria-selected={shown === m} className={shown === m ? 'selected' : ''} onClick={() => setMode(m)}>
+							<button key={m} type="button" role="tab" aria-selected={shown === m} className={shown === m ? 'selected' : ''} onClick={() => {
+									writeFirst.set(circuit, false)
+									setMode(m)
+									rerender((n) => n + 1)
+								}}>
 								{m === 'write' ? t('write') : t('preview')}
 							</button>
 						))}
