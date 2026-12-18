@@ -94,7 +94,6 @@ export const en = {
 	about: 'About Antares',
 	findCommand: 'Find command…',
 	export: 'Export',
-	back: 'Back',
 	mainMenu: 'Main menu',
 	menu: 'Menu',
 

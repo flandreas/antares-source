@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState, SideView } from '../core/types'
-import { useEngineCanvas } from './hooks'
+import { useEngineCanvas } from './engineCanvas'
 import { t } from '../i18n/en/common'
 
 /** Sub-circuits opened in their own views, stacked next to the circuit (like the desktop's side panels). */

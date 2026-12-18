@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { AttachOptions } from '../core/canvasHost'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { engine } from '../core/engine'
 import { language } from '../i18n'
 
@@ -28,24 +27,6 @@ export function useQuery<T>(path: string, ...args: unknown[]): T | undefined {
 	const argsKey = JSON.stringify(args)
 	useEffect(() => engine.watch(segments, args), [path, argsKey]) // eslint-disable-line react-hooks/exhaustive-deps
 	return useEngine(() => engine.value<T>(segments, args))
-}
-
-/**
- * A ref for a `<canvas>` that the engine draws, bound with the Kotlin method at [path] (e.g. 'bindSideCanvas')
- * called with [args] and the canvas. Each canvas element is handed over once and released when it unmounts.
- */
-export function useEngineCanvas(path: string, args: unknown[] = [], options?: AttachOptions): (canvas: HTMLCanvasElement | null) => void {
-	const detach = useRef<(() => void) | null>(null)
-	const latest = useRef({ path, args, options })
-	latest.current = { path, args, options }
-	return useCallback((canvas: HTMLCanvasElement | null) => {
-		detach.current?.()
-		detach.current = null
-		if (canvas) {
-			const { path, args, options } = latest.current
-			detach.current = engine.attachCanvas(canvas, path.split('.'), args, options)
-		}
-	}, [])
 }
 
 /** Whether the primary pointer is a finger, where keyboard shortcuts and modifier keys aren't available. */

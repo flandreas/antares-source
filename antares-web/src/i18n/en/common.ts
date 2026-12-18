@@ -8,6 +8,7 @@ export const en = {
 	yes: 'Yes',
 	no: 'No',
 	dismiss: 'Dismiss',
+	back: 'Back',
 	enterName: 'Please enter a name.',
 	text: 'Text',
 	toFinish: (keys: string) => `${keys} to finish`,

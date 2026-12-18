@@ -1,10 +1,9 @@
 // The page's handle on the engine worker, which runs the Kotlin editor, simulation and drawing (see engineHost.ts).
 // Reads come from snapshots the worker pushes after every change (watched queries); writes are asynchronous calls.
 import type * as lib from 'jabbah-antares'
-import { attachCanvas, type AttachOptions, type CanvasPort } from './canvasHost'
+import type { CanvasPort } from './canvasHost'
 import type { SaveStatus } from './fileStore'
 import type { CanvasBinding, CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, SampleEntry, ToWorker } from './protocol'
-import { dataUrlMimeType, svgSize } from './dataUrl'
 import { engineSettings } from './settings'
 import { TabLock } from './tabLock'
 import { language, locale } from '../i18n'
@@ -491,11 +490,6 @@ export class Engine implements CanvasPort {
 
 	/** ---- Canvases */
 
-	/** Hands [canvas] to the engine for the Kotlin bind method at [path]; returns a function that detaches it. */
-	attachCanvas(canvas: HTMLCanvasElement, path: string[], args: unknown[] = [], options?: AttachOptions): () => void {
-		return attachCanvas(this, canvas, { path, args }, options)
-	}
-
 	attach(canvas: OffscreenCanvas, binding: CanvasBinding, metrics: CanvasMetrics): number {
 		const id = ++this.canvasId
 		this.send({ t: 'canvas', id, canvas, binding, ...metrics }, [canvas])
@@ -758,6 +752,7 @@ async function decodeImage(url: string): Promise<ImageBitmap> {
 	image.crossOrigin = 'anonymous'
 	image.src = url
 	await image.decode()
+	const { dataUrlMimeType, svgSize } = await import('./dataUrl')
 	const svg = url.startsWith('data:') && dataUrlMimeType(url) === 'image/svg+xml' ? svgSize(url) : null
 	if (!svg) return createImageBitmap(image)
 	// SVGs: rasterize at the size the editor assumes for them (browsers report 300×150 for SVGs with only a viewBox,

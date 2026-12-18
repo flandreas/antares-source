@@ -90,7 +90,6 @@ export default {
 	about: 'Über Antares',
 	findCommand: 'Befehl suchen…',
 	export: 'Exportieren',
-	back: 'Zurück',
 	mainMenu: 'Hauptmenü',
 	menu: 'Menü',
 

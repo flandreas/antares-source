@@ -31,16 +31,6 @@
 	cursor: default;
 }
 
-.tt-toolbar-group {
-	display: flex;
-	gap: 2px;
-}
-
-.tt-toolbar-group .icon-btn {
-	width: 28px;
-	height: 28px;
-}
-
 .tt-spacer {
 	flex: 1;
 }

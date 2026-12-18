@@ -2,7 +2,7 @@ import { useEffect, useState, type DragEvent } from 'react'
 import { BookMarked, BookOpen, Copy, Download, FilePlus2, FolderOpen, Moon, MoreHorizontal, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { ProjectNode } from '../core/types'
-import { AntaresMark } from './TopBar'
+import { AntaresMark } from './AntaresMark'
 import { DialogFrame } from './Dialogs'
 import { closeAllMenus, MenuButton, type MenuEntry } from './Menu'
 import {
@@ -20,7 +20,7 @@ import { useEditorState, useEngine } from './hooks'
 import { byRecency } from './places'
 import { useUserLibraries } from './features/library/api'
 import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary } from './features/library/actions'
-import { createLibrary } from './features/library/LibraryManager'
+import { editorReady } from './editorLoader'
 import { t } from '../i18n/en/projects'
 
 function countCircuits(nodes: ProjectNode[] | null): number {
@@ -96,10 +96,12 @@ export function ProjectsScreen({
 		if (offline) void engine.offlineSamples().then(setStoredSamples)
 	}, [offline])
 
-	// Close once an action opened a project or library (actions can be cancelled, e.g. at a name prompt)
+	// Close once an action opened a project or library (actions can be cancelled, e.g. at a name prompt). Projects
+	// open once the editor is there; imports wait for it themselves, after the file picker (see importFiles).
 	const run = async (key: string, action: () => Promise<void> | void) => {
 		setBusy(key)
 		try {
+			if (key !== 'import') await editorReady()
 			await action()
 		} finally {
 			setBusy(null)
@@ -131,8 +133,10 @@ export function ProjectsScreen({
 	}
 
 	const createNewLibrary = async () => {
+		const { createLibrary } = await import('./features/library/LibraryManager')
 		const uuid = await createLibrary()
 		if (uuid) {
+			await editorReady()
 			await openLibrary(uuid)
 			onClose()
 		}

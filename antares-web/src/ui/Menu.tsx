@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { formatShortcut } from './hooks'
-import { t } from '../i18n/en/menus'
+import { t } from '../i18n/en/common'
 
 /** Active floating menus and popovers; opening a new one or a modal closes the others. */
 const openMenuClosers = new Set<() => void>()

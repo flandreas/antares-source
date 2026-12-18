@@ -10,6 +10,7 @@ import { useMediaQuery } from './hooks'
 import { newCircuit, newProject } from './projectActions'
 import { language } from '../i18n'
 import { t } from '../i18n/en/menus'
+import { t as common } from '../i18n/en/common'
 
 export interface MenuBarActions {
 	showProjects: () => void
@@ -234,7 +235,7 @@ function CompactMenu({ state, actions }: { state: EditorState; actions: MenuBarA
 		if (id === 'export') {
 			return [
 				{
-					label: t('back'),
+					label: common('back'),
 					icon: <ArrowLeft size={15} />,
 					back: true,
 					keepOpen: true,
@@ -246,7 +247,7 @@ function CompactMenu({ state, actions }: { state: EditorState; actions: MenuBarA
 		}
 		return [
 			{
-				label: t('back'),
+				label: common('back'),
 				icon: <ArrowLeft size={15} />,
 				back: true,
 				keepOpen: true,

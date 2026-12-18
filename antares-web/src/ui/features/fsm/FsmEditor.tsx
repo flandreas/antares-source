@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowUpRight, Circle, Cpu, Lock, Maximize, Minus, MousePointer2, Plus, Table2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
+import { attachCanvas } from '../../../core/canvasHost'
 import { isTypingTarget, useThemeName } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
 import { fsmApi, useFsmState, type FsmTool } from './api'
@@ -28,7 +29,7 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 		canvas.className = 'editor-canvas'
 		canvas.setAttribute('aria-label', t('editor'))
 		host.current!.prepend(canvas)
-		const detach = engine.attachCanvas(canvas, ['fsm', 'bindCanvas'])
+		const detach = attachCanvas(engine, canvas, { path: ['fsm', 'bindCanvas'], args: [] })
 		return () => {
 			detach()
 			void fsmApi.kotlin.unbind()

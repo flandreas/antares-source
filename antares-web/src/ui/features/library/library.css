@@ -319,14 +319,6 @@
 	font-size: var(--text-sm);
 }
 
-.dialog-p {
-	margin: 0 0 var(--space-2);
-}
-
-.library-warning {
-	color: var(--warn);
-}
-
 /* ---- Component libraries dialog */
 
 .library-section {

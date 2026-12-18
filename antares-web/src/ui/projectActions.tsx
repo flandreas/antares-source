@@ -3,9 +3,10 @@ import { engine } from '../core/engine'
 import { DialogFrame, dialogs } from './Dialogs'
 import type { ItemKind, ProjectItem, ProjectNode } from '../core/types'
 import { showToast } from './Toasts'
-import { keepVersion } from './features/history'
+import { keepVersion } from './features/history/api'
 import { libraryApi } from './features/library/api'
 import { containsItem } from './places'
+import { editorReady } from './editorLoader'
 import { language } from '../i18n'
 import { t } from '../i18n/en/projects'
 
@@ -194,6 +195,8 @@ export function pickFiles(extensions: string): Promise<void> {
  */
 export async function importFiles(files: File[]): Promise<void> {
 	if (files.length === 0) return
+	// Imported projects are opened in the editor
+	await editorReady()
 	let entries: Array<{ name: string; data: () => Promise<Uint8Array> }> = files.map((f) => ({
 		name: f.name,
 		data: async () => new Uint8Array(await f.arrayBuffer()),

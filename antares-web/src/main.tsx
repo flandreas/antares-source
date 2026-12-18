@@ -4,7 +4,6 @@ import { updates } from './core/updates'
 import { loadLanguage } from './i18n'
 import { App, boot } from './ui/App'
 import { installTabListKeyboard } from './ui/a11y'
-import './ui/features'
 import './styles/tokens.css'
 import './styles/app.css'
 

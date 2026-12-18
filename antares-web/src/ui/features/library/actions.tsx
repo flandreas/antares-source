@@ -3,7 +3,6 @@ import { engine } from '../../../core/engine'
 import { dialogs } from '../../Dialogs'
 import { download, fileNameOf, itemNames, offerUndo, pickFiles, UNDO_TIME } from '../../projectActions'
 import { libraryApi, type Translations, type TreeNode } from './api'
-import { FolderPropertiesDialog } from './FolderPropertiesDialog'
 import { recentProjects } from '../../places'
 import { language } from '../../../i18n'
 import { t } from '../../../i18n/en/library'
@@ -62,6 +61,7 @@ export async function renameFolder(path: string, current: string): Promise<void>
 export async function folderProperties(path: string, editable: boolean): Promise<void> {
 	const info = await libraryApi.folder(path)
 	if (!info) return
+	const { FolderPropertiesDialog } = await import('./FolderPropertiesDialog')
 	const name = await dialogs.custom<Translations>((done) => <FolderPropertiesDialog info={info} editable={editable} done={done} />)
 	if (name) await libraryApi.renameFolder(path, name)
 }

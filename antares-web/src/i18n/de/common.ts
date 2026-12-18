@@ -8,6 +8,7 @@ export default {
 	yes: 'Ja',
 	no: 'Nein',
 	dismiss: 'Ausblenden',
+	back: 'Zurück',
 	enterName: 'Bitte gib einen Namen ein.',
 	text: 'Text',
 	toFinish: (keys) => `${keys} zum Beenden`,
