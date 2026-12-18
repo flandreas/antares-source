@@ -54,10 +54,20 @@ function modifiers(e: MouseEvent | KeyboardEvent) {
  * Returns a function that detaches it. A canvas can only be attached once.
  */
 export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, binding: CanvasBinding, options: AttachOptions = {}): () => void {
-	const metrics = () => {
+	const metrics = (): CanvasMetrics => {
 		const rect = element.getBoundingClientRect()
 		const insets = options.insets?.() ?? { top: 0, left: 0 }
-		return { cssWidth: rect.width, cssHeight: rect.height, dpr: window.devicePixelRatio || 1, topInset: insets.top, leftInset: insets.left }
+		// From the layout, unaffected by transitions that scale the canvas (see useDiveTransition)
+		const parent = element.offsetParent?.getBoundingClientRect()
+		return {
+			cssWidth: rect.width,
+			cssHeight: rect.height,
+			dpr: window.devicePixelRatio || 1,
+			topInset: insets.top,
+			leftInset: insets.left,
+			pageLeft: (parent?.left ?? 0) + element.offsetLeft,
+			pageTop: (parent?.top ?? 0) + element.offsetTop,
+		}
 	}
 	const id = port.attach(element.transferControlToOffscreen(), binding, metrics())
 	if (element.tabIndex < 0) element.tabIndex = 0
@@ -109,7 +119,23 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 		...modifiers(e),
 	})
 
+	// The cursor the editor asks for, unless the hand tool (Space) shows its own
+	let engineCursor = 'default'
+	// Space + drag pans like in Figma: while Space is held, the editor doesn't see the mouse
+	let spaceHeld = false
+	let handPan: { x: number; y: number } | null = null
+	// A click ending a hand pan isn't one for the editor
+	let swallowClick = false
+	const showCursor = () => {
+		element.style.cursor = handPan ? 'grabbing' : spaceHeld ? 'grab' : engineCursor
+	}
+
 	on('mousemove', (e) => {
+		if (handPan) {
+			send({ type: 'antares-pan', dx: e.clientX - handPan.x, dy: e.clientY - handPan.y })
+			handPan = { x: e.clientX, y: e.clientY }
+			return
+		}
 		pendingMove = mouse(e)
 		moveFrame ||= requestAnimationFrame(flushMove)
 		// Hovering focuses the canvas like on the desktop, where interactions such as connecting pins need the focus
@@ -120,15 +146,34 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 	let pressedAt: { x: number; y: number } | null = null
 	on('mousedown', (e) => {
 		pressedAt = { x: e.clientX, y: e.clientY }
+		swallowClick = false
+		// Focused before the editor gets the press: a text field losing the focus (inspector, inline text editor)
+		// commits its edit to the component that is still selected, and connecting pins needs the focus already
+		// while hovering, so the editor sees the pointer again (see [send])
+		if (document.activeElement !== element) {
+			element.focus({ preventScroll: true })
+			pointer = null
+		}
+		if (spaceHeld && e.button === 0) {
+			handPan = { x: e.clientX, y: e.clientY }
+			showCursor()
+		}
 	})
 	const dragged = (e: MouseEvent) => pressedAt !== null && Math.hypot(e.clientX - pressedAt.x, e.clientY - pressedAt.y) > CLICK_SLOP
 	for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'mouseleave'] as const) {
 		on(type, (e) => {
-			if ((type === 'click' || type === 'dblclick') && dragged(e)) return
+			if (handPan) {
+				if (type === 'mouseup') {
+					handPan = null
+					swallowClick = true
+					showCursor()
+				}
+				return
+			}
+			if ((type === 'click' || type === 'dblclick') && (swallowClick || dragged(e))) return
 			send(mouse(e))
 		})
 	}
-	on('mousedown', () => element.focus({ preventScroll: true }))
 	// Keep receiving mouse events while dragging outside the canvas, so drags always end cleanly
 	on('pointerdown', (e) => {
 		if (e.pointerType === 'mouse') element.setPointerCapture(e.pointerId)
@@ -137,11 +182,19 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 	for (const type of ['keydown', 'keyup'] as const) {
 		on(type, (e) => {
 			if (CANVAS_KEYS.has(e.key) && !e.metaKey && !e.ctrlKey) e.preventDefault()
+			if (e.key === ' ' && spaceHeld !== (type === 'keydown')) {
+				spaceHeld = type === 'keydown'
+				showCursor()
+			}
 			send({ type: e.type, key: e.key, code: e.code, repeat: e.repeat, ...modifiers(e) })
 		})
 	}
 	on('focus', () => port.focus(id, true))
-	on('blur', () => port.focus(id, false))
+	on('blur', () => {
+		spaceHeld = false
+		showCursor()
+		port.focus(id, false)
+	})
 
 	// Browser conventions for the wheel: scroll pans, pinch (ctrlKey) or ⌘/Ctrl + scroll zooms at the pointer
 	on(
@@ -178,10 +231,28 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 	document.addEventListener('dragend', onDragEnd, true)
 	disposers.push(() => document.removeEventListener('dragend', onDragEnd, true))
 
-	disposers.push(touchInput(element, send, offset))
+	// Safari reports trackpad pinches as gesture events instead of ctrl + wheel
+	let gestureScale = 1
+	const onGesture = (e: Event) => {
+		e.preventDefault()
+		const gesture = e as GestureEvent
+		if (touching()) return // touch screens pinch with touch events (see touchInput)
+		if (e.type === 'gesturestart') gestureScale = 1
+		else if (gesture.scale > 0) {
+			send({ type: 'antares-zoom', factor: gesture.scale / gestureScale, ...offset(gesture) })
+			gestureScale = gesture.scale
+		}
+	}
+	for (const type of ['gesturestart', 'gesturechange']) {
+		element.addEventListener(type, onGesture)
+		disposers.push(() => element.removeEventListener(type, onGesture))
+	}
+
+	const touching = touchInput(element, send, offset, () => engineCursor, disposers)
 
 	port.onCursor(id, (cursor) => {
-		element.style.cursor = cursor
+		engineCursor = cursor
+		showCursor()
 	})
 	port.onFocusRequest(id, () => element.focus({ preventScroll: true }))
 
@@ -219,19 +290,30 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 	}
 }
 
+/** Safari's trackpad pinch event (not in TypeScript's DOM types). */
+interface GestureEvent extends UIEvent {
+	readonly scale: number
+	readonly clientX: number
+	readonly clientY: number
+}
+
 /**
  * Makes the canvas usable with touch screens by translating touch input into the mouse events that the editor
- * understands: one-finger drag is a mouse drag, a tap a click, a double tap a double click, a long press opens
- * the context menu, and two fingers pan and pinch-zoom. Touch events are used instead of pointer events because
- * preventing their default also suppresses the browser's emulated mouse events.
+ * understands: one-finger drag on empty canvas pans, on a part (or with a drawing tool) it is a mouse drag; a tap is
+ * a click, a double tap a double click, a long press opens the context menu, and two fingers pan and pinch-zoom.
+ * Touch events are used instead of pointer events because preventing their default also suppresses the browser's
+ * emulated mouse events. Whether the finger is over a part is known from the cursor the editor shows there
+ * ([cursor]: `default` over empty canvas with the selection tool). Returns whether fingers are on the canvas.
  */
 function touchInput(
 	element: HTMLCanvasElement,
 	send: (e: InputEvent) => void,
 	offset: (p: { clientX: number; clientY: number }) => { offsetX: number; offsetY: number },
-): () => void {
+	cursor: () => string,
+	disposers: Array<() => void>,
+): () => boolean {
 	type Point = { x: number; y: number }
-	let mode: 'idle' | 'pending' | 'dragging' | 'gesture' = 'idle'
+	let mode: 'idle' | 'pending' | 'dragging' | 'panning' | 'gesture' = 'idle'
 	let start: Point = { x: 0, y: 0 }
 	let last: Point = { x: 0, y: 0 }
 	let clickCount = 1
@@ -290,9 +372,17 @@ function touchInput(
 		const p = touches[0]
 		if (mode === 'pending' && p && dist(p, start) > DRAG_THRESHOLD) {
 			cancelLongPress()
-			mode = 'dragging'
-			mouse('mousedown', start, 1)
-			mouse('mousemove', p, 1)
+			if (cursor() === 'default') {
+				mode = 'panning'
+				send({ type: 'antares-pan', dx: p.x - start.x, dy: p.y - start.y })
+			} else {
+				mode = 'dragging'
+				mouse('mousedown', start, 1)
+				mouse('mousemove', p, 1)
+			}
+			last = p
+		} else if (mode === 'panning' && p) {
+			send({ type: 'antares-pan', dx: p.x - last.x, dy: p.y - last.y })
 			last = p
 		} else if (mode === 'dragging' && p) {
 			mouse('mousemove', p, 1)
@@ -334,11 +424,12 @@ function touchInput(
 	element.addEventListener('touchmove', onMove, opts)
 	element.addEventListener('touchend', onEnd, opts)
 	element.addEventListener('touchcancel', onEnd, opts)
-	return () => {
+	disposers.push(() => {
 		cancelLongPress()
 		element.removeEventListener('touchstart', onStart)
 		element.removeEventListener('touchmove', onMove)
 		element.removeEventListener('touchend', onEnd)
 		element.removeEventListener('touchcancel', onEnd)
-	}
+	})
+	return () => mode !== 'idle'
 }

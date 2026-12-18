@@ -11,6 +11,9 @@ createRoot(document.getElementById('root')!).render(
 	</StrictMode>,
 )
 
+// Safari ignores touch-action for pinch zoom (see app.css): only the canvas zooms, never the whole page
+document.addEventListener('gesturestart', (e) => e.preventDefault())
+
 // Lets the editor start offline once it was loaded (not in development, where files change all the time)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 	window.addEventListener('load', () => {
