@@ -44,33 +44,37 @@ abstract class AbstractSwitch<T : AbstractSwitch<T>>(
 
 	/** ---- [AbstractSwitch] */
 
+	/** The state once the pending changes have been processed. */
+	private val targetState: Boolean get() = pendingSignal ?: isOn
+
 	/** Switches on or off; while a change is still being processed, the opposite of its result is queued. */
 	open fun toggle(signalHandler: SignalHandler) {
-		val pending = pendingSignal
-		if (pending != null) {
-			bufferSignal(!pending, signalHandler)
-		} else if (isOn) {
+		if (targetState) {
 			off(signalHandler)
 		} else {
 			on(signalHandler)
 		}
 	}
 
+	/** Switches on, or queues switching on after the pending changes, e.g. a push button pressed again quickly. */
 	open fun on(signalHandler: SignalHandler) {
-		if (enabled && !isOn) {
-			requestSetSignal(true, signalHandler)
+		if (!targetState) {
+			bufferSignal(true, signalHandler)
 		}
 	}
 
+	/** Switches off, or queues switching off after the pending changes, e.g. the release of a short press. */
 	open fun off(signalHandler: SignalHandler) {
-		if (enabled && isOn) {
-			requestSetSignal(false, signalHandler)
+		if (targetState) {
+			bufferSignal(false, signalHandler)
 		}
 	}
 
 	protected fun delayedOff(signalHandler: SignalHandler, delayedBy: Long) {
 		if (enabled && isOn) {
 			requestSetSignalAfter(false, signalHandler, delayedBy)
+		} else {
+			off(signalHandler)
 		}
 	}
 

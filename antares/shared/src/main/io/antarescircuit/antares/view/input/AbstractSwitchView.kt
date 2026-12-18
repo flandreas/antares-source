@@ -302,11 +302,7 @@ abstract class AbstractSwitchView<T : AbstractSwitch<T>>(
 				return null
 			}
 			if (!toggle) {
-				if (model.isOn) {
-					model.off(context.signalHandler)
-				} else {
-					model.bufferSignal(false, context.signalHandler)
-				}
+				model.off(context.signalHandler)
 				context.mouseEvent?.consumeEvent()
 			}
 			return null
