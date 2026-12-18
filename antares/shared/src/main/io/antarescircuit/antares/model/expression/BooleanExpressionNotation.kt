@@ -16,7 +16,7 @@ enum class BooleanExpressionNotation(
 
 	ARITHMETIC(
 		"arithmetic",
-		"(A’ * B) + (A * B’) + 0",
+		"(A’ * B) + (A * B’)",
 		"*",
 		"+",
 		"'",
@@ -27,7 +27,7 @@ enum class BooleanExpressionNotation(
 
 	LOGIC(
 		"logic",
-		"(A ∧ ¬B) ∨ (¬A ∧ B) ∨ 0",
+		"(A ∧ ¬B) ∨ (¬A ∧ B)",
 		"∧",
 		"∨",
 		"¬",
@@ -38,7 +38,7 @@ enum class BooleanExpressionNotation(
 
 	PROGRAMMING(
 		"programming",
-		"(A && !B) || (!A && B) || false",
+		"(A && !B) || (!A && B)",
 		"&&",
 		"||",
 		"!",
@@ -49,7 +49,7 @@ enum class BooleanExpressionNotation(
 
 	VERBOSE(
 		"verbose",
-		"(A AND NOT B) OR (NOT A AND B) OR false",
+		"(A AND NOT B) OR (NOT A AND B)",
 		"AND",
 		"OR",
 		"NOT ", // Intentional trailing blank

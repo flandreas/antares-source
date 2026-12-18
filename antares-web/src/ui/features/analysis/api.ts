@@ -37,6 +37,8 @@ export interface Statistics {
 	flat: StatisticsEntry[]
 	/** Components of all levels, including the inside of scripted sub-circuits */
 	deep: StatisticsEntry[]
+	/** The number of nets (sets of connected wires) for each scope */
+	nets: { immediate: number; flat: number; deep: number }
 }
 
 export interface TunnelUsage {

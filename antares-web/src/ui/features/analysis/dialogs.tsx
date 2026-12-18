@@ -189,7 +189,8 @@ function StatisticsDialog({ statistics, onClose }: { statistics: Statistics; onC
 			</div>
 			<div className="dialog-actions analysis-dialog-footer">
 				<span className="subtle">
-					{total} {total === 1 ? 'component' : 'components'} · {entries.length} {entries.length === 1 ? 'kind' : 'kinds'}
+					{total} {total === 1 ? 'component' : 'components'} · {entries.length} {entries.length === 1 ? 'kind' : 'kinds'} ·{' '}
+					{statistics.nets[tab]} {statistics.nets[tab] === 1 ? 'net' : 'nets'}
 				</span>
 				<button type="button" className="btn btn-primary" onClick={onClose} autoFocus>
 					Close

@@ -74,10 +74,15 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 	const titleHeight = submaps > 1 ? LABEL_LINE + 6 : 0
 	const headerHeight = 2 * LABEL_LINE + 6
 	const submapWidth = headerWidth + columnCount * CELL
-	const width = 2 * MARGIN + submaps * submapWidth + (submaps - 1) * SUBMAP_GAP
-	const height = 2 * MARGIN + titleHeight + headerHeight + rowCount * CELL
-	const gridX = (s: number) => MARGIN + s * (submapWidth + SUBMAP_GAP) + headerWidth
-	const gridY = MARGIN + titleHeight + headerHeight
+	const submapHeight = titleHeight + headerHeight + rowCount * CELL
+	// Four sub-maps (6 inputs) as 2 × 2, in Gray code order so that neighbors differ in one variable: 00 01 / 10 11
+	const square = submaps === 4
+	const across = square ? 2 : submaps
+	const position = (s: number) => (square ? [[0, 0], [1, 0], [1, 1], [0, 1]][s] : [s, 0])
+	const width = 2 * MARGIN + across * submapWidth + (across - 1) * SUBMAP_GAP
+	const height = 2 * MARGIN + (square ? 2 : 1) * submapHeight + (square ? SUBMAP_GAP : 0)
+	const gridX = (s: number) => MARGIN + position(s)[0] * (submapWidth + SUBMAP_GAP) + headerWidth
+	const gridY = (s: number) => MARGIN + position(s)[1] * (submapHeight + SUBMAP_GAP) + titleHeight + headerHeight
 
 	const cycle = (row: number) => {
 		if (!editable) return
@@ -114,8 +119,9 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 				<svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="kmap-svg" role="img" aria-label="Karnaugh map">
 					{map.submapCodes.map((code, s) => {
 						const x0 = gridX(s)
+						const y0 = gridY(s)
 						const left = x0 - headerWidth
-						const top = gridY - headerHeight
+						const top = y0 - headerHeight
 						return (
 							<g key={s}>
 								{submaps > 1 && (
@@ -123,11 +129,11 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 										{map.submapVariables} = {code}
 									</text>
 								)}
-								<line x1={left + 4} y1={top + 4} x2={x0} y2={gridY} className="kmap-diagonal" />
+								<line x1={left + 4} y1={top + 4} x2={x0} y2={y0} className="kmap-diagonal" />
 								<text x={x0 - 6} y={top + 13} className="kmap-var" textAnchor="end">
 									{map.columnVariables}
 								</text>
-								<text x={left + 4} y={gridY - 6} className="kmap-var">
+								<text x={left + 4} y={y0 - 6} className="kmap-var">
 									{map.rowVariables}
 								</text>
 								{map.columnCodes.map((c, i) => (
@@ -136,7 +142,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 									</text>
 								))}
 								{map.rowCodes.map((c, i) => (
-									<text key={i} x={left + headerWidth / 2} y={gridY + i * CELL + CELL / 2 + 4} className="kmap-label" textAnchor="middle">
+									<text key={i} x={left + headerWidth / 2} y={y0 + i * CELL + CELL / 2 + 4} className="kmap-label" textAnchor="middle">
 										{c}
 									</text>
 								))}
@@ -170,12 +176,9 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 												onPointerEnter={() => setHover(row)}
 												onPointerLeave={() => setHover(null)}
 											>
-												<rect x={x0 + c * CELL} y={gridY + r * CELL} width={CELL} height={CELL} />
-												<text x={x0 + c * CELL + CELL / 2} y={gridY + r * CELL + CELL / 2 + 6} textAnchor="middle" className={`kmap-value v${v}`}>
+												<rect x={x0 + c * CELL} y={y0 + r * CELL} width={CELL} height={CELL} />
+												<text x={x0 + c * CELL + CELL / 2} y={y0 + r * CELL + CELL / 2 + 6} textAnchor="middle" className={`kmap-value v${v}`}>
 													{v}
-												</text>
-												<text x={x0 + c * CELL + CELL - 4} y={gridY + r * CELL + CELL - 4} textAnchor="end" className="kmap-index">
-													{row}
 												</text>
 											</g>
 										)
@@ -196,6 +199,18 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 							columnCount={columnCount}
 						/>
 					))}
+					{/* Above the implicant outlines, which would otherwise cover them */}
+					<g pointerEvents="none">
+						{map.cells.map((rows, s) =>
+							rows.map((cells, r) =>
+								cells.map((row, c) => (
+									<text key={`${s}:${r}:${c}`} x={gridX(s) + c * CELL + CELL - 4} y={gridY(s) + r * CELL + CELL - 4} textAnchor="end" className="kmap-index">
+										{row}
+									</text>
+								)),
+							),
+						)}
+					</g>
 				</svg>
 			</div>
 			<div className="kmap-result">
@@ -227,7 +242,7 @@ function Implicant({
 	color: string
 	rects: Array<{ submap: number; row: number; column: number; rowSpan: number; columnSpan: number }>
 	gridX: (submap: number) => number
-	gridY: number
+	gridY: (submap: number) => number
 	rowCount: number
 	columnCount: number
 }) {
@@ -241,15 +256,16 @@ function Implicant({
 				const wrapsRows = new Set(pieces.map((p) => p.row)).size > 1
 				const wrapsColumns = new Set(pieces.map((p) => p.column)).size > 1
 				const x0 = gridX(submap)
+				const y0 = gridY(submap)
 				const clipId = `kmap-clip-${index}-${submap}`
 				return (
 					<g key={submap}>
 						<clipPath id={clipId}>
-							<rect x={x0} y={gridY} width={columnCount * CELL} height={rowCount * CELL} />
+							<rect x={x0} y={y0} width={columnCount * CELL} height={rowCount * CELL} />
 						</clipPath>
 						{pieces.map((p, i) => {
 							let x = x0 + p.column * CELL + inset
-							let y = gridY + p.row * CELL + inset
+							let y = y0 + p.row * CELL + inset
 							let w = p.columnSpan * CELL - 2 * inset
 							let h = p.rowSpan * CELL - 2 * inset
 							if (wrapsColumns && p.column === 0) {

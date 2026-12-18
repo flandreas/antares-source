@@ -224,3 +224,14 @@
 .docs-textarea:focus-visible {
 	outline: none;
 }
+
+/* Remote images load on click (see markdown.ts): their alternative text says so */
+.markdown img.md-blocked-image {
+	display: inline-block;
+	padding: var(--space-1) var(--space-2);
+	border: 1px dashed var(--border-strong, var(--border));
+	border-radius: var(--radius-sm, 4px);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	cursor: pointer;
+}

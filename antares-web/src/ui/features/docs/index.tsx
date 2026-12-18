@@ -43,7 +43,13 @@ export function MarkdownView({ text, empty }: { text: string; empty: string }) {
 		}
 	}, [text])
 	if (!text.trim()) return <div className="empty-small">{empty}</div>
-	return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />
+	return (
+		<div
+			className="markdown"
+			onClick={(e) => void import('./markdown').then((m) => m.loadBlockedImage(e.target))}
+			dangerouslySetInnerHTML={{ __html: html }}
+		/>
+	)
 }
 
 /** The documentation of a sub-circuit (desktop: DocumentationDesktopViewItemSwing). */

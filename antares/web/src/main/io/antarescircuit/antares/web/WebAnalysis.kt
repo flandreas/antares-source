@@ -211,12 +211,23 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			"immediate" to entries(result.immediate)
 			"flat" to entries(result.flat)
 			"deep" to entries(result.deep)
+			"nets" to jObj {
+				"immediate" to netCount(result.immediate)
+				"flat" to netCount(result.flat)
+				"deep" to netCount(result.deep)
+			}
 		})
 	}
 
+	/** The collector also counts nets (named "Connection"), which aren't components: they are listed separately. */
+	private val netType get() = Translations.getString("graph.styleType.edge.name")
+
+	private fun netCount(entries: Collection<GraphElementCollectorResultEntry>): Int = entries.filter { it.id == netType }.sumOf { it.count }
+
 	private fun entries(entries: Collection<GraphElementCollectorResultEntry>): JsonArray {
 		val subGraphClass = SubGraphVerticeRef::class
-		return jArr(entries.sortedWith(compareByDescending<GraphElementCollectorResultEntry> { it.count }.thenBy { it.name })
+		return jArr(entries.filter { it.id != netType }
+			.sortedWith(compareByDescending<GraphElementCollectorResultEntry> { it.count }.thenBy { it.name })
 			.map { e ->
 				val name = displayName(e.name)
 				val subCircuit = e.clazz == subGraphClass

@@ -296,7 +296,11 @@ function SynthesisDialog({
 	sequential: boolean
 	done: (v: boolean | null) => void
 }) {
-	const [name, setName] = useState(() => uniqueName(suggestedName, itemNames('circuit')))
+	// Not the name of its source (e.g. the truth table), so the project tree doesn't show two items of one name
+	const [name, setName] = useState(() => {
+		const names = itemNames()
+		return uniqueName(names.includes(suggestedName) ? `${suggestedName} circuit` : suggestedName, names)
+	})
 	const [type, setType] = useState(types[0]?.id ?? '')
 	const [twoInput, setTwoInput] = useState(false)
 	const [testcase, setTestcase] = useState(true)

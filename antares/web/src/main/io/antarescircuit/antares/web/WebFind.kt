@@ -3,7 +3,6 @@ package io.antarescircuit.antares.web
 import io.antarescircuit.jabbah.animation.AnimationModule
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
-import io.antarescircuit.jabbah.draw.Drawable
 import io.antarescircuit.jabbah.draw.View
 import io.antarescircuit.jabbah.draw.view.ZoomedPointTranslation
 import io.antarescircuit.jabbah.draw.view.ZoomedPointVoyageAnimation
@@ -14,6 +13,7 @@ import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.DrawingView
 import io.antarescircuit.jabbah.edit.module.EditModule
 import io.antarescircuit.jabbah.graph.ui.GraphFrameController
+import io.antarescircuit.jabbah.graph.view.NetViewElement
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,7 +29,8 @@ class WebFind internal constructor(private val ctx: WebEditorContext) {
 		const val FOCUS_DURATION = 400.0
 	}
 
-	private val navigation = SearchNavigation<Component>()
+	/** Matches, where the wires of one net count as one match (a net matches as a whole, e.g. of a tunnel). */
+	private val navigation = SearchNavigation<List<Component>>()
 
 	/** The view the matches belong to, as navigation must not continue in a different drawing. */
 	private var searchedView: DrawingView<*, *>? = null
@@ -54,7 +55,11 @@ class WebFind internal constructor(private val ctx: WebEditorContext) {
 		}
 		val view = view
 		EditModule.drawingViewSearchFactory.invoke().execute(view, SearchRequest(text, searchMatch, ignoreCase))
-		navigation.reset(view.selectionManager.selection.sortedBy { it.id })
+		val groups = linkedMapOf<Any, MutableList<Component>>()
+		view.selectionManager.selection.sortedBy { it.id }.forEach { c ->
+			groups.getOrPut((c as? NetViewElement<*>)?.netView ?: c) { mutableListOf() }.add(c)
+		}
+		navigation.reset(groups.values.toList())
 		searchedView = view
 		ctx.notifyChanged()
 		result()
@@ -64,10 +69,10 @@ class WebFind internal constructor(private val ctx: WebEditorContext) {
 	fun navigate(forward: Boolean): String = ctx.guarded(result()) {
 		val view = view
 		if (view !== searchedView) return@guarded result()
-		val match = navigation.move(forward) { view.drawing.getWithId(it.id) === it } ?: return@guarded result()
+		val match = navigation.move(forward) { group -> group.all { view.drawing.getWithId(it.id) === it } } ?: return@guarded result()
 		view.selectionManager.deselectAll()
-		view.selectionManager.select(match)
-		focus(match, view)
+		match.forEach { view.selectionManager.select(it) }
+		focus(Rectangle2D(match.first().boundingBox).also { box -> match.drop(1).forEach { box.add(it.boundingBox) } }, view)
 		ctx.notifyChanged()
 		result()
 	}
@@ -88,12 +93,11 @@ class WebFind internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	/**
-	 * Centers [drawable] if it is not completely visible or very small at the current zoom, zooming in up to the
+	 * Centers [box] if it is not completely visible or very small at the current zoom, zooming in up to the
 	 * normal size, but never so far that it no longer fits.
 	 */
-	private fun focus(drawable: Drawable, view: View<*>) {
+	private fun focus(box: Rectangle2D, view: View<*>) {
 		if (view.width <= 0 || view.height <= 0) return
-		val box = drawable.boundingBox
 		val viewBox = view.modelToView(box)
 		val visible = Rectangle2D(0, 0, view.width, view.height).contains(viewBox)
 		val zoom = view.zoomFactor

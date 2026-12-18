@@ -326,6 +326,11 @@
 .kmap-index {
 	fill: var(--text-faint);
 	font-size: 9px;
+	/* A halo keeps the index readable where an implicant outline crosses it */
+	paint-order: stroke;
+	stroke: var(--bg-raised);
+	stroke-width: 3px;
+	stroke-linejoin: round;
 }
 
 .kmap-result code {

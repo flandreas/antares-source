@@ -6,13 +6,40 @@ import { Marked } from 'marked'
 
 const marked = new Marked({ gfm: true, async: false })
 
-// Links open in a new tab without access to the editor; in-page anchors stay as they are
+// Links open in a new tab without access to the editor; in-page anchors stay as they are. Images other than
+// embedded (`data:`) ones load only when clicked (see `loadBlockedImage`), as fetching them could track readers
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 	if (node.tagName === 'A' && !node.getAttribute('href')?.startsWith('#')) {
 		node.setAttribute('target', '_blank')
 		node.setAttribute('rel', 'noopener noreferrer')
 	}
+	const src = node.tagName === 'IMG' ? node.getAttribute('src') : null
+	if (src && !src.startsWith('data:')) {
+		let host = src
+		try {
+			host = new URL(src, location.href).host
+		} catch {
+			// Keep the text as it is
+		}
+		const alt = node.getAttribute('alt')
+		node.removeAttribute('src')
+		node.removeAttribute('srcset')
+		node.setAttribute('data-blocked-src', src)
+		node.setAttribute('alt', `${alt ? `${alt}: ` : ''}image from ${host}, click to load`)
+		node.setAttribute('title', `Load image from ${host}`)
+		node.classList.add('md-blocked-image')
+	}
 })
+
+/** Loads a remote image that [markdownToHtml] blocked, if [target] is one; for click handlers of rendered Markdown. */
+export function loadBlockedImage(target: EventTarget | null): void {
+	if (!(target instanceof HTMLImageElement) || !target.dataset.blockedSrc) return
+	target.src = target.dataset.blockedSrc
+	delete target.dataset.blockedSrc
+	target.classList.remove('md-blocked-image')
+	target.removeAttribute('title')
+	target.alt = ''
+}
 
 /** Converts Markdown to sanitized HTML. */
 export function markdownToHtml(markdown: string): string {
