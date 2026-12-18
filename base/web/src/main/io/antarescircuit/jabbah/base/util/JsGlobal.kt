@@ -15,16 +15,36 @@ object JsGlobal {
 
 	fun randomUuid(): String? = jsRandomUuid()
 
-	fun setTimeout(handler: () -> Unit, timeout: Int = 0): Int = jsSetTimeout(handler, timeout)
+	/**
+	 * Handles exceptions thrown by timer callbacks and event listeners (see [guard]), which would otherwise be uncaught
+	 * and, in a web worker, end it. `null` lets them propagate.
+	 */
+	var uncaughtErrorHandler: ((Throwable) -> Unit)? = null
+
+	/** Runs [block], passing an exception to [uncaughtErrorHandler] if set. Use for callbacks from the browser. */
+	inline fun guard(block: () -> Unit) {
+		val handler = uncaughtErrorHandler
+		if (handler == null) {
+			block()
+		} else {
+			try {
+				block()
+			} catch (t: Throwable) {
+				handler(t)
+			}
+		}
+	}
+
+	fun setTimeout(handler: () -> Unit, timeout: Int = 0): Int = jsSetTimeout({ guard(handler) }, timeout)
 
 	fun clearTimeout(id: Int) = jsClearTimeout(id)
 
-	fun setInterval(handler: () -> Unit, interval: Int): Int = jsSetInterval(handler, interval)
+	fun setInterval(handler: () -> Unit, interval: Int): Int = jsSetInterval({ guard(handler) }, interval)
 
 	fun clearInterval(id: Int) = jsClearInterval(id)
 
 	/** Calls [handler] before the next frame; falls back to a timeout where workers lack animation frames. */
-	fun requestAnimationFrame(handler: () -> Unit) = jsRequestAnimationFrame(handler)
+	fun requestAnimationFrame(handler: () -> Unit) = jsRequestAnimationFrame { guard(handler) }
 
 	fun atob(data: String): String = jsAtob(data)
 

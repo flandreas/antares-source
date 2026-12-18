@@ -21,6 +21,7 @@ import io.antarescircuit.jabbah.base.event.EventBusImpl
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.module.BaseModule
+import io.antarescircuit.jabbah.base.time.SystemSpeed
 import io.antarescircuit.jabbah.base.module.BaseModuleJs
 import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.base.ui.Clipboard
@@ -117,6 +118,15 @@ class AntaresWebEditor(
 		private val LOCAL_USER = UserIdentity.ANYBODY
 
 		private const val MIN_NOTIFY_INTERVAL = 100.0
+
+		/**
+		 * The lowest speed offered. Animations slow down with the speed and stop at 0, which would freeze the simulation
+		 * while it shows "Running".
+		 */
+		const val MIN_SPEED = 10
+
+		/** How long a single step may run without reaching a clock edge or breakpoint before it pauses anyway. */
+		private const val MAX_STEP_MILLIS = 2_000.0
 
 		/** How far (in steps of two grid units) click-to-add looks for a free place. */
 		private const val MAX_PLACEMENT_RINGS = 24
@@ -255,6 +265,8 @@ class AntaresWebEditor(
 	internal fun startAsync(dark: Boolean, onDone: () -> Unit, onError: (String) -> Unit) {
 		try {
 			BaseModule.eventBus = NotifyingEventBus(EventBusImpl()) { event -> handleEvent(event) }
+			// Errors in timers and canvas events, e.g. of the running simulation, must not end the worker
+			JsGlobal.uncaughtErrorHandler = ::failSimulation
 			BaseModuleJs.translationService = StaticTranslationServiceJs(dataUrl)
 			BaseModuleJs.require()
 			BaseModule.properties.set(DataLocation.PROP_SERVER_URL, dataUrl)
@@ -265,7 +277,7 @@ class AntaresWebEditor(
 					try {
 						runnable()
 					} catch (t: Throwable) {
-						reportError(t)
+						failSimulation(t)
 					}
 				}, 0)
 			}
@@ -302,7 +314,6 @@ class AntaresWebEditor(
 
 		AntaresModuleJs.persistence = WebPersistence(store)
 		AntaresModuleJs.require()
-		BaseModule.settings.set(SchedulerImpl.SETTING_ENABLE_SOFT_BREAKPOINTS, true)
 
 		// Defaults that the desktop's UI modules define
 		BaseModule.properties.set(GraphFrameController.PROP_AUTO_SWITCH, false)
@@ -421,6 +432,10 @@ class AntaresWebEditor(
 		frame = io.antarescircuit.antares.view.AntaresFrameController(dataController)
 		// At speeds that hide net and memory states while running, pausing shows them for inspection
 		frame.applicationContextHolder.pausedShowsState = true
+		// A speed stored by an older version may be below the lowest one offered now
+		frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.let { if (it.speed < MIN_SPEED) it.speed = MIN_SPEED }
+		// A single step ends at the next clock edge (see step)
+		(scheduler as? SchedulerImpl)?.stepBreakpoint = { it is io.antarescircuit.antares.model.input.Clock }
 		io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.keepInView = true
 		val panel = frame.graphPanelViewController
 		val editViewController = panel.editViewController
@@ -524,12 +539,84 @@ class AntaresWebEditor(
 			fallback
 		}
 
+	/** Like [guarded], but a failure while simulating pauses the simulation visibly, see [failSimulation]. */
+	private fun simulationGuarded(block: () -> Unit) =
+		try {
+			block()
+		} catch (t: Throwable) {
+			failSimulation(t)
+		}
+
+	/**
+	 * Reports [t]; while simulating, also pauses the simulation, which may be broken now, and shows why in the
+	 * simulation bar instead of going on as if it were running.
+	 */
+	private fun failSimulation(t: Throwable) {
+		if (!::frame.isInitialized || !modeHolder.currentMode.isExecute()) {
+			reportError(t)
+			return
+		}
+		LOG.error("Simulation failed: ${t.message}")
+		JsGlobal.consoleError(t.stackTraceToString())
+		try {
+			stopWatchingStep()
+			scheduler.isSingleStepMode = false
+			scheduler.systemSpeedCategory.systemSpeed.pause()
+		} catch (_: Throwable) {
+		}
+		pauseReason = PauseReason("error", "Internal error")
+		onMessage(
+			"error",
+			"Simulation paused after an error",
+			"${t.message ?: t.toString()}. Resume to try again, or stop and restart the simulation."
+		)
+		notifyChanged()
+	}
+
+	/** Why the simulation paused by itself: [kind] "issue", "error" or "step"; [text] is shown in the simulation bar. */
+	private class PauseReason(val kind: String, val text: String)
+
+	private var pauseReason: PauseReason? = null
+
+	/**
+	 * Selects the components involved in [issue] (e.g. those of an oscillation) that the shown circuit contains, and
+	 * brings them into view.
+	 */
+	private fun highlightIssue(issue: io.antarescircuit.jabbah.base.Issue) {
+		val elements = (issue.data as? Collection<*>)?.filterIsInstance<io.antarescircuit.jabbah.graph.model.GraphElement>() ?: return
+		val view = editor.view
+		val graphView = view.drawing as? GraphView ?: return
+		val views = elements.flatMap { graphView.getElementViews(it) }
+		if (views.isEmpty()) return
+		view.selectionManager.deselectAll()
+		views.forEach { view.selectionManager.select(it) }
+		io.antarescircuit.jabbah.draw.view.FocusDrawablePlayer.ensureVisible(views, view)
+	}
+
 	/** ---- Events */
 
 	private fun handleEvent(event: Any) {
 		// However a simulation ends (stopped, another item, project or library opened), the next one starts running
-		if (event is io.antarescircuit.jabbah.graph.app.ApplicationModeEvent && ::frame.isInitialized && !modeHolder.currentMode.isExecute()) {
-			resetStepping()
+		if (event is io.antarescircuit.jabbah.graph.app.ApplicationModeEvent && ::frame.isInitialized) {
+			pauseReason = null
+			if (!modeHolder.currentMode.isExecute()) resetStepping()
+		}
+		if (event is io.antarescircuit.jabbah.base.time.SystemSpeedPauseEvent && !event.isPaused) pauseReason = null
+		// Scenario steps (with "Pause at steps") only stop single steps on the desktop. Here they also pause a running
+		// simulation: their break event switches to single-step mode, in which the scheduler breaks before its next slot.
+		// (Breakpoint components still only stop single steps, as their description says.)
+		if (event is io.antarescircuit.jabbah.graph.view.ScenarioStepEvent && event.newStep != null && ::frame.isInitialized &&
+			frame.applicationContextHolder.scenarioBreakpoints.enabled && modeHolder.currentMode.isExecute() &&
+			!scheduler.isSingleStepMode && !scheduler.systemSpeedCategory.systemSpeed.isPaused
+		) {
+			scheduler.isSingleStepMode = true
+			pauseReason = PauseReason("breakpoint", "Scenario step")
+		}
+		if (event is io.antarescircuit.jabbah.execution.scheduler.ExecutionStoppedOnIssueEvent && ::frame.isInitialized &&
+			event.scheduler === scheduler && scheduler.systemSpeedCategory.systemSpeed.isPaused
+		) {
+			pauseReason = PauseReason("issue", displayName(event.issue.name))
+			highlightIssue(event.issue)
 		}
 		if (event is io.antarescircuit.jabbah.app.ApplicationDataEvent) {
 			manualSymbolAtOpen = (event.newData?.content as? MetaGraph)?.isManualContainer == true
@@ -872,6 +959,8 @@ class AntaresWebEditor(
 		toJson(jObj {
 			"mode" to (if (modeHolder.currentMode.isExecute()) "simulate" else "edit")
 			"paused" to scheduler.systemSpeedCategory.systemSpeed.isPaused
+			"stepping" to (scheduler.isSingleStepMode && !scheduler.systemSpeedCategory.systemSpeed.isPaused)
+			"pauseReason" to pauseReason?.let { r -> jObj { "kind" to r.kind; "text" to r.text } }
 			// A stop after a single step is just a pause
 			"inBreakpoint" to (scheduler.isInBreakpoint && !scheduler.isSingleStepMode)
 			"speed" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed
@@ -1114,6 +1203,7 @@ class AntaresWebEditor(
 
 	/** Starts or stops the simulation. Returns false if it could not start, e.g. because of design errors. */
 	fun setSimulating(simulating: Boolean): Boolean = guarded(false) {
+		stopWatchingStep()
 		if (simulating && dataController.data == null) return@guarded false
 		if (simulating) saveNow()
 		modeHolder.setMode(if (simulating) ApplicationMode.EXECUTE else ApplicationMode.EDIT) {}
@@ -1128,25 +1218,60 @@ class AntaresWebEditor(
 	}
 
 	/** Pauses or resumes; resuming leaves single-step mode, so the simulation runs on. */
-	fun togglePause() = guarded(Unit) {
+	fun togglePause() = simulationGuarded {
+		stopWatchingStep()
 		if (scheduler.systemSpeedCategory.systemSpeed.isPaused) scheduler.isSingleStepMode = false
 		frame.graphPanelViewController.pauseOrResumeAction.execute(actionEvent("pause"))
 	}
 
 	/**
-	 * Runs the simulation to the next breakpoint (e.g. a clock edge) and pauses there. The desktop toggles a single-step
+	 * Runs the simulation to the next clock edge or breakpoint and pauses there. The desktop toggles a single-step
 	 * mode instead, in which each resume runs to the next breakpoint; here the mode is on while stepping and
-	 * [togglePause] turns it off. Soft breakpoints are turned on, as without breakpoints stepping would never stop.
+	 * [togglePause] turns it off. With soft breakpoints, steps also end at every change in the shown circuit.
+	 * A step that reaches neither within [MAX_STEP_MILLIS], or after which nothing is left to simulate, pauses
+	 * anyway, so stepping never turns into running.
 	 */
-	fun step() = guarded(Unit) {
-		if (!scheduler.isSoftBreakpointsEnabled) scheduler.isSoftBreakpointsEnabled = true
+	fun step() = simulationGuarded {
+		if (!modeHolder.currentMode.isExecute()) return@simulationGuarded
 		scheduler.isSingleStepMode = true
+		pauseReason = null
 		val speed = scheduler.systemSpeedCategory.systemSpeed
 		if (speed.isPaused) speed.resume()
+		watchStep(JsGlobal.dateNow())
 	}
 
-	fun setSpeed(speed: Int) = guarded(Unit) {
-		frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed = speed
+	private var stepWatch: Int? = null
+
+	private fun stopWatchingStep() {
+		stepWatch?.let { JsGlobal.clearTimeout(it) }
+		stepWatch = null
+	}
+
+	/** Ends the running single step if it doesn't reach a breakpoint, see [step]. */
+	private fun watchStep(started: Double) {
+		stopWatchingStep()
+		stepWatch = JsGlobal.setTimeout({
+			stepWatch = null
+			val speed = scheduler.systemSpeedCategory.systemSpeed
+			if (modeHolder.currentMode.isExecute() && scheduler.isSingleStepMode && !speed.isPaused) {
+				val reason = when {
+					scheduler.isQueueEmpty -> "Settled"
+					JsGlobal.dateNow() - started > MAX_STEP_MILLIS -> "No clock edge or breakpoint"
+					else -> null
+				}
+				if (reason == null) {
+					watchStep(started)
+				} else {
+					speed.pause()
+					pauseReason = PauseReason("step", reason)
+					notifyChanged()
+				}
+			}
+		}, 50)
+	}
+
+	fun setSpeed(speed: Int) = simulationGuarded {
+		frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed = speed.coerceIn(MIN_SPEED, SystemSpeed.MAX_SPEED)
 	}
 
 	/** ---- Saving */
@@ -1419,7 +1544,11 @@ class AntaresWebEditor(
 		val item = library.item(uuid) ?: return@guarded
 		if (openItemUuid == uuid) return@guarded
 		saveNow()
-		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
+		if (modeHolder.currentMode.isExecute()) {
+			val running = (dataController.data?.content as? MetaGraph)?.let { displayName(it.name) }
+			modeHolder.setMode(ApplicationMode.EDIT) {}
+			onMessage("info", "Simulation stopped", "The simulation${running?.let { " of $it" } ?: ""} stopped, as another circuit was opened.")
+		}
 		editor.commandManager.reset()
 		// Another item opens with its contents, not with the symbol the previous circuit showed
 		if (isSymbolView) frame.viewDesktopAction.execute(actionEvent("circuit"))

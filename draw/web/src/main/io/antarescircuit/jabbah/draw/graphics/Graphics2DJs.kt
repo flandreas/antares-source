@@ -366,6 +366,7 @@ class Graphics2DJs(
 					image.whenLoaded(requestRepaint)
 				}
 			}
+			is RasterImageJs -> image.canvas()?.let { ctxDrawCanvas(ctx, it, x.toDouble(), y.toDouble()) }
 			else -> throw IllegalArgumentException("unsupported image type ${image::class.simpleName}")
 		}
 	}

@@ -275,17 +275,14 @@ class GraphViewExecutionAnimator(
 	}
 
 	private fun interruptAllNetActingAnimations() {
-		// Copy set to avoid ConcurrentModificationException
-		netAnimationMap.entries.toSet().forEach { entry ->
-			val net = entry.key
-			val actorData = netAnimationMap[net]!!.actorData
-			// Stopping the animation leads to deregister in the animation list. Create a copy of the List to avoid ConcurrentModificationException.
-			entry.value.animations.toList().forEach { animation ->
-				animation.stop()
-			}
+		// Stopping an animation unregisters it, and acting can register new ones, so the map changes while iterating.
+		// Copy plain pairs: copied map entries still refer to the map, which Kotlin/JS and Wasm check for changes.
+		val interrupted = netAnimationMap.map { (net, data) -> Triple(net, data.actorData, data.animations.toList()) }
+		netAnimationMap.clear()
+		interrupted.forEach { (net, actorData, animations) ->
+			animations.forEach { it.stop() }
 			net.actingVisualized(applicationContextHolder.scheduler, actorListener, actorData)
 		}
-		netAnimationMap.clear()
 	}
 
 	private fun registerAnimation(net: Net<*>, actorData: ActorData, animation: EdgeViewNetAnimation) {

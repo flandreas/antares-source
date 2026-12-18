@@ -135,6 +135,20 @@ internal actual fun ctxDrawImage(ctx: WebCanvasContext2D, img: WebImageSource, x
     ctx.asDynamic().drawImage(img, x, y, w, h)
 }
 
+internal actual fun ctxGetImageData(ctx: WebCanvasContext2D, width: Int, height: Int): WebImageData =
+    ctx.asDynamic().getImageData(0, 0, width, height).unsafeCast<WebImageData>()
+
+internal actual fun ctxPutImageData(ctx: WebCanvasContext2D, data: WebImageData) {
+    ctx.asDynamic().putImageData(data, 0, 0)
+}
+
+internal actual fun webImageDataSetPixel(data: WebImageData, index: Int, r: Int, g: Int, b: Int) {
+    val d = data.asDynamic().data
+    d[index] = r
+    d[index + 1] = g
+    d[index + 2] = b
+}
+
 internal actual fun ctxDrawCanvas(ctx: WebCanvasContext2D, canvas: WebCanvasElement, dx: Double, dy: Double) {
     ctx.asDynamic().drawImage(canvas, dx, dy)
 }

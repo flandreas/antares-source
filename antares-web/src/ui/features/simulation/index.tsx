@@ -13,28 +13,34 @@ import './simulation.css'
 
 const circuitOpen = (state: EditorState) => !!state.circuit && !state.document
 
-/** Clear labels and explanations for simulation speed levels (0–100). */
+/**
+ * Labels and explanations for simulation speed levels (0–100), matching the engine's speed categories (Explore,
+ * Observe, Use). No speed runs ahead of real time; higher speeds compute more per frame, so large circuits keep up.
+ */
 export function speedMeta(speed: number): { label: string; summary: string } {
 	if (speed <= 33) {
 		return {
 			label: 'Slow',
-			summary: 'Slow, animated signal propagation for tracing step by step.',
+			summary: 'Signal changes travel visibly along the wires, so simulated time runs far slower than real time. Clicks still apply right away.',
 		}
 	}
 	if (speed <= 66) {
 		return {
 			label: 'Normal',
-			summary: 'Live simulation with animated signal changes on wires.',
+			summary: 'Real time, as far as the circuit allows. Wires show their current values.',
 		}
 	}
 	return {
 		label: 'Fast',
-		summary: 'Maximum speed; signal animations turn off at the highest speeds.',
+		summary: 'Real time also for large circuits, which get more computing time. Wire values show only while paused.',
 	}
 }
 
+/** The lowest speed offered: animations stop at 0 (see the Kotlin `AntaresWebEditor.MIN_SPEED`). */
+export const MIN_SPEED = 10
+
 export const SPEED_TOOLTIP =
-	'Slow: step-by-step animated signals · Normal: live animated signals · Fast: maximum speed (signal states are no longer animated at the highest speeds)'
+	'Slow: signals travel visibly, far slower than real time · Normal: real time, wires show values · Fast: real time for large circuits, wire values hidden while running'
 
 /** Store controlling whether the simulation settings popover is open. */
 let settingsOpen = false
@@ -122,8 +128,8 @@ export function simulationPaletteEntries(state: EditorState): MenuEntry[] {
 		'separator',
 		{ heading: 'Breakpoints' },
 		option(sim, 'pauseOnIssue', 'Pause on issue'),
-		option(sim, 'softBreakpoints', 'Soft breakpoints'),
-		option(sim, 'scenarioBreakpoints', 'Scenario breakpoints'),
+		option(sim, 'softBreakpoints', 'Step to every change (soft breakpoints)'),
+		option(sim, 'scenarioBreakpoints', 'Pause at scenario steps'),
 	]
 }
 
@@ -276,11 +282,15 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 	)
 }
 
+/** Why options that apply when a simulation starts can't be changed while it runs. */
+const AT_START_HINT = 'Applies when the simulation starts; change it while editing'
+
 function ToggleRow({
 	label,
 	checked,
 	disabled,
 	hint,
+	title,
 	onChange,
 }: {
 	label: string
@@ -288,10 +298,12 @@ function ToggleRow({
 	disabled?: boolean
 	/** Why the setting is unavailable, shown while it is disabled */
 	hint?: string
+	/** What the setting does */
+	title?: string
 	onChange: () => void
 }) {
 	return (
-		<label className={`sim-pop-row${disabled ? ' disabled' : ''}`} title={disabled ? hint : undefined}>
+		<label className={`sim-pop-row${disabled ? ' disabled' : ''}`} title={disabled ? hint : title}>
 			<span className="sim-pop-label">
 				{label}
 				{disabled && hint && <span className="sim-pop-hint">{hint}</span>}
@@ -402,7 +414,7 @@ function SimulationSettingsPopover({
 					<label className="sim-pop-speed-control" title={SPEED_TOOLTIP}>
 						<input
 							type="range"
-							min={0}
+							min={MIN_SPEED}
 							max={100}
 							value={state.speed}
 							onChange={(e) => engine.setSpeed(Number(e.target.value))}
@@ -423,12 +435,15 @@ function SimulationSettingsPopover({
 						label="Deep simulation"
 						checked={opt('deepSimulation').checked}
 						disabled={!opt('deepSimulation').enabled}
+						hint={AT_START_HINT}
+						title="Simulate scripted sub-circuits through their inner circuits instead of their scripts"
 						onChange={() => void simulationApi.toggle('deepSimulation')}
 					/>
 					<ToggleRow
 						label="Interactive propagation delay"
 						checked={opt('interactiveDelay').checked}
 						disabled={!opt('interactiveDelay').enabled}
+						title="Switches and buttons react after their own delay, like mechanical parts"
 						onChange={() => void simulationApi.toggle('interactiveDelay')}
 					/>
 					<label className="sim-pop-select-row">
@@ -508,18 +523,22 @@ function SimulationSettingsPopover({
 						label="Pause on issue"
 						checked={opt('pauseOnIssue').checked}
 						disabled={!opt('pauseOnIssue').enabled}
+						hint={AT_START_HINT}
+						title="Pause when an issue such as a signal conflict or an oscillation occurs"
 						onChange={() => void simulationApi.toggle('pauseOnIssue')}
 					/>
 					<ToggleRow
-						label="Soft breakpoints"
+						label="Step to every change"
 						checked={opt('softBreakpoints').checked}
 						disabled={!opt('softBreakpoints').enabled}
+						title="Single steps stop at every change in the shown circuit, not only at clock edges (soft breakpoints)"
 						onChange={() => void simulationApi.toggle('softBreakpoints')}
 					/>
 					<ToggleRow
-						label="Scenario breakpoints"
+						label="Pause at scenario steps"
 						checked={opt('scenarioBreakpoints').checked}
 						disabled={!opt('scenarioBreakpoints').enabled}
+						title="Pause whenever a step of a scenario starts (scenarios without steps don't pause)"
 						onChange={() => void simulationApi.toggle('scenarioBreakpoints')}
 					/>
 				</section>

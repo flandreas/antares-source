@@ -2,6 +2,7 @@ package io.antarescircuit.jabbah.draw.view
 
 import io.antarescircuit.jabbah.base.event.*
 import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.base.util.JsGlobal
 import io.antarescircuit.jabbah.draw.graphics.addEventListenerHandle
 import io.antarescircuit.jabbah.draw.graphics.removeEventListenerHandle
 import org.w3c.dom.events.Event
@@ -95,7 +96,7 @@ internal open class ListenerBridge(
     handler: (Event) -> Unit,
 ) {
     private val handles: List<Pair<String, JsAny>> = types.map { type ->
-        type to addEventListenerHandle(target, type, handler)
+        type to addEventListenerHandle(target, type) { e -> JsGlobal.guard { handler(e) } }
     }
 
     fun detach() {

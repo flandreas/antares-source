@@ -421,6 +421,49 @@ class SchedulerImplTest {
 	}
 
 	@Test
+	fun shouldContinueFromSimulationTimeAfterSpeedCategoryChange() {
+		val manual = createManualScheduler().apply { isSingleStepMode = false }
+		val actor = createActor(isBreakpoint = false)
+		manual.isActive = true
+		manual.requestActingAfter(actor, 100 * MILLION, createActorData())
+		// The simulation fell behind real time, e.g. while animating at a slow speed
+		timeService.setTimeMillis(1_000)
+
+		manual.systemSpeedCategory.systemSpeed.speed = 10
+		manual.execute()
+		verify(exactly(0)) { actor.act(any(), any()) }
+
+		timeService.setTimeMillis(1_100)
+		manual.execute()
+		verify(exactly(1)) { actor.act(any(), any()) }
+		manual.dispose()
+	}
+
+	@Test
+	fun shouldEndSingleStepBeforeStepBreakpointActor() {
+		var otherActed = 0
+		val other = object : ActorImpl() {
+			override fun act(signalHandler: SignalHandler, data: ActorData) {
+				otherActed++
+				signalHandler.actingDone(this, data)
+			}
+		}
+		val clock = createActor()
+		scheduler.isSoftBreakpointsEnabled = false
+		scheduler.stepBreakpoint = { it === clock }
+		scheduler.isSingleStepMode = true
+		scheduler.isActive = true
+		scheduler.requestActingAfter(other, 100 * MILLION, createActorData())
+		scheduler.requestActingAfter(clock, 200 * MILLION, createActorData())
+
+		timeService.setTimeMillis(150)
+
+		assertEquals(1, otherActed)
+		verify(exactly(0)) { clock.act(any(), any()) }
+		assertTrue(scheduler.isInBreakpoint)
+	}
+
+	@Test
 	fun shouldPause() {
 		val actor = createActor()
 		scheduler.isActive = true

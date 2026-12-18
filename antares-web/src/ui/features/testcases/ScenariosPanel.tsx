@@ -192,7 +192,7 @@ function Scenarios({ state }: { state: ScenarioState }) {
 
 			<section className="prop-group feature-settings">
 				<h3>During simulation</h3>
-				<FieldRow label="Show texts" title="When scenario descriptions are shown in the running circuit">
+				<FieldRow label="Show texts" stacked title="When scenario descriptions are shown in the running circuit">
 					<select className="input select" value={state.mode} onChange={(e) => api().setMode(e.target.value)}>
 						{state.modes.map((m) => (
 							<option key={m.id} value={m.id}>
@@ -201,7 +201,7 @@ function Scenarios({ state }: { state: ScenarioState }) {
 						))}
 					</select>
 				</FieldRow>
-				<FieldRow label="Pause at steps" inline title="Pause the simulation whenever a scenario step starts">
+				<FieldRow label="Pause at steps" inline title="Pause the simulation whenever a scenario step starts (scenarios without steps don't pause)">
 					<Switch checked={state.breakpoints} onChange={(v) => api().setBreakpoints(v)} />
 				</FieldRow>
 			</section>
