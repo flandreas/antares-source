@@ -87,8 +87,13 @@ open class DigitalNet : NetImpl<DigitalSignal>() {
 			.maxByOrNull { it.owner!!.id } as DigitalPort?
 	}
 
-    private fun getOccurringBitWidths(): Set<Int> =
-		ports.map { it as DigitalPort }.filter { !it.isAdaptive }.map { it.bitWidth.width }.toSet()
+	/** The ports of the net by bit width, if their bit widths are inconsistent (see [checkBitWidthCompatibility]). */
+	val inconsistentBitWidthPorts: Map<Int, List<DigitalPort>>
+		get() = if (bitWidthCompatibilityError == null) emptyMap() else fixedWidthPorts().groupBy { it.bitWidth.width }
+
+	private fun fixedWidthPorts(): List<DigitalPort> = ports.map { it as DigitalPort }.filter { !it.isAdaptive }
+
+    private fun getOccurringBitWidths(): Set<Int> = fixedWidthPorts().map { it.bitWidth.width }.toSet()
 
 	fun checkBitWidthCompatibility() {
 		val occurringBitWidths = getOccurringBitWidths()

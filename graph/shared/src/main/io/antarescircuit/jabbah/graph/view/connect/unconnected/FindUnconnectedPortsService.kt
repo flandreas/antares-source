@@ -99,13 +99,15 @@ object FindUnconnectedPortsService {
 
         graphView.getVerticeViews()
             .forEach { vv ->
-                // Ports without view, such as the invisible port of a tunnel, cannot be connected by the user
-                fun isUnconnected(p: Port<*>) = !p.isConnected && vv.getPortView(p) != null
+                // Ports without visible view, such as the invisible port of a tunnel or the hidden preset of a
+                // flip-flop, cannot be connected by the user
+                fun isUnconnected(p: Port<*>) = !p.isConnected && vv.getPortView(p)?.visible == true
 
                 val portIds = mutableSetOf<Int>()
                 if (type == Inputs || type == All) {
                     vv.model.getInputs().forEach { p ->
-                        if (isUnconnected(p)) {
+                        // Optional inputs and inputs with a start value (of a sub-circuit) may stay unconnected
+                        if (isUnconnected(p) && !p.isOptional && p.unconnectedStartValue == null) {
                             portIds.add(p.portId)
                         }
                     }

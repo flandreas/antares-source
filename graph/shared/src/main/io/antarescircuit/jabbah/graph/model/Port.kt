@@ -105,6 +105,12 @@ interface InputPort<T : Any> : Port<T> {
 	val samplesInputsOnArrival: Boolean get() = false
 
 	/**
+	 * Whether this [InputPort] may stay unconnected without affecting its [Vertice], e.g. the decimal point of a
+	 * display. Checks for unconnected inputs don't report it.
+	 */
+	val isOptional: Boolean get() = false
+
+	/**
 	 * The value this [InputPort] sends into its [Vertice] at execution start if it is unconnected.
 	 * If connected, the [InputPort] receives its initial value from the connected [Net].
 	 */

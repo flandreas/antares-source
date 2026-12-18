@@ -4,6 +4,7 @@ import io.antarescircuit.jabbah.base.UUID
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.container.ContainerDrawing
+import io.antarescircuit.jabbah.graph.model.port.PortImpl
 import io.antarescircuit.jabbah.graph.view.GraphViewBuilder
 import io.antarescircuit.jabbah.graph.view.GraphViewTestRule
 import io.antarescircuit.jabbah.graph.view.connect.unconnected.FindUnconnectedPortsService
@@ -52,6 +53,21 @@ class FindUnconnectedPortsServiceTest {
 
         assertEquals(1, result.size)
         assert(result.first(), metaGraph.uuid, 1, 1, 2)
+    }
+
+    @Test
+    fun shouldNotFindHiddenOrOptionalInputs() {
+        val hidden = TestVerticeView()
+        val optional = TestVerticeView()
+        builder.addVerticeView(hidden)
+        builder.addVerticeView(optional)
+        hidden.getPortView(hidden.model.getInput<Boolean>())!!.visible = false
+        (optional.model.getInput<Boolean>() as PortImpl<*>).isOptional = true
+        val metaGraph = MetaGraph(builder.graphStorable, ContainerDrawing())
+
+        val result = FindUnconnectedPortsService.findInMetaGraph(metaGraph, FindUnconnectedPortsType.Inputs)
+
+        assertTrue(result.isEmpty())
     }
 
     @Test
