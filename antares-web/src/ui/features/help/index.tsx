@@ -1,5 +1,5 @@
 // Help pages of the online user manual (desktop: HelpComponentAction, HelpLibraryItemAction, DocumentationAction).
-import { BookOpen, CircleHelp } from 'lucide-react'
+import { BookOpen, Bug, CircleHelp } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { MenuEntry } from '../../Menu'
 import { appMenuContributions, canvasContextActions, register, shortcutDocs } from '../registry'
@@ -22,6 +22,24 @@ export function openManual() {
 	const url = manualUrlQuery()
 	if (url) openPage(url)
 	else void engine.api.help.manualUrl().then(openPage)
+}
+
+/** A new issue on the issue tracker, prefilled with the version, engine and browser (shown to the user before sending). */
+export function reportIssueUrl(): string {
+	const body = [
+		'**What happened?**',
+		'',
+		'',
+		'**What did you expect?**',
+		'',
+		'',
+		'**Steps to reproduce**',
+		'1. ',
+		'',
+		'---',
+		`Antares web editor ${__APP_VERSION__} · engine: ${engine.engineKind ?? 'not started'} · ${navigator.userAgent}`,
+	].join('\n')
+	return `https://github.com/flandreas/antares-source/issues/new?body=${encodeURIComponent(body)}`
 }
 
 export function manualUrl(): string {
@@ -78,6 +96,7 @@ register(appMenuContributions.help, (c) => c.id, {
 		const url = selectionUrl()
 		return [
 			{ label: 'User manual', icon: <BookOpen size={15} />, onSelect: openManual },
+			{ label: 'Report an issue…', icon: <Bug size={15} />, onSelect: () => openPage(reportIssueUrl()) },
 			{
 				label: 'Help for selected component',
 				icon: <CircleHelp size={15} />,

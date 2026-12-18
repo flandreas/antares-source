@@ -59,6 +59,71 @@
 	pointer-events: none;
 }
 
+/* Figures for symbols, next to the tool strip */
+.figure-palette {
+	position: absolute;
+	top: 0;
+	left: calc(100% + var(--space-2));
+	z-index: 5;
+	width: 300px;
+	max-height: min(460px, 70vh);
+	overflow-y: auto;
+	padding: var(--space-2) var(--space-3);
+	background: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-pop);
+}
+
+.figure-palette h3 {
+	margin: var(--space-1) 0 var(--space-2);
+	font-size: var(--text-xs);
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.figure-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: var(--space-1);
+}
+
+.figure-item {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	padding: var(--space-1);
+	border: 1px solid transparent;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--text);
+	cursor: pointer;
+}
+
+.figure-item:hover,
+.figure-item:focus-visible {
+	background: var(--bg-hover);
+	border-color: var(--border);
+}
+
+.figure-placeholder {
+	width: 64px;
+	height: 48px;
+}
+
+.figure-name {
+	max-width: 100%;
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+}
+
+.figure-hint {
+	margin: var(--space-2) 0 0;
+	font-size: var(--text-xs);
+}
+
 /* Symbol of a single sub-circuit */
 .symbol-dialog-body {
 	position: relative;

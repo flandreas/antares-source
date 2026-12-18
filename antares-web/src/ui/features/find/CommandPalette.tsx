@@ -1,9 +1,9 @@
 // Command search (desktop: `FindMenuAction` + `MenuCommandSearch`): lists all menu bar entries, the project menu
 // and the project's items, filtered by the typed words; Enter runs the selected command.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CornerDownLeft, FileText, Search } from 'lucide-react'
+import { CornerDownLeft, FileText, Plus, Search } from 'lucide-react'
 import { engine } from '../../../core/engine'
-import type { EditorState, ProjectNode } from '../../../core/types'
+import type { EditorState, PaletteNode, ProjectNode } from '../../../core/types'
 import { dialogs, useModal } from '../../Dialogs'
 import { formatShortcut } from '../../hooks'
 import { menuBarActions, menuEntries } from '../../MenuBar'
@@ -21,6 +21,8 @@ export interface PaletteCommand {
 	shortcut?: string
 	icon?: ReactNode
 	enabled: boolean
+	/** Listed only when searching, e.g. components to place */
+	searchOnly?: boolean
 	run: () => void
 }
 
@@ -28,6 +30,7 @@ export interface PaletteCommand {
 export const PALETTE_ENTRY_LABEL = 'Find command…'
 
 const MENUS: Array<[AppMenuId, string]> = [
+	['new', 'New'],
 	['edit', 'Edit'],
 	['view', 'View'],
 	['simulate', 'Simulation'],
@@ -85,6 +88,26 @@ function collect(state: EditorState): PaletteCommand[] {
 		}
 	}
 	if (state.project) visit(engine.items ?? [], '')
+	// Components of the palette, placed in the middle of the view (next to what is there)
+	const canPlace = state.mode === 'edit' && !!state.circuit?.editable && !state.document && state.view === 'circuit' && state.breadcrumbs.length <= 1
+	const visitPalette = (nodes: PaletteNode[], folder: string) => {
+		for (const node of nodes) {
+			if (node.kind === 'folder') {
+				visitPalette(node.children, folder ? `${folder} › ${node.name}` : node.name)
+				continue
+			}
+			result.push({
+				id: `place:${node.key}`,
+				label: node.name,
+				path: `Place ${node.kind === 'circuit' ? 'sub-circuit' : 'component'}${folder ? ` · ${folder}` : ''}`,
+				icon: <Plus size={14} />,
+				enabled: canPlace,
+				searchOnly: true,
+				run: () => engine.placeAtCenter(node.key),
+			})
+		}
+	}
+	if (state.circuit) visitPalette(engine.palette, '')
 	return result
 }
 
@@ -104,7 +127,7 @@ function isSubsequence(word: string, text: string): boolean {
 export function filterCommands(commands: PaletteCommand[], query: string): PaletteCommand[] {
 	const ws = words(query)
 	// Without a query, commands that can run now come first (the sort is stable)
-	if (ws.length === 0) return [...commands].sort((a, b) => Number(!a.enabled) - Number(!b.enabled))
+	if (ws.length === 0) return commands.filter((c) => !c.searchOnly).sort((a, b) => Number(!a.enabled) - Number(!b.enabled))
 	const joined = ws.join(' ')
 	const scored: Array<[PaletteCommand, number]> = []
 	for (const c of commands) {
@@ -164,7 +187,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 					<input
 						autoFocus
 						value={query}
-						placeholder="Type a command or the name of a project item…"
+						placeholder="Type a command, a project item or a component to place…"
 						aria-label="Find command"
 						aria-controls="cmd-results"
 						aria-activedescendant={matches[active] ? `cmd-${active}` : undefined}

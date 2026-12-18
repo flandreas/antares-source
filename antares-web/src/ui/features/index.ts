@@ -16,4 +16,5 @@ import './poster'
 import './find'
 import './analysis'
 import './library'
+import './history'
 export {}

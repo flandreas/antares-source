@@ -84,13 +84,14 @@ export function register<T>(list: T[], key: (entry: T) => string, ...entries: T[
 }
 
 /** Menus of the menu bar in the top bar. */
-export type AppMenuId = 'edit' | 'view' | 'simulate' | 'tools' | 'help'
+export type AppMenuId = 'new' | 'edit' | 'view' | 'simulate' | 'tools' | 'help'
 
 /**
  * Additional entries for the menu bar. Each contributor returns the entries to show for the current state
  * (use `'separator'` to start a group); contributions are shown in registration order after the built-in entries.
  */
 export const appMenuContributions: Record<AppMenuId, Array<{ id: string; entries: (state: EditorState) => MenuEntry[] }>> = {
+	new: [],
 	edit: [],
 	view: [],
 	simulate: [],

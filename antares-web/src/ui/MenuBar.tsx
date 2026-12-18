@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, Menu as MenuIcon, Search } from 'lucide-react'
+import { ArrowLeft, Cpu, FolderPlus, Menu as MenuIcon, Search, Waves } from 'lucide-react'
 import type { EditorState } from '../core/types'
 import { command } from './commands'
-import { appMenuContributions, type AppMenuId } from './features/registry'
+import { appMenuContributions, newItemActions, type AppMenuId } from './features/registry'
 import { showCommandPalette } from './features/find/CommandPalette'
 import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
 import { exportMenuEntries } from './projectMenu'
+import { newCircuit, newProject } from './projectActions'
 
 export interface MenuBarActions {
 	showProjects: () => void
@@ -18,6 +19,7 @@ export interface MenuBarActions {
 }
 
 const titles: Record<AppMenuId, string> = {
+	new: 'New',
 	edit: 'Edit',
 	view: 'View',
 	simulate: 'Simulation',
@@ -33,6 +35,17 @@ const entry = (state: EditorState, id: string, label?: string): MenuEntry => {
 
 function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): MenuEntry[] {
 	switch (menu) {
+		case 'new': {
+			// Items are created in the open project (or library) while editing, like with the project panel's New button
+			const disabled = !state.project || state.mode !== 'edit'
+			return [
+				{ label: 'Circuit…', icon: <Cpu size={15} />, shortcut: command('newCircuit').shortcut, disabled, onSelect: () => void newCircuit() },
+				{ label: 'Analog circuit…', icon: <Waves size={15} />, disabled, onSelect: () => void newCircuit('analog') },
+				...newItemActions.map((a): MenuEntry => ({ label: a.label, icon: a.icon, disabled, onSelect: () => void a.run() })),
+				'separator',
+				{ label: 'Project…', icon: <FolderPlus size={15} />, onSelect: () => void newProject() },
+			]
+		}
 		case 'edit':
 			return [
 				entry(state, 'undo'),
@@ -70,6 +83,7 @@ function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): 
 				entry(state, 'simulate', state.mode === 'simulate' ? 'Stop simulation' : 'Start simulation'),
 				entry(state, 'pause', state.paused ? 'Resume' : 'Pause'),
 				entry(state, 'step'),
+				entry(state, 'restart'),
 			]
 		case 'tools':
 			return [{ label: 'Preferences…', onSelect: actions.showPreferences }]

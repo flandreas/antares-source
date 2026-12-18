@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { engine } from '../../../core/engine'
 import { dialogs } from '../../Dialogs'
+import { keepVersion } from '../history'
 import { aiSettings, complete, OpenRouterError, type AiInfo, type ChatMessage } from './openRouter'
 
 export type EntryRole = 'user' | 'assistant' | 'error' | 'info'
@@ -122,6 +123,8 @@ export const chat = {
 				model: aiSettings.model() || info.defaultModel,
 				signal: controller.signal,
 			})
+			// The assistant changes the circuit as soon as its answer arrives (undoably); a kept version covers more
+			await keepVersion('Before AI changes')
 			const result = JSON.parse(await engine.api.ai.complete(text, raw, prepared.circuitId)) as AiResult
 			result.entries.forEach((e) => add(e.role, e.text))
 			if (result.confirm) {

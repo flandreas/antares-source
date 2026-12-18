@@ -7,7 +7,9 @@ import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { registerOpenMenu, type MenuEntry } from '../../Menu'
-import { appMenuContributions, canvasContextActions, canvasOverlays, register, type DocumentEditorProps } from '../registry'
+import { appMenuContributions, canvasContextActions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
+import { matches } from '../../commands'
+import { isTypingTarget } from '../../hooks'
 import { simulationApi, useSimulationState, type Choice, type SimulationOption, type SimulationState } from './api'
 import './simulation.css'
 
@@ -74,10 +76,19 @@ function useSimulationSettingsOpen(): boolean {
 	)
 }
 
+const OSCILLOSCOPE_SHORTCUT = 'Mod+Shift+O'
+const SOFT_BREAKPOINTS_SHORTCUT = 'Mod+Shift+B'
+
 /** A checkable menu entry for a simulation option, toggled by [onSelect]. */
-function option(sim: SimulationState, id: SimulationOption, label: string, onSelect = () => void simulationApi.toggle(id)): MenuEntry {
+function option(
+	sim: SimulationState,
+	id: SimulationOption,
+	label: string,
+	onSelect = () => void simulationApi.toggle(id),
+	shortcut?: string,
+): MenuEntry {
 	const o = sim.options[id]
-	return { label, checked: o.checked, disabled: !o.enabled, onSelect }
+	return { label, checked: o.checked, disabled: !o.enabled, onSelect, shortcut }
 }
 
 /** A heading followed by one checkable entry per choice, for command palette search. */
@@ -128,10 +139,40 @@ export function simulationPaletteEntries(state: EditorState): MenuEntry[] {
 		'separator',
 		{ heading: 'Breakpoints' },
 		option(sim, 'pauseOnIssue', 'Pause on issue'),
-		option(sim, 'softBreakpoints', 'Step to every change (soft breakpoints)'),
+		option(sim, 'softBreakpoints', 'Step to every change (soft breakpoints)', undefined, SOFT_BREAKPOINTS_SHORTCUT),
 		option(sim, 'scenarioBreakpoints', 'Pause at scenario steps'),
 	]
 }
+
+// Shortcuts for the oscilloscope and soft breakpoints, which are toggled often while debugging
+const onKey = (e: KeyboardEvent) => {
+	const oscilloscope = matches(e, OSCILLOSCOPE_SHORTCUT)
+	if ((!oscilloscope && !matches(e, SOFT_BREAKPOINTS_SHORTCUT)) || isTypingTarget(e.target)) return
+	if (document.querySelector('.dialog-backdrop, .projects-home')) return
+	e.preventDefault()
+	const sim = circuitOpen(engine.state) ? simulationApi.current() : null
+	if (!sim) return
+	const id: SimulationOption = oscilloscope ? 'oscilloscope' : 'softBreakpoints'
+	if (!sim.options[id].enabled) {
+		if (oscilloscope && engine.state.mode === 'simulate') engine.message('info', '', 'Stop the simulation to show or hide the oscilloscope.')
+		return
+	}
+	if (oscilloscope) void toggleOscilloscope(sim)
+	else {
+		const on = !sim.options.softBreakpoints.checked
+		void simulationApi.toggle(id)
+		engine.message('info', '', on ? 'Single steps now stop at every change (soft breakpoints)' : 'Single steps stop at clock edges again')
+	}
+}
+window.addEventListener('keydown', onKey)
+import.meta.hot?.dispose(() => window.removeEventListener('keydown', onKey))
+
+register(
+	shortcutDocs,
+	(d) => d.label,
+	{ group: 'Simulation', label: 'Show or hide the oscilloscope', keys: OSCILLOSCOPE_SHORTCUT },
+	{ group: 'Simulation', label: 'Toggle soft breakpoints', keys: SOFT_BREAKPOINTS_SHORTCUT },
+)
 
 register(appMenuContributions.simulate, (c) => c.id, {
 	id: 'simulation-options',
@@ -161,8 +202,12 @@ register(appMenuContributions.view, (c) => c.id, {
 		if (!sim) return []
 		return [
 			// The oscilloscope is part of the circuit, so it can only be added or removed while editing
-			option(sim, 'oscilloscope', state.mode === 'edit' ? 'Show oscilloscope' : 'Show oscilloscope (while editing)', () =>
-				void toggleOscilloscope(sim),
+			option(
+				sim,
+				'oscilloscope',
+				state.mode === 'edit' ? 'Show oscilloscope' : 'Show oscilloscope (while editing)',
+				() => void toggleOscilloscope(sim),
+				OSCILLOSCOPE_SHORTCUT,
 			),
 			option(sim, 'animation', 'Animate signal changes'),
 			{ label: 'Show component IDs…', icon: <Hash size={15} />, disabled: !sim.selectedIds, onSelect: () => void showIds() },

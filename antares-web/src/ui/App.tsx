@@ -24,12 +24,12 @@ import { Toasts } from './Toasts'
 import { dialogViews } from './features/registry'
 import { AiChatPanel, useAiOpen } from './features/ai'
 import { showIssues } from './features/analysis'
-import { manualUrl, openManual } from './features/help'
+import { manualUrl, openManual, reportIssueUrl } from './features/help'
 import { applyReducedMotion } from './features/simulation/api'
 import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
 import { itemNames, kindLabel } from './projectActions'
-import { exportOpen } from './projectMenu'
+import { exportOpen, PROJECTS_SHORTCUT } from './projectMenu'
 import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type Place } from './places'
 
 engine.confirmHandler = (question) =>
@@ -358,6 +358,11 @@ function Editor({
 				toggleSidebar()
 				return
 			}
+			if (matches(e, PROJECTS_SHORTCUT)) {
+				e.preventDefault()
+				setShowProjects(true)
+				return
+			}
 			// Clipboard shortcuts are handled by the copy/cut/paste events below
 			if (matches(e, 'Mod+C') || matches(e, 'Mod+X') || matches(e, 'Mod+V')) return
 			for (const c of commands) {
@@ -576,7 +581,7 @@ function showAbout() {
 							<ExternalLink size={14} /> Website
 						</a>
 						<a
-							href="https://github.com/flandreas/antares-source/issues"
+							href={reportIssueUrl()}
 							target="_blank"
 							rel="noopener noreferrer"
 							className="btn btn-sm"

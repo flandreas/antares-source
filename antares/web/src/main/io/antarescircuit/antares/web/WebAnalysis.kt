@@ -3,6 +3,7 @@ package io.antarescircuit.antares.web
 import io.antarescircuit.antares.view.net.tunnel.TunnelFlowDirection
 import io.antarescircuit.antares.view.net.tunnel.TunnelView
 import io.antarescircuit.jabbah.base.Issue
+import io.antarescircuit.jabbah.base.IssueImpl
 import io.antarescircuit.jabbah.base.IssueSeverity
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.System
@@ -26,6 +27,8 @@ import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.graph.view.connect.unconnected.FindUnconnectedPortsService
 import io.antarescircuit.jabbah.graph.view.connect.unconnected.FindUnconnectedPortsType
 import io.antarescircuit.jabbah.graph.view.connect.unconnected.UnconnectedElement
+import io.antarescircuit.jabbah.graph.view.connect.unconnected.UnconnectedKind
+import io.antarescircuit.jabbah.base.util.JsGlobal
 import io.antarescircuit.jabbah.graph.view.vertice.OpenHierarchySubGraphRequest
 import io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView
 import io.antarescircuit.jabbah.base.Translations
@@ -45,6 +48,9 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 
 	private companion object {
 		const val MAX_LOG_ROWS = 1000
+
+		/** How long after the last edit the circuit is checked again (see [scheduleCheck]). */
+		const val CHECK_DELAY = 300
 	}
 
 	private val panel get() = ctx.frame().graphPanelViewController
@@ -108,14 +114,120 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		ctx.notifyChanged()
 	}
 
+	/** ---- Live design checks */
+
+	/** Issues of the open circuit found while editing (see [scheduleCheck]), and the circuit they belong to. */
+	private var liveIssues: List<Issue> = emptyList()
+	private var liveCircuit: String? = null
+	private var checkTimer: Int? = null
+
+	/**
+	 * Checks the open circuit for design errors (e.g. inconsistent bit widths, the check that runs when a simulation
+	 * starts) and unconnected inputs shortly after the last edit, so that the issues follow the circuit while editing.
+	 */
+	internal fun scheduleCheck() {
+		checkTimer?.let { JsGlobal.clearTimeout(it) }
+		checkTimer = JsGlobal.setTimeout({
+			checkTimer = null
+			ctx.guarded(Unit) { check() }
+			ctx.notifyChanged()
+		}, CHECK_DELAY)
+	}
+
+	private fun check() {
+		// While simulating the circuit can't change, and the simulation's own checks ran at its start
+		if (ctx.frame().applicationModeHolder.currentMode.isExecute()) return
+		val metaGraph = metaGraph?.takeIf { ctx.document() == null }
+		val graph = metaGraph?.graph?.model
+		if (metaGraph == null || graph == null) {
+			liveIssues = emptyList()
+			liveCircuit = null
+			return
+		}
+		val circuit = displayName(metaGraph.name)
+		val designErrors = graph.elements.filter { it.designError != null }.map { element ->
+			IssueImpl(
+				IssueSeverity.Error,
+				Translations.getString("graph.designError.name"),
+				element.designError?.description?.let { displayName(it) },
+				"${element.type} (${element.id})",
+				circuit,
+				element,
+			) { showElement(element) }
+		}
+		// The oscilloscope's channels are open until the user attaches them to wires, which is no mistake
+		val graphView = metaGraph.graph.graphView
+		val unconnected = FindUnconnectedPortsService.findInMetaGraph(metaGraph, FindUnconnectedPortsType.Inputs)
+			.filter { e ->
+				val model = (graphView.getWithId(e.viewId) as? io.antarescircuit.jabbah.graph.view.VerticeView<*>)?.model
+				model !is io.antarescircuit.jabbah.graph.model.oscilloscope.Oscilloscope &&
+					model !is io.antarescircuit.jabbah.graph.model.oscilloscope.OscilloscopeProbeVertice<*>
+			}
+			.sortedBy { it.viewId }
+			.map { e ->
+				val ports = e.portIds.sorted().joinToString(", ")
+				val description = Translations.getString(if (e.portIds.size == 1) "web.issue.unconnectedInput" else "web.issue.unconnectedInputs", ports)
+				IssueImpl(IssueSeverity.Warning, Translations.getString("web.issue.unconnectedInput.name"), description, e.viewDescription, circuit, e) {
+					reveal(e.metaGraphId.id, e.viewId)
+				}
+			}
+		liveIssues = designErrors + unconnected
+		liveCircuit = metaGraph.uuid.id
+	}
+
+	/** Selects the views of [element] in the shown circuit and brings them into view. */
+	private fun showElement(element: io.antarescircuit.jabbah.graph.model.GraphElement) {
+		val view = ctx.editor.view
+		val graphView = view.drawing as? GraphView ?: return
+		val views = graphView.getElementViews(element)
+		if (views.isEmpty()) return
+		view.selectionManager.deselectAll()
+		views.forEach { view.selectionManager.select(it) }
+		FocusDrawablePlayer.ensureVisible(views, view)
+	}
+
+	/**
+	 * The listed issues: those of the live check first, then the collected ones (simulation, "Find unconnected
+	 * ports"), without the ones the live check covers or that were fixed since: design errors of the open circuit,
+	 * and unconnected ports there that are connected now.
+	 */
+	private fun shownIssues(): List<Issue> {
+		val collected = issuesController.issueCollector.issues
+		val open = liveCircuit ?: return collected
+		val designError = Translations.getString("graph.designError.name")
+		val graphView = ctx.editor.view.drawing as? GraphView
+		val kept = collected.filter { issue ->
+			when (val data = issue.data) {
+				is UUID -> !(data.id == open && issue.name == designError)
+				is UnconnectedElement -> data.metaGraphId.id != open || graphView == null || stillUnconnected(data, graphView)
+				else -> true
+			}
+		}
+		val reported = kept.mapNotNullTo(HashSet()) { (it.data as? UnconnectedElement)?.takeIf { e -> e.metaGraphId.id == open }?.viewId }
+		return liveIssues.filter { (it.data as? UnconnectedElement)?.viewId !in reported } + kept
+	}
+
+	private fun stillUnconnected(e: UnconnectedElement, graphView: GraphView): Boolean {
+		val view = graphView.getWithId(e.viewId) ?: return false
+		return when (e.kind) {
+			UnconnectedKind.Port -> (view as? io.antarescircuit.jabbah.graph.view.VerticeView<*>)?.model?.getPorts()
+				?.any { it.portId in e.portIds && !it.isConnected } == true
+			UnconnectedKind.OpenEdge -> (view as? io.antarescircuit.jabbah.graph.view.EdgeView<*>)?.isFullyConnected == false
+			else -> true
+		}
+	}
+
+	/** The number of listed issues, see [issues]. */
+	internal fun issueCount(): Int = shownIssues().size
+
 	/** ---- Issues */
 
 	private val issuesController get() = panel.issuesViewController
 
-	/** The collected issues as JSON array of `{index, severity, name, description, origin, context, canOpen}`. */
+	/** The listed issues as JSON array of `{index, severity, name, description, origin, context, canOpen}`. */
 	fun issues(): String = ctx.guarded("[]") {
 		val error = IssueSeverity.Error
-		toJson(issuesController.issueCollector.issues.mapIndexed { index, issue ->
+		toJson(shownIssues().mapIndexed { index, issue ->
 			val severity = if (issue.severity == error) "error" else "warning"
 			val name = displayName(issue.name)
 			val description = issue.description?.let { displayName(it) }
@@ -136,7 +248,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 
 	/** Shows the origin of the issue at [index], like double-clicking it in the desktop's issues table. */
 	fun openIssue(index: Int) = ctx.guarded(Unit) {
-		val issue = issuesController.issueCollector.issues.getOrNull(index) ?: return@guarded
+		val issue = shownIssues().getOrNull(index) ?: return@guarded
 		val handler = issue.actionHandler
 		val circuit = if (handler == null) circuitOf(issue) else null
 		if (circuit != null) {
@@ -293,6 +405,23 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 					})
 				}
 			})
+	}
+
+	/**
+	 * The names a tunnel in the open circuit can connect to, as sorted JSON array: the names of its tunnels and of
+	 * the global tunnels in the project's other circuits (not those of libraries, which would all have to be loaded).
+	 */
+	fun tunnelNames(): String = ctx.guarded("[]") {
+		val shown = ctx.editor.view.drawing as? GraphView ?: return@guarded "[]"
+		val names = mutableSetOf<String>()
+		fun add(view: GraphView, globalOnly: Boolean) = view.getDrawables { it is TunnelView && (!globalOnly || it.isGlobal) }
+			.mapNotNull { (it as TunnelView).model.name?.takeIf { name -> name.isNotBlank() } }
+			.forEach { names.add(it) }
+		add(shown, globalOnly = false)
+		val project = ctx.project
+		val open = shown.graph?.uuid
+		project?.metaGraphIds?.filter { it != open }?.forEach { add(project.getMetaGraph(it).graph.graphView, globalOnly = true) }
+		toJson(jArrStr(names.sortedWith(String.CASE_INSENSITIVE_ORDER)))
 	}
 
 	/** ---- Sub-circuit hierarchy */

@@ -31,8 +31,19 @@ internal class WebThumbnails {
 
 	/** Renders a PNG data URL of [element] fitted into [width] x [height] CSS pixels and delivers it to [onDone] ("" on failure). */
 	fun render(element: LibraryElement, width: Int, height: Int, pixelRatio: Double, onDone: (String) -> Unit) {
+		val component = try {
+			element.getNewInstance<GraphElement>()
+		} catch (t: Throwable) {
+			LOG.debug("Cannot render thumbnail of ${element.name.value}: ${t.message}")
+			onDone("")
+			return
+		}
+		render(component, width, height, pixelRatio, onDone)
+	}
+
+	/** Renders a PNG data URL of [component] (e.g. a figure for symbols) like [render] does for library elements. */
+	fun render(component: Component, width: Int, height: Int, pixelRatio: Double, onDone: (String) -> Unit) {
 		try {
-			val component: Component = element.getNewInstance<GraphElement>()
 			component.location = Point2D(0, 0)
 			val box = component.boundingBox
 			val scale = min(
@@ -54,7 +65,7 @@ internal class WebThumbnails {
 			drawer.process(DrawModule.drawContextFactory(g, null, appContext), component)
 			OffscreenCanvases.toDataUrl(canvas, "image/png", onSuccess = onDone, onError = { onDone("") })
 		} catch (t: Throwable) {
-			LOG.debug("Cannot render thumbnail of ${element.name.value}: ${t.message}")
+			LOG.debug("Cannot render thumbnail of ${component.type}: ${t.message}")
 			onDone("")
 		}
 	}

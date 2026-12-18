@@ -1,6 +1,7 @@
 // Runs the Kotlin editor (WasmJs by default, with automatic JS fallback) in the engine worker
 // and serves the page's requests (see protocol.ts).
 import { FileStore } from './fileStore'
+import { History } from './history'
 import type { CanvasMetrics, DataIndex, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
 
 /** The `CanvasSurface` the Kotlin `CanvasJs` draws on: an OffscreenCanvas fed with input from the page. */
@@ -163,6 +164,7 @@ function decodeWatchWire(raw: string): string {
 
 export class EngineHost {
 	private readonly files = new FileStore()
+	private readonly history = new History()
 	private backend: EngineBackend | null = null
 	private index!: DataIndex
 	private dataUrl = ''
@@ -264,7 +266,10 @@ export class EngineHost {
 		this.backend = backend
 		backend.createAntaresEditor(
 			this.files.read,
-			this.files.write,
+			(path, content) => {
+				this.history.beforeWrite(path, this.files.read(path), content)
+				this.files.write(path, content)
+			},
 			this.files.remove,
 			dataUrl,
 			() => this.scheduleUpdate(),
@@ -314,8 +319,19 @@ export class EngineHost {
 		},
 		/** Removes all user files below [prefix], e.g. files a deleted project's `library.xml` no longer listed. */
 		removeFiles: (prefix: string) => {
-			if (prefix.startsWith('projects/') || prefix.startsWith('user/')) this.files.list(prefix).forEach(this.files.remove)
+			if (!prefix.startsWith('projects/') && !prefix.startsWith('user/')) return
+			this.files.list(prefix).forEach(this.files.remove)
+			void this.history.removeAll(prefix).catch(() => {})
 		},
+		/** Keeps the stored content of circuit file [path] as a version (saving the open circuit first); returns its id. */
+		keepVersion: (path: string, reason: string, name?: string) => {
+			this.guard(() => this.backend?.callAntares('saveNow', '[]'))
+			const content = this.files.read(path)
+			return content === null ? null : this.history.add(path, content, reason, name)
+		},
+		/** The versions of circuit file [path], or of all circuit files below [path] if it ends with "/". */
+		versions: (path: string) => (path.endsWith('/') ? this.history.listAll(path) : this.history.list(path)),
+		versionContent: (id: number) => this.history.content(id),
 		/** Fetches a bundled sample project and imports it as an editable project; returns the project UUID. */
 		importSample: async (uuid: string) => {
 			const sample = this.index.samples.find((s) => s.uuid === uuid)
