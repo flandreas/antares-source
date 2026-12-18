@@ -1639,6 +1639,16 @@ class AntaresWebEditor(
 	fun renameCircuit(uuid: String, name: String) = guarded(Unit) {
 		val element = LibraryModule.libraryHolder.getContainerLibraryElement(UUID(uuid)) ?: return@guarded
 		MetaGraph.validateName(TranslatableText(name))
+		val open = dataController.data?.takeIf { (it.content as? MetaGraph)?.uuid == element.uuid }
+		if (open != null && open.savable.editable && !modeHolder.currentMode.isExecute()) {
+			// The open circuit: an undoable edit like the inspector's Name, so undoing earlier edits can't revert the
+			// name behind the user's back. Saving stores the name in the project
+			val model = { (open.content as MetaGraph).graph.model!! }
+			editor.commandManager.execute(WebValueCommand("edit.property.name.name", { model().name }, { model().name = it }, Name(TranslatableText(name))))
+			unsaved = true
+			saveNow()
+			return@guarded
+		}
 		saveNow()
 		element.library!!.libraryService.renameContainerLibraryElement(element, TranslatableText(name))
 		(dataController.data?.content as? MetaGraph)?.let {
