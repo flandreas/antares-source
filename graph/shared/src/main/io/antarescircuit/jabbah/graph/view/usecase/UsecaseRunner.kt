@@ -81,11 +81,16 @@ class UsecaseRunner(
 	fun pressMouseAt(x: Int, y: Int) {
 		if (viewManager.activeView?.view is DrawingView<*,*>) {
 			val view = viewManager.activeView!!.view!!
+			val viewX = view.modelToViewX(x.toDouble()).toInt()
+			val viewY = view.modelToViewY(y.toDouble()).toInt()
+			// Move there first, as a real mouse does: otherwise the press goes to the part clicked last, whose
+			// handler stays the target until the mouse moves
+			view.dispatchEvent(MouseEventImpl(MouseEventType.MOVED, x = viewX, y = viewY))
 			view.dispatchEvent(
 				MouseEventImpl(
 					MouseEventType.PRESSED,
-					x = view.modelToViewX(x.toDouble()).toInt(),
-					y = view.modelToViewY(y.toDouble()).toInt(),
+					x = viewX,
+					y = viewY,
 					button = Button.BUTTON1,
 					clickCount = 1
 				)
