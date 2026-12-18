@@ -1,9 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App } from './ui/App'
+import { App, boot } from './ui/App'
 import './ui/features'
 import './styles/tokens.css'
 import './styles/app.css'
+
+// The engine downloads and starts while React renders the first time
+void boot()
 
 createRoot(document.getElementById('root')!).render(
 	<StrictMode>

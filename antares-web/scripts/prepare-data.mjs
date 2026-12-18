@@ -34,7 +34,43 @@ for (const [bundle, module] of Object.entries(bundles)) {
 	}
 }
 
-// Index of every library directory and its circuit files, so the app can preload them.
+// The English translations in one file, which the engine worker fetches at start (see engineHost.ts)
+const bundled = {}
+for (const file of readdirSync(translations).filter((f) => f.endsWith('_en.properties'))) {
+	bundled[file] = readFileSync(join(translations, file), 'utf8')
+}
+writeFileSync(join(out, 'translations.json'), JSON.stringify(bundled))
+
+const XML_ENTITIES = { quot: '"', apos: "'", amp: '&', lt: '<', gt: '>' }
+const unescapeXml = (s) =>
+	s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) =>
+		e[0] === '#' ? String.fromCodePoint(parseInt(e.slice(e[1] === 'x' ? 2 : 1), e[1] === 'x' ? 16 : 10)) : (XML_ENTITIES[e] ?? m),
+	)
+
+/** The English (or first) name and description of a sample project, read from its `library.xml`. */
+function sampleInfo(xml) {
+	const texts = {}
+	const path = []
+	for (const [, close, tag, attrs, selfClosing] of xml.matchAll(/<(\/?)([\w:]+)([^>]*?)(\/?)>/g)) {
+		if (close) {
+			path.pop()
+			continue
+		}
+		path.push(tag)
+		const at = path.join('>')
+		if (at === 'project>folder>libraryFolder>name>translation' || at === 'project>desc>translation') {
+			const lang = /lang='([^']*)'/.exec(attrs)?.[1]
+			const text = unescapeXml(/text='([^']*)'/.exec(attrs)?.[1] ?? '').trim()
+			const key = path[1]
+			if (!(key in texts) || lang === 'en') texts[key] = text
+		}
+		if (selfClosing || tag.startsWith('?')) path.pop()
+	}
+	return { name: texts.folder || 'Example', description: texts.desc ?? '' }
+}
+
+// Index of every library directory and its circuit files, so the app can preload them, with the names and
+// descriptions of the samples for the start screen
 const index = {}
 for (const [kind, dir] of [['system', join(out, 'libraries')], ['samples', join(out, 'samples')]]) {
 	index[kind] = readdirSync(dir, { withFileTypes: true })
@@ -44,6 +80,7 @@ for (const [kind, dir] of [['system', join(out, 'libraries')], ['samples', join(
 			circuits: readdirSync(join(dir, d.name))
 				.filter((f) => f.endsWith('.cir'))
 				.map((f) => f.slice(0, -4)),
+			...(kind === 'samples' ? sampleInfo(readFileSync(join(dir, d.name, 'library.xml'), 'utf8')) : {}),
 		}))
 }
 writeFileSync(join(out, 'index.json'), JSON.stringify(index))

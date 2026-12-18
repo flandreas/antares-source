@@ -1,8 +1,11 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { promisify } from 'node:util'
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib'
 
 // The Kotlin/JS build is a set of UMD modules linked as `jabbah-antares`.
 // They must be pre-bundled (CommonJS -> ESM) in dev and transformed in production builds.
@@ -29,32 +32,46 @@ const kotlinBuild = (() => {
 	}
 })()
 
+/** The files of the Kotlin/Wasm engine that the worker loads (see engineHost.ts `loadWasmBackend`). */
+const WASM_FILES = ['jabbah-antares.wasm', 'jabbah-antares.import-object.mjs', 'jabbah-antares.js-builtins.mjs']
+
 /**
- * Copies the Kotlin/Wasm engine into `public/wasm`, where dev and production builds serve it. Runs on every build and
- * dev server (re)start, so a Kotlin rebuild reaches the browser.
+ * The Kotlin/Wasm engine is served from `wasm/<hash of its files>/`, so its files can be cached for good and a
+ * browser never combines glue code and Wasm binary of different builds.
+ */
+const wasmDir = (() => {
+	const source = dirname(WASM_LIBRARY)
+	if (!WASM_FILES.every((f) => existsSync(join(source, f)))) return 'wasm/missing/'
+	const hash = createHash('sha256')
+	for (const f of WASM_FILES) hash.update(readFileSync(join(source, f)))
+	return `wasm/${hash.digest('hex').slice(0, 12)}/`
+})()
+
+/**
+ * Copies the Kotlin/Wasm engine into `public/wasm/<hash>`, where dev and production builds serve it. Runs on every
+ * build and dev server (re)start, so a Kotlin rebuild reaches the browser.
  */
 function wasmEngine(): Plugin {
 	return {
 		name: 'antares-wasm-engine',
 		buildStart() {
 			const source = dirname(WASM_LIBRARY)
-			const out = fileURLToPath(new URL('./public/wasm', import.meta.url))
-			rmSync(out, { recursive: true, force: true })
-			if (!existsSync(source)) {
+			rmSync(fileURLToPath(new URL('./public/wasm', import.meta.url)), { recursive: true, force: true })
+			if (wasmDir.endsWith('missing/')) {
 				this.warn(`Kotlin/Wasm library not found at ${source}; the editor falls back to the JS engine`)
 				return
 			}
+			const out = fileURLToPath(new URL(`./public/${wasmDir}`, import.meta.url))
 			mkdirSync(out, { recursive: true })
-			for (const file of readdirSync(source).filter((f) => f.endsWith('.mjs') || f.endsWith('.wasm'))) {
-				cpSync(join(source, file), join(out, file))
-			}
+			for (const file of WASM_FILES) cpSync(join(source, file), join(out, file))
 		},
 	}
 }
 
 /**
  * Emits the service worker (`sw-template.js`) with the files the editor needs to start offline: all build assets,
- * the Wasm engine, translations and the system library. Sample projects are cached once they were opened.
+ * the Wasm engine, translations and the system library. The Kotlin/JS engine is only needed by browsers without
+ * Wasm GC, so it is cached when it is first loaded rather than up front; sample projects once they were opened.
  */
 function serviceWorker(): Plugin {
 	return {
@@ -63,22 +80,60 @@ function serviceWorker(): Plugin {
 		generateBundle(_options, bundle) {
 			const publicDir = fileURLToPath(new URL('./public', import.meta.url))
 			const publicFiles = (dir: string) =>
-				existsSync(join(publicDir, dir)) ? readdirSync(join(publicDir, dir)).map((f) => `/${dir}/${f}`) : []
+				existsSync(join(publicDir, dir)) ? readdirSync(join(publicDir, dir)).map((f) => `/${dir}${f}`) : []
 			const precache = [
 				'/',
 				'/favicon.svg',
 				'/data/index.json',
 				'/data/system.json',
-				...publicFiles('wasm'),
-				...publicFiles('data/translations'),
+				'/data/translations.json',
+				...publicFiles(wasmDir),
+				// The JS engine is emitted as an asset of the worker build
 				...Object.keys(bundle)
-					.filter((f) => !f.endsWith('.map') && f !== 'index.html')
+					.filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/^assets\/jsBackend-/.test(f))
 					.map((f) => `/${f}`),
 			]
 			const source = readFileSync(fileURLToPath(new URL('./sw-template.js', import.meta.url)), 'utf8')
 				.replace('__VERSION__', `${version}-${Date.now().toString(36)}`)
 				.replace('__PRECACHE__', JSON.stringify(precache, null, '\t'))
 			this.emitFile({ type: 'asset', fileName: 'sw.js', source })
+		},
+	}
+}
+
+/** Types of files that are worth compressing */
+const COMPRESSIBLE = /\.(js|mjs|css|html|json|wasm|svg|xml|cir|properties)$/
+
+/**
+ * Writes Brotli (`.br`) and gzip (`.gz`) versions of the build's files next to them, for hosts that serve
+ * precompressed files (see "Hosting" in the README). Brotli makes the Wasm engine about 25 % smaller than gzip.
+ */
+function precompress(): Plugin {
+	let outDir = ''
+	return {
+		name: 'antares-precompress',
+		apply: 'build',
+		configResolved(config) {
+			outDir = config.build.outDir
+		},
+		async closeBundle() {
+			const files = (dir: string): string[] =>
+				readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]))
+			const brotli = promisify(brotliCompress)
+			const gz = promisify(gzip)
+			await Promise.all(
+				files(outDir)
+					.filter((f) => COMPRESSIBLE.test(f) && statSync(f).size >= 1024)
+					.map(async (f) => {
+						const data = readFileSync(f)
+						const [br, gzipped] = await Promise.all([
+							brotli(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: data.length } }),
+							gz(data, { level: 9 }),
+						])
+						writeFileSync(`${f}.br`, br)
+						writeFileSync(`${f}.gz`, gzipped)
+					}),
+			)
 		},
 	}
 }
@@ -164,8 +219,16 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-	plugins: [react(), kotlinOptimizations(), contentSecurityPolicy(), wasmEngine(), serviceWorker(), reloadOnKotlinBuild()],
-	define: { __APP_VERSION__: JSON.stringify(version) },
+	plugins: [
+		react(),
+		kotlinOptimizations(),
+		contentSecurityPolicy(),
+		wasmEngine(),
+		serviceWorker(),
+		precompress(),
+		reloadOnKotlinBuild(),
+	],
+	define: { __APP_VERSION__: JSON.stringify(version), __WASM_DIR__: JSON.stringify(wasmDir) },
 	resolve: kotlinDev
 		? {
 				alias: {

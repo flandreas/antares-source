@@ -1,12 +1,7 @@
 // Runs the Kotlin editor (WasmJs by default, with automatic JS fallback) in the engine worker
 // and serves the page's requests (see protocol.ts).
 import { FileStore } from './fileStore'
-import type { CanvasMetrics, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
-
-interface DataIndex {
-	system: Array<{ uuid: string; circuits: string[] }>
-	samples: Array<{ uuid: string; circuits: string[] }>
-}
+import type { CanvasMetrics, DataIndex, EngineChoice, EngineKind, FromWorker, InputEvent, ToWorker } from './protocol'
 
 /** The `CanvasSurface` the Kotlin `CanvasJs` draws on: an OffscreenCanvas fed with input from the page. */
 export interface Surface extends CanvasMetrics {
@@ -85,15 +80,36 @@ function supportsKotlinWasm(): boolean {
 	}
 }
 
-async function loadWasmBackend(wasmUrl: string): Promise<EngineBackend> {
-	const mod = (await import(/* @vite-ignore */ wasmUrl)) as Omit<EngineBackend, 'kind'>
+interface WasmGlue {
+	importObject: WebAssembly.Imports
+	setWasmExports(exports: WebAssembly.Exports): void
+}
+
+/**
+ * Loads the Kotlin/Wasm engine from [wasmDir]. Does what the Kotlin entry module `jabbah-antares.mjs` does, but
+ * downloads the glue modules and the binary in parallel instead of one after another.
+ */
+async function loadWasmBackend(wasmDir: string): Promise<EngineBackend> {
+	const options = { builtins: ['js-string'], importedStringConstants: "'" }
+	const compile = WebAssembly.compileStreaming as (source: Promise<Response>, options: object) => Promise<WebAssembly.Module>
+	const [glue, module] = await Promise.all([
+		import(/* @vite-ignore */ `${wasmDir}jabbah-antares.import-object.mjs`) as Promise<WasmGlue>,
+		compile(fetch(`${wasmDir}jabbah-antares.wasm`), options),
+		// Imported by the import object; fetched in parallel instead of after it
+		import(/* @vite-ignore */ `${wasmDir}jabbah-antares.js-builtins.mjs`),
+	])
+	// A Kotlin update that changes the glue's interface makes the engine fall back to Kotlin/JS (see loadBackend)
+	if (typeof glue.setWasmExports !== 'function') throw new Error('Unexpected Kotlin/Wasm glue code')
+	const instance = await WebAssembly.instantiate(module, glue.importObject)
+	glue.setWasmExports(instance.exports)
+	const exports = instance.exports as unknown as Omit<EngineBackend, 'kind'>
 	return {
 		kind: 'wasm',
-		createAntaresEditor: mod.createAntaresEditor,
-		startAntaresEditor: mod.startAntaresEditor,
-		callAntares: mod.callAntares,
-		callAntaresAsync: mod.callAntaresAsync,
-		bindAntaresCanvas: mod.bindAntaresCanvas,
+		createAntaresEditor: exports.createAntaresEditor,
+		startAntaresEditor: exports.startAntaresEditor,
+		callAntares: exports.callAntares,
+		callAntaresAsync: exports.callAntaresAsync,
+		bindAntaresCanvas: exports.bindAntaresCanvas,
 	}
 }
 
@@ -102,17 +118,34 @@ async function loadJsBackend(): Promise<EngineBackend> {
 	return createJsBackend()
 }
 
-async function loadBackend(choice: EngineChoice, wasmUrl: string): Promise<EngineBackend> {
+async function loadBackend(choice: EngineChoice, wasmDir: string): Promise<EngineBackend> {
 	if (choice === 'js') return loadJsBackend()
-	if (choice === 'wasm') return loadWasmBackend(wasmUrl)
+	if (choice === 'wasm') return loadWasmBackend(wasmDir)
 	if (supportsKotlinWasm()) {
 		try {
-			return await loadWasmBackend(wasmUrl)
+			return await loadWasmBackend(wasmDir)
 		} catch (e) {
 			console.warn('Kotlin/Wasm engine unavailable, falling back to Kotlin/JS:', e)
 		}
 	}
 	return loadJsBackend()
+}
+
+/**
+ * Answers the Kotlin translation service's requests for `<dataUrl>/translations/<bundle>_en.properties` from
+ * `translations.json`, which is fetched together with the engine rather than file by file after it started.
+ */
+function serveTranslations(dataUrl: string, bundle: Promise<Record<string, string>>) {
+	const prefix = `${dataUrl}/translations/`
+	const fetchFile = globalThis.fetch.bind(globalThis)
+	globalThis.fetch = async (input, init) => {
+		const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+		if (url.startsWith(prefix)) {
+			const text = (await bundle.catch(() => undefined))?.[url.slice(prefix.length)]
+			if (text !== undefined) return new Response(text)
+		}
+		return fetchFile(input, init)
+	}
 }
 
 function decodeWire(raw: string): unknown {
@@ -148,8 +181,8 @@ export class EngineHost {
 	handle = (message: ToWorker) => {
 		switch (message.t) {
 			case 'start':
-				this.start(message.dark, message.dataUrl, message.wasmUrl, message.engine).then(
-					(engine) => this.post({ t: 'started', engine }),
+				this.start(message.dark, message.dataUrl, message.wasmDir, message.engine).then(
+					(engine) => this.post({ t: 'started', engine, samples: this.index.samples }),
 					(e: unknown) => this.post({ t: 'started', error: errorText(e) }),
 				)
 				break
@@ -199,7 +232,8 @@ export class EngineHost {
 				break
 			case 'flush':
 				this.guard(() => this.backend?.callAntares('saveNow', '[]'))
-				void this.files.flush().then(() => this.post({ t: 'result', id: message.id }))
+				// Resolved with the update that carries the new save status, so the page sees it then
+				void this.files.flush().then(() => this.post({ t: 'result', id: message.id, after: this.nextUpdate() }))
 				break
 			case 'suspendFiles':
 				this.files.suspend()
@@ -207,13 +241,14 @@ export class EngineHost {
 		}
 	}
 
-	private async start(dark: boolean, dataUrl: string, wasmUrl: string, choice: EngineChoice): Promise<EngineKind> {
+	private async start(dark: boolean, dataUrl: string, wasmDir: string, choice: EngineChoice): Promise<EngineKind> {
 		this.dataUrl = dataUrl
 		const json = async <T,>(name: string) => (await (await fetch(`${dataUrl}/${name}`)).json()) as T
+		serveTranslations(dataUrl, json<Record<string, string>>('translations.json'))
 		const [index, system, backend] = await Promise.all([
 			json<DataIndex>('index.json'),
 			json<Record<string, string>>('system.json'),
-			loadBackend(choice, wasmUrl),
+			loadBackend(choice, wasmDir),
 			this.files.open(),
 		])
 		this.index = index
@@ -265,6 +300,19 @@ export class EngineHost {
 		/** Sets a global flag in the worker, for debugging (e.g. `antaresTraceRepaints`). */
 		setDebugFlag: (name: string, value: unknown) => {
 			;(globalThis as Record<string, unknown>)[name] = value
+		},
+		/** The number of circuits of each stored project, by UUID (read from their `library.xml`). */
+		circuitCounts: () => {
+			const counts: Record<string, number> = {}
+			for (const path of this.files.list('projects/')) {
+				const match = /^projects\/([^/]+)\/library\.xml$/.exec(path)
+				if (match) counts[match[1]] = this.files.read(path)?.match(/<containerLibraryElement[\s>]/g)?.length ?? 0
+			}
+			return counts
+		},
+		/** Removes all user files below [prefix], e.g. files a deleted project's `library.xml` no longer listed. */
+		removeFiles: (prefix: string) => {
+			if (prefix.startsWith('projects/') || prefix.startsWith('user/')) this.files.list(prefix).forEach(this.files.remove)
 		},
 		/** Fetches a bundled sample project and imports it as an editable project; returns the project UUID. */
 		importSample: async (uuid: string) => {
@@ -377,6 +425,7 @@ export class EngineHost {
 	private bindCanvas(message: Extract<ToWorker, { t: 'canvas' }>) {
 		const { id, canvas, binding } = message
 		const post = this.post
+		let cursor = ''
 		const surface: Surface = {
 			canvas,
 			events: new EventTarget(),
@@ -388,7 +437,12 @@ export class EngineHost {
 			devicePixelRatio: message.dpr,
 			hasFocus: false,
 			onResize: null,
-			setCursor: (cursor) => post({ t: 'cursor', id, cursor }),
+			setCursor: (next) => {
+				// The editor sets the cursor on every mouse move
+				if (next === cursor) return
+				cursor = next
+				post({ t: 'cursor', id, cursor })
+			},
 			focus: () => post({ t: 'focusCanvas', id }),
 		}
 		this.surfaces.set(id, surface)

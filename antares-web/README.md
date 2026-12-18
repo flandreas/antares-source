@@ -14,6 +14,24 @@ pnpm dev           # copies libraries/samples/translations to public/data and st
 
 `pnpm build` creates a static site in `dist/` that can be hosted anywhere; it needs no server.
 
+## Hosting
+
+`dist/` is a static site, but how it is served matters a lot for the first load (about 2 MB with Brotli, 6 MB
+uncompressed):
+
+- **Compression:** the build writes a Brotli (`.br`) and a gzip (`.gz`) copy next to every compressible file. Serve
+  them when the browser accepts them, e.g. nginx `brotli_static on; gzip_static on;`, Caddy `file_server
+  { precompressed br gzip }`, or Netlify/Cloudflare Pages (which compress on their own). Make sure the Wasm engine
+  (`application/wasm`) is compressed too: many servers skip that type, and Brotli makes it 4.8 → 1.0 MB.
+  `vite preview` doesn't serve the precompressed files and sends the Wasm uncompressed; use it for testing only.
+- **Content types:** `.wasm` must be served as `application/wasm` and `.mjs` as `text/javascript`.
+- **Caching:** files in `assets/` and `wasm/<hash>/` have content hashes in their paths and can be cached for good
+  (`Cache-Control: public, max-age=31536000, immutable`). Serve `index.html`, `sw.js` and `data/` with
+  `Cache-Control: no-cache`.
+- **Offline:** the service worker (`sw.js`) stores one consistent version of the app when it is first loaded and
+  starts from it afterwards, also offline. A new deployment is downloaded in the background and used once all tabs of
+  the old version are closed. Examples are stored once opened.
+
 To debug Kotlin code with readable stack traces, build the development library and start Vite with it:
 
 ```sh

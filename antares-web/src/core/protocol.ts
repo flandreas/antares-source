@@ -45,10 +45,24 @@ export interface CanvasMetrics {
 }
 
 export type EngineChoice = 'auto' | 'wasm' | 'js'
+
+/** A bundled sample project, as listed in `data/index.json` (see scripts/prepare-data.mjs). */
+export interface SampleEntry {
+	uuid: string
+	circuits: string[]
+	name: string
+	description: string
+}
+
+/** `data/index.json`: the bundled libraries and samples with their circuit files. */
+export interface DataIndex {
+	system: Array<{ uuid: string; circuits: string[] }>
+	samples: SampleEntry[]
+}
 export type EngineKind = 'wasm' | 'js'
 
 export type ToWorker =
-	| { t: 'start'; dark: boolean; dataUrl: string; wasmUrl: string; engine: EngineChoice }
+	| { t: 'start'; dark: boolean; dataUrl: string; wasmDir: string; engine: EngineChoice }
 	| { t: 'call'; id: number; path: string[]; args: unknown[] }
 	| { t: 'watch'; key: string; path: string[]; args: unknown[] }
 	| { t: 'unwatch'; key: string }
@@ -63,7 +77,7 @@ export type ToWorker =
 	| { t: 'suspendFiles' }
 
 export type FromWorker =
-	| { t: 'started'; engine?: EngineKind; error?: string }
+	| { t: 'started'; engine?: EngineKind; samples?: SampleEntry[]; error?: string }
 	/** [after]: the number of the update that carries the call's effects; the page resolves the call once it applied it */
 	| { t: 'result'; id: number; value?: unknown; error?: string; after?: number }
 	/** Changed results of watched queries (JSON strings as returned by Kotlin), and the save status; numbered */
