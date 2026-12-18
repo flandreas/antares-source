@@ -29,6 +29,7 @@ class LineGridPainter(private val styleProvider: StyleProvider) : GridPainter {
 
 	override var zoomPan: ZoomPan? = null
 
+	/** Paints the grid lines through [rect], given in view coordinates. */
 	override fun paint(context: DrawContext, rect: Rectangle2D) {
 		val oldColor = context.g.color
 		context.g.color = styleProvider.getStyle(StyleType.BACKGROUND).color.foregroundColor
@@ -44,15 +45,17 @@ class LineGridPainter(private val styleProvider: StyleProvider) : GridPainter {
 			distanceX * ceil(zoomPan!!.transform.viewToModelX(rect.maxX) / distanceX),
 			distanceY * ceil(zoomPan!!.transform.viewToModelY(rect.maxY) / distanceY)))
 
+		// Drawn like all unzoomables in device-independent pixels, see [Unzoomable]
+		val dpr = zoomPan!!.devicePixelRatio()
 		var x = low.x
 		while (x <= high.x) {
-			context.g.drawLine(x, low.y, x, high.y)
+			context.g.drawLine(x / dpr, low.y / dpr, x / dpr, high.y / dpr)
 			x += dx
 		}
 
 		var y = low.y
 		while (y <= high.y) {
-			context.g.drawLine(low.x, y, high.x, y)
+			context.g.drawLine(low.x / dpr, y / dpr, high.x / dpr, y / dpr)
 			y += dy
 		}
 

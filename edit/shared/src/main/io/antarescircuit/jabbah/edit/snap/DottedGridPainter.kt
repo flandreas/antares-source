@@ -46,11 +46,13 @@ class DottedGridPainter(private val styleProvider: StyleProvider) : GridPainter 
 			distanceX * ceil(zoomPan!!.transform.viewToModelX(rect.maxX) / distanceX),
 			distanceY * ceil(zoomPan!!.transform.viewToModelY(rect.maxY) / distanceY)))
 
+		// Drawn like all unzoomables in device-independent pixels, see [Unzoomable]
+		val dpr = zoomPan!!.devicePixelRatio()
 		var x = low.x
 		while (x <= high.x) {
 			var y = low.y
 			while (y <= high.y) {
-				context.g.drawDot(x.toInt(), y.toInt())
+				context.g.drawDot((x / dpr).toInt(), (y / dpr).toInt())
 				y += dy
 			}
 			x += dx

@@ -1,6 +1,5 @@
 package io.antarescircuit.jabbah.edit.snap
 
-import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
 import io.antarescircuit.jabbah.base.geom.RectangularShape
 import io.antarescircuit.jabbah.base.logger
@@ -213,12 +212,9 @@ class ComponentSnapper(
 			context.g.color = DrawModule.properties.getColor(PROP_SNAP_HIGHLIGHT_COLOR)
 			context.g.stroke = DrawModule.properties.getStroke(PROP_SNAP_HIGHLIGHT_STROKE)
 
-			val begin = editor.view.modelToView(Point2D(positionX, 0.0))
-			context.g.drawLine(
-				begin.x.toInt(),
-				0,
-				begin.x.toInt(),
-				editor.view.height)
+			// In device-independent pixels, like all unzoomables (see [Unzoomable])
+			val x = editor.view.modelToDeviceX(positionX)
+			context.g.drawLine(x, 0.0, x, editor.view.height / editor.view.devicePixelRatio)
 
 			context.g.color = oldColor
 			context.g.stroke = oldStroke
@@ -268,12 +264,9 @@ class ComponentSnapper(
 			context.g.color = DrawModule.properties.getColor(PROP_SNAP_HIGHLIGHT_COLOR)
 			context.g.stroke = DrawModule.properties.getStroke(PROP_SNAP_HIGHLIGHT_STROKE)
 
-			val begin = editor.view.modelToView(Point2D(0.0, positionY))
-			context.g.drawLine(
-				0,
-				begin.y.toInt(),
-				editor.view.width,
-				begin.y.toInt())
+			// In device-independent pixels, like all unzoomables (see [Unzoomable])
+			val y = editor.view.modelToDeviceY(positionY)
+			context.g.drawLine(0.0, y, editor.view.width / editor.view.devicePixelRatio, y)
 
 			context.g.color = oldColor
 			context.g.stroke = oldStroke

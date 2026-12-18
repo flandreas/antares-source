@@ -71,12 +71,14 @@ class FlexibleTextView(
 	override val boundingBox: RectangularShape
 		get() {
 			if (isUnzoomable) {
-				val p = calculateBoxCorner(location, 1 / zoomPan!!.zoomFactor)
+				// Drawn in device-independent pixels (see [getViewRectangle]): one is devicePixelRatio / zoomFactor in model units
+				val f = factor * zoomPan!!.devicePixelRatio() / zoomPan!!.zoomFactor
+				val p = calculateBoxCorner(location, f)
 				return Rectangle2D(
 					p.x - stroke.width,
 					p.y - stroke.width,
-					shape.width / zoomPan!!.zoomFactor + 2 * stroke.width,
-					shape.height / zoomPan!!.zoomFactor + 2 * stroke.width
+					shape.width * f + 2 * stroke.width,
+					shape.height * f + 2 * stroke.width
 				)
 			}
 			return Rectangle2D(

@@ -131,7 +131,10 @@ class GridImpl(
 			return
 		}
 		if (context.g.supportClipping) {
+			// The grid painters take view coordinates; unzoomables are drawn in device-independent pixels
 			context.g.getClipBounds(clipBuffer)
+			val dpr = zoomPan!!.devicePixelRatio()
+			clipBuffer.setFrame(clipBuffer.x * dpr, clipBuffer.y * dpr, clipBuffer.width * dpr, clipBuffer.height * dpr)
 			gridPainter.paint(context, clipBuffer)
 		} else {
 			if (view != null) {

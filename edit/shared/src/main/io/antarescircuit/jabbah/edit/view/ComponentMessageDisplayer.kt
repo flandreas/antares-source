@@ -106,12 +106,14 @@ class ComponentMessageDisplayer<C : Component, T : Drawing<C>>(
 	 * in the [View], given that it is drawn as [Unzoomable], meaning that its size is in view coordinates.
 	 */
 	private fun getMakeVisibleOffset(messageView: FlexibleTextView): Point2D {
+		// Not yet in a container, so its size is in device-independent pixels
 		val bbox = messageView.boundingBox
+		val dpr = drawingView.devicePixelRatio
 		val locationView = drawingView.modelToView(messageView.location)
-		val minXView = locationView.x - bbox.width / 2
-		val maxXView = locationView.x + bbox.width / 2
+		val minXView = locationView.x - bbox.width * dpr / 2
+		val maxXView = locationView.x + bbox.width * dpr / 2
 		val minYView = locationView.y
-		val maxYView = locationView.y + bbox.height
+		val maxYView = locationView.y + bbox.height * dpr
 
 		val dx = when {
 			minXView - MAKE_VISIBLE_INSET < 0 -> abs(minXView - MAKE_VISIBLE_INSET)
