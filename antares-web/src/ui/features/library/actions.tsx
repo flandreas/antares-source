@@ -1,7 +1,7 @@
 // User-facing operations on the project tree and on user libraries, with their dialogs.
 import { engine } from '../../../core/engine'
 import { dialogs } from '../../Dialogs'
-import { download, fileNameOf, itemNames, offerUndo } from '../../projectActions'
+import { download, fileNameOf, itemNames, offerUndo, pickFiles, UNDO_TIME } from '../../projectActions'
 import { libraryApi, type Translations, type TreeNode } from './api'
 import { FolderPropertiesDialog } from './FolderPropertiesDialog'
 import { recentProjects } from '../../places'
@@ -160,8 +160,15 @@ export async function deleteLibrary(uuid: string, name: string): Promise<boolean
 	if (!ok) return false
 	const backup = await libraryApi.exportLibrary(uuid)
 	await libraryApi.delete(uuid)
-	await engine.call(['$host', 'removeFiles'], `user/${uuid}/`)
-	if (backup) offerUndo(t('deleted', name), async () => void (await libraryApi.importLibrary(backup, false)))
+	// Its versions are kept until the deletion can't be undone any more
+	await engine.call(['$host', 'removeFiles'], `user/${uuid}/`, 2 * UNDO_TIME)
+	if (backup) {
+		offerUndo(t('deleted', name), async () => {
+			// Never replaces a library imported again in the meantime
+			const { status } = await libraryApi.importLibrary(backup, false)
+			if (status !== 'ok') engine.message('info', '', t('cantRestore', name))
+		})
+	}
 	return true
 }
 
@@ -174,54 +181,52 @@ export async function exportLibrary(uuid: string, name: string): Promise<void> {
 	engine.message('success', '', t('exported', fileName))
 }
 
-/** Lets the user pick a `.acl` library file and imports it (desktop: `LibraryImportProcess`). */
+/** Lets the user pick `.acl` library files and imports them (desktop: `LibraryImportProcess`). */
 export function importLibrary(): Promise<void> {
-	return new Promise((resolve) => {
-		const input = document.createElement('input')
-		input.type = 'file'
-		input.accept = '.acl'
-		input.onchange = async () => {
-			const file = input.files?.[0]
-			if (!file) return resolve()
-			let parsed: { json: string; name: string }
-			try {
-				const { aclToLibrary } = await import('./libraryFile')
-				parsed = await aclToLibrary(new Uint8Array(await file.arrayBuffer()))
-			} catch (e) {
-				const { ImportError } = await import('../../../core/projectFile')
-				const text = e instanceof ImportError ? e.message : t('notAcl')
-				engine.message('error', t('importFailed'), text)
-				return resolve()
-			}
-			let result = await libraryApi.importLibrary(parsed.json, false)
-			if (result.status === 'exists') {
-				const replace = await dialogs.confirm({
-					title: t('replaceLibrary'),
-					message: (
-						<>
-							{t('libraryExistsBefore')}
-							<strong>{result.name}</strong>
-							{t('libraryExistsAfter')}
-						</>
-					),
-					confirmLabel: t('replace'),
-					danger: true,
-				})
-				if (!replace) return resolve()
-				result = await libraryApi.importLibrary(parsed.json, true)
-			}
-			const messages: Record<typeof result.status, [string, string]> = {
-				ok: ['success', t('imported', result.name)],
-				exists: ['error', ''],
-				open: ['error', t('importOpen', result.name)],
-				nameExists: ['error', t('importNameExists', result.name)],
-				staleReference: ['error', t('importStaleReference', result.name)],
-				invalid: ['error', t('importInvalid')],
-			}
-			const [type, text] = messages[result.status]
-			if (text) engine.message(type as 'success' | 'error', result.status === 'ok' ? '' : t('importFailed'), text)
-			resolve()
-		}
-		input.click()
-	})
+	return pickFiles('.acl')
+}
+
+/**
+ * Imports the exported library [data] from file [fileName], asking whether to replace it if it is there already.
+ * Reports success if [single]. Resolves whether it was imported.
+ */
+export async function importLibraryFile(data: Uint8Array, fileName: string, single: boolean): Promise<boolean> {
+	let parsed: { json: string; name: string }
+	try {
+		const { aclToLibrary } = await import('./libraryFile')
+		parsed = await aclToLibrary(data)
+	} catch (e) {
+		const { ImportError } = await import('../../../core/projectFile')
+		const text = e instanceof ImportError ? e.message : t('notAcl')
+		engine.message('error', t('importFailedOf', fileName), text)
+		return false
+	}
+	let result = await libraryApi.importLibrary(parsed.json, false)
+	if (result.status === 'exists') {
+		const replace = await dialogs.confirm({
+			title: t('replaceLibrary'),
+			message: (
+				<>
+					{t('libraryExistsBefore')}
+					<strong>{result.name}</strong>
+					{t('libraryExistsAfter')}
+				</>
+			),
+			confirmLabel: t('replace'),
+			danger: true,
+		})
+		if (!replace) return false
+		result = await libraryApi.importLibrary(parsed.json, true)
+	}
+	const messages: Record<typeof result.status, string> = {
+		ok: t('imported', result.name),
+		exists: '',
+		open: t('importOpen', result.name),
+		nameExists: t('importNameExists', result.name),
+		staleReference: t('importStaleReference', result.name),
+		invalid: t('importInvalid'),
+	}
+	if (result.status !== 'ok') engine.message('error', t('importFailedOf', fileName), messages[result.status])
+	else if (single) engine.message('success', '', messages.ok)
+	return result.status === 'ok'
 }

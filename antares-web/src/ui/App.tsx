@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertTriangle, BookOpen, Bug, ExternalLink, Plus } from 'lucide-react'
 import { engine } from '../core/engine'
+import { updates } from '../core/updates'
 import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
 import { commands, matches } from './commands'
@@ -30,7 +31,8 @@ import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
 import { itemNames, kindLabel } from './projectActions'
 import { exportOpen, PROJECTS_SHORTCUT } from './projectMenu'
-import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type Place } from './places'
+import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type GoToResult, type Place } from './places'
+import { libraryApi } from './features/library/api'
 import { t } from '../i18n/en/app'
 import { t as common } from '../i18n/en/common'
 
@@ -44,7 +46,8 @@ let booting: Promise<boolean> | null = null
  * for the first time (see main.tsx), so that the engine downloads in parallel with the page.
  */
 export function boot(): Promise<boolean> {
-	return (booting ??= engine.tabLock.tryAcquire().then((acquired) => {
+	// Not while switching to a new version, which reloads the page
+	return (booting ??= updates.settled.then(() => engine.tabLock.tryAcquire()).then((acquired) => {
 		if (acquired) {
 			const theme = readThemePreference()
 			const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -121,6 +124,11 @@ export function App() {
 				wait.current = controller
 				void engine.tabLock.acquireWhenFree(controller.signal).then((acquired) => {
 					if (acquired) continueHere(status === 'moved')
+					// The editing tab only reloaded and took the lock back: wait for it again
+					else if (wait.current === controller) {
+						wait.current = null
+						update()
+					}
 				})
 			} else if (document.visibilityState === 'hidden') {
 				stopWaiting()
@@ -307,20 +315,33 @@ function Editor({
 	}
 
 	// Reopens the project and item of the URL or of the last visit, and follows Back/Forward. Runs after CanvasArea
-	// has bound the canvases (child effects run first).
-	const navigate = async (place: Place | null) => {
+	// has bound the canvases (child effects run first). [source]: where the place comes from; the user expects to get
+	// to places of links and of the history, so missing ones are reported.
+	const navigate = async (place: Place | null, source: 'link' | 'history' | 'lastVisit') => {
+		// Text typed into a field belongs to the place being left
+		engine.commitDrafts()
 		navigating.current = true
 		try {
-			// A place that no longer exists: choose another project
-			if (!(await goTo(place).catch(() => false)) && engine.state.project) setShowProjects(true)
+			if (!place) {
+				// Back to the projects screen: the project is closed, which also frees its memory
+				if (engine.state.project) await libraryApi.close()
+				return
+			}
+			const result = await goTo(place).catch((): GoToResult => 'missing')
+			if (result !== 'missing') setShowProjects(false)
+			if (result === 'noItem' && source !== 'lastVisit') engine.message('info', '', t('itemNotFound'))
+			// Projects are stored per browser: a link from elsewhere may point to one that isn't here
+			if (result === 'missing' && source === 'link') engine.message('info', '', t(place.kind === 'project' ? 'projectNotFound' : 'libraryNotFound'))
+			if (result === 'missing' && source === 'history') engine.message('info', '', t(place.kind === 'project' ? 'projectGone' : 'libraryGone'))
+			showPlace(currentPlace(), true)
 		} finally {
 			navigating.current = false
-			showPlace(currentPlace(), true)
 		}
 	}
 	useEffect(() => {
-		void navigate(placeFromUrl() ?? lastPlace()).then(() => setRestoring(false))
-		const onPopState = () => void navigate(placeFromUrl())
+		const linked = placeFromUrl()
+		void navigate(linked ?? lastPlace(), linked ? 'link' : 'lastVisit').then(() => setRestoring(false))
+		const onPopState = () => void navigate(placeFromUrl(), 'history')
 		window.addEventListener('popstate', onPopState)
 		return () => window.removeEventListener('popstate', onPopState)
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -636,10 +657,10 @@ function StatusBar({
 			<button type="button" className={`status-toggle${sidebar ? ' on' : ''}`} onClick={onToggleSidebar} title={t('toggleSidebar')}>
 				{t('sidebar')}
 			</button>
-			{state.project && state.saveStatus === 'failed' ? (
+			{state.project && (state.saveStatus === 'failed' || state.saveStatus === 'unavailable') ? (
 				<span className="status-save-failed" title={engine.saveErrorMessage ?? undefined}>
 					<AlertTriangle size={12} />
-					<span className="truncate">{t('cantSave')}</span>
+					<span className="truncate">{t(state.saveStatus === 'unavailable' ? 'cantStore' : 'cantSave')}</span>
 					<button type="button" className="status-action" onClick={exportOpen}>
 						{library ? t('exportLibrary') : t('exportProject')}
 					</button>

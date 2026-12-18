@@ -200,7 +200,8 @@ export const commands: Command[] = [
 		enabled: () => true,
 		run: async () => {
 			await engine.flush()
-			if (engine.hasPendingChanges) engine.message('warning', '', t('notSavedYet'))
+			if (engine.state.saveStatus === 'unavailable') engine.message('warning', '', t('storageUnavailable'))
+			else if (engine.hasPendingChanges) engine.message('warning', '', t('notSavedYet'))
 			else engine.message('success', '', t('allSaved'))
 		},
 	},

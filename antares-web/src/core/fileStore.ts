@@ -14,9 +14,10 @@ const MAX_RETRY_DELAY = 30_000
 /**
  * - `saved`: all changes are committed to IndexedDB
  * - `saving`: changes are waiting to be written or being written
- * - `failed`: writing failed (it is retried) or the browser can't store data at all
+ * - `failed`: writing failed (it is retried)
+ * - `unavailable`: the browser can't store data at all (e.g. IndexedDB is disabled), changes stay in memory
  */
-export type SaveStatus = 'saved' | 'saving' | 'failed'
+export type SaveStatus = 'saved' | 'saving' | 'failed' | 'unavailable'
 
 function openDb(): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
@@ -91,7 +92,8 @@ export class FileStore {
 	}
 
 	get status(): SaveStatus {
-		if (this.error && (!this.db || this.pending.size > 0)) return 'failed'
+		if (!this.db && this.error) return 'unavailable'
+		if (this.error && this.pending.size > 0) return 'failed'
 		return this.pending.size > 0 ? 'saving' : 'saved'
 	}
 

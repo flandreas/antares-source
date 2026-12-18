@@ -412,7 +412,8 @@ export class Engine implements CanvasPort {
 	get state(): EditorState {
 		const state = this.value<Omit<EditorState, 'saveStatus'> & { saving: boolean }>(['state'])!
 		const saving = state.saving || this.drafts.size > 0
-		const saveStatus: SaveStatus = this.saveStatus === 'failed' ? 'failed' : saving ? 'saving' : this.saveStatus
+		const saveStatus: SaveStatus =
+			this.saveStatus === 'failed' || this.saveStatus === 'unavailable' ? this.saveStatus : saving ? 'saving' : this.saveStatus
 		return this.withSaveStatus(state, saveStatus)
 	}
 
@@ -583,9 +584,14 @@ export class Engine implements CanvasPort {
 		void this.api.saveNow()
 	}
 
+	/** Commits text typed into fields (see [setDraft]), e.g. before leaving the project or item it belongs to. */
+	commitDrafts() {
+		for (const commit of [...this.drafts.values()]) commit()
+	}
+
 	/** Commits typed text, saves the open document and writes all changes to IndexedDB now. */
 	flush(): Promise<void> {
-		for (const commit of [...this.drafts.values()]) commit()
+		this.commitDrafts()
 		return new Promise<void>((resolve) => {
 			const id = ++this.requestId
 			this.calls.set(id, { resolve: () => resolve(), reject: () => resolve() })

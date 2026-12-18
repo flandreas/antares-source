@@ -30,6 +30,7 @@ export const en = {
 	newCircuit: 'New circuit',
 	save: 'Save now',
 	notSavedYet: 'Changes could not be saved yet; Antares keeps trying',
+	storageUnavailable: 'This browser doesn’t let Antares store data here (e.g. in a private window). Export your work to keep it.',
 	allSaved: 'All changes saved in this browser',
 	cantStart: "Can't start the simulation",
 	fixDesignErrors: 'Fix the design errors listed under Issues first.',

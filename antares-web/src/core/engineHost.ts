@@ -328,11 +328,17 @@ export class EngineHost {
 			}
 			return counts
 		},
-		/** Removes all user files below [prefix], e.g. files a deleted project's `library.xml` no longer listed. */
-		removeFiles: (prefix: string) => {
+		/**
+		 * Removes all user files below [prefix], e.g. of a deleted project, including files its `library.xml` no longer
+		 * listed. Their versions are forgotten after [keepVersions] ms, so that undoing the deletion keeps them, unless
+		 * files below [prefix] exist again by then (the undo brought them back).
+		 */
+		removeFiles: (prefix: string, keepVersions = 0) => {
 			if (!prefix.startsWith('projects/') && !prefix.startsWith('user/')) return
 			this.files.list(prefix).forEach(this.files.remove)
-			void this.history.removeAll(prefix).catch(() => {})
+			setTimeout(() => {
+				if (this.files.list(prefix).length === 0) void this.history.removeAll(prefix).catch(() => {})
+			}, keepVersions)
 		},
 		/** Keeps the stored content of circuit file [path] as a version (saving the open circuit first); returns its id. */
 		keepVersion: (path: string, reason: string, name?: string) => {
