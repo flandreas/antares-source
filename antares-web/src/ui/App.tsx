@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AlertTriangle, BookOpen, Bug, ExternalLink, Plus } from 'lucide-react'
+import { AlertTriangle, BookOpen, Bug, ExternalLink, PanelLeft, PanelRight, Plus } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
@@ -27,7 +27,7 @@ import { showIssues } from './features/analysis'
 import { manualUrl, openManual, reportIssueUrl } from './features/help'
 import { applyReducedMotion } from './features/simulation/api'
 import { AntaresMark, TopBar } from './TopBar'
-import { isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
+import { isMac, isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
 import { itemNames, kindLabel } from './projectActions'
 import { exportOpen, PROJECTS_SHORTCUT } from './projectMenu'
 import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type Place } from './places'
@@ -427,6 +427,10 @@ function Editor({
 	return (
 		<div className={`app${sidebar ? '' : ' no-sidebar'}${inspector ? '' : ' no-inspector'}${aiOpen ? ' has-ai' : ''}`}>
 			<div ref={workspaceRef} className="app-workspace" aria-hidden={projectsVisible || undefined}>
+				{/* Past the top bar and the sidebar in one step (hidden until focused) */}
+				<a className="skip-link" href="#editor" onClick={skipToEditor}>
+					{t('skipToEditor')}
+				</a>
 				<TopBar
 					state={state}
 					dark={dark}
@@ -512,6 +516,17 @@ function Editor({
 	)
 }
 
+/** Focuses the circuit canvas, or the open document's first control. */
+function skipToEditor(e: React.MouseEvent) {
+	e.preventDefault()
+	const main = document.querySelector<HTMLElement>('main.canvas-area')
+	const target =
+		main?.querySelector<HTMLElement>('canvas.editor-canvas:not(.hidden)') ??
+		main?.querySelector<HTMLElement>('input, textarea, select, button, [tabindex="0"]') ??
+		main
+	target?.focus()
+}
+
 /** Shows the document that the editor opened in a dialog, e.g. memory contents. */
 function FeatureDialog({ state }: { state: EditorState }) {
 	const View = state.dialog ? dialogViews[state.dialog.kind] : undefined
@@ -584,7 +599,8 @@ function showAbout() {
 					</div>
 				</div>
 				<div className="dialog-actions">
-					<button type="button" className="btn btn-primary" onClick={() => done(null)}>
+					{/* Information only: a neutral Close (settings dialogs end with Done) */}
+					<button type="button" className="btn" onClick={() => done(null)}>
 						{common('close')}
 					</button>
 				</div>
@@ -614,6 +630,8 @@ function StatusBar({
 		!sheet.isCircuit &&
 		sheet.properties.some((p) => p.key === 'layout.type' || p.key === 'netView.style')
 	const wiring = wiringHints(useConnectMethod())
+	// Touch screens get no key hints
+	const touch = useMediaQuery('(pointer: coarse)')
 	const hint = (() => {
 		if (state.document) return t('editingDocument', kindLabel(state.document.kind), state.document.name)
 		if (!state.circuit) return t('noCircuitOpen')
@@ -621,10 +639,12 @@ function StatusBar({
 			return state.paused ? t('simulationPaused') : t('simulating')
 		if (state.breadcrumbs.length > 1) return t('viewingSubCircuit')
 		if (state.view === 'symbol') return t('editingSymbol')
-		if (state.toolStatus) return state.toolStatus
+		// The engine's tool hints name the Alt key like the desktop; Macs call it ⌥
+		if (state.toolStatus) return isMac ? state.toolStatus.replace(/\bAlt\b/g, '⌥') : state.toolStatus
 		if (state.selectionCount > 1) return t('itemsSelected', state.selectionCount)
 		if (state.selectionCount === 1) {
-			if (isWire) return t('wireSelected')
+			if (isWire) return touch ? t('wireSelectedTouch') : t('wireSelected')
+			if (touch) return t('componentSelectedTouch')
 			if (state.actions.rotateRight) return t('rotatableSelected')
 			return t('componentSelected')
 		}
@@ -633,7 +653,8 @@ function StatusBar({
 	const library = state.project?.kind === 'library'
 	return (
 		<footer className="statusbar">
-			<button type="button" className={`status-toggle${sidebar ? ' on' : ''}`} onClick={onToggleSidebar} title={t('toggleSidebar')}>
+			<button type="button" className="status-toggle" aria-pressed={sidebar} onClick={onToggleSidebar} title={t('toggleSidebar')}>
+				<PanelLeft size={13} aria-hidden="true" />
 				{t('sidebar')}
 			</button>
 			{state.project && state.saveStatus === 'failed' ? (
@@ -655,11 +676,13 @@ function StatusBar({
 			)}
 			<button
 				type="button"
-				className={`status-toggle${inspector ? ' on' : ''}`}
+				className="status-toggle"
+				aria-pressed={inspector}
 				onClick={onToggleInspector}
 				title={t('toggleInspector')}
 			>
 				{t('inspector')}
+				<PanelRight size={13} aria-hidden="true" />
 			</button>
 		</footer>
 	)

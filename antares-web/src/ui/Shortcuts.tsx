@@ -104,7 +104,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
 					)}
 				</div>
 			</div>
-			<div className="shortcuts">
+			<div className="shortcuts" tabIndex={0} role="region" aria-label={t('shortcuts')}>
 				{groups.length === 0 ? (
 					<div className="empty-small">{t('noShortcutMatch', query)}</div>
 				) : (

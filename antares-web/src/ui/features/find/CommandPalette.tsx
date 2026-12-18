@@ -191,7 +191,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 						}}
 					/>
 				</div>
-				<div className="cmd-results" id="cmd-results" role="listbox" ref={list}>
+				<div className="cmd-results" id="cmd-results" role="listbox" aria-label={t('results', matches.length)} tabIndex={-1} ref={list}>
 					{matches.length === 0 && <div className="empty-small">{t('noMatchingCommands', query.trim())}</div>}
 					{matches.map((c, i) => (
 						<div

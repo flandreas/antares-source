@@ -229,6 +229,8 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	return (
 		<main
 			ref={areaRef}
+			id="editor"
+			tabIndex={-1}
 			className={`canvas-area${simulating ? ' simulating' : ''}${dragOver ? ' drag-over' : ''}${state.sideViews.length > 0 && !documentShown ? ' has-side' : ''}`}
 			onContextMenu={(e) => {
 				if (!state.circuit) return

@@ -441,12 +441,12 @@ function SimulationSettingsPopover({
 			aria-label={t('settings')}
 			style={{ left: pos.left, top: pos.top, maxHeight: pos.maxHeight }}
 		>
-			<header className="sim-pop-header">
+			<div className="sim-pop-header">
 				<h3>{t('settings')}</h3>
 				<button type="button" className="icon-btn small" onClick={onClose} aria-label={t('closeSettings')}>
 					<X size={14} />
 				</button>
-			</header>
+			</div>
 			<div className="sim-pop-body">
 				<section className="sim-pop-section">
 					<div className="sim-pop-speed-head">

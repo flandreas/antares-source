@@ -70,6 +70,8 @@ export function Inspector({ state, onClose }: { state: EditorState; onClose?: ()
 		return (
 			<aside className="inspector" aria-label={t('inspector')}>
 				{tabs}
+				{/* The panels' sections are h3, like the properties' under the circuit's h2 */}
+				<h2 className="sr-only">{panel.label}</h2>
 				<ErrorBoundary key={`${panel.id}:${state.circuit?.uuid}`} label={t('panel', panel.label)}>
 					<Panel state={state} />
 				</ErrorBoundary>
@@ -345,11 +347,13 @@ function SymbolHelp({ manual }: { manual: boolean }) {
 
 const isBoolean = (p: PropertyDescriptor) => p.type === 'boolean' || (p.type === 'readonly' && typeof p.value === 'boolean')
 
-/** Whether [p] needs its label above the control: a multi-line field, or a label or choices too long for one row. */
+/**
+ * Whether [p] needs its label above the control: a label too long for two lines beside it, or choices too long for
+ * the narrow control. Multi-line fields are always below their label, without changing their group's layout.
+ */
 const needsStacking = (p: PropertyDescriptor) =>
-	p.type === 'multiline' ||
-	(!!p.choices && (p.type === 'choice' || p.type === 'color') && (p.label.length > 14 || p.choices.some((c) => c.label.length > 14))) ||
-	(!isBoolean(p) && p.label.length > 20)
+	(!!p.choices && (p.type === 'choice' || p.type === 'color') && p.choices.some((c) => c.label.length > 24)) ||
+	(!isBoolean(p) && p.type !== 'multiline' && p.label.length > 32)
 
 function PropertyRow({
 	property: p,
@@ -422,7 +426,7 @@ function PropertyRow({
 	})()
 
 	return (
-		<div className={`prop-row${stacked && !isBool ? ' stacked' : ''}${isBool ? ' inline' : ''}`}>
+		<div className={`prop-row${(stacked || p.type === 'multiline') && !isBool ? ' stacked' : ''}${isBool ? ' inline' : ''}`}>
 			<label htmlFor={id} className="prop-label" title={p.label}>
 				{p.label}
 			</label>
