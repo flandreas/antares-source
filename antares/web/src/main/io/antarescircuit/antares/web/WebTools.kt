@@ -507,7 +507,7 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		if (editor === ctx.editor || !editor.active || !editor.view.editable || frame.applicationModeHolder.currentMode.isExecute()) return@guarded
 		val figure = createFigure(id) ?: return@guarded
 		val view = editor.view
-		val center = view.viewToModel(io.antarescircuit.jabbah.base.geom.Point2D(view.width / 2, view.height / 2))
+		val center = view.viewToModel(view.space.area.center)
 		figure.location = io.antarescircuit.jabbah.base.geom.Point2D(0, 0)
 		val box = figure.boundingBox
 		val start = center.add(-box.centerX, -box.centerY)

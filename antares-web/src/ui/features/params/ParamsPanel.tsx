@@ -35,21 +35,22 @@ export function ParamsPanel(_: DocumentEditorProps) {
 
 	return (
 		<div className="panel-scroll inspector-body">
+			{/* Like the Tests and Scenarios tabs: actions first, then the list */}
+			<div className="feature-toolbar">
+				<button
+					type="button"
+					className="btn btn-sm"
+					disabled={!editable}
+					onClick={() => {
+						setAdding(true)
+						setSelectedName(null)
+					}}
+				>
+					<Plus size={14} /> {t('newParameter')}
+				</button>
+			</div>
 			<section className="prop-group">
-				<div className="params-head">
-					<h3>{t('definitions')}</h3>
-					<button
-						type="button"
-						className="btn btn-sm"
-						disabled={!editable}
-						onClick={() => {
-							setAdding(true)
-							setSelectedName(null)
-						}}
-					>
-						<Plus size={14} /> {t('newParameter')}
-					</button>
-				</div>
+				<h3>{t('definitions')}</h3>
 				{!editable && <div className="hint params-hint">{readOnlyReason()}</div>}
 				{defs.items.length === 0 && !adding ? (
 					<EmptyState icon={<SlidersHorizontal size={18} />} title={t('emptyTitle')}>

@@ -29,6 +29,7 @@ export default {
 	embed: 'In Webseite einbetten…',
 
 	drawingTools: 'Zeichenwerkzeuge',
+	drawingToolsCurrent: (tool) => `Zeichenwerkzeuge: ${tool}`,
 	toolSelect: 'Auswählen',
 	toolText: 'Text',
 	toolTextInSymbols: 'Text (Bezeichnung in Symbolen)',

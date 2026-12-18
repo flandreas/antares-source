@@ -28,6 +28,7 @@ export const en = {
 
 	// Drawing tools
 	drawingTools: 'Drawing tools',
+	drawingToolsCurrent: (tool: string) => `Drawing tools: ${tool}`,
 	toolSelect: 'Select',
 	toolText: 'Text',
 	toolTextInSymbols: 'Text (label in symbols)',
