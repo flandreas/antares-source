@@ -202,14 +202,14 @@ class DFlipFlopActiveLowPresetClearFallingEdgeTest : AbstractPresetClearFlipFlop
 	fun shouldNotCaptureClockPulseStartedDuringPresetWhenPresetIsReleased() = assertReleaseDuringClockPulse(true)
 }
 
-/** D-Flipflop !(PRE)/!(CRL) */
+/** D-Flipflop !(PRE)/!(CLR) */
 class DFlipFlopActiveLowPresetClearRisingEdgeTest : AbstractPresetClearFlipFlopTest(
 	uuid = "f5ffee61-6d3e-453e-a352-e702a06b11d2",
 	setPort = "D",
 	activeLow = true,
 )
 
-/** D-Flipflop PRE/CRL */
+/** D-Flipflop PRE/CLR */
 class DFlipFlopActiveHighPresetClearRisingEdgeTest : AbstractPresetClearFlipFlopTest(
 	uuid = "a1b8c056-8f4b-4ffe-90a9-dbcc321fe733",
 	setPort = "D",
