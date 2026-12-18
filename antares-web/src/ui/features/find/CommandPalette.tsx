@@ -1,6 +1,6 @@
 // Command search (desktop: `FindMenuAction` + `MenuCommandSearch`): lists all menu bar entries, the project menu
 // and the project's items, filtered by the typed words; Enter runs the selected command.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CornerDownLeft, FileText, Plus, Search } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState, PaletteItem, PaletteNode, ProjectNode } from '../../../core/types'
@@ -159,6 +159,25 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 		requestAnimationFrame(() => c.run())
 	}
 
+	// Keys of the search field; the results list (focusable, as it scrolls) handles them the same way
+	const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+		// Keep typing away from editor shortcuts; Escape still reaches the dialog
+		if (e.key !== 'Escape') e.stopPropagation()
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault()
+			if (matches.length === 0) return
+			const delta = e.key === 'ArrowDown' ? 1 : -1
+			setActive((active + delta + matches.length) % matches.length)
+		} else if (e.key === 'PageDown' || e.key === 'PageUp') {
+			e.preventDefault()
+			const delta = e.key === 'PageDown' ? 8 : -8
+			setActive(Math.max(0, Math.min(matches.length - 1, active + delta)))
+		} else if (e.key === 'Enter') {
+			e.preventDefault()
+			execute(matches[active])
+		}
+	}
+
 	return (
 		<div ref={modal} className="dialog-backdrop cmd-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
 			<div className="cmd-palette" role="dialog" aria-modal="true" aria-label={t('findCommand')} tabIndex={-1}>
@@ -173,26 +192,10 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 						aria-activedescendant={matches[active] ? `cmd-${active}` : undefined}
 						spellCheck={false}
 						onChange={(e) => setQuery(e.target.value)}
-						onKeyDown={(e) => {
-							// Keep typing away from editor shortcuts; Escape still reaches the dialog
-							if (e.key !== 'Escape') e.stopPropagation()
-							if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-								e.preventDefault()
-								if (matches.length === 0) return
-								const delta = e.key === 'ArrowDown' ? 1 : -1
-								setActive((active + delta + matches.length) % matches.length)
-							} else if (e.key === 'PageDown' || e.key === 'PageUp') {
-								e.preventDefault()
-								const delta = e.key === 'PageDown' ? 8 : -8
-								setActive(Math.max(0, Math.min(matches.length - 1, active + delta)))
-							} else if (e.key === 'Enter') {
-								e.preventDefault()
-								execute(matches[active])
-							}
-						}}
+						onKeyDown={onKeyDown}
 					/>
 				</div>
-				<div className="cmd-results" id="cmd-results" role="listbox" aria-label={t('results', matches.length)} tabIndex={-1} ref={list}>
+				<div className="cmd-results" id="cmd-results" role="listbox" aria-label={t('results', matches.length)} tabIndex={0} onKeyDown={onKeyDown} ref={list}>
 					{matches.length === 0 && <div className="empty-small">{t('noMatchingCommands', query.trim())}</div>}
 					{matches.map((c, i) => (
 						<div
