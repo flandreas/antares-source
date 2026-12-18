@@ -22,6 +22,13 @@ export default {
 	documentation: 'Dokumentation',
 	website: 'Website',
 	reportIssue: 'Fehler melden',
+	projectNotFound:
+		'Das Projekt dieses Links ist nicht in diesem Browser. Projekte werden im Browser gespeichert, in dem sie erstellt wurden: Importiere die .acp-Datei des Projekts, um es hier zu öffnen.',
+	libraryNotFound:
+		'Die Bibliothek dieses Links ist nicht in diesem Browser. Bibliotheken werden im Browser gespeichert, in dem sie erstellt wurden: Importiere die .acl-Datei der Bibliothek, um sie hier zu öffnen.',
+	itemNotFound: 'Diese Schaltung ist nicht mehr im Projekt.',
+	projectGone: 'Dieses Projekt gibt es nicht mehr.',
+	libraryGone: 'Diese Bibliothek gibt es nicht mehr.',
 
 	editingDocument: (kind, name) => `${kind} «${name}» wird bearbeitet · Änderungen werden automatisch gespeichert`,
 	simulationPaused: 'Simulation angehalten',
@@ -36,6 +43,7 @@ export default {
 	toggleSidebar: 'Seitenleiste ein-/ausblenden',
 	sidebar: 'Seitenleiste',
 	cantSave: 'Änderungen können in diesem Browser gerade nicht gespeichert werden · neuer Versuch läuft',
+	cantStore: 'Dieser Browser lässt Antares keine Projekte speichern · exportiere, um Deine Arbeit zu behalten',
 	exportLibrary: 'Bibliothek exportieren',
 	exportProject: 'Projekt exportieren',
 	showIssues: 'Probleme anzeigen',

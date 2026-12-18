@@ -231,6 +231,42 @@ async function runSuite(browser, engineMode) {
 		await page.locator('button[role="tab"]', { hasText: 'Edit' }).click()
 		await page.waitForSelector('.sim-bar', { state: 'detached', timeout: 10_000 })
 
+		// Documentation is untrusted: rendering it loads nothing remote, an image only when clicked
+		const remote = []
+		const onRequest = (request) => request.url().includes('example.invalid') && remote.push(request.url())
+		context.on('request', onRequest)
+		// A 1×1 GIF, so that the image loaded on request doesn't fail
+		const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
+		await context.route('https://example.invalid/**', (route) => route.fulfill({ status: 200, contentType: 'image/gif', body: gif }))
+		await page.locator('.inspector [role=tab]', { hasText: 'Docs' }).click()
+		await page.locator('.inspector button', { hasText: /^Write$/ }).click()
+		await page.locator('.inspector textarea').first().fill(
+			[
+				'- [x] done',
+				'![logo](https://example.invalid/img.png)',
+				'<img srcset="https://example.invalid/srcset.png 1x">',
+				'<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" srcset="https://example.invalid/srcset2.png">',
+				'<picture><source srcset="https://example.invalid/pic.webp"><img alt="p"></picture>',
+				'<video poster="https://example.invalid/poster.png" src="https://example.invalid/v.mp4"></video>',
+				'<audio src="https://example.invalid/a.mp3"></audio>',
+				'<svg><image href="https://example.invalid/svg.png" width="9" height="9"/></svg>',
+				'<input type="image" src="https://example.invalid/input.png">',
+				'<table background="https://example.invalid/bg.png"><tr><td style="background:url(https://example.invalid/css.png)">x</td></tr></table>',
+				'<link rel="stylesheet" href="https://example.invalid/s.css"><object data="https://example.invalid/o"></object>',
+			].join('\n\n'),
+		)
+		await page.locator('.inspector button', { hasText: /^Preview$/ }).click()
+		const blocked = page.locator('.inspector .markdown button.md-blocked-image')
+		await blocked.first().waitFor({ timeout: 10_000 })
+		await page.waitForTimeout(500)
+		assert(remote.length === 0, `Documentation loaded remote content without a click: ${remote.join(', ')}`)
+		assert((await page.locator('.inspector .markdown input[type=checkbox]').count()) === 1, 'task list checkbox is shown')
+		await blocked.first().click()
+		await page.waitForFunction(() => document.querySelector('.inspector .markdown img[src*="example.invalid/img.png"]'), null, { timeout: 10_000 })
+		context.off('request', onRequest)
+		await page.locator('.inspector [role=tab]', { hasText: 'Properties' }).click()
+		console.log('  [ok] Documentation loads no remote content, images only when clicked')
+
 		// 5. Open a Truth Table
 		await page.locator('aside.sidebar button[role="tab"]', { hasText: 'Project' }).click()
 		await page.locator('button.split-btn-menu').click()

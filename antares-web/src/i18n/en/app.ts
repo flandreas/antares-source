@@ -22,6 +22,13 @@ export const en = {
 	documentation: 'Documentation',
 	website: 'Website',
 	reportIssue: 'Report an issue',
+	projectNotFound:
+		"The project of this link isn't in this browser. Projects are stored in the browser they were made in: import the project's .acp file to open it here.",
+	libraryNotFound:
+		"The library of this link isn't in this browser. Libraries are stored in the browser they were made in: import the library's .acl file to open it here.",
+	itemNotFound: 'That circuit is no longer in the project.',
+	projectGone: 'This project no longer exists.',
+	libraryGone: 'This library no longer exists.',
 
 	// Status bar
 	editingDocument: (kind: string, name: string) => `Editing ${kind} “${name}” · changes are saved automatically`,
@@ -37,6 +44,7 @@ export const en = {
 	toggleSidebar: 'Toggle sidebar',
 	sidebar: 'Sidebar',
 	cantSave: 'Changes can’t be saved in this browser right now · retrying',
+	cantStore: 'This browser doesn’t let Antares store projects · export to keep your work',
 	exportLibrary: 'Export library',
 	exportProject: 'Export project',
 	showIssues: 'Show the issues',

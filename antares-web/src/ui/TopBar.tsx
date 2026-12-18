@@ -22,7 +22,7 @@ interface TopBarProps {
 	menuActions: MenuBarActions
 }
 
-const SAVE_LABELS = { saved: 'saved', saving: 'saving', failed: 'notSaved' } as const
+const SAVE_LABELS = { saved: 'saved', saving: 'saving', failed: 'notSaved', unavailable: 'notSaved' } as const
 
 function flattenItems(nodes: ProjectNode[] | null, folder = ''): Array<{ item: ProjectItem; folder: string }> {
 	if (!nodes) return []
@@ -250,12 +250,16 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 			<div className="topbar-right">
 				{project && (
 					<span role="status" className="save-status-wrap">
-						{state.saveStatus === 'failed' ? (
+						{state.saveStatus === 'failed' || state.saveStatus === 'unavailable' ? (
 							<button
 								type="button"
 								className="save-status failed"
 								onClick={exportOpen}
-								title={t(project.kind === 'library' ? 'saveFailedLibrary' : 'saveFailedProject', engine.saveErrorMessage ?? '')}
+								title={
+									state.saveStatus === 'unavailable'
+										? t('storageUnavailable')
+										: t(project.kind === 'library' ? 'saveFailedLibrary' : 'saveFailedProject', engine.saveErrorMessage ?? '')
+								}
 							>
 								<AlertTriangle size={14} />
 								<span className="save-label">{t(SAVE_LABELS.failed)}</span>

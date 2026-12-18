@@ -5,8 +5,12 @@
 
 const LOCK = 'antares-web-editor'
 const CHANNEL = 'antares-web-tabs'
+/** Set in the session storage of a tab that is left while editing, which survives reloading it. */
+const EDITING = 'antares.editingTab'
 /** How long to wait for the editing tab to hand over before taking the lock anyway, e.g. if it hangs. */
 const HANDOVER_TIMEOUT = 3000
+/** How long a waiting tab that got the lock leaves it to the editing tab, in case that one is just reloading. */
+const RECLAIM_TIME = 1500
 
 export class TabLock {
 	private channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
@@ -26,6 +30,7 @@ export class TabLock {
 		if (this.channel) this.channel.onmessage = (e) => {
 			if (e.data === 'takeover' && this.release) void this.handOver()
 		}
+		addEventListener('pagehide', () => storeEditing(this.release !== null))
 	}
 
 	/** Whether this tab holds the lock (and may edit). */
@@ -33,17 +38,25 @@ export class TabLock {
 		return this.release !== null || !navigator.locks
 	}
 
-	/** Takes the lock if no other tab holds it. Browsers without Web Locks always get it. */
-	tryAcquire(): Promise<boolean> {
-		return this.request({ ifAvailable: true })
+	/**
+	 * Takes the lock if no other tab holds it. Browsers without Web Locks always get it. A reloaded editing tab takes
+	 * it back from a tab that got it while this one reloaded.
+	 */
+	async tryAcquire(): Promise<boolean> {
+		if (await this.request({ ifAvailable: true })) return true
+		if (!reloadedWhileEditing()) return false
+		await this.takeOver()
+		return true
 	}
 
 	/**
 	 * Takes the lock as soon as the editing tab releases it, e.g. when it is closed. Resolves whether it was taken,
-	 * false if [signal] aborted the wait first.
+	 * false if [signal] aborted the wait first, or if the editing tab only reloaded and took it back.
 	 */
-	acquireWhenFree(signal: AbortSignal): Promise<boolean> {
-		return this.request({ signal })
+	async acquireWhenFree(signal: AbortSignal): Promise<boolean> {
+		if (!(await this.request({ signal }))) return false
+		await new Promise((resolve) => setTimeout(resolve, RECLAIM_TIME))
+		return this.held
 	}
 
 	/** Asks the editing tab to hand over, then takes the lock. */
@@ -94,5 +107,24 @@ export class TabLock {
 		this.release = null
 		if (revoked) this.onRevoked()
 		this.onLost()
+	}
+}
+
+function storeEditing(editing: boolean) {
+	try {
+		if (editing) sessionStorage.setItem(EDITING, '1')
+		else sessionStorage.removeItem(EDITING)
+	} catch {
+		// Storage unavailable
+	}
+}
+
+/** Whether this page is a reload of the tab that was editing. */
+function reloadedWhileEditing(): boolean {
+	try {
+		const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+		return navigation?.type === 'reload' && sessionStorage.getItem(EDITING) === '1'
+	} catch {
+		return false
 	}
 }

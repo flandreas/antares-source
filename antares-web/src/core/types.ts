@@ -1,4 +1,5 @@
 // Shapes of the JSON data returned by the Kotlin `AntaresWebEditor`.
+import type { SaveStatus } from './fileStore'
 
 export type Mode = 'edit' | 'simulate'
 
@@ -50,7 +51,7 @@ export interface EditorState {
 	/** Increments with every document change (commands, undo, redo), see `AntaresWebEditor.state` */
 	revision: number
 	/** Whether all changes are stored in the browser; see `FileStore.status` */
-	saveStatus: 'saved' | 'saving' | 'failed'
+	saveStatus: SaveStatus
 	/** The open project, or the user library being edited (kind 'library') */
 	project: { uuid: string; name: string; kind: 'project' | 'library' } | null
 	circuit: { uuid: string; name: string; type: string; editable: boolean } | null

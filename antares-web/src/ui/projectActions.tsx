@@ -4,6 +4,9 @@ import { DialogFrame, dialogs } from './Dialogs'
 import type { ItemKind, ProjectItem, ProjectNode } from '../core/types'
 import { showToast } from './Toasts'
 import { keepVersion } from './features/history'
+import { libraryApi } from './features/library/api'
+import { containsItem } from './places'
+import { language } from '../i18n'
 import { t } from '../i18n/en/projects'
 
 /** The zip and project file code, loaded when needed. */
@@ -20,7 +23,8 @@ export function offerUndo(text: string, restore: () => Promise<void>) {
 /** [name] without the characters that file systems don't allow in file names. */
 export function fileNameOf(name: string, fallback: string): string {
 	const safe = name.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '')
-	return safe || fallback
+	// Names that Windows reserves for devices, also with an extension
+	return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(safe) ? `${safe}_` : safe || fallback
 }
 
 export function uniqueName(base: string, existing: string[]): string {
@@ -89,14 +93,27 @@ export async function deleteProject(uuid: string, name: string): Promise<boolean
 	const wasOpen = engine.state.project?.uuid === uuid
 	const backup = await engine.exportProject(uuid)
 	await engine.deleteProject(uuid)
-	await engine.call(['$host', 'removeFiles'], `projects/${uuid}/`)
+	// Its versions are kept until the deletion can't be undone any more
+	await engine.call(['$host', 'removeFiles'], `projects/${uuid}/`, 2 * UNDO_TIME)
 	if (backup) {
 		offerUndo(t('deleted', name), async () => {
-			const { uuid: restored } = await engine.importProject(backup)
-			if (restored && wasOpen) await engine.openProject(restored)
+			// A project with this UUID may be there again (e.g. the example opened anew): it is kept, the deleted one
+			// comes back as a copy
+			const again = engine.projects.some((p) => p.uuid === uuid)
+			const { uuid: restored, error } = await engine.importProject(again ? asCopy(backup) : backup)
+			if (!restored) return engine.message('error', t('importFailed'), error ?? t('notImported'))
+			if (again) engine.message('info', '', t('restoredAsCopy', name))
+			if (wasOpen) await engine.openProject(restored)
 		})
 	}
 	return true
+}
+
+/** Exported project [json] with a new UUID and, if its name is taken, a new name. */
+function asCopy(json: string): string {
+	const project = JSON.parse(json) as ImportedProject
+	const name = uniqueName(project.name, engine.projects.map((p) => p.name))
+	return JSON.stringify({ ...project, uuid: crypto.randomUUID(), ...(name !== project.name ? { rename: name } : {}) })
 }
 
 /** Lets the browser download [content] as file. */
@@ -121,55 +138,160 @@ export async function exportProject(target?: { uuid: string; name: string }) {
 	engine.message('success', '', t('exported', fileName))
 }
 
-/** Downloads all projects as one zip archive of `.acp` files, e.g. as a backup. */
+/** Downloads all projects and user libraries as one zip archive of `.acp` and `libraries/*.acl` files, as backup. */
 export async function exportAllProjects() {
-	const { projectToAcp } = await projectFile()
-	const { zipAsync } = await import('../core/zip')
+	const [{ projectToAcp }, { libraryToAcl }, { zipAsync }] = await Promise.all([
+		projectFile(),
+		import('./features/library/libraryFile'),
+		import('../core/zip'),
+	])
 	const files: Record<string, Uint8Array> = {}
+	const add = (base: string, extension: string, data: Uint8Array) => {
+		let fileName = `${base}${extension}`
+		for (let i = 2; fileName in files; i++) fileName = `${base} ${i}${extension}`
+		files[fileName] = data
+	}
+	let projects = 0
 	for (const project of engine.projects) {
 		const json = await engine.exportProject(project.uuid)
 		if (!json) continue
-		const base = fileNameOf(project.name, 'project')
-		let fileName = `${base}.acp`
-		for (let i = 2; fileName in files; i++) fileName = `${base} ${i}.acp`
-		// .acp files are compressed already
-		files[fileName] = await projectToAcp(json)
+		// .acp and .acl files are compressed already
+		add(fileNameOf(project.name, 'project'), '.acp', await projectToAcp(json))
+		projects++
+	}
+	let libraries = 0
+	for (const library of await libraryApi.list()) {
+		const json = await libraryApi.exportLibrary(library.uuid)
+		if (!json) continue
+		add(`libraries/${fileNameOf(library.name, 'library')}`, '.acl', await libraryToAcl(json))
+		libraries++
 	}
 	const date = new Date().toISOString().slice(0, 10)
 	download(t('allProjectsFile', date), await zipAsync(files, 0), 'application/zip')
-	engine.message('success', '', t('exportedProjects', Object.keys(files).length))
+	engine.message('success', '', t('exportedAll', projects, libraries))
 }
 
-/** Lets the user pick an exported project file, imports and opens it. */
+/** Lets the user pick exported projects (or a backup of them, see [exportAllProjects]) and imports them. */
 export function importProject(): Promise<void> {
+	return pickFiles('.acp,.zip')
+}
+
+/** Lets the user pick files with one of the [extensions] and imports them with [importFiles]. */
+export function pickFiles(extensions: string): Promise<void> {
 	return new Promise((resolve) => {
 		const input = document.createElement('input')
 		input.type = 'file'
-		input.accept = '.acp'
-		input.onchange = async () => {
-			const file = input.files?.[0]
-			if (!file) return resolve()
-			try {
-				const { acpToProject } = await projectFile()
-				const { json, name } = await acpToProject(new Uint8Array(await file.arrayBuffer()))
-				const project = await chooseImport(JSON.parse(json) as ImportedProject)
-				if (!project) return resolve()
-				const { uuid, error } = await engine.importProject(JSON.stringify(project))
-				if (uuid) {
-					await engine.openProject(uuid)
-					engine.message('success', '', t('importedProject', project.rename ?? name))
-				} else {
-					engine.message('error', t('importFailed'), error ?? t('notImported'))
-				}
-			} catch (e) {
-				const { ImportError } = await projectFile()
-				const text = e instanceof ImportError ? e.message : t('notAcp')
-				engine.message('error', t('importFailed'), text)
-			}
-			resolve()
-		}
+		input.accept = extensions
+		input.multiple = true
+		input.onchange = () => void importFiles([...(input.files ?? [])]).finally(resolve)
 		input.click()
 	})
+}
+
+/**
+ * Imports project (.acp), library (.acl) and backup (.zip, see [exportAllProjects]) files: libraries first, as
+ * projects may use them. Opens the project if that is the only file.
+ */
+export async function importFiles(files: File[]): Promise<void> {
+	if (files.length === 0) return
+	let entries: Array<{ name: string; data: () => Promise<Uint8Array> }> = files.map((f) => ({
+		name: f.name,
+		data: async () => new Uint8Array(await f.arrayBuffer()),
+	}))
+	const archives = entries.filter((e) => /\.zip$/i.test(e.name))
+	for (const archive of archives) {
+		try {
+			const { unzipBounded } = await projectFile()
+			const content = await unzipBounded(await archive.data(), 'project')
+			entries.push(
+				...Object.entries(content)
+					.filter(([name]) => /\.(acp|acl)$/i.test(name))
+					.map(([name, data]) => ({ name: name.slice(name.lastIndexOf('/') + 1), data: () => Promise.resolve(data) })),
+			)
+		} catch (e) {
+			engine.message('error', t('importFailedOf', archive.name), await errorTextOf(e, t('notBackup')).catch(() => t('notBackup')))
+		}
+	}
+	entries = entries.filter((e) => !archives.includes(e))
+	const libraries = entries.filter((e) => /\.acl$/i.test(e.name))
+	const projects = entries.filter((e) => !libraries.includes(e))
+	const single = entries.length === 1 && archives.length === 0
+	let imported = 0
+	for (const library of libraries) {
+		const { importLibraryFile } = await import('./features/library/actions')
+		if (await importLibraryFile(await library.data(), library.name, single)) imported++
+	}
+	for (const project of projects) {
+		if (await importProjectFile(await project.data(), project.name, single)) imported++
+	}
+	if (!single && imported > 0) engine.message('success', '', t('importedFiles', imported))
+}
+
+/** The message of import error [e], or [fallback] for errors that aren't about the file. */
+async function errorTextOf(e: unknown, fallback: string): Promise<string> {
+	const { ImportError } = await projectFile()
+	return e instanceof ImportError ? e.message : fallback
+}
+
+/**
+ * Imports the exported project [data] from file [fileName], asking what to do if it is there already. If [single],
+ * opens it and reports success. Resolves whether it was imported.
+ */
+async function importProjectFile(data: Uint8Array, fileName: string, single: boolean): Promise<boolean> {
+	let parsed: { json: string; name: string }
+	try {
+		const { acpToProject } = await projectFile()
+		parsed = await acpToProject(data)
+	} catch (e) {
+		engine.message('error', t('importFailedOf', fileName), await errorTextOf(e, t('notAcp')).catch(() => t('notAcp')))
+		return false
+	}
+	const project = await chooseImport(JSON.parse(parsed.json) as ImportedProject)
+	if (!project) return false
+	const replaced = engine.projects.find((p) => p.uuid === project.uuid)
+	const wasOpen = engine.state.project?.uuid === project.uuid
+	// Replacing keeps the replaced version: as circuit versions for good, and with Undo for a while
+	const backup = replaced ? await engine.exportProject(project.uuid) : ''
+	if (backup) await keepCircuitVersions(backup, t('beforeReplacing'))
+	const { uuid, error } = await engine.importProject(JSON.stringify(project))
+	if (!uuid) {
+		engine.message('error', t('importFailedOf', fileName), error ?? t('notImported'))
+		return false
+	}
+	if (single || wasOpen) await engine.openProject(uuid)
+	const name = project.rename ?? parsed.name
+	if (backup && replaced) {
+		const current = await engine.exportProject(uuid)
+		offerUndo(t('replacedProject', replaced.name), async () => {
+			if ((await engine.exportProject(uuid)) !== current) return engine.message('info', '', t('cantUndoReplace', replaced.name))
+			// Importing closes the project if it is open
+			const open = engine.state.project?.uuid === uuid
+			await engine.importProject(backup)
+			if (open) await engine.openProject(uuid)
+		})
+	} else if (single) {
+		engine.message('success', '', t('importedProject', name))
+	}
+	return true
+}
+
+/** Keeps the circuits of the exported project [json] as versions (see Edit › Version history), with their names. */
+async function keepCircuitVersions(json: string, reason: string) {
+	const { uuid, files } = JSON.parse(json) as { uuid: string; files: Record<string, string> }
+	const names = new Map<string, string>()
+	const xml = new DOMParser().parseFromString(files['library.xml'] ?? '', 'application/xml')
+	for (const element of xml.querySelectorAll('containerLibraryElement[uuid]')) {
+		const texts = [...element.querySelectorAll(':scope > name translation')]
+		const text = (texts.find((n) => n.getAttribute('lang') === language) ?? texts[0])?.getAttribute('text')
+		if (text) names.set(element.getAttribute('uuid')!, text)
+	}
+	await Promise.all(
+		Object.keys(files)
+			.filter((file) => file.endsWith('.cir'))
+			.map((file) =>
+				engine.call(['$host', 'keepVersion'], `projects/${uuid}/${file}`, reason, names.get(file.slice(0, -4))).catch(() => null),
+			),
+	)
 }
 
 interface ImportedProject {
@@ -198,10 +320,10 @@ async function chooseImport<T extends ImportedProject>(project: T): Promise<T | 
 					<button type="button" className="btn" onClick={() => done(null)}>
 						{t('cancel')}
 					</button>
-					<button type="button" className="btn" onClick={() => done('copy')}>
+					<button type="button" className="btn btn-primary" autoFocus onClick={() => done('copy')}>
 						{t('importAsCopy')}
 					</button>
-					<button type="button" className="btn btn-danger" autoFocus onClick={() => done('replace')}>
+					<button type="button" className="btn btn-danger" onClick={() => done('replace')}>
 						{t('replace')}
 					</button>
 				</div>
@@ -287,6 +409,9 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 	const inLibrary = project?.kind === 'library'
 	// Circuits used as sub-circuits leave broken references behind, which the user must know before deleting
 	const usages = item.kind === 'circuit' ? (JSON.parse(await engine.api.itemUsages(item.uuid)) as string[]) : []
+	// The editor refuses to delete a circuit shown in the open one
+	const open = engine.state.circuit?.name
+	if (open && usages.includes(open)) return engine.message('info', '', t('usedInOpen', item.name, open))
 	const ok = await dialogs.confirm({
 		title: t('deleteKind', kindLabel(item.kind)),
 		message: (
@@ -331,6 +456,8 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 	// Kept for "Deleted circuits", also after the time to undo
 	if (item.kind === 'circuit') await keepVersion('Deleted', item.uuid, item.name)
 	await engine.api.deleteItem(item.uuid)
+	// Refused, e.g. because it is shown in a sub-circuit looked into (the editor says why)
+	if (containsItem(engine.items, item.uuid)) return
 	if (wasOpen && fallbackUuid) await engine.api.openItem(fallbackUuid)
 	if (!backup || !project) return
 	const deleted = await engine.exportProject(project.uuid)

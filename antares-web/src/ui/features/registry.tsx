@@ -4,6 +4,7 @@
 // getters (`get label() { return t('…') }`), and entries are keyed by ids, never by labels.
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import type { EditorState, ItemKind } from '../../core/types'
+import { ErrorBoundary } from '../ErrorBoundary'
 import type { MenuEntry } from '../Menu'
 
 export interface DocumentEditorProps {
@@ -62,15 +63,30 @@ export const documentInspectors: Partial<Record<ItemKind, ComponentType<Document
 
 /**
  * A component whose code is loaded when it is first shown, for features that aren't needed at startup. Shows nothing
- * while loading.
+ * while loading. If loading (e.g. after a deploy removed the file) or rendering fails, it shows a message with a
+ * retry instead of taking the editor down; [frameClass] is the class of the element the message is shown in, for
+ * components that are placed by their own class.
  */
-export function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {
-	const Lazy = lazy(async () => ({ default: await load() })) as unknown as ComponentType<P>
+export function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>, frameClass?: string): ComponentType<P> {
+	// React keeps a failed load: a retry needs a new lazy component
+	const create = () =>
+		lazy(() =>
+			load().then(
+				(component) => ({ default: component }),
+				(e: unknown) => {
+					Lazy = create()
+					throw e
+				},
+			),
+		) as unknown as ComponentType<P>
+	let Lazy = create()
 	return function LazyComponent(props: P) {
 		return (
-			<Suspense fallback={null}>
-				<Lazy {...props} />
-			</Suspense>
+			<ErrorBoundary frameClass={frameClass}>
+				<Suspense fallback={null}>
+					<Lazy {...props} />
+				</Suspense>
+			</ErrorBoundary>
 		)
 	}
 }

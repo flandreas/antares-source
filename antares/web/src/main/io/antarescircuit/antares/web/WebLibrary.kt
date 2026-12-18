@@ -41,7 +41,10 @@ internal class WebLibrary(
 ) {
 	private val holder get() = LibraryModule.libraryHolder
 
-	/** Library elements of the palette and project, by key. Rebuilt with every [palette] and [circuits] call. */
+	/**
+	 * Library elements of the palette and project, by key. Filled by every [palette] and [items] call, and emptied when
+	 * another project opens, so that it doesn't keep closed projects in memory.
+	 */
 	private val elements = mutableMapOf<String, LibraryElement>()
 
 	private fun keyOf(library: Library, element: LibraryElement): String = when (element) {
@@ -66,8 +69,12 @@ internal class WebLibrary(
 		when (event) {
 			is LibraryItemAddedEvent, is LibraryItemRemovedEvent, is LibraryItemUpdatedEvent, is LibraryItemMovedEvent,
 			is LibraryStoredEvent, is LibraryDeletedEvent, is LibraryRenamedEvent, is LibraryCreatedEvent,
-			is LibraryPropertiesEvent, is LibraryImportsEvent, is LibraryImportRemovedEvent, is CurrentLibraryEvent,
+			is LibraryPropertiesEvent, is LibraryImportsEvent, is LibraryImportRemovedEvent,
 				-> paletteJson = null
+			is CurrentLibraryEvent -> {
+				paletteJson = null
+				elements.clear()
+			}
 		}
 	}
 
@@ -371,18 +378,18 @@ internal class WebLibrary(
 		library.author = localUser
 		if (name != null) library.name = io.antarescircuit.jabbah.edit.model.text.description.Name(TranslatableText(name))
 
-		// Files of a replaced project that the new version doesn't have are removed after the new ones are written
-		val replaced = if (ProjectModule.projectDictionaryService.contains(uuid)) {
-			filesOf(prefix).also { ProjectModule.projectDictionaryService.remove(uuid) }
-		} else {
-			emptyList()
-		}
+		// Files of a replaced project that the new version doesn't have are removed after the new ones are written. The
+		// replaced project stays listed until then, so that a failure on the way doesn't make it disappear
+		val exists = ProjectModule.projectDictionaryService.contains(uuid)
+		val replaced = if (exists) filesOf(prefix) else emptyList()
+		val serialized = StorableCloner.serialize(library)
 		fileNames.forEach { file ->
 			read(file)?.let { store.write("$prefix$file", it) }
 		}
-		store.write("${prefix}library.xml", StorableCloner.serialize(library))
+		store.write("${prefix}library.xml", serialized)
 		val kept = fileNames.map { "$prefix$it" }.toSet() + "${prefix}library.xml"
 		replaced.filter { it !in kept }.forEach { store.remove(it) }
+		if (exists) ProjectModule.projectDictionaryService.remove(uuid)
 		ProjectModule.projectDictionaryService.add(library)
 		return uuid.id
 	}

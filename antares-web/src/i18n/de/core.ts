@@ -12,4 +12,5 @@ export default {
 	stateUnreadable: 'Der Zustand des Editors konnte nicht gelesen werden',
 	queryFailed: (what, error) => `Der Editor konnte «${what}» nicht lesen: ${error}`,
 	circuits: (n) => (n === 1 ? '1 Schaltung' : `${n} Schaltungen`),
+	closeOtherTabs: 'Antares ist auch in anderen Tabs geöffnet. Schliesse sie und lade dann neu, um die neue Version zu erhalten.',
 } satisfies Translation<typeof en>

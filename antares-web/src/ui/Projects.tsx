@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type DragEvent } from 'react'
 import { BookMarked, BookOpen, Copy, Download, FilePlus2, FolderOpen, Moon, MoreHorizontal, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
 import { engine } from '../core/engine'
 import type { ProjectNode } from '../core/types'
@@ -10,6 +10,7 @@ import {
 	duplicateProject,
 	exportAllProjects,
 	exportProject,
+	importFiles,
 	importProject,
 	newProject,
 	openSample,
@@ -107,6 +108,28 @@ export function ProjectsScreen({
 		if (opened && opened !== current) onClose()
 	}
 
+	// Exported projects, libraries and backups can be dropped here
+	const [dropping, setDropping] = useState(false)
+	const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
+	const dropProps = {
+		onDragOver: (e: DragEvent) => {
+			if (!hasFiles(e)) return
+			e.preventDefault()
+			e.dataTransfer.dropEffect = 'copy'
+			setDropping(true)
+		},
+		onDragLeave: (e: DragEvent) => {
+			if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false)
+		},
+		onDrop: (e: DragEvent) => {
+			if (!hasFiles(e)) return
+			e.preventDefault()
+			setDropping(false)
+			const files = [...e.dataTransfer.files]
+			void run('import', () => importFiles(files))
+		},
+	}
+
 	const createNewLibrary = async () => {
 		const uuid = await createLibrary()
 		if (uuid) {
@@ -137,7 +160,8 @@ export function ProjectsScreen({
 	]
 
 	const body = (
-		<div className="projects">
+		<div className={`projects${dropping ? ' dropping' : ''}`} {...dropProps}>
+			{dropping && <div className="projects-drop-hint">{t('dropFiles')}</div>}
 			<div className="projects-hero">
 				<AntaresMark size={34} />
 				<div>
@@ -153,7 +177,7 @@ export function ProjectsScreen({
 				<button type="button" className="btn" onClick={() => void run('import', importProject)}>
 					<Upload size={15} /> {t('importProjectFile')}
 				</button>
-				{projects.length > 0 && (
+				{(projects.length > 0 || !!libraries?.length) && (
 					<button type="button" className="btn" onClick={() => void exportAllProjects()} title={t('exportAllTitle')}>
 						<Download size={15} /> {t('exportAll')}
 					</button>
@@ -164,8 +188,9 @@ export function ProjectsScreen({
 				<div className="projects-left-col">
 					<section>
 						<h2>{t('yourProjects')}</h2>
+						{state.saveStatus === 'unavailable' && <p className="empty-small projects-storage-warning">{t('storageUnavailable')}</p>}
 						{projects.length === 0 ? (
-							<p className="empty-small">{t('noProjects')}</p>
+							state.saveStatus !== 'unavailable' && <p className="empty-small">{t('noProjects')}</p>
 						) : (
 							<ul className="project-list">
 								{projects.map((p) => {

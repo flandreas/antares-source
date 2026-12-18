@@ -225,13 +225,22 @@
 	outline: none;
 }
 
-/* Remote images load on click (see markdown.ts): their alternative text says so */
-.markdown img.md-blocked-image {
-	display: inline-block;
+/* Remote images load on click (see markdown.ts) */
+.markdown .md-blocked-image {
+	display: inline-flex;
+	max-width: 100%;
 	padding: var(--space-1) var(--space-2);
 	border: 1px dashed var(--border-strong, var(--border));
 	border-radius: var(--radius-sm, 4px);
+	background: none;
 	color: var(--text-muted);
+	font: inherit;
 	font-size: var(--text-sm);
+	text-align: left;
 	cursor: pointer;
+}
+
+.markdown .md-blocked-image:hover {
+	color: var(--text);
+	background: var(--bg-hover);
 }

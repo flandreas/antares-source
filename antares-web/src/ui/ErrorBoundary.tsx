@@ -6,6 +6,8 @@ interface Props {
 	label?: string
 	/** Replaces the default inline message, e.g. to keep a dialog closable. */
 	fallback?: (error: Error, retry: () => void) => ReactNode
+	/** The class of an element around the default message, for views that are placed by their class */
+	frameClass?: string
 	children: ReactNode
 }
 
@@ -30,7 +32,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 		const { error } = this.state
 		if (!error) return this.props.children
 		if (this.props.fallback) return this.props.fallback(error, this.retry)
-		return (
+		const message = (
 			<div className="empty-small" role="alert" style={{ color: 'var(--danger)' }}>
 				{t('notShown', this.props.label ?? t('thisView'))}{' '}
 				<button type="button" className="link-btn" onClick={this.retry}>
@@ -38,5 +40,6 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 				</button>
 			</div>
 		)
+		return this.props.frameClass ? <div className={this.props.frameClass}>{message}</div> : message
 	}
 }

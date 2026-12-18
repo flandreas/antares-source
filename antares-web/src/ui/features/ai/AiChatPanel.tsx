@@ -1,7 +1,7 @@
 // The chat panel of the circuit assistant (desktop: AiChatPanelSwing), docked at the right of the circuit canvas.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowUp, Eye, EyeOff, Loader2, MessageSquareText, Settings2, Square, SquarePen, X } from 'lucide-react'
-import { markdownToHtml } from '../docs/markdown'
+import { loadBlockedImage, markdownToHtml } from '../docs/markdown'
 import { chat, useAiInfo, useChat, type ChatEntry } from './chat'
 import { aiSettings } from './openRouter'
 import { t } from '../../../i18n/en/aiPanel'
@@ -180,7 +180,13 @@ function Entry({ entry }: { entry: ChatEntry }) {
 				</div>
 			)
 		case 'assistant':
-			return <div className="ai-msg assistant markdown" dangerouslySetInnerHTML={{ __html: html }} />
+			return (
+				<div
+					className="ai-msg assistant markdown"
+					onClick={(e) => loadBlockedImage(e.target)}
+					dangerouslySetInnerHTML={{ __html: html }}
+				/>
+			)
 		case 'error':
 			return (
 				<div className="ai-msg error" role="alert">

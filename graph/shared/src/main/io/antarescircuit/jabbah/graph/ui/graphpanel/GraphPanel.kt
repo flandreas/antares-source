@@ -271,6 +271,7 @@ class GraphPanelViewController(
 			// the subsequent drawing gets displayed
 			@Suppress("UNCHECKED_CAST")
 			editor.view.setDrawing(GraphViewModule.graphViewFactory.create(null) as Drawing<Component>, applyDefaultZoomStrategy = false)
+			editViewController.clearGraphView()
 			graphHierarchyController.setRootGraphView(null)
 			desktopController.closeAll()
 		} else if (rootGraphView != graphView) {

@@ -108,7 +108,8 @@ export function currentPlace(): Place | null {
 	return project ? { kind: project.kind, uuid: project.uuid, item: document?.uuid ?? circuit?.uuid ?? null } : null
 }
 
-function containsItem(nodes: ProjectNode[] | null, uuid: string): boolean {
+/** Whether [nodes] (e.g. the open project's items) contain item [uuid]. */
+export function containsItem(nodes: ProjectNode[] | null, uuid: string): boolean {
 	return !!nodes?.some((n) => (n.kind === 'folder' ? containsItem(n.children, uuid) : n.uuid === uuid))
 }
 
@@ -128,23 +129,25 @@ function defaultCircuit(nodes: ProjectNode[] | null): string | null {
 	return found ?? circuits[0] ?? null
 }
 
-/** Opens [place] if it still exists; resolves whether its project or library is open then. */
-export async function goTo(place: Place | null): Promise<boolean> {
-	if (!place) return false
+/** What [goTo] found: the place, its project or library but not the item, or neither. */
+export type GoToResult = 'ok' | 'noItem' | 'missing'
+
+/** Opens [place] if it still exists. */
+export async function goTo(place: Place): Promise<GoToResult> {
 	if (engine.state.project?.uuid !== place.uuid) {
 		if (place.kind === 'project') {
-			if (!engine.projects.some((p) => p.uuid === place.uuid)) return false
+			if (!engine.projects.some((p) => p.uuid === place.uuid)) return 'missing'
 			// Opens the item right away if it is a circuit, else none
 			await engine.openProject(place.uuid, place.item ?? '')
 		} else {
-			if (!(await libraryApi.list()).some((l) => l.uuid === place.uuid)) return false
+			if (!(await libraryApi.list()).some((l) => l.uuid === place.uuid)) return 'missing'
 			await libraryApi.open(place.uuid)
 		}
 	}
-	if (engine.state.project?.uuid !== place.uuid) return false
+	if (engine.state.project?.uuid !== place.uuid) return 'missing'
 	const item = place.item && containsItem(engine.items, place.item) ? place.item : null
 	const open = currentPlace()?.item ?? null
 	const target = item ?? (open ? null : defaultCircuit(engine.items))
 	if (target && target !== open) await engine.api.openItem(target)
-	return true
+	return place.item && !item ? 'noItem' : 'ok'
 }

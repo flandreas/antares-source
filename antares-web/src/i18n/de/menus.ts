@@ -29,6 +29,7 @@ export default {
 	newCircuit: 'Neue Schaltung',
 	save: 'Jetzt speichern',
 	notSavedYet: 'Die Änderungen konnten noch nicht gespeichert werden; Antares versucht es weiter',
+	storageUnavailable: 'Dieser Browser lässt Antares hier keine Daten speichern (z. B. in einem privaten Fenster). Exportiere Deine Arbeit, um sie zu behalten.',
 	allSaved: 'Alle Änderungen in diesem Browser gespeichert',
 	cantStart: 'Die Simulation kann nicht gestartet werden',
 	fixDesignErrors: 'Behebe zuerst die Design-Fehler unter «Probleme».',

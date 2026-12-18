@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import { engine } from '../core/engine'
+import { updates } from '../core/updates'
 import type { Message } from '../core/types'
 import { modalCount, useModalCount } from './Dialogs'
 import { t } from '../i18n/en/common'
@@ -94,12 +95,31 @@ export function Toasts() {
 			</div>
 		))
 
+	const update = useSyncExternalStore(updates.subscribe, () => updates.state)
+	const [updateDismissed, setUpdateDismissed] = useState(false)
 	const front = messages.filter((m) => m.depth >= depth)
 	const behind = messages.filter((m) => m.depth < depth)
 	return (
 		<>
 			{behind.length > 0 && <div className="toasts behind">{render(behind)}</div>}
 			<div className={`toasts${depth > 0 ? ' over-modal' : ''}`} aria-live="polite">
+				{/* Stays until used: a new version, or a file of this version that is gone from the server */}
+				{update !== 'none' && !(update === 'available' && updateDismissed) && (
+					<div className="toast toast-info" role="status">
+						<span className="toast-icon">{icons.info}</span>
+						<div className="toast-text">
+							<span>{update === 'available' ? t('updateAvailable') : t('updateNeeded')}</span>
+						</div>
+						<button type="button" className="btn btn-sm toast-action" onClick={() => void updates.apply()}>
+							{t('reload')}
+						</button>
+						{update === 'available' && (
+							<button type="button" className="icon-btn" aria-label={t('dismiss')} onClick={() => setUpdateDismissed(true)}>
+								<X size={14} />
+							</button>
+						)}
+					</div>
+				)}
 				{render(front)}
 			</div>
 		</>
