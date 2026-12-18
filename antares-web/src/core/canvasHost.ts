@@ -39,6 +39,12 @@ const DOUBLE_TAP_TIME = 350
 const DOUBLE_TAP_DISTANCE = 24
 const LONG_PRESS_TIME = 550
 
+/** When Tab was last pressed, to show the canvas focus ring only for keyboard focus. */
+let lastTabAt = -Infinity
+if (typeof window !== 'undefined') {
+	window.addEventListener('keydown', (e) => e.key === 'Tab' && (lastTabAt = performance.now()), { capture: true })
+}
+
 function isTypingTarget(target: Element | null): boolean {
 	if (!target) return false
 	const tag = target.tagName
@@ -189,28 +195,50 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 			send({ type: e.type, key: e.key, code: e.code, repeat: e.repeat, ...modifiers(e) })
 		})
 	}
-	on('focus', () => port.focus(id, true))
+	// The focus ring shows only when the focus arrived with Tab, not while the canvas is used with mouse and shortcuts
+	on('focus', () => {
+		if (performance.now() - lastTabAt < 100) element.dataset.focusRing = ''
+		port.focus(id, true)
+	})
 	on('blur', () => {
 		spaceHeld = false
 		showCursor()
+		delete element.dataset.focusRing
 		port.focus(id, false)
 	})
+	on('pointerdown', () => delete element.dataset.focusRing)
 
 	// Browser conventions for the wheel: scroll pans, pinch (ctrlKey) or ⌘/Ctrl + scroll zooms at the pointer
+	const wheelDelta = (e: WheelEvent) => {
+		const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
+		return { dx: e.deltaX * scale, dy: e.deltaY * scale }
+	}
+	// Pinch gestures send many small deltas; a mouse wheel notch sends ~100 at once, which counts as one step
+	const zoom = (e: WheelEvent) =>
+		send({ type: 'antares-zoom', factor: Math.exp(-Math.max(-ZOOM_STEP, Math.min(ZOOM_STEP, wheelDelta(e).dy * 0.01))), ...offset(e) })
 	on(
 		'wheel',
 		(e) => {
 			e.preventDefault()
-			const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
-			const dx = e.deltaX * scale
-			const dy = e.deltaY * scale
-			// Pinch gestures send many small deltas; a mouse wheel notch sends ~100 at once, which counts as one step
-			if (e.ctrlKey || e.metaKey) send({ type: 'antares-zoom', factor: Math.exp(-Math.max(-ZOOM_STEP, Math.min(ZOOM_STEP, dy * 0.01))), ...offset(e) })
+			const { dx, dy } = wheelDelta(e)
+			if (e.ctrlKey || e.metaKey) zoom(e)
 			else if (e.shiftKey && dx === 0) send({ type: 'antares-pan', dx: -dy, dy: 0 })
 			else send({ type: 'antares-pan', dx: -dx, dy: -dy })
 		},
 		{ passive: false },
 	)
+	// A pinch over the controls floating on the canvas (tool strip, zoom controls, tabs, text editor) zooms the
+	// canvas too, never the whole page
+	const area = element.parentElement
+	if (area) {
+		const onAreaWheel = (e: WheelEvent) => {
+			if (e.target === element || !(e.ctrlKey || e.metaKey) || getComputedStyle(element).visibility === 'hidden') return
+			e.preventDefault()
+			zoom(e)
+		}
+		area.addEventListener('wheel', onAreaWheel, { passive: false })
+		disposers.push(() => area.removeEventListener('wheel', onAreaWheel))
+	}
 
 	let dragInside = false
 	for (const type of ['dragenter', 'dragover', 'drop', 'dragleave'] as const) {

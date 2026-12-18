@@ -1009,8 +1009,9 @@ input[type='range'] {
 	touch-action: none;
 }
 
-/* Keyboard users see that the canvas has focus (arrow keys move the selection, the context menu key opens the menu) */
-.editor-canvas:focus-visible {
+/* Keyboard users see that the canvas has focus (arrow keys move the selection, the context menu key opens the menu);
+   only after tabbing to it (see canvasHost), not while it is used with mouse and shortcuts */
+.editor-canvas[data-focus-ring]:focus {
 	outline: 2px solid var(--focus);
 	outline-offset: -2px;
 }
