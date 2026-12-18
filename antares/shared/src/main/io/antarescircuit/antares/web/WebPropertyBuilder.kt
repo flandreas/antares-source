@@ -317,7 +317,7 @@ internal fun <B : Any> WebPropertyBuilder<B>.image(key: String, baseKey: String,
 	val labels = ids.associate { it.uuid to displayName(it.name.value) }
 	choice(
 		key, baseKey, ids.map { it.uuid }, get, set,
-		id = { it.id }, label = { labels[it] ?: it.id }, nullLabel = "None", group = WebGroups.APPEARANCE,
+		id = { it.id }, label = { labels[it] ?: it.id }, nullLabel = Translations.getString("web.property.none"), group = WebGroups.APPEARANCE,
 	)
 }
 
@@ -334,7 +334,7 @@ private fun invalidValue(value: Any?): String = Translations.getString("edit.mag
 /** Bounds beyond 2^53 are the 64-bit limits, shown as unbounded. */
 private fun rangeMessage(min: Double?, max: Double?): String {
 	fun shown(b: Double?, infinite: String) = b?.takeIf { kotlin.math.abs(it) <= 9.007199254740991E15 }?.let(::formatNumber) ?: infinite
-	return "Please enter a value between ${shown(min, "−∞")} and ${shown(max, "∞")}."
+	return Translations.getString("web.property.range", shown(min, "−∞"), shown(max, "∞"))
 }
 
 private fun graphOf(editor: Editor) = (editor.drawing as? GraphView)?.graph
@@ -348,7 +348,7 @@ private fun checkRange(value: Double, min: Double?, max: Double?): Double {
 }
 
 private fun checkIntegerRange(value: Double, min: Double?, max: Double?): Double {
-	require(value.isFinite() && value == kotlin.math.floor(value)) { "Please enter a whole number." }
+	require(value.isFinite() && value == kotlin.math.floor(value)) { Translations.getString("web.property.wholeNumber") }
 	return checkRange(value, min, max)
 }
 
@@ -375,9 +375,9 @@ private fun formatNumber(d: Double): String = if (d == kotlin.math.floor(d)) d.t
 private fun parsePoint(s: String): Point2D {
 	val parts = s.trim().split(Regex("[,;\\s]+")).filter { it.isNotEmpty() }
 	val coords = parts.mapNotNull { it.toDoubleOrNull()?.takeIf(Double::isFinite) }
-	require(parts.size == 2 && coords.size == 2) { "Please enter coordinates as x, y." }
+	require(parts.size == 2 && coords.size == 2) { Translations.getString("web.property.coordinates") }
 	require(coords[0] in -MAX_LOCATION..MAX_LOCATION && coords[1] in -MAX_LOCATION..MAX_LOCATION) {
-		"Please enter coordinates between -${formatNumber(MAX_LOCATION)} and ${formatNumber(MAX_LOCATION)}."
+		Translations.getString("web.property.coordinatesRange", formatNumber(MAX_LOCATION))
 	}
 	return Point2D(coords[0], coords[1])
 }

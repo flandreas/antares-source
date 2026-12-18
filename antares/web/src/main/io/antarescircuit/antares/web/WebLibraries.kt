@@ -53,7 +53,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	private fun current(): Library = holder.l ?: throw IllegalStateException("No project open")
 
 	private fun checkEditing() {
-		check(!ctx.frame().applicationModeHolder.currentMode.isExecute()) { "Stop the simulation first" }
+		check(!ctx.frame().applicationModeHolder.currentMode.isExecute()) { Translations.getString("web.library.stopSimulation") }
 	}
 
 	/** ---- Tree of the open project or library */
@@ -414,7 +414,7 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	/** Deletes user library [uuid] with all its files. The open library can't be deleted. */
 	fun delete(uuid: String) = ctx.guarded(Unit) {
 		val id = UUID(uuid)
-		require(holder.l?.uuid != id) { "The open library can't be deleted" }
+		require(holder.l?.uuid != id) { Translations.getString("web.library.deleteOpen") }
 		val files = ctx.library().filesOf(prefixOf(uuid))
 		management.delete(LibraryIdentification(id, user))
 		files.forEach { ctx.library().store.remove(it) }

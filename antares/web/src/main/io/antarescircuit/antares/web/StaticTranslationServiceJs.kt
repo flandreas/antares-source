@@ -1,12 +1,16 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.jabbah.base.Language
 import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.TranslationServiceJs
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.base.text.PropertiesFileParser
 import io.antarescircuit.jabbah.base.util.JsGlobal
 
-/** Loads translation bundles as static `<name>_<lang>.properties` files below `<baseUrl>/translations`. */
+/**
+ * Loads translation bundles as static `<name>_<lang>.properties` files below `<baseUrl>/translations`: the English
+ * bundle, overridden by the current language's.
+ */
 class StaticTranslationServiceJs(private val baseUrl: String) : TranslationServiceJs {
 
 	companion object {
@@ -31,22 +35,34 @@ class StaticTranslationServiceJs(private val baseUrl: String) : TranslationServi
 		val pending = Pending()
 		pending.waiters.add(onLoaded)
 		requests[name] = pending
-		val url = "$baseUrl/translations/${name}_${System.currentLanguage().code}.properties"
+		// Like Java resource bundles, other languages fall back to English for keys they don't translate
+		val languages = listOf(Language.English, System.currentLanguage()).distinct()
+		val loaded = arrayOfNulls<Map<String, String>>(languages.size)
+		var remaining = languages.size
+		languages.forEachIndexed { index, language ->
+			fetchBundle("$baseUrl/translations/${name}_${language.code}.properties") { map ->
+				loaded[index] = map
+				if (--remaining == 0) complete(pending, loaded.fold(emptyMap()) { all, map -> all + map!! })
+			}
+		}
+	}
+
+	/** Fetches and parses one bundle; failures yield an empty map, as every waiter must be completed. */
+	private fun fetchBundle(url: String, onLoaded: (Map<String, String>) -> Unit) {
 		JsGlobal.fetchText(
 			url,
 			onSuccess = { text ->
-				// Every waiter must be completed, or startup waits forever
 				val map = try {
 					PropertiesFileParser.parse(text)
 				} catch (e: Throwable) {
 					LOG.error("Could not parse translations from $url: ${e.message}")
 					emptyMap()
 				}
-				complete(pending, map)
+				onLoaded(map)
 			},
 			onError = { err ->
 				LOG.error("Could not load translations from $url: $err")
-				complete(pending, emptyMap())
+				onLoaded(emptyMap())
 			},
 		)
 	}

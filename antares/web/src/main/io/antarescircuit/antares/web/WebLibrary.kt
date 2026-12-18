@@ -323,10 +323,10 @@ internal class WebLibrary(
 		if (data?.get("format")?.jsonPrimitive?.contentOrNull != EXPORT_FORMAT) throw ImportException(Translations.getString("web.import.invalid"))
 		val files = data["files"] as? JsonObject ?: throw ImportException(Translations.getString("web.import.invalid"))
 		val id = data["uuid"]?.jsonPrimitive?.contentOrNull ?: throw ImportException(Translations.getString("web.import.invalid"))
-		if (!UUID_PATTERN.matches(id)) throw ImportException("The project file has an invalid project ID.")
+		if (!UUID_PATTERN.matches(id)) throw ImportException(Translations.getString("web.import.invalidId"))
 		val uuid = UUID(id)
 		if (LibraryModule.systemLibraryDictionaryService.contains(uuid) || LibraryModule.userLibraryDictionaryService.contains(uuid)) {
-			throw ImportException("The project has the ID of a library in this browser, so it can't be imported.")
+			throw ImportException(Translations.getString("web.import.libraryId"))
 		}
 		val rename = data["rename"]?.jsonPrimitive?.contentOrNull
 		return addProject(uuid, rename, complete = true) { name -> files[name]?.jsonPrimitive?.contentOrNull }
@@ -356,14 +356,15 @@ internal class WebLibrary(
 		val library = try {
 			StoreXmlReader(TreeXmlReader(libraryXml)).readStorable() as? Project
 		} catch (e: Exception) {
-			throw ImportException("The project file is damaged: its library.xml can't be read (${e.message}).")
+			throw ImportException(Translations.getString("web.import.damaged", e.message ?: e.toString()))
 		} ?: throw ImportException(Translations.getString("web.import.invalid"))
 		val fileNames = fileNamesOf(library)
 		if (complete) {
 			val missing = fileNames.count { read(it) == null }
 			if (missing > 0) {
-				val what = if (missing == 1) "a circuit or image is" else "$missing circuits or images are"
-				throw ImportException("The project file is incomplete: $what missing.")
+				throw ImportException(
+					if (missing == 1) Translations.getString("web.import.missingOne") else Translations.getString("web.import.missing", missing)
+				)
 			}
 		}
 		library.uuid = uuid

@@ -10,6 +10,7 @@ import io.antarescircuit.jabbah.app.CurrentApplicationVersion
 import io.antarescircuit.jabbah.base.Action
 import io.antarescircuit.jabbah.base.DataLocation
 import io.antarescircuit.jabbah.base.JsExportable
+import io.antarescircuit.jabbah.base.Language
 import io.antarescircuit.jabbah.base.LogLevel
 import io.antarescircuit.jabbah.base.LogSystem
 import io.antarescircuit.jabbah.base.System
@@ -258,12 +259,21 @@ class AntaresWebEditor(
 	 * Initializes all modules and controllers. Translations are loaded from [dataUrl] first.
 	 * The returned [Promise] resolves when the editor is ready to open a project.
 	 */
-	fun start(dark: Boolean): Promise<JsAny?> = webUnitPromise { resolve, reject ->
-		startAsync(dark, resolve, reject)
+	fun start(dark: Boolean, settingsJson: String): Promise<JsAny?> = webUnitPromise { resolve, reject ->
+		startAsync(dark, settingsJson, resolve, reject)
 	}
 
-	internal fun startAsync(dark: Boolean, onDone: () -> Unit, onError: (String) -> Unit) {
+	/**
+	 * [settingsJson]: `{"language": "de", "preferences": {key: value}}` with the user's language and display
+	 * preferences (see [WebDisplayPreferences]); both are optional.
+	 */
+	internal fun startAsync(dark: Boolean, settingsJson: String, onDone: () -> Unit, onError: (String) -> Unit) {
 		try {
+			val settings = parseJson(settingsJson).jsonObject
+			settings["language"]?.jsonPrimitive?.contentOrNull?.let { code ->
+				if (Language.supports(code)) System.language = Language.withCode(code)
+			}
+			val preferences = settings["preferences"] as? JsonObject ?: JsonObject(emptyMap())
 			BaseModule.eventBus = NotifyingEventBus(EventBusImpl()) { event -> handleEvent(event) }
 			// Errors in timers and canvas events, e.g. of the running simulation, must not end the worker
 			JsGlobal.uncaughtErrorHandler = ::failSimulation
@@ -290,7 +300,7 @@ class AntaresWebEditor(
 			fun loadNext(index: Int) {
 				if (index >= bundles.size) {
 					try {
-						initialize(dark)
+						initialize(dark, preferences)
 						onDone()
 					} catch (t: Throwable) {
 						onError(t.message ?: t.toString())
@@ -305,7 +315,7 @@ class AntaresWebEditor(
 		}
 	}
 
-	private fun initialize(dark: Boolean) {
+	private fun initialize(dark: Boolean, preferences: JsonObject) {
 		EditAuthModule.require()
 		EditAuthModule.userHolder = DesktopUserHolder(DesktopUser(LOCAL_USER, "", false))
 
@@ -314,6 +324,7 @@ class AntaresWebEditor(
 
 		AntaresModuleJs.persistence = WebPersistence(store)
 		AntaresModuleJs.require()
+		WebDisplayPreferences.apply(preferences)
 
 		// Defaults that the desktop's UI modules define
 		BaseModule.properties.set(GraphFrameController.PROP_AUTO_SWITCH, false)
@@ -430,16 +441,6 @@ class AntaresWebEditor(
 			io.antarescircuit.jabbah.draw.graphics.Color(255, 196, 174)
 		)
 		AntaresThemes.install(if (dark) DARK_THEME else LIGHT_THEME)
-
-		// Texts used only by the web editor
-		Translations.addKey("web.properties.component", "{0} component")
-		Translations.addKey("web.properties.components", "{0} components")
-		Translations.addKey("web.properties.wire", "{0} wire")
-		Translations.addKey("web.properties.wires", "{0} wires")
-		Translations.addKey("web.import.invalid", "The file is not an exported Antares project")
-		Translations.addKey("web.issue.unconnectedInput.name", "Unconnected input")
-		Translations.addKey("web.issue.unconnectedInput", "Input {0} is not connected")
-		Translations.addKey("web.issue.unconnectedInputs", "Inputs {0} are not connected")
 
 		dataController = GraphDataViewController()
 		// A symbol is edited by hand from the first symbol edit on. Set as the commands run, also when undo replays
@@ -585,16 +586,19 @@ class AntaresWebEditor(
 			scheduler.systemSpeedCategory.systemSpeed.pause()
 		} catch (_: Throwable) {
 		}
-		pauseReason = PauseReason("error", "Internal error")
+		pauseReason = PauseReason("error", Translations.getString("web.simulation.internalError"))
 		onMessage(
 			"error",
-			"Simulation paused after an error",
-			"${t.message ?: t.toString()}. Resume to try again, or stop and restart the simulation."
+			Translations.getString("web.simulation.failed.title"),
+			Translations.getString("web.simulation.failed.msg", t.message ?: t.toString())
 		)
 		notifyChanged()
 	}
 
-	/** Why the simulation paused by itself: [kind] "issue", "error" or "step"; [text] is shown in the simulation bar. */
+	/**
+	 * Why the simulation paused by itself: [kind] "issue", "error", "breakpoint", "step" (didn't settle) or "settled"
+	 * (a step ended as no more events were due); [text] explains it.
+	 */
 	private class PauseReason(val kind: String, val text: String)
 
 	private var pauseReason: PauseReason? = null
@@ -631,7 +635,7 @@ class AntaresWebEditor(
 			!scheduler.isSingleStepMode && !scheduler.systemSpeedCategory.systemSpeed.isPaused
 		) {
 			scheduler.isSingleStepMode = true
-			pauseReason = PauseReason("breakpoint", "Scenario step")
+			pauseReason = PauseReason("breakpoint", Translations.getString("web.simulation.scenarioStep"))
 		}
 		if (event is io.antarescircuit.jabbah.execution.scheduler.ExecutionStoppedOnIssueEvent && ::frame.isInitialized &&
 			event.scheduler === scheduler && scheduler.systemSpeedCategory.systemSpeed.isPaused
@@ -1296,15 +1300,15 @@ class AntaresWebEditor(
 			val speed = scheduler.systemSpeedCategory.systemSpeed
 			if (modeHolder.currentMode.isExecute() && scheduler.isSingleStepMode && !speed.isPaused) {
 				val reason = when {
-					scheduler.isQueueEmpty -> "Settled"
-					JsGlobal.dateNow() - started > MAX_STEP_MILLIS -> "No clock edge or breakpoint"
+					scheduler.isQueueEmpty -> PauseReason("settled", "")
+					JsGlobal.dateNow() - started > MAX_STEP_MILLIS -> PauseReason("step", Translations.getString("web.simulation.noClockEdge"))
 					else -> null
 				}
 				if (reason == null) {
 					watchStep(started)
 				} else {
 					speed.pause()
-					pauseReason = PauseReason("step", reason)
+					pauseReason = reason
 					notifyChanged()
 				}
 			}
@@ -1588,7 +1592,8 @@ class AntaresWebEditor(
 		if (modeHolder.currentMode.isExecute()) {
 			val running = (dataController.data?.content as? MetaGraph)?.let { displayName(it.name) }
 			modeHolder.setMode(ApplicationMode.EDIT) {}
-			onMessage("info", "Simulation stopped", "The simulation${running?.let { " of $it" } ?: ""} stopped, as another circuit was opened.")
+			val text = running?.let { Translations.getString("web.simulation.stoppedOf.msg", it) } ?: Translations.getString("web.simulation.stopped.msg")
+			onMessage("info", Translations.getString("web.simulation.stopped.title"), text)
 		}
 		editor.commandManager.reset()
 		// Another item opens with its contents, not with the symbol the previous circuit showed
@@ -1761,6 +1766,9 @@ class AntaresWebEditor(
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.view.connect.ConnectMethod.PROP_CONNECT_METHOD, connectMethod.customName)
 		io.antarescircuit.jabbah.graph.view.connect.CurrentConnectMethod.defaultMethod = connectMethod
 	}
+
+	/** The display preferences with their current values (see [WebDisplayPreferences]). */
+	fun displayPreferences(): String = WebDisplayPreferences.describe()
 
 	/** ---- Appearance */
 

@@ -193,6 +193,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	bool("restoreVersion") { a -> e.restoreVersion(a.str(0), a.str(1)) }
 	unit("setConnectMethod") { a -> e.setConnectMethod(a.str(0)) }
 	unit("setDark") { a -> e.setDark(a.bool(0)) }
+	str("displayPreferences") { e.displayPreferences() }
 
 	// ---- memory
 	str("memory.info") { a -> e.memory.info(a.str(0)) }
@@ -441,14 +442,18 @@ fun createAntaresEditor(
 	WebEngineHolder.registry = buildRegistry(editor)
 }
 
-/** Loads translations and initializes the editor created by [createAntaresEditor]. */
+/**
+ * Loads translations and initializes the editor created by [createAntaresEditor]. [settingsJson] holds the user's
+ * `language` code and display `preferences` (see [AntaresWebEditor.startAsync]).
+ */
 @JsExport
 fun startAntaresEditor(
 	dark: Boolean,
+	settingsJson: String,
 	onDone: () -> Unit,
 	onError: (String) -> Unit,
 ) {
-	WebEngineHolder.requireEditor().startAsync(dark, onDone, onError)
+	WebEngineHolder.requireEditor().startAsync(dark, settingsJson, onDone, onError)
 }
 
 /** Calls a synchronous editor method by dot-separated [path] with JSON array [argsJson]. */

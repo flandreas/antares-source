@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.antares.model.fsm.FSMDrawing
 import io.antarescircuit.antares.model.fsm.FSMException
 import io.antarescircuit.antares.model.fsm.FSMLibraryItem
@@ -185,9 +186,9 @@ class WebFsm internal constructor(private val ctx: WebEditorContext) {
 		when (key) {
 			"condition" -> try {
 				val result = AntaresModelModule.fsmTransitionService.parseTransitionCondition(text)
-				if (result.maxValue > 1) "Inputs are single bits: compare them with 0 or 1." else ""
+				if (result.maxValue > 1) Translations.getString("web.fsm.singleBitInputs") else ""
 			} catch (e: DslError) {
-				friendlyParserMessage(e.message ?: e.toString()) + " (at column ${e.location.column})"
+				Translations.getString("web.fsm.atColumn", friendlyParserMessage(e.message ?: e.toString()), e.location.column)
 			}
 			"output" -> text.split(',').firstNotNullOfOrNull { part ->
 				val terms = part.split('=').map { it.trim() }
@@ -225,7 +226,7 @@ class WebFsm internal constructor(private val ctx: WebEditorContext) {
 		val truthTable = try {
 			FSMTruthTableCreator(c.drawingView.drawing).create()
 		} catch (e: FSMException) {
-			ctx.message("error", "Create truth table", e.message ?: "")
+			ctx.message("error", Translations.getString("web.fsm.createTruthTable"), e.message ?: "")
 			return@guarded ""
 		}
 		truthTable.name = Name(name)

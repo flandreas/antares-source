@@ -76,12 +76,6 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 
 	init {
 		BaseModule.eventBus.register(ApplicationDataEvent::class, dataHandler)
-		Translations.addKey("web.truthTable.columns", "Truth Table Columns")
-		Translations.addKey("web.truthTable.name", "Name")
-		Translations.addKey("web.truthTable.description", "Description")
-		Translations.addKey("web.truthTable.stateColumns", "The columns of state tables can't be changed")
-		Translations.addKey("web.truthTable.inputNameEmpty", "Input {0} has no name")
-		Translations.addKey("web.truthTable.outputNameEmpty", "Output {0} has no name")
 	}
 
 	private fun disposeReferences() {

@@ -50,7 +50,10 @@ actual object System {
 
 	actual fun getActionAcceleratorKey(baseName: String): String = "$baseName.accelerator"
 
-	actual fun currentLanguage(): Language = Language.English
+	/** The language of translations and translatable texts; set by the page before the editor starts. */
+	var language: Language = Language.English
+
+	actual fun currentLanguage(): Language = language
 
 	actual fun browse(url: String, actionName: String) {
 		throw NotImplementedError("System.browse() not implemented")

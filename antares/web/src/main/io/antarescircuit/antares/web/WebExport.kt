@@ -158,7 +158,7 @@ class WebExport internal constructor(private val ctx: WebEditorContext) {
 	) {
 		var handedOff = false
 		ctx.guarded(Unit) {
-			require(width in 1..MAX_IMAGE_SIZE && height in 1..MAX_IMAGE_SIZE) { "The image must be between 1 and $MAX_IMAGE_SIZE pixels wide and high" }
+			require(width in 1..MAX_IMAGE_SIZE && height in 1..MAX_IMAGE_SIZE) { Translations.getString("web.export.imageSize", MAX_IMAGE_SIZE) }
 			withTheme(theme) { content ->
 				val box = visibleBounds(content)
 				val zoom = min(maxScale, min((width - 2 * INSET) / box.width, (height - 2 * INSET) / box.height))

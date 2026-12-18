@@ -152,11 +152,11 @@ internal fun WebPropertyRegistry.registerGraphProperties() {
 		readOnly("type.typeName", "graph.property.type", { it.type?.typeName })
 		translatable("translatableName", "graph.property.GraphViewImpl", { it.translatableName }, { b, v ->
 			val trimmed = io.antarescircuit.jabbah.base.richtext.RichText.stripToPlainText(v.getOptionalTranslation() ?: "").trim()
-			require(trimmed.isNotEmpty()) { "Please enter a name." }
+			require(trimmed.isNotEmpty()) { io.antarescircuit.jabbah.base.Translations.getString("web.property.nameEmpty") }
 			val currentUuid = b.graph?.uuid
 			val lib = LibraryModule.libraryHolder.l
 			if (lib != null && hasOtherCircuitNamed(lib, currentUuid, trimmed)) {
-				throw IllegalArgumentException("An item with this name already exists.")
+				throw IllegalArgumentException(io.antarescircuit.jabbah.base.Translations.getString("web.property.nameExists"))
 			}
 			b.translatableName = v
 		})

@@ -170,8 +170,8 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 		val t = target(target)?.takeIf { it.editable } ?: return@guarded ""
 		val a = t.addressable
 		val value = parse(text, a.dataWidth, format) ?: return@guarded invalidValue(text, a.dataWidth, format)
-		if (from < 0 || to > a.maxAddress || from > to) return@guarded "The address range is invalid."
-		if (to.toLong() - from >= MAX_FILL) return@guarded "At most $MAX_FILL cells can be filled at once."
+		if (from < 0 || to > a.maxAddress || from > to) return@guarded Translations.getString("web.memory.invalidRange")
+		if (to.toLong() - from >= MAX_FILL) return@guarded Translations.getString("web.memory.tooManyCells", MAX_FILL)
 		applyValues(t, (from..to).map { it to value })
 		""
 	}
@@ -345,8 +345,13 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 				"bin" -> "binary"
 				else -> "hexadecimal"
 			}
-			return "“${text.trim()}” is not a valid $name value for ${bitWidth.width}-bit cells " +
-				"(maximum ${render(bitWidth.maxValue, bitWidth, format)})."
+			return Translations.getString(
+				"web.memory.invalidValue",
+				text.trim(),
+				bitWidth.width,
+				Translations.getString("element.property.DigitalSignalRepresentation.$name"),
+				render(bitWidth.maxValue, bitWidth, format),
+			)
 		}
 	}
 }

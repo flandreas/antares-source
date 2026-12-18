@@ -170,7 +170,7 @@ private fun WebPropertyRegistry.registerDigitalBase() {
 			get = { it.defaultLightColor },
 			choices = {
 				// The browser has no system settings, so the fallback names the default it applies
-				listOf(WebChoice<LightColor?>("", "Default (${LightColor.getSystemDefault()})", null)) +
+				listOf(WebChoice<LightColor?>("", Translations.getString("web.property.default", LightColor.getSystemDefault().toString()), null)) +
 					LightColor.PREDEFINED.map { WebChoice<LightColor?>(it.customName, it.toString(), it, it.onColor.toCss()) }
 			},
 			group = WebGroups.APPEARANCE,
@@ -192,7 +192,7 @@ private fun WebPropertyRegistry.registerDigitalBase() {
 		optionalEnum(
 			"defaultSignalRepresentation", "element.property.DigitalGraphView.signalRepresentation", DigitalSignalRepresentation.entries,
 			{ it.defaultSignalRepresentation }, { b, v -> b.defaultSignalRepresentation = v },
-			nullLabel = "Default (${DigitalSignalRepresentation.getSystemDefault()})",
+			nullLabel = Translations.getString("web.property.default", DigitalSignalRepresentation.getSystemDefault().toString()),
 		)
 		enum("netSignalApplierStrategy", "element.property.netSignalApplierStrategy", NetSignalApplierStrategy.entries, { it.netSignalApplierStrategy }, { b, v -> b.netSignalApplierStrategy = v }, group = WebGroups.SIMULATION)
 		size({ it.defaultLogicGateSize }, { b, v -> b.defaultLogicGateSize = v }, baseKey = "element.property.defaultLogicGateSize", key = "defaultLogicGateSize")
@@ -610,7 +610,7 @@ private fun WebPropertyRegistry.registerMemories() {
 		choice(
 			"memoryStorableId", "element.property.memoryStorable", MemoryStorableIdentification.getAll(),
 			{ it.memoryStorableId }, { b, v -> b.memoryStorableId = v },
-			id = { it.uuid.id }, label = { displayName(it.name.value) }, nullLabel = "None",
+			id = { it.uuid.id }, label = { displayName(it.name.value) }, nullLabel = Translations.getString("web.property.none"),
 		)
 	}
 	define<AbstractAddressableView<*>>({ it is AbstractRAMView<*> || it is ROMView }) { mem ->
@@ -648,7 +648,7 @@ private fun WebPropertyRegistry.registerFlipFlops() {
 			if (ff is SRFlipFlopView) {
 				optionalEnum(
 					"trigger", AbstractFlipFlop.TRIGGER_BASE_KEY, Trigger.entries, { it.trigger }, { b, v -> b.trigger = v },
-					nullLabel = "None", editable = editable,
+					nullLabel = Translations.getString("web.property.none"), editable = editable,
 				)
 			} else {
 				enum("trigger", AbstractFlipFlop.TRIGGER_BASE_KEY, Trigger.entries, { it.trigger ?: Trigger.EDGE }, { b, v -> b.trigger = v }, editable = editable)
