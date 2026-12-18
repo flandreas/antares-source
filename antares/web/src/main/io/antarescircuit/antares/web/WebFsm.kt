@@ -7,7 +7,9 @@ import io.antarescircuit.antares.model.fsm.FSMTruthTableCreator
 import io.antarescircuit.antares.model.truthtable.TruthTableLibraryItem
 import io.antarescircuit.antares.view.fsm.FSMPanelController
 import io.antarescircuit.antares.view.fsm.FSMPanelView
+import io.antarescircuit.antares.model.module.AntaresModelModule
 import io.antarescircuit.jabbah.base.JsExportable
+import io.antarescircuit.jabbah.base.dsl.DslError
 import io.antarescircuit.jabbah.base.Status
 import io.antarescircuit.jabbah.base.StatusType
 import io.antarescircuit.jabbah.base.event.PropertyChangeListener
@@ -172,6 +174,36 @@ class WebFsm internal constructor(private val ctx: WebEditorContext) {
 		ctx.notifyChanged()
 	}
 
+	/**
+	 * Checks [value] of the condition (`condition`) or output (`output`) property of a transition or state while it
+	 * is edited. Returns an error message, or "" if it is valid (or empty: conditions are required only for a truth
+	 * table, which says so).
+	 */
+	fun check(key: String, value: String): String = ctx.guarded("") {
+		val text = value.trim()
+		if (text.isEmpty()) return@guarded ""
+		when (key) {
+			"condition" -> try {
+				val result = AntaresModelModule.fsmTransitionService.parseTransitionCondition(text)
+				if (result.maxValue > 1) "Inputs are single bits: compare them with 0 or 1." else ""
+			} catch (e: DslError) {
+				friendlyParserMessage(e.message ?: e.toString()) + " (at column ${e.location.column})"
+			}
+			"output" -> text.split(',').firstNotNullOfOrNull { part ->
+				val terms = part.split('=').map { it.trim() }
+				val name = terms.first().takeIf { terms.size == 2 }
+				val number = parseOutputValue(terms.last())
+				when {
+					terms.size > 2 || (name != null && !OUTPUT_NAME.matches(name)) || number == null ->
+						"“${part.trim()}” is no output: write a value like “1”, or name=value pairs like “A=1, B=0x2”."
+					number > MAX_OUTPUT -> "“${part.trim()}” is too large: outputs have at most 8 bits."
+					else -> null
+				}
+			} ?: ""
+			else -> ""
+		}
+	}
+
 	/** ---- Truth table (FSMPanelController.createTruthTable) */
 
 	/** Validates the FSM for creating a truth table. Returns the error message, or "" if it is valid. */
@@ -203,6 +235,19 @@ class WebFsm internal constructor(private val ctx: WebEditorContext) {
 		ctx.openItem(truthTableItem.uuid.id)
 		truthTableItem.uuid.id
 	}
+}
+
+private val OUTPUT_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
+private const val MAX_OUTPUT = 255
+
+/** An output value like FSMTruthTableCreator reads it: decimal, `0x` hexadecimal or `0b` binary. */
+private fun parseOutputValue(value: String): Int? {
+	val v = value.uppercase()
+	return when {
+		v.startsWith("0X") -> v.substring(2).toIntOrNull(16)
+		v.startsWith("0B") -> v.substring(2).toIntOrNull(2)
+		else -> v.toIntOrNull()
+	}?.takeIf { it >= 0 }
 }
 
 /** Questions are asked by the web application before calling [WebFsm.createTruthTable], so this view is passive. */

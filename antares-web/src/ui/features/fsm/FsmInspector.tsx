@@ -20,7 +20,14 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 		groups.get(p.group)!.push(p)
 	}
 	const beanKey = `${sheet.title}|${sheet.subtitle}`
-	const kind = fsm.selectionCount > 1 ? 'Selection' : sheet.title
+	const single = fsm.selectionCount === 1
+	const value = (key: string) => sheet.properties.find((p) => p.key === key)?.value
+	const stateNumber = value('stateNumber')
+	const isState = single && stateNumber !== undefined
+	const isTransition = single && value('condition') !== undefined
+	// The component id (the sheet's subtitle) means nothing to users; a state is known by its number and name
+	const kind = !single ? 'Selection' : isState ? `State ${String(stateNumber)}` : sheet.title
+	const subtitle = isState ? String(value('name') ?? '') : ''
 
 	return (
 		<>
@@ -28,7 +35,7 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 			{!sheet.isCircuit && (
 				<div className="fsm-inspector-title">
 					<span>{kind}</span>
-					{sheet.subtitle && <span className="inspector-sub">{sheet.subtitle}</span>}
+					{subtitle && <span className="inspector-sub">{subtitle}</span>}
 				</div>
 			)}
 			{ordered.length === 0 && <div className="empty-small">No common properties.</div>}
@@ -48,15 +55,36 @@ export function FsmInspector({ state }: DocumentEditorProps) {
 					</h3>
 					<ul>
 						<li>Exactly one state must be the initial state, with state number 0.</li>
-						<li>Conditions are input values like “1”, “I=1” or “I=0b10”.</li>
-						<li>Outputs go on states (Moore) or transitions (Mealy), e.g. “1” or “A=0b10, B=0x2”.</li>
+						{conditionHint}
+						{outputHint}
 						<li>Drag the middle of a transition to bend it.</li>
+					</ul>
+				</section>
+			)}
+			{/* The syntax help stays in view while a condition or output is edited */}
+			{(isState || isTransition) && (
+				<section className="prop-group tips">
+					<h3>Syntax</h3>
+					<ul>
+						{isTransition && conditionHint}
+						{outputHint}
 					</ul>
 				</section>
 			)}
 		</>
 	)
 }
+
+const conditionHint = (
+	<li>
+		Conditions test inputs: “E” (E is 1), “E=0”, combined with &amp; and |, e.g. “E &amp; R=0”. Without names, “0”
+		or “1” test the input I.
+	</li>
+)
+const outputHint = <li>Outputs go on states (Moore) or transitions (Mealy), e.g. “1” or “A=1, B=0x2”.</li>
+
+/** Properties whose text the engine checks while it is typed. */
+const CHECKED = new Set(['condition', 'output'])
 
 function FsmPropertyRow({ property: p, editable }: { property: PropertyDescriptor; editable: boolean }) {
 	const readOnly = !editable || p.type === 'readonly'
@@ -105,6 +133,7 @@ function FsmTextField({ id, property: p, readOnly }: { id: string; property: Pro
 	}, [external, focused])
 
 	const numeric = p.type === 'integer' || p.type === 'number'
+	const error = useCheck(CHECKED.has(p.key) && !readOnly ? p.key : null, value)
 	const commit = () => {
 		if (reverting.current) {
 			reverting.current = false
@@ -151,14 +180,39 @@ function FsmTextField({ id, property: p, readOnly }: { id: string; property: Pro
 		onKeyDown,
 	}
 	if (p.type === 'multiline') return <textarea {...common} rows={3} onChange={(e) => setValue(e.target.value)} />
+	const errorId = `${id}-error`
 	return (
-		<input
-			{...common}
-			type={numeric ? 'number' : 'text'}
-			min={p.min ?? undefined}
-			step={p.type === 'integer' ? 1 : 'any'}
-			spellCheck={false}
-			onChange={(e) => setValue(e.target.value)}
-		/>
+		<>
+			<input
+				{...common}
+				className={`input${error ? ' invalid' : ''}`}
+				type={numeric ? 'number' : 'text'}
+				min={p.min ?? undefined}
+				step={p.type === 'integer' ? 1 : 'any'}
+				spellCheck={false}
+				aria-invalid={!!error}
+				aria-describedby={error ? errorId : undefined}
+				onChange={(e) => setValue(e.target.value)}
+			/>
+			{error && (
+				<div id={errorId} className="field-error" role="alert">
+					{error}
+				</div>
+			)}
+		</>
 	)
+}
+
+/** The engine's error message for [value] of property [key] (see `WebFsm.check`), or '' if valid or unchecked. */
+function useCheck(key: string | null, value: string): string {
+	const [error, setError] = useState('')
+	useEffect(() => {
+		if (!key) return setError('')
+		let current = true
+		void fsmApi.kotlin.check(key, value).then((message) => current && setError(message))
+		return () => {
+			current = false
+		}
+	}, [key, value])
+	return error
 }

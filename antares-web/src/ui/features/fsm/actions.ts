@@ -9,6 +9,18 @@ export async function newStateMachine(): Promise<void> {
 	if (name) fsmApi.create(name)
 }
 
+/** Synthesizes a circuit implementing the open state machine, without saving its truth table first. */
+export async function createCircuit(): Promise<void> {
+	engine.save()
+	const error = await fsmApi.kotlin.truthTableError()
+	if (error) {
+		engine.message('warning', 'Can’t create a circuit', error)
+		return
+	}
+	const { createCircuit } = await import('../truthtable/dialogs')
+	await createCircuit('fsm', engine.state.document?.name ?? 'State machine', true)
+}
+
 /**
  * Creates a truth table implementing the open state machine and opens it
  * (desktop: FSMPanelController.createTruthTable). Validation errors are shown instead.

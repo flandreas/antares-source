@@ -56,3 +56,20 @@
 	padding: var(--space-3) var(--space-4) 0;
 	font-weight: 600;
 }
+
+.prop-control .input.invalid {
+	border-color: var(--danger);
+}
+
+/* The label stays next to its field when an error shows below it */
+.prop-row:has(.field-error) {
+	align-items: start;
+}
+
+.prop-row:has(.field-error) .prop-label {
+	padding-top: 8px;
+}
+
+.prop-control > .field-error {
+	margin-top: 4px;
+}

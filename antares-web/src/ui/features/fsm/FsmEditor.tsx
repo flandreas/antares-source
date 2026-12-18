@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowUpRight, Circle, Lock, Maximize, Minus, MousePointer2, Plus, Table2 } from 'lucide-react'
+import { ArrowUpRight, Circle, Cpu, Lock, Maximize, Minus, MousePointer2, Plus, Table2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { isTypingTarget, useThemeName } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
 import { fsmApi, useFsmState, type FsmTool } from './api'
-import { createTruthTable } from './actions'
+import { createCircuit, createTruthTable } from './actions'
 
 const tools: Array<{ id: FsmTool; label: string; key: string; icon: ReactNode }> = [
 	{ id: 'select', label: 'Select and move', key: 'V', icon: <MousePointer2 size={15} /> },
@@ -89,6 +89,14 @@ export function FsmEditor({ state }: DocumentEditorProps) {
 						title="Create a truth table implementing this state machine"
 					>
 						<Table2 size={14} /> Create truth table
+					</button>
+					<button
+						type="button"
+						className="btn btn-sm fsm-action"
+						onClick={() => void createCircuit()}
+						title="Create a circuit implementing this state machine"
+					>
+						<Cpu size={14} /> Create circuit…
 					</button>
 				</div>
 			)}

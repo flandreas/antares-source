@@ -248,6 +248,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("fsm.zoomToNormal") { e.fsm.zoomToNormal() }
 	str("fsm.properties") { e.fsm.properties() }
 	unit("fsm.setProperty") { a -> e.fsm.setProperty(a.str(0), a.str(1)) }
+	str("fsm.check") { a -> e.fsm.check(a.str(0), a.str(1)) }
 	str("fsm.truthTableError") { e.fsm.truthTableError() }
 	str("fsm.createTruthTable") { a -> e.fsm.createTruthTable(a.str(0)) }
 

@@ -211,4 +211,32 @@ class FSMTruthTableCreatorIndividualTest {
             assertEquals(outputNames[i], truthTable.getColumnName(truthTable.columnCount - outputNames.size + i))
         }
     }
+
+    @Test
+    fun shouldTreatStandaloneVariableAsOne() {
+        val fsm = FSMDrawing()
+        val s0 = service.createState(fsm).also {
+            it.stateType = FSMStateType.Initial
+            it.stateNumber = 0
+            fsm.add(it)
+        }
+        val s1 = service.createState(fsm).also {
+            it.stateNumber = 1
+            fsm.add(it)
+        }
+        FSMTransition(s0.id, s1.id).also {
+            it.condition = "E"
+            fsm.add(it)
+        }
+        FSMTransition(s1.id, s0.id).also {
+            it.condition = "E=0"
+            fsm.add(it)
+        }
+
+        val truthTable = FSMTruthTableCreator(fsm).create()
+
+        // Columns Z_0^n, E | Z_0^(n+1), O; rows (state, E): 00, 01, 10, 11
+        assertEquals("E", truthTable.getColumnName(1))
+        assertEquals(listOf(Bit.False, Bit.True, Bit.False, Bit.True), (0..3).map { truthTable.getValue(it, 2) })
+    }
 }

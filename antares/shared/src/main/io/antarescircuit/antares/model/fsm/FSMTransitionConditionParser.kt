@@ -32,7 +32,15 @@ class FSMTransitionConditionParser(lexer: FSMTransitionConditionLexer) : Abstrac
         private val COMPARISON_OPERATORS = setOf(EQUAL)
     }
 
-    override fun parse(): Node = condition()
+    override fun parse(): Node {
+        val node = condition()
+        // The whole text must be a condition, e.g. no "A=1 B=0" or "A & foo(("
+        val token = currentToken!!
+        if (token.type != EOF) {
+            throw SyntaxError(lexer.location, Translations.getString("base.dsl.unexpectedToken.msg", token.type.id))
+        }
+        return node
+    }
 
     private fun condition(): Node {
         return if (currentToken!!.type == LITERAL) {

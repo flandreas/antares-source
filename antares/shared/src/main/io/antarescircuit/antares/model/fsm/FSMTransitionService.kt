@@ -41,20 +41,16 @@ class FSMTransitionServiceImpl : FSMTransitionService {
     /**
      * Traverses the AST (abstract syntax tree) of a parsed [FSMTransition] condition and
      * collects the variable names occurring in all expressions to interpret them as
-     * FSM input names.
+     * FSM input names. A variable on its own, like "E" in "E & F=0", means "E=1".
      */
     private class InputNameCollector : EmptyHierarchyVisitor() {
 
         /** Contains the collected input names.*/
         val inputNames = mutableSetOf<String>()
 
-        override fun visitEnter(node: Any): Boolean {
-            when (node) {
-                is BinaryOperation -> {
-                    if (node.left is Variable) {
-                        inputNames.add((node.left as Variable).token.value as String)
-                    }
-                }
+        override fun visit(node: Any): Boolean {
+            if (node is Variable) {
+                inputNames.add(node.token.value as String)
             }
             return true
         }
