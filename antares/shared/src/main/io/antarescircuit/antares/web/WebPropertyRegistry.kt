@@ -62,7 +62,7 @@ internal object WebPropertyRegistry {
 	/** The inspector title: the translated component type (e.g. "AND gate"), or the circuit's name. */
 	fun titleOf(bean: Any): String = when (bean) {
 		is GraphView -> displayName(bean.graph?.name?.value)
-		is Component -> bean.type.takeIf { it.isNotEmpty() } ?: bean::class.simpleName ?: ""
+		is Component -> bean.type.takeIf { it.isNotEmpty() }?.let { displayName(it) } ?: bean::class.simpleName ?: ""
 		is Drawing<*> -> displayName(bean.name.value)
 		else -> bean::class.simpleName ?: ""
 	}

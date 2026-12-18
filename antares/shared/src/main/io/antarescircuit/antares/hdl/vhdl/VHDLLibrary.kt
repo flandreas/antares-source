@@ -24,11 +24,11 @@ class VHDLLibrary {
 		} catch (e: HDLException) {
 			val msg = "Circuit element '${node.translatedName}'\ndoesn't support HDL."
 			LOG.debug(msg)
-			throw HDLException(msg)
+			throw HDLException(msg, node.source, node.sourceCircuit)
 		} catch (e: Throwable) {
 			val msg = "Error while generating VHDL for '${node.translatedName}'"
 			LOG.error("$msg: ${e::class.simpleName} ${e.message}")
-			throw HDLException(msg)
+			throw HDLException(msg, node.source, node.sourceCircuit)
 		}
 	}
 }

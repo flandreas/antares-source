@@ -12,6 +12,7 @@ import io.antarescircuit.antares.model.net.Ground
 import io.antarescircuit.antares.model.net.Power
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
+import io.antarescircuit.antares.web.displayName
 import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.UUID
@@ -45,7 +46,13 @@ class HDLModel(
 		return this
 	}
 
-	fun createNode(vertice: Vertice, parent: HDLCircuit): AbstractHDLNode {
+	fun createNode(vertice: Vertice, parent: HDLCircuit): AbstractHDLNode =
+		createNodeOf(vertice, parent).also {
+			it.source = vertice
+			it.sourceCircuit = parent.circuit
+		}
+
+	private fun createNodeOf(vertice: Vertice, parent: HDLCircuit): AbstractHDLNode {
 		return when (vertice) {
 			is SubGraphVerticeRef -> {
 				// computeIfAbsent() would generate ConcurrentModificationException
@@ -72,7 +79,7 @@ class HDLModel(
 							it.expression = NetExpression(it.inputs.first().net!!, vertice.propagationDelay.value)
 						}
 					}
-					else -> throw HDLException(Translations.getString("antares.vhdl.elementNotSupported.error.txt", vertice.type))
+					else -> throw HDLException(Translations.getString("antares.vhdl.elementNotSupported.error.txt", displayName(vertice.type)))
 				}
 			}
 			is NonUnaryLogicGate -> {
@@ -107,7 +114,7 @@ class HDLModel(
 							it.expression = NotExpression(createOperation(it.inputs, OperationExpression.Operation.XOR, 0), vertice.propagationDelay.value)
 						}
 					}
-					else -> throw HDLException(Translations.getString("antares.vhdl.elementNotSupported.error.txt", vertice.type))
+					else -> throw HDLException(Translations.getString("antares.vhdl.elementNotSupported.error.txt", displayName(vertice.type)))
 				}
 			}
 			is Constant -> {
@@ -131,7 +138,7 @@ class HDLModel(
 				}
 			}
 			else -> {
-				BuiltInNode(vertice::class.simpleName!!, vertice.type).also {
+				BuiltInNode(vertice::class.simpleName!!, displayName(vertice.type)).also {
 					addInputsOutputs(it, vertice, parent)
 					it.createExpressions()
 					it.setAttribute(VHDLTemplate.ATTR_VERTICE, HDLTemplateVertice(vertice))

@@ -11,6 +11,7 @@ import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.dsl.DslError
 import io.antarescircuit.jabbah.base.richtext.RichText
+import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.view.GraphView
 
 /**
@@ -89,7 +90,7 @@ class WebHdl internal constructor(private val ctx: WebEditorContext) {
 			} catch (e: IllegalArgumentException) {
 				error(e.message ?: "")
 			} catch (e: HDLException) {
-				error(e.message ?: "")
+				located(e)
 			} catch (e: DslError) {
 				error(Translations.getString("antares.vhdl.testcase.error.text", e.message ?: ""))
 			}
@@ -101,6 +102,33 @@ class WebHdl internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	private fun error(message: String): String = toJson(jObj { "error" to message })
+
+	/**
+	 * [e] as `{error, location}`, where `location` (`{circuit, viewId, name}`, or `null`) is the offending element of a
+	 * project circuit, for [WebAnalysis.reveal].
+	 */
+	private fun located(e: HDLException): String {
+		val circuit = e.circuit
+		val uuid = circuit?.uuid?.id?.takeIf { ctx.library().item(it) != null }
+		val viewId = if (uuid == null) null else e.element?.let { element ->
+			runCatching {
+				val view = if (circuit === this.circuit) ctx.editor.drawing as? GraphView
+				else LibraryModule.libraryHolder.getMetaGraph(circuit.uuid).graph.graphView
+				view?.getWithModelId(element.id)?.id
+			}.getOrNull()
+		}
+		val name = circuit?.let { displayName(it.name.value) }
+		val message = e.message ?: ""
+		val location = if (uuid == null) null else jObj {
+			"circuit" to uuid
+			"viewId" to viewId
+			"name" to name
+		}
+		return toJson(jObj {
+			"error" to message
+			"location" to location
+		})
+	}
 
 	/**
 	 * Validates the user input like the desktop's `ExportHDLPanel`.

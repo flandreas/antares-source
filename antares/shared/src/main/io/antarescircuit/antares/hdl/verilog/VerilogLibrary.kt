@@ -25,10 +25,10 @@ class VerilogLibrary {
 			}
 		} catch (e: HDLException) {
 			LOG.debug("No Verilog template for '${node.translatedName}'")
-			throw HDLException(Translations.getString("antares.vhdl.elementNotSupported.error.txt", node.translatedName))
+			throw HDLException(Translations.getString("antares.vhdl.elementNotSupported.error.txt", node.translatedName), node.source, node.sourceCircuit)
 		} catch (e: Throwable) {
 			LOG.error("Error while generating Verilog for '${node.translatedName}': ${e::class.simpleName} ${e.message}")
-			throw HDLException(Translations.getString("antares.verilog.script.error.text", node.translatedName))
+			throw HDLException(Translations.getString("antares.verilog.script.error.text", node.translatedName), node.source, node.sourceCircuit)
 		}
 	}
 }

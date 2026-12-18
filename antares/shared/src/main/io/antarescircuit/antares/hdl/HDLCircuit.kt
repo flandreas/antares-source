@@ -10,6 +10,7 @@ import io.antarescircuit.antares.model.net.Tunnel
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DigitalSignal
+import io.antarescircuit.antares.web.displayName
 import io.antarescircuit.jabbah.base.StringUtils
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.UUID
@@ -59,67 +60,79 @@ class HDLCircuit(
 		private set
 
 	init {
-		LOG.debug("Create HDLCircuit for ${circuit.name} (${circuit.uuid.id})")
+		try {
+			LOG.debug("Create HDLCircuit for ${circuit.name} (${circuit.uuid.id})")
 
-		createTunnelNets()
-		createNodes()
+			createTunnelNets()
+			createNodes()
 
-		ensureConnectedInputs()
+			ensureConnectedInputs()
 
-		for (input in inputs) {
-			input.net?.let { net ->
-				net.setIsInput(input.name)
-				if (net.isInOutNet) {
-					input.setInOut()
+			for (input in inputs) {
+				input.net?.let { net ->
+					net.setIsInput(input.name)
+					if (net.isInOutNet) {
+						input.setInOut()
+					}
 				}
 			}
-		}
-		for (output in outputs) {
-			output.net?.let { net ->
-				if (net.needsVariable) {
-					net.setIsOutput(output.name, net.inputs.size == 1)
-				}
-				if (net.isInOutNet) {
-					output.setInOut()
-				}
-			}
-		}
-		// Bind in/out pins to their nets, which are otherwise left as unconnected internal signals
-		for (inOut in inOuts) {
-			inOut.net?.let { net ->
-				if (StringUtils.isBlank(net.name)) {
-					net.setIsInput(inOut.name)
-				} else {
-					// The net is already bound to another circuit pin; exporting would leave this pin floating
-					throw HDLException(Translations.getString("antares.hdl.inOutSharesNet.error.txt", inOut.name, net.name))
+			for (output in outputs) {
+				output.net?.let { net ->
+					if (net.needsVariable) {
+						net.setIsOutput(output.name, net.inputs.size == 1)
+					}
+					if (net.isInOutNet) {
+						output.setInOut()
+					}
 				}
 			}
-		}
+			// Bind in/out pins to their nets, which are otherwise left as unconnected internal signals
+			for (inOut in inOuts) {
+				inOut.net?.let { net ->
+					if (StringUtils.isBlank(net.name)) {
+						net.setIsInput(inOut.name)
+					} else {
+						// The net is already bound to another circuit pin; exporting would leave this pin floating
+						throw HDLException(Translations.getString("antares.hdl.inOutSharesNet.error.txt", inOut.name, net.name))
+					}
+				}
+			}
 
-		nameNets()
+			nameNets()
+		} catch (e: HDLException) {
+			throw e.locatedIn(circuit)
+		}
 	}
 
 	private fun createNodes() {
 		for (elem in circuit.elements.filterIsInstance<Vertice>()) {
-			if (elem is DigitalCircuitInOut) {
-				val port = elem.getPort<Any>() as DigitalPort
-				when (elem.portType) {
-					PortType.INPUT -> addPort(HDLPort(elem.name!!, HDLPort.Direction.OUT, getHDLNetOfPort(port), port.bitWidth))
-					PortType.OUTPUT -> addPort(HDLPort(elem.name!!, HDLPort.Direction.IN, getHDLNetOfPort(port), port.bitWidth))
-					PortType.INOUT -> addPort(HDLPort(elem.name!!, HDLPort.Direction.INOUT, getHDLNetOfPort(port), port.bitWidth))
-				}
-			} else if (elem is Clock) {
-				if (StringUtils.isBlank(elem.name)) {
-					throw HDLException(Translations.getString("antares.vhdl.missingClockName.error.txt"))
-				}
-				addPort(HDLPort(elem.name!!, HDLPort.Direction.OUT, getHDLNetOfPort(elem.getPort<DigitalSignal>() as DigitalPort), BitWidth.BW_1))
-			} else if (elem is Concentrator) {
-				_nodes.add(ManyToOneNode(model.createNode(elem, this), elem.bitWidth, elem.branchCount))
-			} else if (elem is Splitter) {
-				_nodes.add(OneToManyNode(model.createNode(elem, this), elem.bitWidth, elem.branchCount))
-			} else if (isRealElement(elem)) {
-				_nodes.add(model.createNode(elem, this))
+			try {
+				createNode(elem)
+			} catch (e: HDLException) {
+				throw e.locatedIn(circuit, elem)
 			}
+		}
+	}
+
+	private fun createNode(elem: Vertice) {
+		if (elem is DigitalCircuitInOut) {
+			val port = elem.getPort<Any>() as DigitalPort
+			when (elem.portType) {
+				PortType.INPUT -> addPort(HDLPort(elem.name!!, HDLPort.Direction.OUT, getHDLNetOfPort(port), port.bitWidth))
+				PortType.OUTPUT -> addPort(HDLPort(elem.name!!, HDLPort.Direction.IN, getHDLNetOfPort(port), port.bitWidth))
+				PortType.INOUT -> addPort(HDLPort(elem.name!!, HDLPort.Direction.INOUT, getHDLNetOfPort(port), port.bitWidth))
+			}
+		} else if (elem is Clock) {
+			if (StringUtils.isBlank(elem.name)) {
+				throw HDLException(Translations.getString("antares.vhdl.missingClockName.error.txt"))
+			}
+			addPort(HDLPort(elem.name!!, HDLPort.Direction.OUT, getHDLNetOfPort(elem.getPort<DigitalSignal>() as DigitalPort), BitWidth.BW_1))
+		} else if (elem is Concentrator) {
+			_nodes.add(ManyToOneNode(model.createNode(elem, this), elem.bitWidth, elem.branchCount))
+		} else if (elem is Splitter) {
+			_nodes.add(OneToManyNode(model.createNode(elem, this), elem.bitWidth, elem.branchCount))
+		} else if (isRealElement(elem)) {
+			_nodes.add(model.createNode(elem, this))
 		}
 	}
 
@@ -150,8 +163,12 @@ class HDLCircuit(
 		nodes.forEach { it.rename(renaming) }
 		entityName = renaming.checkName(entityName)
 
-		checkUniqueNames(ports.map { it::name }, renaming.isCaseSensitive)
-		checkUniqueNames(nets.toSet().map { it::name }, renaming.isCaseSensitive)
+		try {
+			checkUniqueNames(ports.map { it::name }, renaming.isCaseSensitive)
+			checkUniqueNames(nets.toSet().map { it::name }, renaming.isCaseSensitive)
+		} catch (e: HDLException) {
+			throw e.locatedIn(circuit)
+		}
 	}
 
 	/**
@@ -205,7 +222,9 @@ class HDLCircuit(
 		nameProviders.forEach {
 			val name = it()
 			if (!names.add(if (caseSensitive) name else name.lowercase())) {
-				throw HDLException(Translations.getString("antares.vhdl.nonUniqueName.error.txt", name))
+				// The pin or clock of that name, if any, to show to the user
+				val element = circuit.elements.filterIsInstance<Vertice>().firstOrNull { v -> v.name.equals(name, ignoreCase = !caseSensitive) }
+				throw HDLException(Translations.getString("antares.vhdl.nonUniqueName.error.txt", name), element, circuit)
 			}
 		}
 	}
@@ -214,7 +233,10 @@ class HDLCircuit(
 		circuit.elements
 			.filterIsInstance<Vertice>()
 			.firstOrNull { it.hasUnconnectedInput }?.let {
-				throw HDLException(Translations.getString("antares.vhdl.unconnectedInput.error.txt", it.type, circuit.name.value))
+				throw HDLException(
+					Translations.getString("antares.vhdl.unconnectedInput.error.txt", displayName(it.type), displayName(circuit.name.value)),
+					it, circuit,
+				)
 			}
 	}
 }

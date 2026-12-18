@@ -4,7 +4,7 @@ import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
 import { download } from '../../projectActions'
-import { hdlApi, type HdlExportInfo, type HdlFile, type HdlLanguage } from './api'
+import { hdlApi, type HdlErrorLocation, type HdlExportInfo, type HdlFile, type HdlLanguage } from './api'
 
 /** Shows the export dialog for the open circuit (desktop: `ExportHDLPanel`). */
 export async function showHdlExport(language: HdlLanguage) {
@@ -38,9 +38,10 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 	const [testcaseId, setTestcaseId] = useState(info.testcases[0]?.id ?? -1)
 	const [waitTime, setWaitTime] = useState(String(info.waitTime))
 	const [useDelayModel, setUseDelayModel] = useStoredState(`antares.hdl.${language}.useDelayModel`, true)
-	const [error, setError] = useState<string | null>(null)
+	const [error, setError] = useState<{ message: string; location: HdlErrorLocation | null } | null>(null)
 	const [busy, setBusy] = useState(false)
 
+	const location = error?.location ?? null
 	const withTestBench = testcaseId >= 0
 	const fileNames = `${baseName || '…'}${info.fileExtension}${withTestBench ? ' + test bench' : ''}`
 
@@ -52,7 +53,7 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 		)
 		if (!result) return
 		if ('error' in result) {
-			setError(result.error)
+			setError({ message: result.error, location: result.location ?? null })
 			return
 		}
 		downloadFiles(result.files, baseName, language)
@@ -126,7 +127,23 @@ function ExportHdlDialog({ language, info, onClose }: { language: HdlLanguage; i
 						</span>
 					</label>
 					<div className="hdl-files">Creates {fileNames}</div>
-					{error && <div className="field-error hdl-error">{error}</div>}
+					{error && (
+						<div className="field-error hdl-error" role="alert">
+							{error.message}
+							{location && (
+								<button
+									type="button"
+									className="btn btn-sm hdl-show"
+									onClick={() => {
+										hdlApi.reveal(location)
+										onClose()
+									}}
+								>
+									{location.viewId === null ? `Open ${location.name}` : `Show in ${location.name}`}
+								</button>
+							)}
+						</div>
+					)}
 				</div>
 				<div className="dialog-actions">
 					<button type="button" className="btn" onClick={onClose}>
