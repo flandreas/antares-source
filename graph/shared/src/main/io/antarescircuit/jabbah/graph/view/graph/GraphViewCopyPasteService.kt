@@ -54,6 +54,12 @@ class GraphViewCopyPasteService(
 	/** If set, pasting in "Array mode" is displayed. It gets set after the first paste outside the visible area.*/
 	private var pasteAtMouseLocation: Boolean = false
 
+	/**
+	 * Where (model coordinates) the next end-user paste centers its content, e.g. the point where a context menu
+	 * was opened ("Paste here"). The caller sets it just for that paste.
+	 */
+	var pasteLocation: Point2D? = null
+
 	override fun reset() {
 		origAnchorComponentId = null
 		pastedAnchorComponentId = null
@@ -211,6 +217,11 @@ class GraphViewCopyPasteService(
         if (copyDrawing.drawables.isEmpty()) {
             return dislocation
         }
+
+		pasteLocation?.let {
+			pasteAtMouseLocation = true
+			return snap(it.subtract(copyDrawing.boundingBox.center), copyDrawing, view)
+		}
 
         if (!pasteAtMouseLocation && viewContains(view.modelToView(copyDrawing.boundingBox.center.add(dislocation)), view)) {
             // Dislocated content center is inside visible area

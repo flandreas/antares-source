@@ -84,8 +84,23 @@ async function continueWithoutBreakpoints() {
 	engine.togglePause()
 }
 
+/**
+ * What a context menu is for (see `AntaresWebEditor.selectForContextMenu`): the selection, the empty canvas, or while
+ * simulating a sub-circuit or anything else.
+ */
+type MenuTarget = 'component' | 'canvas' | 'subCircuit' | 'simulation'
+
+interface ContextMenuAt {
+	/** Where it opened on the page */
+	x: number
+	y: number
+	/** ... and on the canvas (CSS pixels), if it opened there */
+	canvas: { x: number; y: number } | null
+	target: MenuTarget
+}
+
 export function CanvasArea({ state }: { state: EditorState }) {
-	const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+	const [menu, setMenu] = useState<ContextMenuAt | null>(null)
 	const [dragOver, setDragOver] = useState(false)
 	// A cancelled drag ends without a dragleave or drop on the canvas area
 	useEffect(() => {
@@ -119,12 +134,39 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	const inSubCircuit = state.breadcrumbs.length > 1
 	const wiring = wiringHints(useConnectMethod())
 
-	const contextMenu = (): MenuEntry[] => {
+	const contextMenu = ({ target, canvas }: ContextMenuAt): MenuEntry[] => {
 		const entry = (id: string): MenuEntry => {
 			const c = command(id)
 			return { label: c.label, shortcut: c.shortcut, disabled: !c.enabled(state), onSelect: c.run }
 		}
+		if (target === 'subCircuit' && canvas) {
+			return [
+				{ label: 'Open circuit', onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, false) },
+				{ label: 'Open in separate view', onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, true) },
+				'separator',
+				entry('simulate'),
+				entry('pause'),
+				entry('step'),
+				'separator',
+				entry('zoomFit'),
+			]
+		}
 		if (simulating) return [entry('simulate'), entry('pause'), entry('step'), 'separator', entry('zoomFit')]
+		if (target === 'canvas') {
+			const paste = command('paste')
+			return [
+				{
+					label: canvas ? 'Paste here' : paste.label,
+					shortcut: paste.shortcut,
+					disabled: !paste.enabled(state),
+					onSelect: () => (canvas ? void engine.api.pasteAt(canvas.x, canvas.y) : paste.run()),
+				},
+				entry('selectAll'),
+				'separator',
+				entry('zoomFit'),
+				entry('zoomNormal'),
+			]
+		}
 		return [
 			entry('cut'),
 			entry('copy'),
@@ -134,10 +176,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			'separator',
 			entry('rotateRight'),
 			entry('rotateLeft'),
-			entry('toFront'),
-			entry('toBack'),
 			'separator',
-			entry('selectAll'),
 			...documentationMenuEntries(),
 			...(state.canOpenInSideView
 				? ([{ label: 'Open in separate view', onSelect: () => void engine.api.openInSideView() }] as MenuEntry[])
@@ -146,8 +185,6 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				const entries = a.entries(state)
 				return entries.length > 0 ? ['separator', ...entries] : []
 			}),
-			'separator',
-			entry('zoomFit'),
 		]
 	}
 
@@ -159,11 +196,12 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				if (!state.circuit) return
 				e.preventDefault()
 				const { clientX: x, clientY: y } = e
-				// Right-clicking a part selects it first, so the menu acts on it
+				// Right-clicking a part selects it first, so the menu acts on it; on empty canvas it clears the selection
 				const canvas = (e.target as Element).closest('canvas.editor-canvas')
-				if (!canvas) return setMenu({ x, y })
+				if (!canvas) return setMenu({ x, y, canvas: null, target: 'component' })
 				const r = canvas.getBoundingClientRect()
-				void engine.api.selectForContextMenu(x - r.left, y - r.top).then(() => setMenu({ x, y }))
+				const at = { x: x - r.left, y: y - r.top }
+				void engine.api.selectForContextMenu(at.x, at.y).then((target) => setMenu({ x, y, canvas: at, target: target as MenuTarget }))
 			}}
 			onDragEnter={(e) => {
 				if ([...e.dataTransfer.types].some((t) => t.startsWith(DRAG_TYPE_PREFIX))) setDragOver(true)
@@ -385,7 +423,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 					</ErrorBoundary>
 				))}
 			{!documentShown && <SideViews state={state} />}
-			{menu && <Menu entries={contextMenu()} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
+			{menu && <Menu entries={contextMenu(menu)} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
 		</main>
 	)
 }

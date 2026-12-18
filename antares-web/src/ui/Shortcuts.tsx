@@ -15,7 +15,10 @@ const extraShortcuts = (wiring: ReturnType<typeof wiringHints>) => [
 	{ group: 'Canvas', label: 'Connect pins', keys: wiring.connectKeys },
 	{ group: 'Canvas', label: 'Branch a wire', keys: wiring.branchKeys },
 	{ group: 'Canvas', label: 'Move selection', keys: 'Arrow keys' },
+	{ group: 'Canvas', label: 'Move selection by one unit / far', keys: `${formatShortcut('Alt')} / ${formatShortcut('Shift')} + arrow keys` },
+	{ group: 'Canvas', label: 'Cancel dragging, or clear the selection', keys: 'Esc' },
 	{ group: 'Canvas', label: 'Leave sub-circuit', keys: 'Esc' },
+	{ group: 'Canvas', label: 'Open a sub-circuit in a separate view', keys: `${formatShortcut('Alt')} + double-click` },
 ]
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
