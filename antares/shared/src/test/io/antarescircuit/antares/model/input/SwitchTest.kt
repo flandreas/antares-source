@@ -3,7 +3,10 @@ package io.antarescircuit.antares.model.input
 import io.antarescircuit.antares.AntaresTestRule
 import io.antarescircuit.jabbah.execution.SignalHandler
 import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
+import dev.mokkery.matcher.any
+import dev.mokkery.verify
 import dev.mokkery.every
 import io.antarescircuit.jabbah.base.time.SystemSpeed
 import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
@@ -58,5 +61,24 @@ class SwitchTest {
 
 		assertFalse(switch.isOn)
 		assertTrue(switch.enabled)
+	}
+
+	@Test
+	fun shouldKeepShortPressForInteractiveDelayAtSlowSpeed() {
+		var time = 0L
+		every { signalHandler.systemSpeedCategory } returns CurrentSystemSpeedCategory(SystemSpeed(10))
+		every { signalHandler.executionTime } calls { time }
+		val delay = switch.effectivePropagationDelay
+
+		// The first change applies with the next wave
+		switch.on(signalHandler)
+		verify { signalHandler.requestActingAfter(switch, 1, any()) }
+		// Released before the press was processed
+		switch.off(signalHandler)
+		time = 1
+		switch.act(signalHandler, switch.createActorData(null))
+		assertTrue(switch.isOn)
+		// The release keeps the press for the interactive delay, so that the pulse isn't filtered downstream
+		verify { signalHandler.requestActingAfter(switch, delay, any()) }
 	}
 }

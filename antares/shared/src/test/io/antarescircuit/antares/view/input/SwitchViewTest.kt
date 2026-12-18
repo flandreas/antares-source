@@ -108,6 +108,20 @@ class SwitchViewTest {
 	}
 
 	@Test
+	fun shouldEndOffAfterTwoQuickPresses() {
+		switchView.toggle = false
+		pressMouseButton()
+		releaseMouseButton()
+		// The first press is applied, its release is pending
+		act()
+		pressMouseButton()
+		releaseMouseButton()
+		repeat(3) { act() }
+		assertFalse(switchView.model.isOn)
+		assertTrue(switchView.model.enabled)
+	}
+
+	@Test
 	fun shouldNotToggleWithReleaseWithoutPrecedingPress() {
 		switchView.toggle = false
 		pressMouseButton()

@@ -142,6 +142,7 @@ class GraphViewExecutionController(
 					graphViewsProvider.invoke().forEach {
 						it.executionStartDone(event.scheduler)
 					}
+					if (isRoot) event.scheduler.startDone()
 				} else {
 					graphViewsProvider.invoke().forEach {
 						it.executionStop(event.scheduler)

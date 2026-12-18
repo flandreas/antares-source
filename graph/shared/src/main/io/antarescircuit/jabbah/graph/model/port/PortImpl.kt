@@ -162,6 +162,8 @@ open class PortImpl<T : Any>(
 
 	override var unconnectedStartValue: T? = null
 
+	override var isOptional: Boolean = false
+
 	protected var _incomingSignal: T? = null
 
 	private var incomingSignalRevoked: Boolean = false

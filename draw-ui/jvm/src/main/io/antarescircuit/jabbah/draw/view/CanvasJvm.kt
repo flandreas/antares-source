@@ -217,6 +217,7 @@ class CanvasJvm(
 				when (e.type) {
 					MouseEventType.PRESSED -> mouseListeners.toList().forEach { it.listener.mousePressed(e) }
 					MouseEventType.RELEASED -> mouseListeners.toList().forEach { it.listener.mouseReleased(e) }
+					MouseEventType.MOVED -> mouseMotionListeners.toList().forEach { it.listener.mouseMoved(e) }
 					else -> LOG.warn("dispatchEvent: MouseEvent of type ${e.type} not supported")
 				}
 			} else if (e is KeyEvent) {

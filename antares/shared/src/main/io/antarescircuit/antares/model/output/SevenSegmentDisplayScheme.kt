@@ -23,7 +23,8 @@ enum class SevenSegmentDisplayScheme(val customName: String) {
 			display.addPort(DigitalPortImpl.createInput("e"))
 			display.addPort(DigitalPortImpl.createInput("f"))
 			display.addPort(DigitalPortImpl.createInput("g"))
-			display.addPort(DigitalPortImpl.createInput("p"))
+			// The decimal point is often left unconnected
+			display.addPort(DigitalPortImpl(portType = PortType.INPUT, name = "p").apply { isOptional = true })
 		}
 
 		override fun inputValueOf(display: SevenSegmentDisplay, bitName: String): Boolean {
@@ -35,7 +36,7 @@ enum class SevenSegmentDisplayScheme(val customName: String) {
 	COMBINED("combined") {
 		override fun createPorts(display: SevenSegmentDisplay) {
 			display.addPort(DigitalPortImpl(portType = PortType.INPUT, name = "s", bitWidth = BitWidth.BW_8, description = SEGMENTS_PORT_DESC))
-			display.addPort(DigitalPortImpl(portType = PortType.INPUT, name = "p", description = POINT_PORT_DESC))
+			display.addPort(DigitalPortImpl(portType = PortType.INPUT, name = "p", description = POINT_PORT_DESC).apply { isOptional = true })
 		}
 
 		override fun inputValueOf(display: SevenSegmentDisplay, bitName: String): Boolean {

@@ -470,6 +470,7 @@ class CanvasJs(
 		when {
 			e is MouseEvent && e.type == MouseEventType.PRESSED -> mouseListeners.toList().forEach { it.listener.mousePressed(e) }
 			e is MouseEvent && e.type == MouseEventType.RELEASED -> mouseListeners.toList().forEach { it.listener.mouseReleased(e) }
+			e is MouseEvent && e.type == MouseEventType.MOVED -> mouseMotionListeners.toList().forEach { it.listener.mouseMoved(e) }
 			// Auto-panning repeats the last drag after it moved the view, so that the dragged parts follow
 			e is MouseEvent && e.type == MouseEventType.DRAGGED -> mouseMotionListeners.toList().forEach { it.listener.mouseDragged(e) }
 			e is KeyEvent && e.type == KeyEventType.PRESSED -> keyListeners.toList().forEach { it.listener.keyPressed(e) }

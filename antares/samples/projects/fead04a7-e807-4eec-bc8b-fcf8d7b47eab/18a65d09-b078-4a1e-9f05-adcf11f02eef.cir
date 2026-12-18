@@ -7,7 +7,7 @@
             <subGraphVerticeRef _id='3' id='1' delay='0' uuid='c84adb55-24a2-48df-8edd-a898a0a20538'/>
             <subGraphVerticeRef _id='4' id='2' delay='0' uuid='c84adb55-24a2-48df-8edd-a898a0a20538'/>
             <circuitInOut _id='5' id='3' name='S' type='input' bitWidth='1'/>
-            <circuitInOut _id='6' id='4' name='R' type='input' bitWidth='1'/>
+            <circuitInOut _id='6' id='4' name='R' type='input' bitWidth='1' startValue='1'/>
             <digitalNet _id='7' id='5' delay='0'>
               <ports>
                 <netPortRef verticeId='5' portId='1'/>

@@ -333,6 +333,11 @@ class AntaresWebEditor(
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.GraphNavigationViewController.PROP_DIVE_ANIMATION, false)
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.desktop.GraphDesktopView.PROP_DOCKING, false)
 		BaseModule.properties.set(io.antarescircuit.jabbah.graph.ui.desktop.GraphDesktopView.PROP_ROWS_PER_COLUMN, 2)
+		// Unlike the desktop, report drivers that conflict on a net (e.g. two enabled tri-state buffers) as an issue
+		BaseModule.properties.set(
+			io.antarescircuit.jabbah.graph.model.net.SignalConflictBehaviour.PROP_SIGNAL_CONFLICT_BEHAVIOUR,
+			io.antarescircuit.jabbah.graph.model.net.SignalConflictBehaviour.ISSUE_WARNING.customName
+		)
 		BaseModule.properties.set(
 			io.antarescircuit.jabbah.graph.container.ContainerDrawingLayouter.PROP_CONTAINER_DRAWING_LAYOUTER,
 			io.antarescircuit.jabbah.graph.container.ContainerDrawingLayouter.Narrow.customName
@@ -998,7 +1003,7 @@ class AntaresWebEditor(
 		navigationStack.iterator().forEach { entries.add(it) }
 
 		toJson(jObj {
-			"mode" to (if (modeHolder.currentMode.isExecute()) "simulate" else "edit")
+			"mode" to (if (restarting || modeHolder.currentMode.isExecute()) "simulate" else "edit")
 			"paused" to scheduler.systemSpeedCategory.systemSpeed.isPaused
 			"stepping" to (scheduler.isSingleStepMode && !scheduler.systemSpeedCategory.systemSpeed.isPaused)
 			"pauseReason" to pauseReason?.let { r -> jObj { "kind" to r.kind; "text" to r.text } }
@@ -1283,12 +1288,41 @@ class AntaresWebEditor(
 	 */
 	fun step() = simulationGuarded {
 		if (!modeHolder.currentMode.isExecute()) return@simulationGuarded
+		val speed = scheduler.systemSpeedCategory.systemSpeed
+		if (scheduler.isQueueEmpty) {
+			// Nothing to simulate: running would only let time pass
+			stopWatchingStep()
+			if (!speed.isPaused) speed.pause()
+			pauseReason = PauseReason("settled", "")
+			notifyChanged()
+			return@simulationGuarded
+		}
 		scheduler.isSingleStepMode = true
 		pauseReason = null
-		val speed = scheduler.systemSpeedCategory.systemSpeed
 		if (speed.isPaused) speed.resume()
 		watchStep(JsGlobal.dateNow())
 	}
+
+	/**
+	 * Starts the simulation over from time 0. The editor briefly leaves simulate mode (stopping the scheduler always
+	 * does), but the page keeps seeing simulate mode meanwhile, so it doesn't flash the editing tools. The circuit can't
+	 * change while simulating, so the design check that starting runs passes again.
+	 */
+	fun restart() = simulationGuarded {
+		if (!modeHolder.currentMode.isExecute()) return@simulationGuarded
+		stopWatchingStep()
+		restarting = true
+		modeHolder.setMode(ApplicationMode.EDIT)
+		modeHolder.setMode(ApplicationMode.EXECUTE) {
+			restarting = false
+			notifyChanged()
+		}
+		// The start is refused, e.g. by a design error
+		if (!modeHolder.currentMode.isExecute()) restarting = false
+	}
+
+	/** `true` while [restart] stops and starts the simulation. */
+	private var restarting = false
 
 	private var stepWatch: Int? = null
 

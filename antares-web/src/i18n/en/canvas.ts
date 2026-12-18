@@ -37,6 +37,9 @@ export const en = {
 	pausedSettledTitle: 'Nothing changes until an input does',
 	paused: 'Paused',
 	pausedStepTitle: (text: string) => `${text} within 2 seconds; the step paused there`,
+	pausedNoEdge: 'Paused: no clock edge yet',
+	pausedNoEdgeSlowTitle:
+		'At Slow every change is animated, so the next clock edge can be far away. Step at Normal or Fast to go from edge to edge.',
 	continueWithoutBreakpoints: 'Continue without breakpoints',
 	resume: (keys: string) => `Resume (${keys})`,
 	pause: (keys: string) => `Pause (${keys})`,

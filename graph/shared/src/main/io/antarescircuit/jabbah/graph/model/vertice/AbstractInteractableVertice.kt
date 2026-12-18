@@ -78,6 +78,10 @@ abstract class AbstractInteractableVertice<S: Any>(
 
 	private var _enabled: Boolean = true
 
+	/** The execution time at which a requested change last changed [signal], `null` before the first one. */
+	protected var signalChangeTime: Long? = null
+		private set
+
 	/** ---- [InteractableVertice] interface */
 
 	override val enabled: Boolean get() = _enabled
@@ -88,6 +92,11 @@ abstract class AbstractInteractableVertice<S: Any>(
 	 */
 	val effectivePropagationDelay: Long get() =
 		if (enableInteractivePropagationDelay) interactivePropagationDelay else 0
+
+	override fun executionInitialize(signalHandler: SignalHandler) {
+		super.executionInitialize(signalHandler)
+		signalChangeTime = null
+	}
 
 	/** ---- [AbstractInteractableVertice] */
 
@@ -140,8 +149,9 @@ abstract class AbstractInteractableVertice<S: Any>(
 	}
 
 	private fun completeSetState(signalHandler: SignalHandler) {
-		if (delayedSignal != null) {
-			setSignal(delayedSignal, signalHandler)
+		delayedSignal?.let {
+			if (it != signal) signalChangeTime = signalHandler.executionTime
+			setSignal(it, signalHandler)
 		}
 		setInteractionEnabled(true, signalHandler)
 	}
@@ -151,6 +161,7 @@ abstract class AbstractInteractableVertice<S: Any>(
 		if (buffered != null) {
 			// Apply the processed change before requesting the next one
 			delayedSignal?.let {
+				if (it != signal) signalChangeTime = signalHandler.executionTime
 				signal = it
 				stateChanged(signalHandler)
 			}

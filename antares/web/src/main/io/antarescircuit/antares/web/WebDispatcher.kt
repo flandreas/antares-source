@@ -159,6 +159,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	bool("setSimulating") { a -> e.setSimulating(a.bool(0)) }
 	unit("togglePause") { e.togglePause() }
 	unit("step") { e.step() }
+	unit("restart") { e.restart() }
 	unit("setSpeed") { a -> e.setSpeed(a.int(0)) }
 	unit("saveNow") { e.saveNow() }
 	str("palette") { e.palette() }

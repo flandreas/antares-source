@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.web
 
+import io.antarescircuit.antares.model.net.DigitalNet
 import io.antarescircuit.antares.view.net.tunnel.TunnelFlowDirection
 import io.antarescircuit.antares.view.net.tunnel.TunnelView
 import io.antarescircuit.jabbah.base.Issue
@@ -24,6 +25,7 @@ import io.antarescircuit.jabbah.graph.model.vertice.SubGraphVerticeRef
 import io.antarescircuit.jabbah.graph.ui.NavigationStackEntry
 import io.antarescircuit.jabbah.graph.ui.logview.LogView
 import io.antarescircuit.jabbah.graph.view.GraphView
+import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.connect.unconnected.FindUnconnectedPortsService
 import io.antarescircuit.jabbah.graph.view.connect.unconnected.FindUnconnectedPortsType
 import io.antarescircuit.jabbah.graph.view.connect.unconnected.UnconnectedElement
@@ -51,6 +53,9 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 
 		/** How long after the last edit the circuit is checked again (see [scheduleCheck]). */
 		const val CHECK_DELAY = 300
+
+		/** How many pins of one bit width an issue about inconsistent bit widths names. */
+		const val MAX_LISTED_PINS = 4
 	}
 
 	private val panel get() = ctx.frame().graphPanelViewController
@@ -135,9 +140,10 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	private fun check() {
-		// While simulating the circuit can't change, and the simulation's own checks ran at its start
-		if (ctx.frame().applicationModeHolder.currentMode.isExecute()) return
 		val metaGraph = metaGraph?.takeIf { ctx.document() == null }
+		// While simulating the circuit can't change, and the simulation's own checks ran at its start; but a circuit
+		// opened right before the simulation started still needs its first check
+		if (ctx.frame().applicationModeHolder.currentMode.isExecute() && liveCircuit == metaGraph?.uuid?.id) return
 		val graph = metaGraph?.graph?.model
 		if (metaGraph == null || graph == null) {
 			liveIssues = emptyList()
@@ -145,27 +151,28 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			return
 		}
 		val circuit = displayName(metaGraph.name)
+		val graphView = metaGraph.graph.graphView
 		val designErrors = graph.elements.filter { it.designError != null }.map { element ->
+			val isNet = element is io.antarescircuit.jabbah.graph.model.Net<*>
 			IssueImpl(
 				IssueSeverity.Error,
 				Translations.getString("graph.designError.name"),
-				element.designError?.description?.let { displayName(it) },
-				"${element.type} (${element.id})",
+				designErrorDescription(element, graphView),
+				if (isNet) Translations.getString("web.issue.wire") else "${element.type} (${element.id})",
 				circuit,
 				element,
 			) { showElement(element) }
 		}
 		// The oscilloscope's channels are open until the user attaches them to wires, which is no mistake
-		val graphView = metaGraph.graph.graphView
 		val unconnected = FindUnconnectedPortsService.findInMetaGraph(metaGraph, FindUnconnectedPortsType.Inputs)
-			.filter { e ->
-				val model = (graphView.getWithId(e.viewId) as? io.antarescircuit.jabbah.graph.view.VerticeView<*>)?.model
+			.mapNotNull { e -> ((graphView.getWithId(e.viewId) as? VerticeView<*>)?.model ?: return@mapNotNull null) to e }
+			.filter { (model, _) ->
 				model !is io.antarescircuit.jabbah.graph.model.oscilloscope.Oscilloscope &&
 					model !is io.antarescircuit.jabbah.graph.model.oscilloscope.OscilloscopeProbeVertice<*>
 			}
-			.sortedBy { it.viewId }
-			.map { e ->
-				val ports = e.portIds.sorted().joinToString(", ")
+			.sortedBy { it.second.viewId }
+			.map { (model, e) ->
+				val ports = e.portIds.sorted().joinToString(", ") { id -> pinName(model.getPorts().firstOrNull { it.portId == id }, id) }
 				val description = Translations.getString(if (e.portIds.size == 1) "web.issue.unconnectedInput" else "web.issue.unconnectedInputs", ports)
 				IssueImpl(IssueSeverity.Warning, Translations.getString("web.issue.unconnectedInput.name"), description, e.viewDescription, circuit, e) {
 					reveal(e.metaGraphId.id, e.viewId)
@@ -173,6 +180,27 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			}
 		liveIssues = designErrors + unconnected
 		liveCircuit = metaGraph.uuid.id
+	}
+
+	/** A pin by its name (possibly with markup, see [displayName]), or by its number if it has none. */
+	private fun pinName(port: io.antarescircuit.jabbah.graph.model.Port<*>?, id: Int): String =
+		port?.name?.takeIf { it.isNotBlank() } ?: id.toString()
+
+	/** Inconsistent bit widths of a wire name the parts and pins of each width, the other errors are described as is. */
+	private fun designErrorDescription(element: io.antarescircuit.jabbah.graph.model.GraphElement, graphView: GraphView): String? {
+		val byWidth = (element as? DigitalNet)?.inconsistentBitWidthPorts.orEmpty()
+		if (byWidth.isEmpty()) return element.designError?.description
+		val widths = byWidth.entries.sortedByDescending { it.key }.joinToString("; ") { (width, ports) ->
+			val pins = ports.take(MAX_LISTED_PINS).joinToString(", ") { port ->
+				val owner = port.owner
+				val view = owner?.let { graphView.getWithModelId(it.id) as? VerticeView<*> }
+				val part = if (view != null) "${view.type} ${view.id}" else owner?.type.orEmpty()
+				// Unnamed pins are mostly a part's only pin of that width, so the part says enough
+				port.name?.takeIf { it.isNotBlank() }?.let { "$part ($it)" } ?: part
+			} + if (ports.size > MAX_LISTED_PINS) ", …" else ""
+			if (width == 1) Translations.getString("web.issue.bitWidth.one", pins) else Translations.getString("web.issue.bitWidth.other", width, pins)
+		}
+		return Translations.getString("digitalnet.designError.text", widths)
 	}
 
 	/** Selects the views of [element] in the shown circuit and brings them into view. */
@@ -192,7 +220,12 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 	 * and unconnected ports there that are connected now.
 	 */
 	private fun shownIssues(): List<Issue> {
+		// Issues found in circuits that were deleted since can't be shown anymore
+		val deleted = issuesController.issueCollector.issues
+			.mapNotNullTo(HashSet()) { (it.data as? UnconnectedElement)?.metaGraphId?.id }
+			.filterTo(HashSet()) { ctx.library().item(it) == null }
 		val collected = issuesController.issueCollector.issues
+			.filter { (it.data as? UnconnectedElement)?.metaGraphId?.id !in deleted }
 		val open = liveCircuit ?: return collected
 		val designError = Translations.getString("graph.designError.name")
 		val graphView = ctx.editor.view.drawing as? GraphView
