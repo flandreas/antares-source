@@ -144,7 +144,7 @@ register(appMenuContributions.view, (c) => c.id, {
 				onSelect: () => void toolsApi.toggleComponentSnap(),
 			},
 			...(gates
-				? [{ label: 'Gate mnemonics', checked: tools.gateMnemonic, onSelect: () => void toolsApi.toggleGateMnemonic() }]
+				? [{ label: 'Show gates as switches', checked: tools.gateMnemonic, onSelect: () => void toolsApi.toggleGateMnemonic() }]
 				: []),
 		]
 	},

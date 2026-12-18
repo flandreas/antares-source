@@ -23,9 +23,8 @@ private const val PARAMS_GROUP = "parameters"
  * `GraphParamValuePropertyFactoryRegistry`), changed as undoable [GraphParamValueCommand]s.
  */
 internal fun WebPropertyRegistry.registerParamProperties() {
-	// Labels show the parameter name only, as the properties are grouped under "Parameters"
+	// Labels show what the parameter means (see paramLabel), as the properties are grouped under "Parameters"
 	Translations.addKey("web.param.value.name", "{0}")
-	Translations.addKey("web.param.semanticValue.name", "{0} ({1})")
 
 	define<SubGraphVerticeViewImpl> { sub ->
 		if (sub.model.designError != null) return@define
@@ -59,6 +58,16 @@ private fun WebPropertyBuilder<SubGraphVerticeViewImpl>.paramValue(sub: SubGraph
 	builder.properties.forEach { add(withCommand(it as WebProperty<SubGraphVerticeViewImpl, Any?>, def as GraphParamDefinition<Any>)) }
 }
 
+/**
+ * The label of parameter [def]: its meaning (e.g. "Propagation delay (ns)" rather than "PD"), else its short description
+ * (e.g. "Bit width" rather than "BW"), else its name.
+ */
+internal fun paramLabel(def: GraphParamDefinition<*>): String {
+	def.semantic?.let { return it.translatedName }
+	val description = def.description.value?.trim()?.lineSequence()?.firstOrNull()?.trim()?.removeSuffix(".")
+	return if (description != null && description.isNotEmpty() && description.length <= 28) description else def.name
+}
+
 /** The value of [def] in [sub], or its default value if not set (e.g. a definition added after placing [sub]). */
 private fun valueOf(sub: SubGraphVerticeViewImpl, def: GraphParamDefinition<*>): Any =
 	sub.model.paramValues.getValue(def.name)?.value ?: def.defaultValue
@@ -74,13 +83,13 @@ private fun withCommand(
 	val params: Array<Any> = if (semantic != null) arrayOf(def.name, semantic.translatedName) else arrayOf(def.name)
 	return WebProperty(
 		property.key,
-		if (semantic != null) "web.param.semanticValue" else "web.param.value",
+		"web.param.value",
 		property.type,
 		property.get,
 		set = null,
 		choices = property.choices,
 		group = PARAMS_GROUP,
-		baseKeyParams = params,
+		baseKeyParams = arrayOf(paramLabel(def)),
 		toJs = property.toJs,
 		fromJs = property.fromJs,
 		evaluate = property.evaluate,
