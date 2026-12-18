@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Maximize2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
+import { EmptyState } from '../../EmptyState'
 import type { MenuEntry } from '../../Menu'
 import { useQuery, useStoredState } from '../../hooks'
 import { sessionQuery } from '../help/sessionQuery'
@@ -149,10 +150,13 @@ function DocsPanel() {
 				/>
 			) : (
 				<div className="docs-preview">
-					<MarkdownView
-						text={draft}
-						empty={editable ? 'No documentation yet. Switch to Write to describe this circuit.' : 'This circuit has no documentation.'}
-					/>
+					{draft.trim() ? (
+						<MarkdownView text={draft} empty="" />
+					) : (
+						<EmptyState icon={<BookOpen size={18} />} title="No documentation yet">
+							{editable ? 'Switch to Write to describe what this circuit does, and its inputs and outputs.' : 'This circuit has no documentation.'}
+						</EmptyState>
+					)}
 				</div>
 			)}
 		</div>

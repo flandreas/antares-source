@@ -54,6 +54,8 @@ interface MenuProps {
 	/** Trigger element so clicking it toggles closed instead of closing and immediately reopening. */
 	triggerRef?: RefObject<HTMLElement | null>
 	minWidth?: number
+	/** Leaves out the icons (check marks stay), for menus whose entries come from several places. */
+	plain?: boolean
 }
 
 /** Minimum top offset so floating menus never cover the top bar. */
@@ -75,7 +77,7 @@ export function focusActiveCanvas() {
 }
 
 /** A floating menu, used for dropdowns and context menus. */
-export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, minWidth = 200 }: MenuProps) {
+export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, minWidth = 200, plain }: MenuProps) {
 	// Drop leading, trailing and repeated separators that come from combining entry groups
 	const entries: MenuEntry[] = []
 	for (const e of rawEntries) {
@@ -95,6 +97,15 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 		return { x, y: top, maxHeight: Math.max(120, window.innerHeight - top - 8) }
 	})
 	const [active, setActive] = useState(() => selectable[0] ?? -1)
+	// Fades the edges that have more entries to scroll to (long menus on short screens)
+	const [more, setMore] = useState({ above: false, below: false })
+	const updateMore = () => {
+		const el = ref.current
+		if (!el) return
+		const next = { above: el.scrollTop > 1, below: el.scrollTop + el.clientHeight < el.scrollHeight - 1 }
+		setMore((old) => (old.above === next.above && old.below === next.below ? old : next))
+	}
+	useLayoutEffect(updateMore)
 
 	const stateRef = useRef({ entries, selectable, active, onClose, onBack })
 	stateRef.current = { entries, selectable, active, onClose, onBack }
@@ -214,11 +225,12 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 	return createPortal(
 		<div
 			ref={ref}
-			className="menu"
+			className={`menu${more.above ? ' more-above' : ''}${more.below ? ' more-below' : ''}`}
 			role="menu"
 			tabIndex={-1}
 			style={{ left: layout.x, top: layout.y, minWidth, maxHeight: layout.maxHeight }}
 			onContextMenu={(e) => e.preventDefault()}
+			onScroll={updateMore}
 		>
 			{entries.map((entry, i) => {
 				if (entry === 'separator') return <div key={i} className="menu-separator" role="separator" />
@@ -252,7 +264,7 @@ export function Menu({ entries: rawEntries, x, y, onClose, onBack, triggerRef, m
 							entry.onSelect()
 						}}
 					>
-						<span className="menu-icon">{entry.checked ? '✓' : entry.icon}</span>
+						<span className="menu-icon">{entry.checked ? '✓' : plain && !entry.back ? null : entry.icon}</span>
 						<span className="menu-label">{entry.label}</span>
 						{entry.shortcut && <kbd className="menu-shortcut">{formatShortcut(entry.shortcut)}</kbd>}
 						{entry.submenu && <ChevronRight size={14} className="menu-submenu-chevron" aria-hidden="true" />}

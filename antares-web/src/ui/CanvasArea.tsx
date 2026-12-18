@@ -1,12 +1,12 @@
-import { type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, SkipForward, Square } from 'lucide-react'
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import { remeasureCanvases } from '../core/canvasHost'
 import type { EditorState } from '../core/types'
 import { bottomPanel } from './features/analysis/store'
 import { command } from './commands'
-import { formatShortcut, useEngine, useEngineCanvas } from './hooks'
-import { Menu, type MenuEntry } from './Menu'
+import { formatShortcut, isTouch, useEngine, useEngineCanvas } from './hooks'
+import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
 import { SideViews } from './SideViews'
 import { useConnectMethod, wiringHints } from './Preferences'
 import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors } from './features/registry'
@@ -210,6 +210,17 @@ export function CanvasArea({ state }: { state: EditorState }) {
 		]
 	}
 
+	// Shift+F10 or the context menu key opens the menu for the selection (or the canvas) without selecting anything
+	const keyboardMenu = useRef(0)
+	const openMenuFromKeyboard = (e: KeyboardEvent<HTMLCanvasElement>) => {
+		if (!(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) || !state.circuit) return
+		e.preventDefault()
+		keyboardMenu.current = performance.now()
+		const r = e.currentTarget.getBoundingClientRect()
+		const target: MenuTarget = simulating ? 'simulation' : state.selectionCount > 0 ? 'component' : 'canvas'
+		setMenu({ x: r.left + r.width / 2, y: r.top + r.height / 3, canvas: null, target })
+	}
+
 	return (
 		<main
 			ref={areaRef}
@@ -217,6 +228,8 @@ export function CanvasArea({ state }: { state: EditorState }) {
 			onContextMenu={(e) => {
 				if (!state.circuit) return
 				e.preventDefault()
+				// The context menu key may still send this event after opening the menu itself
+				if (performance.now() - keyboardMenu.current < 500) return
 				const { clientX: x, clientY: y } = e
 				// Right-clicking a part selects it first, so the menu acts on it; on empty canvas it clears the selection
 				const canvas = (e.target as Element).closest('canvas.editor-canvas')
@@ -238,12 +251,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				className={`editor-canvas${symbol || documentShown ? ' hidden' : ''}`}
 				aria-label="Circuit editor"
 				onDoubleClick={() => void textEditor.open()}
+				onKeyDown={openMenuFromKeyboard}
 			/>
 			<canvas
 				ref={symbolCanvas}
 				className={`editor-canvas${symbol && !documentShown ? '' : ' hidden'}`}
 				aria-label="Symbol editor"
 				onDoubleClick={() => void textEditor.open()}
+				onKeyDown={openMenuFromKeyboard}
 			/>
 			{textEditor.editor}
 			{state.document && (
@@ -403,9 +418,13 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				<div className="canvas-empty">
 					<div className="canvas-empty-card">
 						<strong>Start building</strong>
-						<span>Drag components from the palette onto the canvas, or click one to add it here.</span>
+						<span>
+							{isTouch
+								? 'Tap a component in the sidebar to add it here.'
+								: 'Drag components from the palette onto the canvas, or click one to add it here.'}
+						</span>
 						<span className="subtle">
-							{wiring.connect} Press {formatShortcut('Mod+Enter')} to simulate.
+							{wiring.connect} {isTouch ? 'Then tap Simulate to try it.' : `Press ${formatShortcut('Mod+Enter')} to simulate.`}
 						</span>
 					</div>
 				</div>
@@ -442,7 +461,18 @@ export function CanvasArea({ state }: { state: EditorState }) {
 					</ErrorBoundary>
 				))}
 			{!documentShown && <SideViews state={state} />}
-			{menu && <Menu entries={contextMenu(menu)} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
+			{menu && (
+				<Menu
+					entries={contextMenu(menu)}
+					x={menu.x}
+					y={menu.y}
+					plain
+					onClose={(reason) => {
+						setMenu(null)
+						if (reason === 'escape' || reason === 'tab') focusActiveCanvas()
+					}}
+				/>
+			)}
 		</main>
 	)
 }

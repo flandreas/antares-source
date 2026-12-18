@@ -164,7 +164,7 @@ export function ProjectsScreen({
 			<div className="projects-columns">
 				<div className="projects-left-col">
 					<section>
-						<h3>Your projects</h3>
+						<h2>Your projects</h2>
 						{projects.length === 0 ? (
 							<p className="empty-small">No projects yet. Create one, or start from an example.</p>
 						) : (
@@ -202,7 +202,7 @@ export function ProjectsScreen({
 
 					<section className="projects-libraries-section">
 						<div className="projects-section-head">
-							<h3>Your libraries</h3>
+							<h2>Your libraries</h2>
 							<div className="projects-section-actions">
 								<button type="button" className="link-btn" onClick={() => void createNewLibrary()}>
 									<Plus size={13} /> New
@@ -251,7 +251,7 @@ export function ProjectsScreen({
 				</div>
 
 				<section>
-					<h3>Examples</h3>
+					<h2>Examples</h2>
 					{offline && <p className="empty-small">You're offline. Examples you haven't opened before need an internet connection.</p>}
 					<ul className="sample-list">
 						{samples.map((s) => {

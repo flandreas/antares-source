@@ -25,6 +25,7 @@ import { dialogViews } from './features/registry'
 import { AiChatPanel, useAiOpen } from './features/ai'
 import { showIssues } from './features/analysis'
 import { manualUrl, openManual } from './features/help'
+import { applyReducedMotion } from './features/simulation/api'
 import { AntaresMark, TopBar } from './TopBar'
 import { isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
 import { itemNames, kindLabel } from './projectActions'
@@ -80,6 +81,7 @@ export function App() {
 				if (!engine.tabLock.held) return
 				engine.setConnectMethod(storedConnectMethod())
 				engine.setDark(darkRef.current)
+				void applyReducedMotion()
 				engine.onFatal((message) => {
 					setError(message)
 					setStatus('failed')

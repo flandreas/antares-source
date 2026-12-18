@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, ListChecks, MoreHorizontal, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { EmptyState } from '../../EmptyState'
 import { dialogs } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import type { DocumentEditorProps } from '../registry'
@@ -63,10 +64,9 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 	if (!list.digital) {
 		return (
 			<div className="panel-scroll inspector-body">
-				<div className="empty-small tests-empty">
-					<ListChecks size={20} />
-					<p>Test cases are available for digital circuits.</p>
-				</div>
+				<EmptyState icon={<ListChecks size={18} />} title="No test cases for analog circuits">
+					Test cases are available for digital circuits.
+				</EmptyState>
 			</div>
 		)
 	}
@@ -149,7 +149,7 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 		<div className="panel-scroll inspector-body tests-panel">
 			<div className="feature-toolbar">
 				<button type="button" className="btn btn-sm" disabled={!editable} onClick={() => void add()}>
-					<Plus size={14} /> New
+					<Plus size={14} /> New test
 				</button>
 				<button
 					type="button"
@@ -185,10 +185,9 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 			)}
 
 			{items.length === 0 ? (
-				<div className="empty-small tests-empty">
-					<ListChecks size={20} />
-					<p>No test cases yet. A test case lists input values and the outputs the circuit should produce for them.</p>
-				</div>
+				<EmptyState icon={<ListChecks size={18} />} title="No test cases yet">
+					A test case lists input values and the outputs the circuit should produce for them.
+				</EmptyState>
 			) : (
 				<div className={`feature-list${stale ? ' tests-stale' : ''}`} role="listbox" aria-label="Test cases">
 					{items.map((t, i) => {

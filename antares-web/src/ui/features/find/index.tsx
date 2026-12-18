@@ -1,11 +1,11 @@
 // Find in the circuit (Mod+F, find bar over the canvas) and command search (Mod+K, desktop: Mod+Shift+A).
-import { Search, TextSearch } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState } from '../../../core/types'
 import { matches } from '../../commands'
 import { closeAllMenus } from '../../Menu'
 import { appMenuContributions, canvasTopItems, register, shortcutDocs } from '../registry'
-import { PALETTE_ENTRY_LABEL, showCommandPalette } from './CommandPalette'
+import { showCommandPalette } from './CommandPalette'
 import { FindBar } from './FindBar'
 import { findBar } from './store'
 import './find.css'
@@ -23,13 +23,6 @@ register(appMenuContributions.edit, (c) => c.id, {
 	id: 'find',
 	entries: (state) => [
 		{ label: 'Find…', icon: <Search size={15} />, shortcut: FIND_SHORTCUT, disabled: !canFind(state), onSelect: () => findBar.show() },
-	],
-})
-
-register(appMenuContributions.help, (c) => c.id, {
-	id: 'find',
-	entries: () => [
-		{ label: PALETTE_ENTRY_LABEL, icon: <TextSearch size={15} />, shortcut: PALETTE_SHORTCUT, onSelect: showCommandPalette },
 	],
 })
 

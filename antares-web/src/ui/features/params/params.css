@@ -21,25 +21,6 @@
 	margin: var(--space-2) 0 0;
 }
 
-.params-empty {
-	display: flex;
-	gap: var(--space-2);
-	padding: var(--space-3) 0 var(--space-1);
-	color: var(--text-faint);
-	font-size: var(--text-sm);
-}
-
-.params-empty svg {
-	flex: none;
-	margin-top: 1px;
-}
-
-.params-empty p {
-	margin: 0;
-	line-height: 1.5;
-}
-
-.params-empty code,
 .params-mono {
 	font-family: var(--font-mono);
 }
