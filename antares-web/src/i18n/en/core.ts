@@ -11,6 +11,7 @@ export const en = {
 	stateUnreadable: 'The editor state could not be read',
 	queryFailed: (what: string, error: string) => `The editor could not read its ${what}: ${error}`,
 	circuits: (n: number) => (n === 1 ? '1 circuit' : `${n} circuits`),
+	closeOtherTabs: 'Antares is open in other tabs too. Close them, then reload to get the new version.',
 } satisfies Catalog
 
 export const t = translator('core', en)

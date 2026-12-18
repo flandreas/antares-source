@@ -9,7 +9,7 @@ import './ai.css'
 
 const SHORTCUT = 'Mod+Alt+A'
 
-export const AiChatPanel = lazyComponent(() => import('./AiChatPanel').then((m) => m.AiChatPanel))
+export const AiChatPanel = lazyComponent(() => import('./AiChatPanel').then((m) => m.AiChatPanel), 'ai-panel')
 export const useAiOpen = () => useChat().open
 
 register(appMenuContributions.tools, (c) => c.id, {

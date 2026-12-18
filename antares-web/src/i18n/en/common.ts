@@ -15,6 +15,9 @@ export const en = {
 	notShown: (what: string) => `${what} could not be shown.`,
 	tryAgain: 'Try again',
 	closeView: 'Close view',
+	updateAvailable: 'A new version of Antares is available.',
+	updateNeeded: 'Antares was updated. Reload to continue.',
+	reload: 'Reload',
 	/** The default name of a new circuit, numbered from 2 when taken */
 	circuitName: (n: number) => (n === 1 ? 'Circuit' : `Circuit ${n}`),
 } satisfies Catalog

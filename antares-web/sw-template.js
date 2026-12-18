@@ -2,7 +2,8 @@
 // `serviceWorker`) replaces the placeholders with its version and the files to precache.
 // Each version's cache holds one consistent set of files (page, bundles, Wasm engine, translations, data), filled
 // when the worker installs, and the page and its files are answered from that set first. A new version is installed
-// in the background and takes over only once no tab of the old one is left, so open tabs never mix versions.
+// in the background and takes over once no tab of the old one is left, or when the only open tab asks for it (see
+// src/core/updates.ts), so open tabs never mix versions.
 // Hashed files that aren't precached (the Kotlin/JS engine, which only browsers without Wasm GC load) are added to
 // the set when first loaded. Sample projects are cached separately once opened, so they open offline too.
 
@@ -16,7 +17,21 @@ const PRECACHED = new Set(PRECACHE)
 const MATCH = { ignoreVary: true, ignoreSearch: true }
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)))
+	// Bypasses the HTTP cache, which may still hold the previous version's page, pointing at that version's bundles
+	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((path) => new Request(path, { cache: 'reload' })))))
+})
+
+// A tab asks to switch to this (waiting) version: allowed only while it is the only tab of the editor, so that no
+// other tab ends up loading files of a version it didn't start with. Answers on the given port whether it switches.
+self.addEventListener('message', (event) => {
+	if (event.data !== 'activateIfAlone') return
+	event.waitUntil(
+		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((tabs) => {
+			const alone = tabs.length <= 1
+			event.ports[0]?.postMessage(alone)
+			if (alone) return self.skipWaiting()
+		}),
+	)
 })
 
 self.addEventListener('activate', (event) => {
