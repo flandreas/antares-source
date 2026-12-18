@@ -189,6 +189,8 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("renameCircuit") { a -> e.renameCircuit(a.str(0), a.str(1)) }
 	unit("duplicateCircuit") { a -> e.duplicateCircuit(a.str(0)) }
 	unit("setDefaultCircuit") { a -> e.setDefaultCircuit(a.str(0)) }
+	str("previewVersion") { a -> e.previewVersion(a.str(0), a.str(1)) }
+	bool("restoreVersion") { a -> e.restoreVersion(a.str(0), a.str(1)) }
 	unit("setConnectMethod") { a -> e.setConnectMethod(a.str(0)) }
 	unit("setDark") { a -> e.setDark(a.bool(0)) }
 
@@ -324,6 +326,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	str("analysis.statistics") { e.analysis.statistics() }
 	dbl("analysis.propagationDelay") { e.analysis.propagationDelay() }
 	str("analysis.globalTunnels") { e.analysis.globalTunnels() }
+	str("analysis.tunnelNames") { e.analysis.tunnelNames() }
 	str("analysis.hierarchy") { a -> e.analysis.hierarchy(a.str(0)) }
 	optStr("analysis.hierarchyRootName") { e.analysis.hierarchyRootName() }
 	unit("analysis.navigateHierarchy") { a -> e.analysis.navigateHierarchy(a.str(0)) }
@@ -352,6 +355,9 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("tools.focusPort") { a -> e.tools.focusPort(a.int(0), a.bool(1)) }
 	str("tools.embedThemes") { e.tools.embedThemes() }
 	str("tools.embedCode") { a -> e.tools.embedCode(a.str(0)) }
+	str("tools.figures") { e.tools.figures() }
+	asyncStr("tools.figureThumbnail") { a, done -> e.tools.figureThumbnailAsync(a.str(0), a.int(1), a.int(2), a.dbl(3), done) }
+	unit("tools.placeFigure") { a -> e.tools.placeFigure(a.str(0)) }
 
 	// ---- libraryManager
 	str("libraryManager.tree") { e.libraryManager.tree() }

@@ -419,6 +419,9 @@ class AntaresWebEditor(
 		Translations.addKey("web.properties.wire", "{0} wire")
 		Translations.addKey("web.properties.wires", "{0} wires")
 		Translations.addKey("web.import.invalid", "The file is not an exported Antares project")
+		Translations.addKey("web.issue.unconnectedInput.name", "Unconnected input")
+		Translations.addKey("web.issue.unconnectedInput", "Input {0} is not connected")
+		Translations.addKey("web.issue.unconnectedInputs", "Inputs {0} are not connected")
 
 		dataController = GraphDataViewController()
 		// A symbol is edited by hand from the first symbol edit on. Set as the commands run, also when undo replays
@@ -630,6 +633,12 @@ class AntaresWebEditor(
 			scheduleAutosave()
 		}
 		if (::library.isInitialized) library.handleEvent(event)
+		// The live design checks follow edits, other circuits or documents opened, and the end of simulations
+		if (::frame.isInitialized && (event is CommandEvent && event.type in DOCUMENT_CHANGES ||
+				event is io.antarescircuit.jabbah.app.ApplicationDataEvent || event is io.antarescircuit.jabbah.graph.app.ApplicationModeEvent)
+		) {
+			analysis.scheduleCheck()
+		}
 		notifyChanged()
 	}
 
@@ -1003,7 +1012,7 @@ class AntaresWebEditor(
 					name to (action.enabled && (name != "group" || canGroupSelection()))
 				}
 			}
-			"issues" to (frame.graphPanelViewController.view.issuesSummary?.issuesCount ?: 0)
+			"issues" to analysis.issueCount()
 			"toolStatus" to wiringStatus()
 			"sideViews" to jArr(sideViews.map { v ->
 				val title = v.title
@@ -1656,6 +1665,55 @@ class AntaresWebEditor(
 			TranslatableText(Translations.getString("library.action.duplicateGraph.newName", element.name.value))
 		)
 		openItem(copy.uuid.id)
+	}
+
+	/** ---- Earlier versions of circuits (the web app keeps them, see `history.ts`) */
+
+	/** Reads a stored circuit file, or returns `null` if [xml] is not a version of circuit [uuid]. */
+	private fun readVersion(uuid: String, xml: String): MetaGraph? =
+		(StoreXmlReader(io.antarescircuit.jabbah.io.TreeXmlReader(xml)).readStorable() as? MetaGraph)?.takeIf { it.uuid.id == uuid }
+
+	/** Draws [xml], a stored version of circuit [uuid], as SVG in the current theme ("" if it can't be read). */
+	fun previewVersion(uuid: String, xml: String): String = guarded("") {
+		val graphView = readVersion(uuid, xml)?.graph?.graphView ?: return@guarded ""
+		val drawables = graphView.drawables.filter { it.visible }
+		if (drawables.isEmpty()) return@guarded ""
+		val box = io.antarescircuit.jabbah.base.geom.Rectangle2D(drawables.first().boundingBox)
+		drawables.forEach { box.add(it.boundingBox) }
+		val g = io.antarescircuit.jabbah.draw.graphics.SvgGraphics2D()
+		graphView.drawStandalone(io.antarescircuit.jabbah.draw.module.DrawModule.drawContextFactory(g, null, editor.view.applicationContext))
+		val inset = 20.0
+		g.toSvg(box.x - inset, box.y - inset, box.width + 2 * inset, box.height + 2 * inset, null)
+	}
+
+	/**
+	 * Replaces circuit [uuid] of the open project or library by [xml], an earlier version of it, keeping the circuit's
+	 * current name. An open circuit is opened again, which starts its undo history anew. A deleted circuit is added
+	 * again and opened. Returns false if [xml] is not a version of this circuit or the circuit can't be changed.
+	 */
+	fun restoreVersion(uuid: String, xml: String): Boolean = guarded(false) {
+		val metaGraph = readVersion(uuid, xml) ?: return@guarded false
+		val project = LibraryModule.libraryHolder.l ?: return@guarded false
+		val element = LibraryModule.libraryHolder.getContainerLibraryElement(UUID(uuid))
+		if (element == null) {
+			saveNow()
+			MetaGraph.validateName(metaGraph.translatableName)
+			project.libraryService.addContainerLibraryElement(project, metaGraph, project)
+			openItem(uuid)
+			return@guarded true
+		}
+		val lib = element.library?.takeIf { it === project } ?: return@guarded false
+		metaGraph.graph.model?.name = Name(element.name.translation)
+		val isOpen = openItemUuid == uuid
+		saveNow()
+		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
+		if (isOpen) {
+			editor.commandManager.reset()
+			dataController.closeData()
+		}
+		lib.libraryService.updateContainerLibraryElement(lib, metaGraph, element, doClone = true)
+		if (isOpen) openItem(uuid)
+		true
 	}
 
 	fun setDefaultCircuit(uuid: String) = guarded(Unit) {

@@ -459,6 +459,65 @@ class WebTools internal constructor(private val ctx: WebEditorContext) {
 		ctx.notifyChanged()
 	}
 
+	/** ---- Figures for symbols (desktop: `FigureGroupsPanel`) */
+
+	/**
+	 * The figures of `FigureRegistry` (gate outlines, multiplexer, ALU, …) as JSON array of
+	 * `{name, figures: [{id, name}]}`. The geometrical shapes are left out, the tool strip has tools for them.
+	 */
+	fun figures(): String = ctx.guarded("[]") {
+		val geometrical = Translations.getString(io.antarescircuit.jabbah.edit.figure.FigureRegistry.GEOMETRICAL_FIGURE_GROUP_KEY)
+		val groups = io.antarescircuit.jabbah.edit.figure.FigureRegistry.groups.asSequence().toList()
+		toJson(groups.withIndex().filter { it.value.name != geometrical }.map { (g, group) ->
+			val name = displayName(group.name)
+			val figures = group.providers.asSequence().withIndex().map { (i, provider) ->
+				val id = "$g/$i"
+				val figureName = displayName(provider.name)
+				jObj {
+					"id" to id
+					"name" to figureName
+				}
+			}.toList()
+			jObj {
+				"name" to name
+				"figures" to jArr(figures)
+			}
+		})
+	}
+
+	/** Creates the figure [id] (see [figures]), or returns `null` for an unknown id. */
+	private fun createFigure(id: String): io.antarescircuit.jabbah.edit.Component? {
+		val (g, i) = id.split("/").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return null
+		val group = io.antarescircuit.jabbah.edit.figure.FigureRegistry.groups.asSequence().elementAtOrNull(g) ?: return null
+		return group.providers.asSequence().elementAtOrNull(i)?.factory?.create()
+	}
+
+	private val thumbnails by lazy { WebThumbnails() }
+
+	/** Renders figure [id] as PNG data URL fitted into [width] x [height] CSS pixels ("" on failure). */
+	internal fun figureThumbnailAsync(id: String, width: Int, height: Int, pixelRatio: Double, onDone: (String) -> Unit) {
+		val figure = ctx.guarded(null) { createFigure(id) } ?: return onDone("")
+		thumbnails.render(figure, width, height, pixelRatio, onDone)
+	}
+
+	/** Adds figure [id] in the middle of the visible part of the symbol shown, and selects it. */
+	fun placeFigure(id: String) = ctx.guarded(Unit) {
+		val editor = activeEditor
+		if (editor === ctx.editor || !editor.active || !editor.view.editable || frame.applicationModeHolder.currentMode.isExecute()) return@guarded
+		val figure = createFigure(id) ?: return@guarded
+		val view = editor.view
+		val center = view.viewToModel(io.antarescircuit.jabbah.base.geom.Point2D(view.width / 2, view.height / 2))
+		figure.location = io.antarescircuit.jabbah.base.geom.Point2D(0, 0)
+		val box = figure.boundingBox
+		val location = center.add(-box.centerX, -box.centerY)
+		val snap = editor.snapManager.snap(location.x, location.y)
+		figure.location = location.add(snap.x, snap.y)
+		val added = io.antarescircuit.jabbah.edit.module.EditModule.drawingAppService.add(figure, view)
+		view.selectionManager.deselectAll()
+		view.selectionManager.select(added)
+		ctx.notifyChanged()
+	}
+
 	/** ---- Port renaming */
 
 	/** Lists the circuit's inputs and outputs as JSON (id, name, type), sorted like the desktop's dialog. */
