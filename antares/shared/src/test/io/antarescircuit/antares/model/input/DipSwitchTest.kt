@@ -8,6 +8,10 @@ import io.antarescircuit.antares.model.signal.DigitalSignalFactory.allOf
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory.of
 import io.antarescircuit.jabbah.execution.SignalHandler
 import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import io.antarescircuit.jabbah.base.time.SystemSpeed
+import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
 import dev.mokkery.mock
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +24,7 @@ class DipSwitchTest {
 
 	init {
 		AntaresTestRule.configure()
+		every { signalHandler.systemSpeedCategory } returns CurrentSystemSpeedCategory(SystemSpeed())
 	}
 
 	@Test

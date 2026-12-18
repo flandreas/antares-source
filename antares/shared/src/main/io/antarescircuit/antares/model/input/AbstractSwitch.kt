@@ -44,8 +44,12 @@ abstract class AbstractSwitch<T : AbstractSwitch<T>>(
 
 	/** ---- [AbstractSwitch] */
 
+	/** Switches on or off; while a change is still being processed, the opposite of its result is queued. */
 	open fun toggle(signalHandler: SignalHandler) {
-		if (isOn) {
+		val pending = pendingSignal
+		if (pending != null) {
+			bufferSignal(!pending, signalHandler)
+		} else if (isOn) {
 			off(signalHandler)
 		} else {
 			on(signalHandler)

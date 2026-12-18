@@ -7,6 +7,8 @@ import io.antarescircuit.jabbah.edit.DrawingViewMockBuilder
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.actor.ActorInteractionContext
 import dev.mokkery.MockMode
+import io.antarescircuit.jabbah.base.time.SystemSpeed
+import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.mock
@@ -26,6 +28,7 @@ class SwitchViewTest {
 
 	init {
 		AntaresTestRule.configure()
+		every { signalHandler.systemSpeedCategory } returns CurrentSystemSpeedCategory(SystemSpeed())
 		switchView = SwitchView()
 	}
 
@@ -92,6 +95,19 @@ class SwitchViewTest {
 	}
 
 	@Test
+	fun shouldPulseOnShortPress() {
+		switchView.toggle = false
+		pressMouseButton()
+		// Released before the press was processed
+		releaseMouseButton()
+		act()
+		assertTrue(switchView.model.isOn)
+		act()
+		assertFalse(switchView.model.isOn)
+		assertTrue(switchView.model.enabled)
+	}
+
+	@Test
 	fun shouldNotToggleWithReleaseWithoutPrecedingPress() {
 		switchView.toggle = false
 		pressMouseButton()
@@ -132,7 +148,7 @@ class SwitchViewTest {
 
 	private fun contextFor(mouseEvent: MouseEvent? = null, keyEvent: KeyEvent? = null): ActorInteractionContext {
 		return ActorInteractionContext(
-			signalHandler = mock(MockMode.autofill),
+			signalHandler = signalHandler,
 			view = DrawingViewMockBuilder().build<GraphElementView<*>, GraphView>(),
 			mouseEvent = mouseEvent,
 			keyEvent = keyEvent,

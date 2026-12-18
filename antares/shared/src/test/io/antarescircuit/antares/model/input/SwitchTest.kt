@@ -3,6 +3,10 @@ package io.antarescircuit.antares.model.input
 import io.antarescircuit.antares.AntaresTestRule
 import io.antarescircuit.jabbah.execution.SignalHandler
 import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import io.antarescircuit.jabbah.base.time.SystemSpeed
+import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
 import dev.mokkery.mock
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -15,6 +19,7 @@ class SwitchTest {
 
 	init {
 		AntaresTestRule.configure()
+		every { signalHandler.systemSpeedCategory } returns CurrentSystemSpeedCategory(SystemSpeed())
 		switch = Switch()
 	}
 
@@ -26,6 +31,18 @@ class SwitchTest {
 
 		switch.act(signalHandler, switch.createActorData(null))
 		assertTrue(switch.isOn)
+		assertTrue(switch.enabled)
+	}
+
+	@Test
+	fun shouldQueueToggleWhileChangeIsPending() {
+		switch.toggle(signalHandler)
+		// Toggled again before the first change was processed
+		switch.toggle(signalHandler)
+		switch.act(signalHandler, switch.createActorData(null))
+		assertTrue(switch.isOn)
+		switch.act(signalHandler, switch.createActorData(null))
+		assertFalse(switch.isOn)
 		assertTrue(switch.enabled)
 	}
 

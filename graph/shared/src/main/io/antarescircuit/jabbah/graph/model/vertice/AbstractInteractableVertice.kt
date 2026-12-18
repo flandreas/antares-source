@@ -73,8 +73,8 @@ abstract class AbstractInteractableVertice<S: Any>(
 	/** Captures a state change to delay it until propagation delay is over.*/
 	private var delayedSignal: S? = null
 
-	/** Buffers a state change while a previous state change has not yet been processed.*/
-	private var bufferedSignal: S? = null
+	/** Buffers state changes, in order, while a previous state change has not yet been processed.*/
+	private val bufferedSignals = ArrayDeque<S>()
 
 	private var _enabled: Boolean = true
 
@@ -101,19 +101,32 @@ abstract class AbstractInteractableVertice<S: Any>(
 	protected fun setSignal(signal: S?, signalHandler: SignalHandler?) {
 		this.signal = signal
 		stateChanged(signalHandler)
-		bufferedSignal = null
+		bufferedSignals.clear()
 	}
 
 	protected fun resetSignal(signal: S?, signalHandler: SignalHandler) {
 		this.signal = signal
 		stateChanged(signalHandler)
-		bufferedSignal = null
+		bufferedSignals.clear()
 		delayedSignal = null
 	}
 
+	/**
+	 * The state this vertice will have once the requested changes have been processed, or `null` if no change is
+	 * pending. Changes are pending while the vertice is disabled.
+	 */
+	protected val pendingSignal: S? get() = if (enabled) null else bufferedSignals.lastOrNull() ?: delayedSignal
+
+	/**
+	 * Requests [signal] after the pending state changes, if there are any, e.g. the release of a push button pressed
+	 * only briefly. Pending changes are still applied first, so that the button produces a pulse.
+	 */
 	fun bufferSignal(signal: S, signalHandler: SignalHandler) {
-		bufferedSignal = signal
-		requestSetSignal(signal, signalHandler)
+		if (enabled) {
+			requestSetSignal(signal, signalHandler)
+		} else {
+			bufferedSignals.addLast(signal)
+		}
 	}
 
 	protected open fun requestSetSignal(signal: S, signalHandler: SignalHandler) {
@@ -134,9 +147,14 @@ abstract class AbstractInteractableVertice<S: Any>(
 	}
 
 	protected fun calculate(signalHandler: SignalHandler) {
-		if (bufferedSignal != null) {
-			requestSetSignal(bufferedSignal!!, signalHandler)
-			bufferedSignal = null
+		val buffered = bufferedSignals.removeFirstOrNull()
+		if (buffered != null) {
+			// Apply the processed change before requesting the next one
+			delayedSignal?.let {
+				signal = it
+				stateChanged(signalHandler)
+			}
+			requestSetSignal(buffered, signalHandler)
 		} else {
 			completeSetState(signalHandler)
 		}
