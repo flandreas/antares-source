@@ -39,3 +39,19 @@ class WebEditorContext internal constructor(
 	@Suppress("UNCHECKED_CAST")
 	internal fun <T> guarded(fallback: T, block: () -> T): T = guardedAny(fallback, block) as T
 }
+
+/**
+ * [message] of a parser error with token names in plain words, e.g. "Expected 'ID'" becomes "Expected a name" and
+ * "Unexpected 'EOF'" becomes "Unexpected end of text".
+ */
+internal fun friendlyParserMessage(message: String): String =
+	Regex("(Unexpected|Expected) '(ID|EOF|EOL|literal)'").replace(message) { m ->
+		val expected = m.groupValues[1] == "Expected"
+		val what = when (m.groupValues[2]) {
+			"ID" -> if (expected) "a name" else "name"
+			"literal" -> if (expected) "a value" else "value"
+			"EOL" -> "end of line"
+			else -> "end of text"
+		}
+		"${m.groupValues[1]} $what"
+	}

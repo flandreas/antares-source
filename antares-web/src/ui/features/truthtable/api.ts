@@ -77,7 +77,7 @@ export interface SynthesisType {
 export type AnalysisResult = { error: string } | { error: null; name: string; table: TableData; expressions: string[] }
 
 /** Where synthesis and conversions take their truth table from. */
-export type TableSource = 'truthTable' | 'expression' | 'analysis'
+export type TableSource = 'truthTable' | 'expression' | 'analysis' | 'fsm'
 
 /** Column of a restructured truth table: `from` is the index of the existing input/output, or null for a new one. */
 export interface ColumnSpec {

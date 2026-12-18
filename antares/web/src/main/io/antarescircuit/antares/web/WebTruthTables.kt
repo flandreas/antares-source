@@ -9,6 +9,9 @@ import io.antarescircuit.antares.model.expression.BooleanExpressionReference
 import io.antarescircuit.antares.model.expression.BooleanExpressionStorable
 import io.antarescircuit.antares.model.expression.BooleanExpressionsCommand
 import io.antarescircuit.antares.model.expression.BooleanExpressionsSingleCharCommand
+import io.antarescircuit.antares.model.fsm.FSMDrawing
+import io.antarescircuit.antares.model.fsm.FSMException
+import io.antarescircuit.antares.model.fsm.FSMTruthTableCreator
 import io.antarescircuit.antares.model.module.AntaresModelModule
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.truthtable.TruthTable
@@ -25,6 +28,7 @@ import io.antarescircuit.jabbah.app.ApplicationDataEvent
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.dsl.DslError
+import io.antarescircuit.jabbah.base.util.JsGlobal
 import io.antarescircuit.jabbah.base.event.EventHandler
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.edit.Command
@@ -50,7 +54,8 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * Edits of the open document are undoable commands on the editor's command manager, so they are autosaved.
  * Methods taking a `source` work on the open truth table (`truthTable`), the truth table of the open
- * expressions (`expression`) or the result of the last [analyse] (`analysis`).
+ * expressions (`expression`), the truth table of the open state machine (`fsm`) or the result of the last [analyse]
+ * (`analysis`).
  */
 @JsExportable
 class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
@@ -75,6 +80,8 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 		Translations.addKey("web.truthTable.name", "Name")
 		Translations.addKey("web.truthTable.description", "Description")
 		Translations.addKey("web.truthTable.stateColumns", "The columns of state tables can't be changed")
+		Translations.addKey("web.truthTable.inputNameEmpty", "Input {0} has no name")
+		Translations.addKey("web.truthTable.outputNameEmpty", "Output {0} has no name")
 	}
 
 	private fun disposeReferences() {
@@ -119,21 +126,29 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 		ctx.notifyChanged()
 	}
 
-	/** Runs [block], returning the message of a validation error, or an empty string on success. */
-	private fun validated(block: () -> Unit): String = ctx.guarded("") {
+	/**
+	 * Runs [block], returning the message of a validation error, or an empty string on success. Any failure becomes a
+	 * message, so a dialog never closes as if it had succeeded.
+	 */
+	private fun validated(block: () -> Unit): String =
 		try {
 			block()
 			""
+		} catch (e: DslError) {
+			e.toString()
 		} catch (e: IllegalArgumentException) {
 			e.message ?: e.toString()
 		} catch (e: IllegalStateException) {
 			e.message ?: e.toString()
 		} catch (e: CircuitFromTruthTableBuilderError) {
 			e.message ?: e.toString()
-		} catch (e: DslError) {
-			e.toString()
+		} catch (e: FSMException) {
+			e.message ?: e.toString()
+		} catch (t: Throwable) {
+			// Unexpected: also log it, like other guarded calls
+			JsGlobal.consoleError(t.stackTraceToString())
+			t.message ?: t.toString()
 		}
-	}
 
 	/** ---- Undo of document edits (the circuit editor's undo action requires an active drawing view) */
 
@@ -292,6 +307,16 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 			val o = it.jsonObject
 			o["name"]!!.jsonPrimitive.content to o["from"]?.jsonPrimitive?.intOrNull
 		}
+		// Each name on its own: the table is built from a comma-separated list, where an empty name or a comma would
+		// change the column count
+		newInputs.forEachIndexed { i, (name, _) ->
+			require(name.isNotBlank()) { Translations.getString("web.truthTable.inputNameEmpty", i + 1) }
+			require(',' !in name) { Translations.getString("library.newTruthTable.error.illegalInputName", name) }
+		}
+		newOutputs.forEachIndexed { i, (name, _) ->
+			require(name.isNotBlank()) { Translations.getString("web.truthTable.outputNameEmpty", i + 1) }
+			require(',' !in name) { Translations.getString("library.newTruthTable.error.illegalOutputName", name) }
+		}
 
 		val table = truthTableService.createWithUserInput(
 			"-",
@@ -382,6 +407,14 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 	 * with the resulting truth table and its minimized expressions.
 	 */
 	fun checkExpression(text: String, singleChar: Boolean): String = ctx.guarded("null") {
+		// Nothing typed yet is no error
+		if (text.isBlank()) {
+			return@guarded toJson(jObj {
+				"error" to (null as String?)
+				"table" to (null as String?)
+				"expressions" to jArrStr(emptyList())
+			})
+		}
 		try {
 			val table = parseExpressions(text, singleChar)
 			val tableJson = if (table.outputColumnCount > 0) WebTruthTableJson.table(table) else null
@@ -392,7 +425,7 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 				"expressions" to minimized
 			})
 		} catch (e: DslError) {
-			val message = e.message ?: e.toString()
+			val message = friendlyParserMessage(e.message ?: e.toString())
 			val row = e.location.row
 			val column = e.location.column
 			toJson(jObj {
@@ -429,6 +462,10 @@ class WebTruthTables internal constructor(private val ctx: WebEditorContext) {
 		"truthTable" -> truthTable
 		"expression" -> expressions?.let { parseExpressions(it.expressions, it.singleCharIdentifier) }?.takeIf { it.outputColumnCount > 0 }
 		"analysis" -> analysis
+		// The open state machine, like "Create truth table" makes it; throws FSMException with the reason if invalid
+		"fsm" -> (data?.content as? FSMDrawing)?.let { fsm ->
+			FSMTruthTableCreator(fsm).create().also { table -> openItem?.let { table.name = Name(it.name.value) } }
+		}
 		else -> null
 	}
 

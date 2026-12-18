@@ -122,7 +122,7 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 							spellCheck={false}
 							autoFocus
 							aria-label="Boolean expressions"
-							placeholder={"Y = A * B' + C\nZ = A + B"}
+							placeholder="One assignment per line, e.g. Y = A * B' + C"
 							onScroll={(e) => {
 								if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop
 							}}
@@ -144,7 +144,11 @@ function ExpressionDocument({ state }: DocumentEditorProps) {
 						<h3 className="tt-section-title">Minimized expressions</h3>
 						<NotationMenu />
 					</div>
-					{valid ? <ExpressionList expressions={check?.expressions ?? []} /> : <div className="empty-small">No valid expressions.</div>}
+					{valid ? (
+						<ExpressionList expressions={check?.expressions ?? []} />
+					) : (
+						<div className="empty-small">{draft.trim() ? 'No valid expressions.' : 'None yet.'}</div>
+					)}
 
 					<h3 className="tt-section-title">Examples</h3>
 					<dl className="expr-examples">

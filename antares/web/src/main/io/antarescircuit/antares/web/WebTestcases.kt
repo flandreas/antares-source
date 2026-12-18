@@ -240,7 +240,7 @@ internal fun checkScript(script: String, createParser: (String) -> Parser): Stri
 		createParser(script).parse()
 		"null"
 	} catch (e: DslError) {
-		val message = e.message ?: ""
+		val message = friendlyParserMessage(e.message ?: "")
 		toJson(jObj {
 			"message" to message
 			"row" to e.location.row
