@@ -80,6 +80,20 @@
             </digitalNet>
             <led _id='35' id='22' delay='0' name='Z'/>
             <led _id='30' id='23' delay='0' name='C'/>
+            <constant _id='118' id='24' delay='1' bitWidth='1' value='0'/>
+            <digitalNet _id='119' id='25' delay='0'>
+              <ports>
+                <netPortRef _id='120' verticeId='118' portId='1'/>
+                <netPortRef _id='121' verticeId='6' portId='4'/>
+              </ports>
+            </digitalNet>
+            <constant _id='122' id='26' delay='1' bitWidth='1' value='0'/>
+            <digitalNet _id='123' id='27' delay='0'>
+              <ports>
+                <netPortRef _id='124' verticeId='122' portId='1'/>
+                <netPortRef _id='125' verticeId='6' portId='5'/>
+              </ports>
+            </digitalNet>
           </elements>
         </graph>
       </model>
@@ -96,6 +110,8 @@
             <netView _id='56' modelId='37' style='line'/>
             <netView _id='57' modelId='41' style='line'/>
             <netView _id='58' modelId='45' style='line'/>
+            <netView _id='126' modelId='119' style='line'/>
+            <netView _id='127' modelId='123' style='line'/>
           </netViews>
           <components>
             <subGraphVerticeViewRef _id='59' id='1' rot='0' filled='true' stroked='true' modelId='3' x='-105.0' y='-168.0' controlViewVisibility='simulation'/>
@@ -217,6 +233,18 @@
             <digitalEdgeView _id='87' id='29' filled='true' stroked='true' modelId='31' layout='ortho' orig='75' dest='82' destPort='1' adjusted='false'>
               <shape>
                 <polylineShape points='147.0,-168.0 147.0,-245.0'/>
+              </shape>
+            </digitalEdgeView>
+            <constantView _id='128' id='30' rot='0' filled='true' stroked='true' modelId='118' x='-210.0' y='-154.0' representation='binary' orientation='east'/>
+            <digitalEdgeView _id='129' id='31' filled='true' stroked='true' modelId='119' layout='ortho' orig='128' origPort='1' origPortOutput='true' dest='62' destPort='4' adjusted='false'>
+              <shape>
+                <polylineShape points='-224.0,-154.0 -182.0,-154.0'/>
+              </shape>
+            </digitalEdgeView>
+            <constantView _id='130' id='32' rot='0' filled='true' stroked='true' modelId='122' x='-210.0' y='-126.0' representation='binary' orientation='east'/>
+            <digitalEdgeView _id='131' id='33' filled='true' stroked='true' modelId='123' layout='ortho' orig='130' origPort='1' origPortOutput='true' dest='62' destPort='5' adjusted='false'>
+              <shape>
+                <polylineShape points='-224.0,-126.0 -182.0,-126.0'/>
               </shape>
             </digitalEdgeView>
           </components>
