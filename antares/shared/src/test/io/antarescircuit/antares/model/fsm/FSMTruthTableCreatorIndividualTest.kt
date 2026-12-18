@@ -4,6 +4,7 @@ import io.antarescircuit.antares.AntaresTestRule
 import io.antarescircuit.antares.model.module.AntaresModelModule
 import io.antarescircuit.antares.model.signal.Bit
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -20,12 +21,15 @@ class FSMTruthTableCreatorIndividualTest {
         val fsm = FSMDrawing()
         fsm.add(service.createState(fsm).also {
             it.stateType = FSMStateType.Initial
+            it.stateNumber = 7
             it.output = "Hallo"
         })
 
-        assertFailsWith<FSMException> {
+        val error = assertFailsWith<FSMException> {
              FSMTruthTableCreator(fsm).create()
         }
+        // The message names the state (not the parameter array)
+        assertContains(error.message.orEmpty(), "7")
     }
 
     @Test

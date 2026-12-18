@@ -5,6 +5,7 @@ import { Plus, Save, Sigma, Trash2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { askNewItemName, download, itemNames } from '../../projectActions'
+import { RichName } from './RichName'
 import { TruthTableGrid } from './TruthTableGrid'
 import { truthTableApi, type ColumnSpec, type SynthesisType, type TableData, type TableSource } from './api'
 import { t } from '../../../i18n/en/truthtableDialogs'
@@ -416,7 +417,9 @@ export function ExpressionList({ expressions }: { expressions: string[] }) {
 	return (
 		<pre className="tt-expressions">
 			{expressions.map((e, i) => (
-				<code key={i}>{e}</code>
+				<code key={i}>
+					<RichName text={e} />
+				</code>
 			))}
 		</pre>
 	)

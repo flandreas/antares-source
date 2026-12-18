@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { DocumentEditorProps } from '../registry'
 import { truthTableApi, useExpression, useTable } from './api'
+import { RichName } from './RichName'
 import { t } from '../../../i18n/en/truthtableEditor'
 import { formatNumber } from '../../../i18n'
 
@@ -80,9 +81,13 @@ export function TruthTableInspector({ state }: DocumentEditorProps) {
 				<h3>{t('structure')}</h3>
 				<dl className="tt-facts">
 					<dt>{t('inputs')}</dt>
-					<dd>{table.inputs.join(', ')}</dd>
+					<dd>
+						<NameList names={table.inputs} />
+					</dd>
 					<dt>{t('outputs')}</dt>
-					<dd>{table.outputs.map((o) => o.label).join(', ')}</dd>
+					<dd>
+						<NameList names={table.outputs.map((o) => o.label)} />
+					</dd>
 					<dt>{t('rows')}</dt>
 					<dd>{formatNumber(table.rows)}</dd>
 					{table.stateColumnCount > 0 && (
@@ -152,3 +157,11 @@ export function ExpressionInspector({ state }: DocumentEditorProps) {
 		</>
 	)
 }
+
+const NameList = ({ names }: { names: string[] }) =>
+	names.map((name, i) => (
+		<span key={i}>
+			{i > 0 && ', '}
+			<RichName text={name} />
+		</span>
+	))

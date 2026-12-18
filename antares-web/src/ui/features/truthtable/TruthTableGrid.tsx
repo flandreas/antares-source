@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { engine } from '../../../core/engine'
 import { truthTableApi, inputValue, outputValue, type CellValue, type TableData } from './api'
+import { RichName } from './RichName'
 import { t } from '../../../i18n/en/truthtableEditor'
 
 /** A rectangular range of output cells; columns are output indices. */
@@ -180,12 +181,12 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 						<th className="tt-index">#</th>
 						{table.inputs.map((name, i) => (
 							<th key={`i${i}`} className={`tt-in${i === inputs - 1 ? ' tt-last-in' : ''}`} title={name}>
-								{name}
+								<RichName text={name} />
 							</th>
 						))}
 						{table.outputs.map((o, i) => (
 							<th key={`o${i}`} className="tt-out" title={o.name}>
-								{o.label}
+								<RichName text={o.label} />
 							</th>
 						))}
 					</tr>

@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useThemeName } from '../../hooks'
 import { truthTableApi, useKarnaugh, inputValue, outputValue, type TableData } from './api'
+import { RichName, richSvgText } from './RichName'
 import { t } from '../../../i18n/en/truthtableEditor'
 
 const CELL = 48
@@ -106,7 +107,7 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 								className={i === column ? 'selected' : ''}
 								onClick={() => setOutput(i)}
 							>
-								{o.label}
+								<RichName text={o.label} />
 							</button>
 						))}
 					</div>
@@ -127,15 +128,15 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 							<g key={s}>
 								{submaps > 1 && (
 									<text x={x0 + (columnCount * CELL) / 2} y={top - 8} className="kmap-label" textAnchor="middle">
-										{map.submapVariables} = {code}
+										{richSvgText(map.submapVariables)} = {code}
 									</text>
 								)}
 								<line x1={left + 4} y1={top + 4} x2={x0} y2={y0} className="kmap-diagonal" />
 								<text x={x0 - 6} y={top + 13} className="kmap-var" textAnchor="end">
-									{map.columnVariables}
+									{richSvgText(map.columnVariables)}
 								</text>
 								<text x={left + 4} y={y0 - 6} className="kmap-var">
-									{map.rowVariables}
+									{richSvgText(map.rowVariables)}
 								</text>
 								{map.columnCodes.map((c, i) => (
 									<text key={i} x={x0 + i * CELL + CELL / 2} y={top + LABEL_LINE + 14} className="kmap-label" textAnchor="middle">
@@ -215,12 +216,16 @@ export function KarnaughMap({ table, editable }: { table: TableData; editable: b
 				</svg>
 			</div>
 			<div className="kmap-result">
-				<code>{map.expression}</code>
+				<code>
+					<RichName text={map.expression} />
+				</code>
 				<ul className="kmap-legend">
 					{map.implicants.map((imp, i) => (
 						<li key={i}>
 							<span className="kmap-swatch" style={{ background: palette[i % palette.length] }} />
-							<code>{imp.text}</code>
+							<code>
+								<RichName text={imp.text} />
+							</code>
 						</li>
 					))}
 				</ul>

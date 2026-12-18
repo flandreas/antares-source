@@ -1,6 +1,6 @@
 // Truth tables, boolean expressions, circuit analysis and synthesis.
 import { ScanSearch, Sigma, Table2 } from 'lucide-react'
-import { appMenuContributions, documentEditors, documentInspectors, lazyComponent, newItemActions, register } from '../registry'
+import { appMenuContributions, documentEditors, documentInspectors, lazyComponent, newItemActions, register, shortcutDocs } from '../registry'
 import './truthtable.css'
 import { t } from '../../../i18n/en/truthtable'
 
@@ -34,3 +34,20 @@ documentEditors.truthTable = TruthTableEditor
 documentInspectors.truthTable = TruthTableInspector
 documentEditors.expression = ExpressionEditor
 documentInspectors.expression = ExpressionInspector
+
+// Keys of the truth table grid (see TruthTableGrid); labels are getters, looked up when shown
+const shortcut = (keys: string, label: () => string) => ({
+	group: 'Truth table',
+	get label() {
+		return label()
+	},
+	keys,
+})
+register(
+	shortcutDocs,
+	(d) => `${d.group}/${d.keys}`,
+	shortcut('0 / 1 / X', () => t('shortcutSetCells')),
+	shortcut('Space', () => t('shortcutCycleCell')),
+	shortcut('Shift+↑↓←→', () => t('shortcutExtendSelection')),
+	shortcut('Esc', () => t('shortcutClearSelection')),
+)

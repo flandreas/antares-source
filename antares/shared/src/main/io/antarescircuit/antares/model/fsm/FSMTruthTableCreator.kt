@@ -261,7 +261,7 @@ class FSMTruthTableCreator(
 
     private fun parseOutputList(output: String, errorKey: String, vararg params: Any): List<Pair<String, Int>> = output
         .split(",")
-        .map { parseOutput(it, errorKey, params) }
+        .map { parseOutput(it, errorKey, *params) }
         .toList()
 
     private fun parseOutput(output: String, errorKey: String, vararg params: Any): Pair<String, Int> {
@@ -281,12 +281,12 @@ class FSMTruthTableCreator(
                 }
 
                 else -> {
-                    exception(errorKey, params)
+                    exception(errorKey, *params)
                 }
             }
             return Pair(StringUtils.orElse(outputName, DEF_OUTPUT_NAME), outputValue)
         } catch (x: NumberFormatException) {
-            exception(errorKey, params)
+            exception(errorKey, *params)
         }
     }
 
