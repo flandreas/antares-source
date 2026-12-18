@@ -1,6 +1,7 @@
 // Message catalogs of the React UI. Each area of the UI has an English catalog in `en/<area>.ts`, bundled with the
-// code that uses it, and a German one in `de/<area>.ts`. The German catalogs are one chunk that loads only when the UI
-// is German (see loadLanguage). The language is fixed for a page: changing it reloads the editor.
+// code that uses it, and a German one in `de/<area>.ts`. The German catalogs load only when the UI is German, in two
+// chunks: the page shell's before the UI renders (see loadLanguage), the editor's with its code (loadEditorLanguage).
+// The language is fixed for a page: changing it reloads the editor.
 //
 // A message is a string, or a function for messages with values (interpolation, plurals):
 //   export const en = { save: 'Save', items: (n: number) => (n === 1 ? '1 item' : `${formatNumber(n)} items`) } satisfies Catalog
@@ -68,15 +69,24 @@ export const locale: string = navigator.language?.toLowerCase().startsWith(langu
 let translations: Partial<Record<Area, Catalog>> = {}
 let loaded = language === 'en'
 
-/** Loads the UI language's catalogs; called once before the UI renders. */
+/** Loads the UI language's catalogs of the page shell; called once before the UI renders. */
 export async function loadLanguage(): Promise<void> {
 	document.documentElement.lang = language
 	try {
-		if (language === 'de') translations = (await import('./de')).default
+		if (language === 'de') translations = { ...(await import('./de/start')).default, ...translations }
 	} catch (e) {
 		console.warn('The translations could not be loaded, using English:', e)
 	}
 	loaded = true
+}
+
+/** Loads the UI language's catalogs of the editor, before its code runs (see ui/editorLoader.ts). */
+export async function loadEditorLanguage(): Promise<void> {
+	try {
+		if (language === 'de') translations = { ...translations, ...(await import('./de/editor')).default }
+	} catch (e) {
+		console.warn('The translations could not be loaded, using English:', e)
+	}
 }
 
 /**

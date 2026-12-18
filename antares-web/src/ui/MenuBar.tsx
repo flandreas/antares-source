@@ -3,7 +3,7 @@ import { ArrowLeft, Cpu, FolderPlus, Menu as MenuIcon, Search, Waves } from 'luc
 import type { EditorState } from '../core/types'
 import { command } from './commands'
 import { appMenuContributions, newItemActions, type AppMenuId } from './features/registry'
-import { showCommandPalette } from './features/find/CommandPalette'
+import { showCommandPalette } from './features/find/palette'
 import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
 import { exportMenuEntries } from './projectMenu'
 import { useMediaQuery } from './hooks'

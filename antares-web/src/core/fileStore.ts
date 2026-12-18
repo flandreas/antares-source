@@ -60,16 +60,6 @@ export class FileStore {
 		}
 	}
 
-	/** Fetches static files into memory (not persisted). */
-	async preload(entries: Array<[path: string, url: string]>): Promise<void> {
-		await Promise.all(
-			entries.map(async ([path, url]) => {
-				const response = await fetch(url)
-				if (response.ok) this.files.set(path, await response.text())
-			}),
-		)
-	}
-
 	/** Adds static (not persisted) files. */
 	addStatic(files: Record<string, string>) {
 		for (const [path, content] of Object.entries(files)) this.files.set(path, content)

@@ -713,7 +713,7 @@ export class Engine implements CanvasPort {
 	async offlineSamples(): Promise<Set<string>> {
 		const cache = typeof caches === 'undefined' ? null : await caches.open('antares-samples').catch(() => null)
 		const stored = await Promise.all(
-			this.sampleInfos.map(async (s) => ((await cache?.match(`${DATA_URL}/samples/${s.uuid}/library.xml`)) ? s.uuid : null)),
+			this.sampleInfos.map(async (s) => ((await cache?.match(`${DATA_URL}/samples/${s.uuid}.json`)) ? s.uuid : null)),
 		)
 		return new Set(stored.filter((uuid) => uuid !== null))
 	}

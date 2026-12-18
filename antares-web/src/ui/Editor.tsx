@@ -10,11 +10,10 @@ import { DialogFrame, dialogs, isModalOpen } from './Dialogs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DragPreview } from './dragPreview'
 import { Inspector } from './Inspector'
-import { PreferencesDialog, wiringHints } from './Preferences'
+import { wiringHints } from './wiring'
 import { useConnectMethod, type ThemePreference } from './preferenceStore'
-import { ShortcutsDialog } from './Shortcuts'
 import { Sidebar, type SidebarTab } from './Sidebar'
-import { dialogViews } from './features/registry'
+import { dialogViews, lazyComponent } from './features/registry'
 import { AiChatPanel, useAiOpen } from './features/ai'
 import { showIssues } from './features/analysis'
 import { manualUrl, openManual, reportIssueUrl } from './features/help'
@@ -25,11 +24,15 @@ import { itemNames, kindLabel } from './projectActions'
 import { exportOpen, PROJECTS_SHORTCUT } from './projectMenu'
 import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type GoToResult, type Place } from './places'
 import { libraryApi } from './features/library/api'
-import { editorMounted } from './editorLoader'
+import { editorMounted, whenIdle } from './editorLoader'
 import { t } from '../i18n/en/app'
 import { t as common } from '../i18n/en/common'
 import './features'
 import '../styles/editor.css'
+
+// Dialogs that are rarely opened, loaded when needed
+const PreferencesDialog = lazyComponent(() => import('./Preferences').then((m) => m.PreferencesDialog))
+const ShortcutsDialog = lazyComponent(() => import('./Shortcuts').then((m) => m.ShortcutsDialog))
 
 /** What the editor shares with the shell around it (see App.tsx), which shows the projects screen. */
 export interface EditorProps {
@@ -261,7 +264,11 @@ export function Editor({
 	useLayoutEffect(() => onLayout(layout), [layout, onLayout])
 
 	// Last: the projects screen opens projects only once the editor is there (canvases bound, last place restored)
-	useEffect(() => editorMounted(), [])
+	useEffect(() => {
+		editorMounted()
+		// The command search is opened with a shortcut and should come up at once
+		return whenIdle(() => void import('./features/find/CommandPalette'))
+	}, [])
 
 	return (
 		<>

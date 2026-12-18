@@ -3,7 +3,7 @@ import { AlertTriangle, ChevronDown, Cpu, Download, FolderOpen, Image as ImageIc
 import { engine } from '../core/engine'
 import type { EditorState, ItemKind, ProjectItem, ProjectNode } from '../core/types'
 import { command, startSimulation } from './commands'
-import { showCommandPalette } from './features/find/CommandPalette'
+import { showCommandPalette } from './features/find/palette'
 import { formatShortcut } from './hooks'
 import { focusActiveCanvas, MenuButton, type MenuEntry } from './Menu'
 import { MenuBar, type MenuBarActions } from './MenuBar'

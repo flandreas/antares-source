@@ -1,5 +1,6 @@
 // Loads the editor's code (Editor.tsx with all features) separately from the projects screen, which shows first.
 import { useSyncExternalStore } from 'react'
+import { loadEditorLanguage } from '../i18n'
 
 type EditorModule = typeof import('./Editor')
 
@@ -12,8 +13,9 @@ const listeners = new Set<() => void>()
 export function loadEditor() {
 	if (loading || (loaded && !(loaded instanceof Error))) return
 	loading = true
-	import('./Editor').then(
-		(m) => (loaded = m),
+	// The editor's messages in the UI language come with its code
+	Promise.all([import('./Editor'), loadEditorLanguage()]).then(
+		([m]) => (loaded = m),
 		(e: unknown) => (loaded = e instanceof Error ? e : new Error(String(e))),
 	).finally(() => {
 		loading = false

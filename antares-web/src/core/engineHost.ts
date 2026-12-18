@@ -351,13 +351,11 @@ export class EngineHost {
 		versionContent: (id: number) => this.history.content(id),
 		/** Fetches a bundled sample project and imports it as an editable project; returns the project UUID. */
 		importSample: async (uuid: string) => {
-			const sample = this.index.samples.find((s) => s.uuid === uuid)
-			if (!sample) throw new Error('Unknown sample')
-			const base = `${this.dataUrl}/samples/${uuid}`
-			await this.files.preload([
-				[`samples/${uuid}/library.xml`, `${base}/library.xml`],
-				...sample.circuits.map((c): [string, string] => [`samples/${uuid}/${c}.cir`, `${base}/${c}.cir`]),
-			])
+			if (!this.index.samples.some((s) => s.uuid === uuid)) throw new Error('Unknown sample')
+			// All files of the sample in one bundle (see scripts/prepare-data.mjs)
+			const response = await fetch(`${this.dataUrl}/samples/${uuid}.json`)
+			if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+			this.files.addStatic((await response.json()) as Record<string, string>)
 			return decodeWire(this.backend!.callAntares('importSample', JSON.stringify([uuid])))
 		},
 	}

@@ -12,6 +12,7 @@ import { appMenuContributions, type AppMenuId } from '../registry'
 import type { MenuEntry } from '../../Menu'
 import { exportMenuEntries, projectMenuEntries } from '../../projectMenu'
 import { simulationPaletteEntries } from '../simulation'
+import { showCommandPalette } from './palette'
 import { t } from '../../../i18n/en/find'
 
 export interface PaletteCommand {
@@ -135,7 +136,7 @@ function collect(state: EditorState): PaletteCommand[] {
 }
 
 /** Opens the command search. */
-export function showCommandPalette() {
+export function openCommandPalette() {
 	void dialogs.custom<null>((done) => <CommandPalette onClose={() => done(null)} />, 'command-palette')
 }
 

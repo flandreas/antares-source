@@ -20,6 +20,7 @@ class Updates {
 	private readonly listeners = new Set<Listener>()
 	private registration: ServiceWorkerRegistration | null = null
 	private switching = false
+	private registering = false
 
 	/**
 	 * Resolves when this tab stays with the version it loaded, so the editor can start; never if it switches to a
@@ -38,23 +39,35 @@ class Updates {
 		this.listeners.forEach((l) => l())
 	}
 
-	/** Registers the service worker, which lets the editor start offline and fast. */
+	/**
+	 * Prepares for the service worker, which lets the editor start offline and fast, and for versions it brings.
+	 * Call [registerWorker] once the editor started.
+	 */
 	register() {
 		window.addEventListener('vite:preloadError', () => this.loadFailed())
 		if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
-		const container = navigator.serviceWorker
 		// Only the switch this tab asked for reloads it, not the first worker taking control on the first visit
-		container.addEventListener('controllerchange', () => {
+		navigator.serviceWorker.addEventListener('controllerchange', () => {
 			if (this.switching) void reload()
 		})
 		this.settled = this.switchOnStart()
-		window.addEventListener('load', () => {
-			container.register('/sw.js').then(
+	}
+
+	/**
+	 * Registers the service worker. Called once the editor started (or couldn't), as the first install stores all of
+	 * the app's files, which would otherwise compete with starting it on slow connections.
+	 */
+	registerWorker() {
+		if (!import.meta.env.PROD || !('serviceWorker' in navigator) || this.registering) return
+		this.registering = true
+		const register = () =>
+			navigator.serviceWorker.register('/sw.js').then(
 				// Undefined where service workers are blocked (e.g. in some test browsers)
 				(registration: ServiceWorkerRegistration | undefined) => registration && this.watch(registration),
 				(e: unknown) => console.warn('Offline support is unavailable:', e),
 			)
-		})
+		if (document.readyState === 'complete') void register()
+		else window.addEventListener('load', () => void register(), { once: true })
 	}
 
 	/** Switches to a version that arrived while the old one was in use, if this tab is the only one. */

@@ -97,4 +97,15 @@ for (const lib of index.system) {
 }
 writeFileSync(join(out, 'system.json'), JSON.stringify(system))
 rmSync(join(out, 'libraries'), { recursive: true })
+
+// Each sample's files in one bundle, `samples/<uuid>.json`, keyed by their path in the editor's file store, so that
+// opening a sample takes one request
+for (const sample of index.samples) {
+	const dir = join(out, 'samples', sample.uuid)
+	const files = { [`samples/${sample.uuid}/library.xml`]: readFileSync(join(dir, 'library.xml'), 'utf8') }
+	for (const c of sample.circuits) files[`samples/${sample.uuid}/${c}.cir`] = readFileSync(join(dir, `${c}.cir`), 'utf8')
+	writeFileSync(join(out, 'samples', `${sample.uuid}.json`), JSON.stringify(files))
+	rmSync(dir, { recursive: true })
+}
+rmSync(join(out, 'samples', 'dictionary.xml'), { force: true })
 console.log(`prepared data: ${index.system.length} system libraries, ${index.samples.length} samples`)

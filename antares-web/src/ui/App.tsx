@@ -33,8 +33,11 @@ export function boot(): Promise<boolean> {
 			const theme = readThemePreference()
 			const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 			// Failures are shown once the App handles the same promise
-			engine.start(dark).catch(() => {})
-		}
+			engine
+				.start(dark)
+				.catch(() => {})
+				.finally(() => updates.registerWorker())
+		} else updates.registerWorker()
 		return acquired
 	}))
 }

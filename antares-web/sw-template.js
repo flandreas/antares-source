@@ -16,9 +16,14 @@ const PRECACHED = new Set(PRECACHE)
 // would otherwise make every lookup miss
 const MATCH = { ignoreVary: true, ignoreSearch: true }
 
+// Files with the build's hash in their path never change, so the copies the page just loaded are taken from the HTTP
+// cache (instead of downloading the Wasm engine again). The others are revalidated: the HTTP cache may still hold the
+// previous version's page, pointing at that version's bundles.
+const HASHED = /^\/(assets|wasm)\//
+
 self.addEventListener('install', (event) => {
-	// Bypasses the HTTP cache, which may still hold the previous version's page, pointing at that version's bundles
-	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((path) => new Request(path, { cache: 'reload' })))))
+	const request = (path) => new Request(path, { cache: HASHED.test(path) ? 'force-cache' : 'no-cache' })
+	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map(request))))
 })
 
 // A tab asks to switch to this (waiting) version: allowed only while it is the only tab of the editor, so that no

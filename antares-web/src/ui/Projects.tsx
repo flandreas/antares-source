@@ -14,12 +14,12 @@ import {
 	importProject,
 	newProject,
 	openSample,
+	pickFiles,
 	renameProject,
 } from './projectActions'
 import { useEditorState, useEngine } from './hooks'
 import { byRecency } from './places'
-import { useUserLibraries } from './features/library/api'
-import { deleteLibrary, exportLibrary, importLibrary, openLibrary, renameLibrary } from './features/library/actions'
+import { libraryApi, useUserLibraries } from './features/library/api'
 import { editorReady } from './editorLoader'
 import { t } from '../i18n/en/projects'
 
@@ -34,6 +34,9 @@ function countCircuits(nodes: ProjectNode[] | null): number {
 }
 
 const circuitCountLabel = (count: number) => t('circuitCount', count)
+
+/** The library actions (with their dialogs and messages), loaded when needed. */
+const libraryActions = () => import('./features/library/actions')
 
 /**
  * Whether the browser is offline. `navigator.onLine` alone can be wrong (some embedded browsers always report false),
@@ -137,7 +140,7 @@ export function ProjectsScreen({
 		const uuid = await createLibrary()
 		if (uuid) {
 			await editorReady()
-			await openLibrary(uuid)
+			await libraryApi.open(uuid)
 			onClose()
 		}
 	}
@@ -151,15 +154,15 @@ export function ProjectsScreen({
 	]
 
 	const libraryRowMenu = (lib: { uuid: string; name: string; isOpen: boolean }): MenuEntry[] => [
-		{ label: t('rename'), icon: <Pencil size={15} />, onSelect: () => void renameLibrary(lib.uuid, lib.name) },
-		{ label: t('exportAcl'), icon: <Download size={15} />, onSelect: () => void exportLibrary(lib.uuid, lib.name) },
+		{ label: t('rename'), icon: <Pencil size={15} />, onSelect: () => void libraryActions().then((a) => a.renameLibrary(lib.uuid, lib.name)) },
+		{ label: t('exportAcl'), icon: <Download size={15} />, onSelect: () => void libraryActions().then((a) => a.exportLibrary(lib.uuid, lib.name)) },
 		'separator',
 		{
 			label: t('delete'),
 			icon: <Trash2 size={15} />,
 			danger: true,
 			disabled: lib.isOpen,
-			onSelect: () => void deleteLibrary(lib.uuid, lib.name),
+			onSelect: () => void libraryActions().then((a) => a.deleteLibrary(lib.uuid, lib.name)),
 		},
 	]
 
@@ -235,7 +238,7 @@ export function ProjectsScreen({
 								<button type="button" className="link-btn" onClick={() => void createNewLibrary()}>
 									<Plus size={13} /> {t('new')}
 								</button>
-								<button type="button" className="link-btn" onClick={() => void importLibrary()}>
+								<button type="button" className="link-btn" onClick={() => void pickFiles('.acl')}>
 									<Upload size={13} /> {t('import')}
 								</button>
 							</div>
@@ -253,7 +256,7 @@ export function ProjectsScreen({
 												type="button"
 												className="project-open"
 												disabled={!isCurrent && simulating}
-												onClick={() => (isCurrent ? onClose() : void run(lib.uuid, () => openLibrary(lib.uuid)))}
+												onClick={() => (isCurrent ? onClose() : void run(lib.uuid, () => libraryApi.open(lib.uuid)))}
 											>
 												<BookMarked size={16} className="library-row-icon" />
 												<span className="truncate">{lib.name}</span>

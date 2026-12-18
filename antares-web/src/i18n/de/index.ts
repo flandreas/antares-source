@@ -1,9 +1,6 @@
-// The German catalogs of all UI areas (see ../index.ts); loaded as one chunk when the UI is German.
-import documents from './documents'
-import preferences from './preferences'
-import projects from './projects'
-import shell from './shell'
-import simulation from './simulation'
-import tools from './tools'
+// The German catalogs of all UI areas (see ../index.ts): those of the page shell (start.ts) load before the UI
+// renders, the editor's (editor.ts) with its code.
+import editor from './editor'
+import start from './start'
 
-export default { ...shell, ...projects, ...simulation, ...documents, ...tools, preferences }
+export default { ...start, ...editor }
