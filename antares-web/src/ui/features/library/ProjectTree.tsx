@@ -10,6 +10,7 @@ import {
 	Folder,
 	FolderOpen,
 	FolderPlus,
+	History,
 	Image as ImageIcon,
 	Library as LibraryIcon,
 	MemoryStick,
@@ -33,6 +34,7 @@ import { LibrariesDialog } from '../../Libraries'
 import { useStoredState } from '../../hooks'
 import { deleteItem, itemNames } from '../../projectActions'
 import { newItemActions } from '../registry'
+import { showDeletedCircuits, showHistory } from '../history'
 import { libraryApi, useLibraryTree, type Tree, type TreeFolder, type TreeItem, type TreeNode } from './api'
 import { closeLibrary, deleteFolder, folderProperties, newItemIn } from './actions'
 import { showProperties } from './PropertiesDialog'
@@ -361,6 +363,8 @@ export function ProjectTree({
 		{ label: 'Expand all', icon: <ChevronsUpDown size={15} />, onSelect: () => setAll(false) },
 		{ label: 'Collapse all', icon: <ChevronsDownUp size={15} />, onSelect: () => setAll(true) },
 		'separator',
+		{ label: 'Deleted circuits…', icon: <History size={15} />, onSelect: () => void showDeletedCircuits() },
+		'separator',
 		{ label: 'Component libraries…', icon: <LibraryIcon size={15} />, onSelect: () => setShowLibraries(true) },
 		{ label: isLibrary ? 'Library properties…' : 'Project properties…', icon: <Settings2 size={15} />, onSelect: () => void showProperties() },
 		...(isLibrary ? ([{ label: 'Close library', icon: <X size={15} />, onSelect: () => void closeLibrary() }] as MenuEntry[]) : []),
@@ -406,6 +410,7 @@ export function ProjectTree({
 		...(item.kind === 'circuit'
 			? ([
 					{ label: 'Duplicate', icon: <Copy size={15} />, disabled: !editing, onSelect: () => engine.duplicateCircuit(item.uuid) },
+					{ label: 'Version history…', icon: <History size={15} />, onSelect: () => void showHistory(item.uuid, item.name) },
 					{
 						label: isLibrary ? 'Open first when editing' : 'Open on project start',
 						icon: <Star size={15} />,

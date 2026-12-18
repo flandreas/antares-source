@@ -7,6 +7,7 @@ import type { EditorState } from '../../../core/types'
 import { dialogs } from '../../Dialogs'
 import { command } from '../../commands'
 import type { MenuEntry } from '../../Menu'
+import { keepVersion } from '../history'
 import { appMenuContributions, canvasContextActions, canvasOverlays, register, shortcutDocs, type DocumentEditorProps } from '../registry'
 import { toolsApi, useToolsState, type ToolsState } from './api'
 
@@ -41,13 +42,17 @@ async function extractSubCircuit() {
 					Switches in the selection become its inputs and LEDs its outputs. Wires that leave the selection are
 					not connected to it, so include the switches and LEDs you want as pins.
 				</p>
-				<p className="tools-note">This can’t be undone, and the circuit is saved right away.</p>
+				<p className="tools-note">
+					This can’t be undone, and the circuit is saved right away. The version before it is kept under Edit › Version
+					history.
+				</p>
 			</>
 		),
 		label: 'Name of the new sub-circuit',
 		confirmLabel: 'Extract',
 	})
 	if (name === null) return
+	await keepVersion('Before extracting a sub-circuit')
 	void toolsApi.extract(name.trim())
 }
 

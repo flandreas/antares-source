@@ -3,6 +3,7 @@ import { engine } from '../core/engine'
 import { DialogFrame, dialogs } from './Dialogs'
 import type { ItemKind, ProjectItem, ProjectNode } from '../core/types'
 import { showToast } from './Toasts'
+import { keepVersion } from './features/history'
 
 /** The zip and project file code, loaded when needed. */
 const projectFile = () => import('../core/projectFile')
@@ -320,6 +321,8 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 	}
 	// Undo restores the project as it was before, as long as nothing else changed in the meantime
 	const backup = project && !inLibrary ? await engine.exportProject(project.uuid) : ''
+	// Kept for "Deleted circuits", also after the time to undo
+	if (item.kind === 'circuit') await keepVersion('Deleted', item.uuid, item.name)
 	await engine.api.deleteItem(item.uuid)
 	if (wasOpen && fallbackUuid) await engine.api.openItem(fallbackUuid)
 	if (!backup || !project) return
