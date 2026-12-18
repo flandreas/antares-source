@@ -50,6 +50,8 @@ export interface EditorState {
 	zoom: number
 	actions: Record<ActionName, boolean>
 	issues: number
+	/** What the active tool does now, e.g. while wiring, or why it can't; `null` if no tool is active */
+	toolStatus: string | null
 	/** Sub-circuits opened in their own views next to the circuit */
 	sideViews: SideView[]
 	/** Whether the selection is a sub-circuit that can be opened in its own view */
