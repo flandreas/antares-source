@@ -106,8 +106,8 @@ function collect(state: EditorState): PaletteCommand[] {
 			}
 		}
 	}
-	if (state.circuit) visitPalette(engine.palette, '', false)
-	// The project's own circuits (except the open one), placeable as sub-circuits
+	// The project's own circuits (except the open one), placeable as sub-circuits; listed before the library's parts,
+	// which may have the same name
 	const visitOwn = (nodes: ProjectNode[]) => {
 		for (const node of nodes) {
 			if (node.kind === 'folder') visitOwn(node.children)
@@ -118,6 +118,7 @@ function collect(state: EditorState): PaletteCommand[] {
 		}
 	}
 	if (state.circuit && state.project) visitOwn(engine.items ?? [])
+	if (state.circuit) visitPalette(engine.palette, '', false)
 	for (const { item, folder } of placeable.values()) {
 		result.push({
 			id: `place:${item.key}`,

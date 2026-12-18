@@ -214,7 +214,7 @@ export function TopBar({ state, dark, onToggleTheme, onShowShortcuts, onShowProj
 						<span className="crumb-sep">/</span>
 						<CircuitSwitcher state={state} />
 						{state.circuit?.type === 'Analog' && <span className="badge">{t('analog')}</span>}
-						{state.document && <span className="badge">{kindTitle(state.document.kind)}</span>}
+						{state.document && <span className="badge badge-kind">{kindTitle(state.document.kind)}</span>}
 					</>
 				)}
 			</div>

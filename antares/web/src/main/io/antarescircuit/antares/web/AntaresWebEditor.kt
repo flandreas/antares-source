@@ -1373,9 +1373,8 @@ class AntaresWebEditor(
 	fun placeAtCenter(key: String) = guarded(Unit) {
 		// Without an open circuit there is nothing to place into
 		if (!canPlace()) return@guarded
-		// The middle of the part of the canvas not covered by the tool strip and the top controls (see CanvasJs insets)
 		val view = editor.view
-		val center = view.viewToModel(view.space.area.center)
+		val center = view.viewToModel(Point2D(view.width / 2, view.height / 2))
 		place(key, freeLocationNear(key, center))
 	}
 

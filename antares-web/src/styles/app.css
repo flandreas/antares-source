@@ -485,9 +485,15 @@ main.canvas-area:focus {
 	color: var(--text);
 }
 
-/* With the menu bar shown, the brand is just the mark */
+/* With the menu bar shown, the brand is just the mark, and up to 1800 px the names leave out the document's kind */
 .topbar:has(.menubar.inline) .brand span {
 	display: none;
+}
+
+@media (max-width: 1799px) {
+	.topbar:has(.menubar.inline) .badge-kind {
+		display: none;
+	}
 }
 
 .about {

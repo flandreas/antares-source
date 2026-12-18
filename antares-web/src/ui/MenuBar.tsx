@@ -8,6 +8,7 @@ import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
 import { exportMenuEntries } from './projectMenu'
 import { useMediaQuery } from './hooks'
 import { newCircuit, newProject } from './projectActions'
+import { language } from '../i18n'
 import { t } from '../i18n/en/menus'
 
 export interface MenuBarActions {
@@ -131,7 +132,8 @@ export const menuBarActions = (): MenuBarActions | null => currentActions
  */
 export function MenuBar({ state, actions }: { state: EditorState; actions: MenuBarActions }) {
 	currentActions = actions
-	const wide = useMediaQuery('(min-width: 1400px) and (pointer: fine)')
+	// Wide enough for the menus next to the project and circuit names (German menu names are longer)
+	const wide = useMediaQuery(`(min-width: ${language === 'de' ? 1600 : 1400}px) and (pointer: fine)`)
 	return wide ? <InlineMenus state={state} actions={actions} /> : <CompactMenu state={state} actions={actions} />
 }
 
@@ -140,7 +142,9 @@ function InlineMenus({ state, actions }: { state: EditorState; actions: MenuBarA
 	const [open, setOpen] = useState<{ id: AppMenuId; x: number; y: number } | null>(null)
 	const nav = useRef<HTMLElement>(null)
 	const buttons = useRef<Partial<Record<AppMenuId, HTMLButtonElement | null>>>({})
-	const ids = Object.keys(titles) as AppMenuId[]
+	// Below 1800 px the names of project and circuit need the room of New, whose items the project panel also offers
+	const roomy = useMediaQuery('(min-width: 1800px)')
+	const ids = (Object.keys(titles) as AppMenuId[]).filter((id) => roomy || id !== 'new')
 	const show = (id: AppMenuId) => {
 		const r = buttons.current[id]!.getBoundingClientRect()
 		setOpen({ id, x: r.left, y: r.bottom + 4 })
