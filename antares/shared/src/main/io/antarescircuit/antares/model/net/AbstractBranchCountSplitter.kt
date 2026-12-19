@@ -40,7 +40,8 @@ abstract class AbstractBranchCountSplitter(
 		set(value) {
 			if (field != value) {
 				field = value
-				branchCount =  BranchCount.forBitWidth(value).first()
+				// Keep the branch count while it still divides the new width
+				if (!BranchCount.isSplittingSupported(value, branchCount)) branchCount = BranchCount.forBitWidth(value).first()
 				updatePorts()
 				stateChanged()
 			}
