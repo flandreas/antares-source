@@ -64,7 +64,41 @@ export function markdownToHtml(markdown: string): string {
 		button.textContent = image.alt ? t('blockedImageAlt', image.alt, host) : t('blockedImage', host)
 		image.replaceWith(button)
 	}
+	// Ids are removed (they could clash with the editor's), so in-page links find their heading by a data attribute
+	const slugs = new Map<string, number>()
+	for (const heading of body.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')) {
+		const slug = slugOf(heading.textContent ?? '')
+		const n = slugs.get(slug) ?? 0
+		slugs.set(slug, n + 1)
+		heading.dataset.anchor = n ? `${slug}-${n}` : slug
+	}
 	return body.innerHTML
+}
+
+/** The anchor GitHub gives a heading with [text], e.g. "Usage & tips" → "usage--tips". */
+function slugOf(text: string): string {
+	return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-')
+}
+
+/** The in-page link (`[see](#usage)`) that [target] is (in), if any. */
+export function anchorLinkAt(target: EventTarget | null): HTMLAnchorElement | null {
+	return target instanceof Element ? target.closest<HTMLAnchorElement>('a[href^="#"]') : null
+}
+
+/**
+ * Scrolls to the heading that the in-page link [link] in rendered Markdown points to. Click handlers must cancel
+ * such clicks: following the link would change the editor's URL.
+ */
+export function followAnchor(link: HTMLAnchorElement, container: Element) {
+	let anchor = link.getAttribute('href')!.slice(1)
+	try {
+		anchor = decodeURIComponent(anchor)
+	} catch {
+		// Not encoded
+	}
+	anchor = anchor.toLowerCase()
+	const heading = [...container.querySelectorAll<HTMLElement>('[data-anchor]')].find((h) => h.dataset.anchor === anchor)
+	heading?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
 /** The button of a remote image that [markdownToHtml] blocked, if [target] is (in) one. */
