@@ -136,16 +136,38 @@ export const modalCount = () => modals.length
 /** Whether a modal dialog or the full-page Projects home is open, so editor shortcuts must not apply. */
 export const isModalOpen = () => document.querySelector('.dialog-backdrop, .projects-home') !== null
 
-/** Makes everything outside the topmost modal inert, except toasts. */
+/**
+ * What stays usable while a modal is open: the toasts in front of it, screen-reader announcers (which must still
+ * speak), and menus, which open on the page itself, from the modal.
+ */
+const OVER_MODAL = '.toasts:not(.behind), .sr-only[aria-live], .menu'
+
+/** Re-applies inertness when an element is added next to the kept ones, e.g. the editor that finished loading. */
+const inertObserver = new MutationObserver(() => updateInert())
+
+/**
+ * Makes everything on the page inert except the topmost modal and [OVER_MODAL]: dialogs are portaled to `<body>`,
+ * so this goes down from `<body>` and makes inert each element that contains none of them.
+ */
 function updateInert() {
+	inertObserver.disconnect()
 	inerted.forEach((el) => el.removeAttribute('inert'))
 	inerted.clear()
-	for (let node = modals.at(-1)?.el; node?.parentElement && node.parentElement !== document.body; node = node.parentElement) {
-		for (const sibling of node.parentElement.children) {
-			if (sibling === node || sibling.classList.contains('toasts') || sibling.hasAttribute('inert')) continue
-			sibling.setAttribute('inert', '')
-			inerted.add(sibling)
+	const top = modals.at(-1)?.el
+	if (top) {
+		const kept: Element[] = [top, ...document.querySelectorAll(OVER_MODAL)]
+		const visit = (parent: Element) => {
+			inertObserver.observe(parent, { childList: true })
+			for (const child of parent.children) {
+				if (kept.includes(child) || child.hasAttribute('inert')) continue
+				if (kept.some((el) => child.contains(el))) visit(child)
+				else {
+					child.setAttribute('inert', '')
+					inerted.add(child)
+				}
+			}
 		}
+		visit(document.body)
 	}
 	modalListeners.forEach((l) => l())
 }
@@ -176,12 +198,13 @@ function onModalTab(e: KeyboardEvent) {
 	if (top && e.key === 'Tab') trapTab(e, top.el)
 }
 
-/** Escape closes the topmost modal, after controls inside it had the chance to handle it (e.g. cancelling an edit). */
+/**
+ * Escape closes the topmost modal wherever focus is, after controls had the chance to handle it (e.g. cancelling an
+ * edit). Menus opened from the dialog handle it before (closing themselves) and stop it.
+ */
 function onModalEscape(e: KeyboardEvent) {
 	const top = modals.at(-1)
 	if (!top || e.key !== 'Escape' || e.defaultPrevented) return
-	// Menus opened from the dialog live outside it and close themselves
-	if (e.target !== document.body && !top.el.contains(e.target as Node)) return
 	e.preventDefault()
 	top.cancel()
 }
@@ -191,6 +214,7 @@ window.addEventListener('keydown', onModalEscape)
 import.meta.hot?.dispose(() => {
 	window.removeEventListener('keydown', onModalTab, true)
 	window.removeEventListener('keydown', onModalEscape)
+	inertObserver.disconnect()
 })
 
 /**
