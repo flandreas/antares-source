@@ -89,7 +89,8 @@ class SelectionToolImpl(
 			return
 		}
 		if (editor.dragManager.isMoveKey(e) && editor.view.selectionManager.selectionCount > 0) {
-			editor.dragManager.moveByKeyEvent(e)
+			// Not while the mouse drags them: the drag's Move would count the nudge again
+			if (!mouseDown) editor.dragManager.moveByKeyEvent(e)
 		} else {
 			editor.dragManager.keyPressed(context)
 		}

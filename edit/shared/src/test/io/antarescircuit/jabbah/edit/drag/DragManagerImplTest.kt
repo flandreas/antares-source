@@ -49,6 +49,26 @@ class DragManagerImplTest : AbstractEditIntegrationTest() {
 	}
 
 	@Test
+	fun shouldIgnoreArrowKeysWhileDragging() {
+		EditModule.drawingAppService.add(RectangleComponent(shape = Rectangle2D(10, 10, 20, 20)), editor.view)
+		editor.commandManager.reset()
+
+		driver.mouseMoveTo(20, 20)
+		driver.pressMouseAt(20, 20)
+		driver.dragMouseTo(50, 50)
+		driver.pressKey(KeyEvent.VK_RIGHT)
+		driver.releaseKey(KeyEvent.VK_RIGHT)
+		driver.dragMouseTo(100, 100)
+		driver.releaseMouseAt(100, 100)
+		assertEquals(Point2D(90, 90), editor.drawing.drawables.first().location)
+
+		editor.commandManager.undo()
+		assertEquals(Point2D(10, 10), editor.drawing.drawables.first().location)
+		editor.commandManager.redo()
+		assertEquals(Point2D(90, 90), editor.drawing.drawables.first().location)
+	}
+
+	@Test
 	fun shouldDragHorizontally() {
 		val rect = RectangleComponent(shape = Rectangle2D(10, 10, 20, 20))
 		EditModule.drawingAppService.add(rect, editor.view)
