@@ -59,12 +59,11 @@ export const language: Language = (() => {
 	return pref === 'system' ? systemLanguage() : pref
 })()
 
-/** The locale for numbers and dates: the browser's if it's of the UI language, otherwise Swiss German or English. */
-export const locale: string = navigator.language?.toLowerCase().startsWith(language)
-	? navigator.language
-	: language === 'de'
-		? 'de-CH'
-		: 'en'
+/**
+ * The locale for numbers and dates: the browser's if it's of the UI language (e.g. de-CH, en-GB), otherwise the UI
+ * language's own (de, en), never the formats of another language.
+ */
+export const locale: string = navigator.language?.toLowerCase().startsWith(language) ? navigator.language : language
 
 let translations: Partial<Record<Area, Catalog>> = {}
 let loaded = language === 'en'
@@ -109,7 +108,7 @@ export function translator<C extends Catalog>(area: Area, en: C) {
 
 const numberFormat = new Intl.NumberFormat(locale)
 
-/** [n] with the locale's digit grouping, e.g. 65’536 in Swiss German. */
+/** [n] with the locale's digit grouping, e.g. 65’536 in Swiss German, 65,536 in English. */
 export const formatNumber = (n: number): string => numberFormat.format(n)
 
 let percentFormat: Intl.NumberFormat | null = null
