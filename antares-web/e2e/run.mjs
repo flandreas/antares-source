@@ -373,8 +373,41 @@ async function runSuite(browser, engineMode) {
 		assert(display.some((p) => p.value === 'IEC' && p.label === 'Symbol-Stil'), 'the symbol style is IEC, labelled in German')
 		console.log('  [ok] Switched to German and IEC symbols: UI and component names are German, the project stayed open')
 
+
 		assert(errors.length === 0, `Console/page errors detected:\n${errors.join('\n')}`)
 		console.log(`=== PASS: ${label} (0 console errors) ===`)
+	} finally {
+		await context.close()
+	}
+}
+
+/**
+ * A cold reload into a project in German, with the editor's German catalogs arriving after the shell's (a slow
+ * network): the catalogs of both chunks must be kept, with no English leftovers.
+ */
+async function checkGermanReload(browser) {
+	const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
+	await context.addInitScript(() => localStorage.setItem('antares.language', 'de'))
+	const page = await context.newPage()
+	try {
+		await page.goto(`http://127.0.0.1:${PORT}/?debug=1`)
+		await page.locator('.projects-actions button').first().click()
+		await page.locator('.dialog button[type="submit"]').click()
+		await page.waitForSelector('.projects-hero', { state: 'detached', timeout: 30_000 })
+		await page.waitForFunction(() => window.engine.state.circuit, null, { timeout: 15_000 })
+		const editorChunk = /\/assets\/editor-[^/]+\.js$/
+		await page.route(editorChunk, async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 800))
+			await route.continue()
+		})
+		await page.reload()
+		await page.locator('.statusbar').waitFor({ timeout: 30_000 })
+		const shown = await page.evaluate(() =>
+			[document.querySelector('.skip-link')?.textContent, document.querySelector('.statusbar')?.textContent].join(' | '),
+		)
+		const english = ['Skip to editor', 'Sidebar', 'Inspector', 'Drag components'].filter((s) => shown.includes(s))
+		assert(english.length === 0, `English left after a German reload: ${english.join(', ')} in “${shown}”`)
+		console.log('  [ok] A cold reload in German shows no English leftovers')
 	} finally {
 		await context.close()
 	}
@@ -394,6 +427,7 @@ async function main() {
 		for (const eng of engines) {
 			await runSuite(browser, eng)
 		}
+		await checkGermanReload(browser)
 	} finally {
 		await browser.close()
 		server.close()
