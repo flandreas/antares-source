@@ -82,3 +82,17 @@ test('German components are found by their English names, aliases, spelling vari
 	assert.equal(first('memory'), 'RAM')
 	assert.equal(first('speicher'), 'RAM')
 })
+
+test('a short word inside another word ranks below abbreviations containing it', () => {
+	assert.deepEqual(
+		labels(rankCommands([...de].reverse(), 'AND')).map((l) => l.split(' · ')[0]),
+		['Und', 'Nicht-Und', 'Pull-Widerstand'],
+	)
+})
+
+test('inflected and spelled-out words find their base form', () => {
+	const list = [cmd('Versionsverlauf…', 'Projekt'), cmd('Version kopieren', 'Bearbeiten'), place('Zähler 4 Bit'), cmd('Neue Schaltung…', 'Neu')]
+	assert.deepEqual(labels(rankCommands(list, 'Versionen')).map((l) => l.split(' · ')[0]), ['Versionsverlauf…', 'Version kopieren'])
+	assert.equal(labels(rankCommands(list, 'Zaehler'))[0]?.split(' · ')[0], 'Zähler 4 Bit')
+	assert.equal(labels(rankCommands(list, 'schaltungen'))[0]?.split(' · ')[0], 'Neue Schaltung…')
+})

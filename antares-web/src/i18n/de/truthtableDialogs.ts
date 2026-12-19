@@ -40,7 +40,8 @@ export default {
 		}`,
 	exported: (file) => `${file} exportiert`,
 	circuitNameSuffix: (name) => `${name} Schaltung`,
-	synthesisTitle: 'Schaltung aus Wahrheitstabelle',
+	synthesisTitle: (source) =>
+		source === 'expression' ? 'Schaltung aus Ausdrücken' : source === 'fsm' ? 'Schaltung aus Zustandsautomat' : 'Schaltung aus Wahrheitstabelle',
 	createCircuit: 'Schaltung erzeugen',
 	circuitExists: 'Eine Schaltung mit diesem Namen existiert bereits.',
 	circuitName: 'Name der Schaltung',

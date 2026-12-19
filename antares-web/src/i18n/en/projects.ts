@@ -64,7 +64,7 @@ export const en = {
 	notBackup: 'The file is not a backup of Antares projects.',
 	restoredAsCopy: (name: string) => `“${name}” was restored as a copy, as the project was added again in the meantime.`,
 	beforeReplacing: 'Before replacing by an imported file',
-	replacedProject: (name: string) => `Replaced “${name}” by the imported version`,
+	replacedProject: (name: string) => `Replaced “${name}” with the imported version`,
 	cantUndoReplace: (name: string) =>
 		`“${name}” was changed since, so replacing it can't be undone. The replaced circuits are kept in the version history.`,
 	notImported: 'The project could not be imported.',

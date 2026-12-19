@@ -50,7 +50,7 @@ export const en = {
 	importAsCopy: 'Import as copy',
 	replace: 'Replace',
 	beforeReplacing: 'Before replacing by an imported file',
-	replacedLibrary: (name: string) => `Replaced “${name}” by the imported version`,
+	replacedLibrary: (name: string) => `Replaced “${name}” with the imported version`,
 	nameTakenTitle: 'Library name taken',
 	nameTakenBefore: 'A different library named ',
 	nameTakenAfter: ' already exists in this browser. Import the one from the file as ',

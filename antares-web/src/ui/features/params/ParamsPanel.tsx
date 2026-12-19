@@ -248,8 +248,11 @@ function ParamForm({
 				</select>
 			</Row>
 			<div className="prop-row stacked">
-				<span className="prop-label">{t('description')}</span>
+				<label className="prop-label" htmlFor="params-desc">
+					{t('description')}
+				</label>
 				<textarea
+					id="params-desc"
 					className="input params-desc"
 					rows={3}
 					value={draft.description}

@@ -247,9 +247,12 @@ function MemoryInspector() {
 			<section className="prop-group">
 				<h3>{t('memory')}</h3>
 				<div className="prop-row">
-					<span className="prop-label">{t('name')}</span>
+					<label className="prop-label" htmlFor="mem-name">
+						{t('name')}
+					</label>
 					<div className="prop-control">
 						<input
+							id="mem-name"
 							className="input"
 							value={name}
 							readOnly={!editable}

@@ -138,7 +138,6 @@
 	position: absolute;
 	left: 0;
 	right: 0;
-	height: 24px;
 }
 
 .mem-row:hover {
@@ -396,7 +395,8 @@
 	color: var(--danger);
 }
 
-.mem-input.refused {
+.mem-input.refused,
+.mem-cell.refused {
 	animation: mem-refused 0.3s ease;
 }
 
@@ -414,7 +414,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.mem-input.refused {
+	.mem-input.refused,
+	.mem-cell.refused {
 		animation: none;
 	}
 }

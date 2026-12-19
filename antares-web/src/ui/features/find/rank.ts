@@ -16,7 +16,13 @@ export interface Rankable {
 /** Whether a palette folder is the "Frequently used" one (which repeats components of other folders). */
 export const isFrequentFolder = (name: string) => /^(frequently|häufig)/i.test(name)
 
-const words = (text: string) => text.trim().toLowerCase().split(/\s+/).filter(Boolean)
+/** Lower case, with umlauts spelled out, so "Zaehler" finds "Zähler". */
+const fold = (text: string) => text.toLowerCase().replace(/[äöü]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue' })[c] ?? c)
+
+const words = (text: string) => fold(text.trim()).split(/\s+/).filter(Boolean)
+
+/** [word] without a common German or English inflection, e.g. "Versionen" → "version", "circuits" → "circuit". */
+const stem = (word: string) => (word.length > 4 ? word.replace(/(?:ern|en|er|es|e|n|s)$/, '') : word)
 
 const nameWords = (name: string) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
@@ -66,23 +72,29 @@ function isSubsequence(word: string, text: string): boolean {
  * occur in order.
  */
 function score(c: Rankable, ws: string[], joined: string): number | null {
-	let best = nameScore(c.label.toLowerCase(), `${c.path} ${c.keywords ?? ''}`.toLowerCase(), ws, joined)
+	let best = nameScore(c.label, fold(`${c.path} ${c.keywords ?? ''}`), ws, joined)
 	for (const alias of c.aliases ?? []) {
-		const s = nameScore(alias.toLowerCase(), '', ws, joined)
+		const s = nameScore(alias, '', ws, joined)
 		// An alias is as good as the name, except for fuzzy matches, which would find too much in lists of words
 		if (s !== null && s < FUZZY && (best === null || s < best)) best = s
 	}
 	return best
 }
 
-function nameScore(name: string, path: string, ws: string[], joined: string): number | null {
+/** How well the [original] name and [path] match (see [score]). */
+function nameScore(original: string, path: string, ws: string[], joined: string): number | null {
+	const name = fold(original)
 	const parts = nameWords(name)
 	const acronym = parts.map((w) => w[0]).join('')
 	if (name === joined) return 0
 	if (name.startsWith(joined)) return 1
 	// Every query word starts a word of the name, e.g. "flip d" for "D flip-flop"
 	if (ws.every((w) => parts.some((p) => p.startsWith(w)))) return 2
-	if (ws.every((w) => name.includes(w)) || compact(name).includes(compact(joined))) return 3
+	if (ws.every((w) => name.includes(w)) || compact(name).includes(compact(joined))) {
+		// A short word inside another one is mostly chance ("and" in "Widerstand"), except in abbreviations ("NAND")
+		const chance = ws.length === 1 && joined.length <= 3 && !nameWords(original).some((p) => p === p.toUpperCase() && fold(p).includes(joined))
+		return chance ? 5 : 3
+	}
 	if (ws.length === 1 && acronym.startsWith(ws[0])) return 4
 	if (ws.every((w) => name.includes(w) || path.includes(w) || acronym.startsWith(w))) return 5
 	// Fuzzy: better when each word's first letter starts a word of the name
@@ -100,9 +112,16 @@ export function rankCommands<T extends Rankable>(commands: T[], query: string): 
 	const ws = words(query)
 	if (ws.length === 0) return commands.filter((c) => !c.searchOnly).sort((a, b) => Number(!a.enabled) - Number(!b.enabled))
 	const joined = ws.join(' ')
+	// Inflected words find their base form, a bit below a literal match ("Versionen" finds "Versionsverlauf")
+	const stems = ws.map(stem)
+	const stemmed = stems.some((s, i) => s !== ws[i])
 	const scored: Array<[T, number]> = []
 	for (const c of commands) {
-		const s = score(c, ws, joined)
+		let s = score(c, ws, joined)
+		if (stemmed && (s === null || s > 1)) {
+			const t = score(c, stems, stems.join(' '))
+			if (t !== null && t < FUZZY && (s === null || t + 1 < s)) s = t + 1
+		}
 		if (s !== null) scored.push([c, s * 4 + (c.enabled ? 0 : 2) + (c.searchOnly ? 0 : 1)])
 	}
 	scored.sort((a, b) => a[1] - b[1])

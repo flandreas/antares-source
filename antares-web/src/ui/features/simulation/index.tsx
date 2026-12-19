@@ -335,14 +335,17 @@ const TIME_UNITS: [number, string][] = [
 
 /** [ns] nanoseconds in the largest unit that fits, with about three significant digits, e.g. "48 s", "1.25 ms". */
 export function formatSimulationTime(ns: number): string {
-	const [factor, unit] = TIME_UNITS.find(([f]) => Math.abs(ns) >= f) ?? TIME_UNITS[TIME_UNITS.length - 1]
+	let i = TIME_UNITS.findIndex(([f]) => Math.abs(ns) >= f)
+	if (i < 0) i = TIME_UNITS.length - 1
+	// 999.6 ms is "1 s", not "1,000 ms"
+	else if (i > 0 && Math.round(Math.abs(ns) / TIME_UNITS[i][0]) >= 1000) i--
+	const [factor, unit] = TIME_UNITS[i]
 	const value = ns / factor
 	const digits = value >= 100 || factor === 1 ? 0 : value >= 10 ? 1 : 2
 	const format = (timeFormats[digits] ??= new Intl.NumberFormat(locale, { maximumFractionDigits: digits }))
 	return `${format.format(value)}\u202f${unit}`
 }
 const timeFormats: Intl.NumberFormat[] = []
-
 
 function ToggleRow({
 	label,
