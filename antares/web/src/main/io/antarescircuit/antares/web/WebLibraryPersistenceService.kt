@@ -141,6 +141,7 @@ class WebPersistence(store: WebFileStore) {
 	val userDictionary = WebLibraryDictionaryPersistenceService(store, USER)
 	val projects = WebLibraryPersistenceService(store, PROJECTS)
 	val projectDictionary = WebLibraryDictionaryPersistenceService(store, PROJECTS)
+	val nonVolatile = WebNonVolatileService(store)
 
 	companion object {
 		const val SYSTEM = "system"

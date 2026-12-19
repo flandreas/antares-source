@@ -45,7 +45,7 @@ export default {
 	typeRam: 'RAM',
 	typeLookupTable: 'Lookup-Tabelle',
 	editContents: 'Inhalt bearbeiten…',
-	ramNotSimulating: 'RAM-Inhalte existieren nur während der Simulation. Starte die Simulation, um sie anzusehen und zu bearbeiten.',
+	ramNotSimulating: 'RAM-Inhalte existieren nur während der Simulation. Starte die Simulation, um sie anzusehen und zu bearbeiten; mit «Nichtflüchtig» bleiben sie zwischen den Simulationen erhalten.',
 	loadedFrom: (name) => `Wird bei jedem Start der Simulation aus dem Speicher ${name} geladen.`,
 	openMemory: 'Speicher öffnen',
 	resize: 'Grösse ändern',

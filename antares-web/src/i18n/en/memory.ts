@@ -46,7 +46,7 @@ export const en = {
 	typeRam: 'RAM',
 	typeLookupTable: 'Lookup table',
 	editContents: 'Edit contents…',
-	ramNotSimulating: 'RAM contents exist only while simulating. Start the simulation to view and edit them.',
+	ramNotSimulating: 'RAM contents exist only while simulating. Start the simulation to view and edit them; turn on Non-volatile to keep them between runs.',
 	loadedFrom: (name: string) => `Loaded from memory ${name} whenever the simulation starts.`,
 	openMemory: 'Open memory',
 	resize: 'Resize',

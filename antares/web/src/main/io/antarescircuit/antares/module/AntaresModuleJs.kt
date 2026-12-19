@@ -47,11 +47,10 @@ object AntaresModuleJs : AbstractModule() {
 
         DrawModule.imageLoader = ImageLoaderJs()
 
-        GraphModelModule.nonVolatileService = EmptyNonVolatileService()
-
         LibraryModule.libraryFactory = AntaresLibraryFactory()
 
         val web = persistence
+        GraphModelModule.nonVolatileService = web?.nonVolatile ?: EmptyNonVolatileService()
         if (web != null) {
             LibraryModule.systemLibraryPersistenceService = web.systemLibraries
             LibraryModule.systemLibraryDictionaryService = LibraryDictionaryService(web.systemDictionary)
