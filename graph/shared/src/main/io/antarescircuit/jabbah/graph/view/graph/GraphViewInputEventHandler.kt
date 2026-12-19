@@ -63,8 +63,9 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 				} else if (portView.port.isConnected) {
 					// A new wire from a connected pin branches off its wire next to it
 					val edgeView = (drawableBag as GraphView).getEdgeView(portView.port)
-					if (edgeView != null && WireTargets.branchPointNearPort(edgeView, portView, outgoing = false) != null) {
-						edgeToPortOrEdgeConnector.useFor(edgeView, context, portView)
+					val branched = edgeView?.let { WireTargets.branchNearPort(it, portView)?.first }
+					if (branched != null) {
+						edgeToPortOrEdgeConnector.useFor(branched, context, portView)
 						return edgeToPortOrEdgeConnector.handler
 					}
 				} else {

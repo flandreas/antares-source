@@ -538,7 +538,10 @@ class EdgeToPortOrEdgeConnector(
 	private fun snap(context: EditInputEventContext): EdgeViewSnapLocatorResult? {
 		val pin = branchPortView ?: return snap(context.x, context.y, context.editor.snapManager)
 		if (!WireTargets.isNearPin(pin, context.location)) return null
-		val location = WireTargets.branchPointNearPort(branchedEdgeView!!, pin, outgoing = false, clearOfOtherNets = true)?.location ?: return null
+		val pinEdgeView = (pin.owner?.parent as? GraphView)?.getEdgeView(pin.port) ?: return null
+		val (branched, point) = WireTargets.branchNearPort(pinEdgeView, pin, clearOfOtherNets = true) ?: return null
+		branchedEdgeView = branched
+		val location = point.location
 		return snap(location.x, location.y, context.editor.snapManager)
 	}
 

@@ -59,6 +59,20 @@ class WiringTargetsTest : AbstractInputEventHandlerTest() {
 	}
 
 	@Test
+	fun shouldBranchEveryWireDraggedFromTheSamePin() {
+		// A circuit input fanned out to four gates stacked to its right, as for an ALU's operand
+		val a = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("a", 0, 300))
+		val gates = listOf(150, 300, 450, 600).mapIndexed { i, y -> builder.addVerticeView(TestVerticeView("g$i", loc = Point2D(301, y))) }
+
+		gates.forEach { wire(a.output(), it.input()) }
+
+		val net = a.model.getOutput<Any>().net
+		assertNotNull(net)
+		gates.forEach { assertSame(net, it.model.getInput<Any>().net, it.model.name) }
+		assertNoNetConflicts()
+	}
+
+	@Test
 	fun shouldPlaceJunctionOffCrossingOfOtherWire() {
 		// A vertical segment of v1 -> v4 crosses the horizontal wire v3 -> v5
 		val v3 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("v3", 100, 300))
