@@ -18,6 +18,9 @@ class PosterPacker(
         private val LOG by logger(PosterPacker::class)
 
         private const val ZOOM_DELTA_STOP = 0.01
+
+        /** Below this zoom packing gives up: margins and titles alone don't fit on the page. */
+        private const val MIN_ZOOM = 0.001
     }
 
     private inner class PackResult(val packer: Packer, val zoom: Double, val packedCount: Int) {
@@ -35,7 +38,7 @@ class PosterPacker(
 
         if (result.failure) {
             // Binary search
-            while (result!!.failure || abs(upperLimit - lowerLimit) > ZOOM_DELTA_STOP) {
+            while ((result!!.failure && upperLimit > MIN_ZOOM) || abs(upperLimit - lowerLimit) > ZOOM_DELTA_STOP) {
                 val zoom = (lowerLimit + upperLimit) / 2
                 result = doPack(zoom)
                 if (result.success) {
@@ -69,8 +72,8 @@ class PosterPacker(
         elements.forEach { elem ->
             val bbox = elem.metaGraph.graph.graphView.boundingBox
             packer.insertRectangle(
-                ceil(bbox.widthInt * zoom  + elem.margin.horizontalSum).toInt(),
-                ceil(bbox.heightInt * zoom + elem.margin.verticalSum).toInt(),
+                ceil(maxOf(bbox.widthInt * zoom + elem.margin.horizontalSum, elem.titleWidth(zoom))).toInt(),
+                ceil(bbox.heightInt * zoom + elem.margin.verticalSum + elem.extraTitleHeight(zoom)).toInt(),
                 elem.metaGraph.uuid.id)
         }
     }
