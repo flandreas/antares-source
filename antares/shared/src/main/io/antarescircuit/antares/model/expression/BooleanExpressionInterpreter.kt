@@ -40,6 +40,7 @@ class BooleanExpressionInterpreter(
 		when (node.op.type) {
 			DslTokenType.AND -> (interpret(node.left) as Boolean) && (interpret(node.right) as Boolean)
 			DslTokenType.OR -> (interpret(node.left) as Boolean) || (interpret(node.right) as Boolean)
+			DslTokenType.XOR -> (interpret(node.left) as Boolean) != (interpret(node.right) as Boolean)
 			else -> throw SyntaxError(node.location, Translations.getString("base.dsl.unknownBinaryOperation.msg", node.op.type.id))
 		}
 

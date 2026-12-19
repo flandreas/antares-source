@@ -150,6 +150,7 @@ export function ExpressionInspector({ state }: DocumentEditorProps) {
 				<ul>
 					<li>{t('syntaxAssignment')}</li>
 					<li>{t('syntaxOperators')}</li>
+					<li>{t('syntaxPrecedence')}</li>
 					<li>{t('syntaxOmitAnd')}</li>
 					<li>{t('syntaxConstants')}</li>
 				</ul>

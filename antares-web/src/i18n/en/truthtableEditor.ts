@@ -41,6 +41,7 @@ export const en = {
 	exampleLogic: 'Logic',
 	exampleProgramming: 'Programming',
 	exampleVerbose: 'Verbose',
+	exampleXor: 'XOR operator',
 	truthTable: 'Truth table',
 	tableAppears: 'The truth table appears once the expressions are valid.',
 	// Inspectors
@@ -58,9 +59,10 @@ export const en = {
 	tipUndo: 'All edits can be undone with ⌘Z.',
 	syntax: 'Syntax',
 	syntaxAssignment: "One assignment per line, e.g. Y = A * B' + C.",
-	syntaxOperators: "AND: * ∧ && AND, OR: + ∨ || OR, NOT: ' ¬ ! NOT.",
+	syntaxOperators: "AND: * · ∧ & && AND, OR: + ∨ | || OR, XOR: ^ ⊕ XOR, NOT: ' ¬ ~ ! NOT, and NAND, NOR, XNOR. Words may be lower case.",
+	syntaxPrecedence: 'NOT binds strongest, then AND, XOR and OR: A + B ^ C * D is A + (B ^ (C * D)).',
 	syntaxOmitAnd: "With one-character variables, AND can be omitted: Y = AB' + C.",
-	syntaxConstants: 'Constants: 0 and 1.',
+	syntaxConstants: 'Constants: 0 and 1, or true and false.',
 	// Karnaugh map and grid
 	karnaughTooManyInputs: (max: number) => `Karnaugh maps are available for truth tables with up to ${max} inputs.`,
 	output: 'Output',
