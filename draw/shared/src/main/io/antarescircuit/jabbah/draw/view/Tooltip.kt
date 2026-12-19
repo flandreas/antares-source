@@ -185,7 +185,7 @@ object TooltipManager {
 	private const val WIDTH = 300
 
 	/** How often (ms) a shown live tooltip looks up its content again, see [TooltipEvent.live]. */
-	private const val LIVE_INTERVAL = 250
+	private const val LIVE_INTERVAL = 100
 
 	private val tooltipEventHandler: EventHandler<TooltipEvent> = { handle(it) }
 
