@@ -7,7 +7,7 @@ import { dialogs, DialogFrame } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
 import { download, fileNameOf } from '../../projectActions'
 import { showToast } from '../../Toasts'
-import { formatShortcut, isMac, useStoredState } from '../../hooks'
+import { formatShortcut, isMac, useMediaQuery, useStoredState } from '../../hooks'
 import {
 	formatAddress,
 	memoryApi,
@@ -23,7 +23,9 @@ import {
 } from './api'
 import { t } from '../../../i18n/en/memoryView'
 
+/** The height of a row, taller for fingers */
 const ROW_H = 24
+const TOUCH_ROW_H = 32
 const HEAD_H = 28
 /** Rows per page; memories with more rows (e.g. 2^20 cells in one column) are shown page by page */
 const PAGE_ROWS = 1 << 16
@@ -136,12 +138,13 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	const latest = useRef({ sel, editing })
 	latest.current = { sel, editing }
 
+	const rowH = useMediaQuery('(pointer: coarse)') ? TOUCH_ROW_H : ROW_H
 	const totalRows = Math.floor(maxAddress / cols) + 1
 	const pages = Math.ceil(totalRows / PAGE_ROWS)
 	const pageStart = page * PAGE_ROWS
 	const pageRows = Math.min(PAGE_ROWS, totalRows - pageStart)
 	const bodyH = Math.max(0, height - HEAD_H)
-	const visibleRows = Math.max(1, Math.floor(bodyH / ROW_H))
+	const visibleRows = Math.max(1, Math.floor(bodyH / rowH))
 
 	// Keep the selection and page valid when the memory shrinks (e.g. a smaller address width)
 	const clampAddress = (a: number) => Math.max(0, Math.min(maxAddress, a))
@@ -177,11 +180,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 			return
 		}
 		reveal.current = null
-		const top = (row - pageStart) * ROW_H
+		const top = (row - pageStart) * rowH
 		// Jumps to far away cells center them, small moves just keep them visible
-		if (top + ROW_H < el.scrollTop - bodyH || top > el.scrollTop + 2 * bodyH) el.scrollTop = top - (bodyH - ROW_H) / 2
+		if (top + rowH < el.scrollTop - bodyH || top > el.scrollTop + 2 * bodyH) el.scrollTop = top - (bodyH - rowH) / 2
 		else if (top < el.scrollTop) el.scrollTop = top
-		else if (top + ROW_H > el.scrollTop + bodyH) el.scrollTop = top + ROW_H - bodyH
+		else if (top + rowH > el.scrollTop + bodyH) el.scrollTop = top + rowH - bodyH
 		// Columns are revealed by their header cell, right of the sticky address column
 		const head = grid.current?.querySelector('.mem-head')
 		const cell = head?.children[single ? 1 : (address % cols) + 1]
@@ -200,8 +203,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		reveal.current = f
 	}
 
-	const firstRow = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN)
-	const lastRow = Math.min(pageRows - 1, Math.ceil((scrollTop + bodyH) / ROW_H) + OVERSCAN)
+	const firstRow = Math.max(0, Math.floor(scrollTop / rowH) - OVERSCAN)
+	const lastRow = Math.min(pageRows - 1, Math.ceil((scrollTop + bodyH) / rowH) + OVERSCAN)
 	const fetchStart = (pageStart + firstRow) * cols
 	const fetchCount = (lastRow - firstRow + 1) * cols
 	// Shows the previous cells while the rows scrolled into view (or another format) are loading
@@ -568,7 +571,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 				items.push(<div key="fill" role="presentation" />)
 			}
 			rows.push(
-				<div key={rowAddress} className="mem-row" role="row" style={{ top: r * ROW_H, gridTemplateColumns: columnsTemplate }}>
+				<div key={rowAddress} className="mem-row" role="row" style={{ top: r * rowH, height: rowH, gridTemplateColumns: columnsTemplate }}>
 					<div className="mem-address" role="rowheader">{formatAddress(rowAddress, addressWidth, addressFormat)}</div>
 					{items}
 				</div>,
@@ -785,7 +788,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					<div className="mem-head" role="row" style={{ gridTemplateColumns: columnsTemplate }}>
 						{header}
 					</div>
-					<div className="mem-body" role="rowgroup" style={{ height: pageRows * ROW_H }}>
+					<div className="mem-body" role="rowgroup" style={{ height: pageRows * rowH }}>
 						{rows}
 					</div>
 				</div>

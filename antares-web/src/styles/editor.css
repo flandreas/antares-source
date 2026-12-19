@@ -2109,7 +2109,8 @@ main.canvas-area:focus {
 	.topbar .icon-btn,
 	.cmd-trigger,
 	.brand,
-	.topbar-left > .project-btn {
+	.topbar-left > .project-btn,
+	.topbar-export {
 		min-width: 40px;
 	}
 
