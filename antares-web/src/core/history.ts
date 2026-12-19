@@ -32,6 +32,7 @@ export interface Version {
 	reason: string
 	/** The circuit's name, if known (versions kept before deleting a circuit have it) */
 	name?: string
+	/** The content's size in bytes (UTF-8) */
 	size: number
 }
 
@@ -45,6 +46,22 @@ export function componentCount(content: string): number {
 	if (!start || start[1]) return 0
 	const end = content.indexOf('<container>', start.index)
 	return content.slice(start.index, end < 0 ? undefined : end).match(/<\w+ _id='\d+' id='\d+'/g)?.length ?? 0
+}
+
+/** The size of [text] in bytes as UTF-8, how it is mostly stored. */
+export function byteSize(text: string): number {
+	let size = text.length
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i)
+		if (c < 0x80) continue
+		if (c < 0x800) size += 1
+		// A surrogate pair takes 4 bytes for its 2 units, everything else up to U+FFFF 3 bytes
+		else if (c >= 0xd800 && c <= 0xdbff && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+			size += 2
+			i++
+		} else size += 2
+	}
+	return size
 }
 
 const isCircuit = (path: string) => /^(projects|user)\/[^/]+\/[^/]+\.cir$/.test(path)
@@ -126,12 +143,13 @@ export class History {
 		return this.enqueue(async () => {
 			const db = await this.open()
 			const latest = (await this.versions(db, path))[0]
-			if (latest && latest.size === content.length && !name) {
+			const size = byteSize(content)
+			if (latest && latest.size === size && !name) {
 				const same = await request<string | undefined>(db.transaction(CONTENTS).objectStore(CONTENTS).get(latest.id))
 				if (same === content) return latest.id
 			}
 			const tx = db.transaction([VERSIONS, CONTENTS], 'readwrite')
-			const version: Omit<Version, 'id'> = { path, time: Date.now(), reason, name, size: content.length }
+			const version: Omit<Version, 'id'> = { path, time: Date.now(), reason, name, size }
 			const id = await request<number>(tx.objectStore(VERSIONS).add(version))
 			tx.objectStore(CONTENTS).put(content, id)
 			await done(tx)
@@ -178,12 +196,15 @@ export class History {
 		})
 	}
 
-	/** Forgets the versions of all circuit files below [prefix], e.g. of a deleted project. */
-	removeAll(prefix: string): Promise<void> {
+	/**
+	 * Forgets the versions of all circuit files below [prefix], e.g. of a deleted project, if [stillWanted] (checked
+	 * right before, as other operations may run first).
+	 */
+	removeAll(prefix: string, stillWanted: () => boolean = () => true): Promise<void> {
 		return this.enqueue(async () => {
 			const db = await this.open()
 			const all = await request<Version[]>(db.transaction(VERSIONS).objectStore(VERSIONS).getAll())
-			await this.remove(db, all.filter((v) => v.path.startsWith(prefix)).map((v) => v.id))
+			if (stillWanted()) await this.remove(db, all.filter((v) => v.path.startsWith(prefix)).map((v) => v.id))
 		})
 	}
 

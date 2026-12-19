@@ -12,7 +12,7 @@ export default {
 	historyOf: (name) => `Versionsverlauf von «${name}»`,
 	noDeleted: 'In diesem Browser sind keine gelöschten Schaltungen dieses Projekts gespeichert.',
 	noVersions:
-		'Noch keine früheren Versionen. Während Du bearbeitest, wird alle paar Minuten und beim Schliessen der Schaltung eine Version behalten, und vor Änderungen wie dem Entfernen vieler Bauteile, dem Extrahieren einer Teilschaltung oder dem Übernehmen von KI-Vorschlägen.',
+		'Noch keine früheren Versionen. Während Du bearbeitest, wird alle paar Minuten und beim Schliessen der Schaltung eine Version behalten. Auch vor grösseren Änderungen, etwa dem Entfernen vieler Bauteile oder dem Extrahieren einer Teilschaltung, wird eine behalten.',
 	unnamed: 'Unbenannte Schaltung',
 	deleted: (when) => `Gelöscht ${when}`,
 	versions: 'Versionen',

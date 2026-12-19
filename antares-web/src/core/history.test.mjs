@@ -1,7 +1,7 @@
 // When circuit versions are kept (run with `pnpm test`)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AUTOSAVE, BEFORE_REMOVAL, History, ON_LEAVING, componentCount } from './history.ts'
+import { AUTOSAVE, BEFORE_REMOVAL, History, ON_LEAVING, byteSize, componentCount } from './history.ts'
 
 /** A circuit file with [n] parts in its drawing, and a symbol with 3 figures that don't count. */
 const circuit = (n) => `<metaGraph _id='0'><graph><graphStorable _id='1'><view><graphView _id='2'><netViews/>${
@@ -55,4 +55,8 @@ test('keeps circuits with only texts or images, but not empty ones', () => {
 	assert.equal(kept.length, 0)
 	history.beforeWrite('projects/p/d.cir', circuit(1), circuit(2))
 	assert.equal(kept.length, 1)
+})
+
+test('measures versions in UTF-8 bytes', () => {
+	for (const text of ['', 'abc', 'Größe', '≥1 & ¬', 'emoji 🔌', '\ud800 lone']) assert.equal(byteSize(text), new TextEncoder().encode(text).length, text)
 })
