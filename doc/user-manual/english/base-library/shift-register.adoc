@@ -1,0 +1,52 @@
+= Shift register
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/shift-register
+
+== Appearance
+
+The shift register stores one bit per stage. With separate pins, the stages start at 0 and are numbered from top to bottom.
+The first stage is next to SL and the last stage is next to SR.
+During simulation, the control block shows the entire stored word in hexadecimal, even when parallel output is disabled.
+
+image:user-manual/base-library/shift-register.png[Two stages with separate pins and eight stages with combined buses, 375]
+
+== Operation
+
+R clears all stages immediately, even when the clock is disabled.
+With R inactive, E must be asserted for the active clock edge to shift or load data.
+The default clock edge is rising.
+
+[cols="1,2,2",options="header"]
+|===
+|Operation |Serial input |Serial output
+|Shift right |SL enters stage 0. |SR shows the last stage.
+|Shift left |SR enters the last stage. |SL shows stage 0.
+|===
+
+Changing direction swaps the serial pin roles without shifting the stored bits.
+The register releases the input pin to high impedance. Drive only that end from the external circuit.
+
+== Properties
+
+The control block grows by one row for each optional control pin.
+From left to right, the examples show the default controls, shift direction only, parallel load only, and both options.
+
+image:user-manual/base-library/shift-register-controls.png[Four control layouts with combined data bits, 740]
+
+Number of stages:: Select 2 to 16 stages. The default is 4.
+
+Shift direction:: By default SL is an input and SR is an output. Enabling this option makes both pins bidirectional and adds the !Right/Left pin. Set it to 0 for right or 1 for left. An open pin shifts right under the default input settings.
+
+Parallel load:: Adds the !SH/LD pin and an input per stage. By default, 1 loads all inputs simultaneously on the active edge and 0 shifts. I0 feeds stage 0, I1 feeds stage 1, and so on. Without this option the register always shifts on an enabled edge.
+
+Parallel output:: Enabled by default. Each output shows the corresponding stage continuously, starting with O0.
+
+Combine data bits:: Replaces the individual parallel inputs with one bus I and the individual parallel outputs with one bus O. Each bus has one bit per stage, with bit 0 at SL. I appears only when parallel load is enabled, and O only when parallel output is enabled. The symbol shows one data block with the stored value in hexadecimal during simulation. By default the pins are separate.
+
+Enable logic:: Negative logic (default) enables shifting and loading at 0. Positive logic enables both at 1.
+
+Reset logic:: Positive logic resets at 1. Negative logic resets at 0.
+
+!SH/LD logic:: Positive logic loads at 1. Negative logic loads at 0.
+
+CLK logic:: Positive logic selects the rising edge. Negative logic selects the falling edge.

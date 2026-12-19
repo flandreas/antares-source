@@ -31,6 +31,7 @@ import io.antarescircuit.antares.model.plexer.Demultiplexer
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.port.SubCircuitPort
 import io.antarescircuit.antares.model.register.Register
+import io.antarescircuit.antares.model.register.ShiftRegister
 import io.antarescircuit.antares.model.signal.BitWidthGraphParamType
 import io.antarescircuit.antares.model.signal.DigitalSignalColor
 import io.antarescircuit.antares.model.signal.DigitalSignalRepresentation
@@ -179,6 +180,7 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("powerOnReset", PowerOnReset::class)
 		typeMap.register("counter", Counter::class)
 		typeMap.register("register", Register::class)
+        typeMap.register("shiftRegister", ShiftRegister::class)
 		typeMap.register("multiplexer", Multiplexer::class)
         typeMap.register("demultiplexer", Demultiplexer::class)
 

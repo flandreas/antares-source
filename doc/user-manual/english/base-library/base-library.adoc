@@ -106,6 +106,7 @@ These components are contained in the built-in library "Standard".
 * image:user-manual/base-library/rom.svg[ROM] link:{{site.basedir}}/user-manual/english/base-library/rom[ROM]
 * image:user-manual/base-library/lut.svg[LUT] link:{{site.basedir}}/user-manual/english/base-library/lut[Lookup Table]
 * image:user-manual/base-library/register.svg[Register] link:{{site.basedir}}/user-manual/english/base-library/register[Register]
+* image:user-manual/base-library/shift-register.svg[Shift register] link:{{site.basedir}}/user-manual/english/base-library/shift-register[Shift register]
 * Register 4,8,16,32 Bit
 * Shift Register Parallel-Out 4,8 Bit
 * Shift Register Parallel-In 4,8 Bit

@@ -21,6 +21,7 @@ import io.antarescircuit.antares.model.net.TransistorType
 import io.antarescircuit.antares.model.plexer.Multiplexer
 import io.antarescircuit.antares.model.plexer.Demultiplexer
 import io.antarescircuit.antares.model.register.Register
+import io.antarescircuit.antares.model.register.ShiftRegister
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalNotation
 import io.antarescircuit.antares.model.testcase.Testcase
@@ -66,6 +67,7 @@ import io.antarescircuit.antares.view.port.AbstractAntaresPortView
 import io.antarescircuit.antares.view.port.DigitalPortView
 import io.antarescircuit.antares.view.port.DigitalPortViewFactory
 import io.antarescircuit.antares.view.register.RegisterView
+import io.antarescircuit.antares.view.register.ShiftRegisterView
 import io.antarescircuit.antares.view.signal.DigitalSignalSourceControlView
 import io.antarescircuit.antares.view.symbolstyle.CurrentSymbolStyle
 import io.antarescircuit.antares.view.symbolstyle.CurrentSymbolStyleToString
@@ -184,6 +186,7 @@ object AntaresViewModule : AbstractModule() {
     private const val ASYNCHRONOUS_RAM = "AsynchronousRAM"
 	private const val LUT = "LUT"
 	private const val REGISTER = "Register"
+    private const val SHIFT_REGISTER = "ShiftRegister"
 
 	private const val RANDOM = "Random"
 	private const val BIT_EXTENDER = "BitExtender"
@@ -434,6 +437,7 @@ object AntaresViewModule : AbstractModule() {
 		typeMap.register("powerOnResetView", PowerOnResetView::class)
 		typeMap.register("counterView", CounterView::class)
 		typeMap.register("registerView", RegisterView::class)
+        typeMap.register("shiftRegisterView", ShiftRegisterView::class)
 
 		typeMap.register("srFlipFlopView", SRFlipFlopView::class)
 		typeMap.register("dFlipFlopView", DFlipFlopView::class)
@@ -532,6 +536,7 @@ object AntaresViewModule : AbstractModule() {
         factory.register(SelectionDrawingStrategy.REPLACE, AsynchronousRAMView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, LookupTableView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, RegisterView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, ShiftRegisterView::class, selectedColorSelectionModelFactory)
 
 		factory.register(SelectionDrawingStrategy.REPLACE, RandomView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, BitExtenderView::class, selectedColorSelectionModelFactory)
@@ -739,6 +744,7 @@ object AntaresViewModule : AbstractModule() {
         repository.register(ASYNCHRONOUS_RAM, "library.element.AsynchronousRAM", { BaseModule.properties.getString(RAMView.PROP_ICON_PATH) }, AsynchronousRAMView::class)
 		repository.register(LUT, "library.element.LookupTable", { "/img/lut.png" }, LookupTableView::class)
         repository.register(REGISTER, Register.BASE_KEY, { "/img/register.png" }, RegisterView::class)
+        repository.register(SHIFT_REGISTER, ShiftRegister.BASE_KEY, { "/img/shift-register.png" }, ShiftRegisterView::class)
 
 		repository.register(RANDOM, "library.element.Random", { "/img/random.png" }, RandomView::class)
 		repository.register(BIT_EXTENDER, "library.element.BitExtender", { "/img/bitextender.png" }, BitExtenderView::class)
@@ -1003,6 +1009,7 @@ object AntaresViewModule : AbstractModule() {
             register(HelpId(AsynchronousRAMView::class.simpleName!!), HelpSource("$base/asynchronous-ram"))
 			register(HelpId(LookupTableView::class.simpleName!!), HelpSource("$base/lut"))
 			register(HelpId(RegisterView::class.simpleName!!), HelpSource("$base/register"))
+            register(HelpId(ShiftRegisterView::class.simpleName!!), HelpSource("$base/shift-register"))
 
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/bit-extender"))
