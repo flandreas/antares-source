@@ -47,18 +47,17 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 	private var brokenRefDesignError: DesignError? = null
 
 	/**
-	 * Connections read from the persistence store to ports that don't exist (yet): of a sub-circuit whose circuit is
-	 * missing, e.g. with its library, or a pin that its circuit no longer has. They are written back unchanged, so
-	 * that the connections come back when the circuit or pin does, e.g. after importing the library.
+	 * The wires that may end at a port that doesn't exist (yet), of a sub-circuit whose circuit is missing, e.g. with
+	 * its library. This net writes those connections back while the wires still end there, so that they come back with
+	 * the circuit. Shared with the nets split off this one, as each source only reports the ports of its own net.
 	 */
-	private val unresolvedPorts = mutableListOf<PortRef>()
+	private val unresolvedPortSources = mutableSetOf<UnresolvedPortSource>()
 
 	/** ---- [GraphElement] interface */
 
 	override val type: String get() = NetImpl.type
 	override val typeDesc: String? get() = NetImpl.typeDesc
-	override val designError: DesignError? get() =
-		brokenRefDesignError ?: Net.BROKEN_REF_DESIGN_ERROR.takeIf { unresolvedPorts.any { it.owner!!.designError == null } }
+	override val designError: DesignError? get() = brokenRefDesignError
 
 	/** ---- [Net] interface */
 
@@ -156,6 +155,7 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 
 	override fun splitOff(ports: Set<Port<T>>): Net<T> {
 		val newNet = cloneEmpty()
+		(newNet as? NetImpl<*>)?.unresolvedPortSources?.addAll(unresolvedPortSources)
 		this.ports
 			.filter { ports.contains(it) }
 			.forEach {
@@ -171,14 +171,14 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 			connect(port)
 		}
 		if (other is NetImpl<*>) {
-			unresolvedPorts.addAll(other.unresolvedPorts)
-			other.unresolvedPorts.clear()
+			unresolvedPortSources.addAll(other.unresolvedPortSources)
+			other.unresolvedPortSources.clear()
 		}
 	}
 
-	/** Forgets the unresolved connections to the ports of vertices that [predicate] matches, e.g. removed ones. */
-	fun removeUnresolvedPorts(predicate: (Vertice) -> Boolean) {
-		unresolvedPorts.removeAll { predicate(it.owner!!) }
+	/** Registers [source] as one that may report connections of this net to ports that don't exist (yet). */
+	fun addUnresolvedPortSource(source: UnresolvedPortSource) {
+		unresolvedPortSources.add(source)
 	}
 
 	override fun activateBrokenRefError() {
@@ -284,7 +284,8 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 
 	override fun write(writer: StoreWriter) {
 		super.write(writer)
-		val portRefs = _ports.map { PortRef(it.owner, it.portId) } + unresolvedPorts
+		val portRefs = _ports.map { PortRef(it.owner, it.portId) } +
+			unresolvedPortSources.flatMap { it.unresolvedPortsOf(this) }
 		if (portRefs.isNotEmpty()) {
 			writer.writeStorables("ports", portRefs.iterator())
 		}
@@ -331,11 +332,12 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 				weakOwnerCacheValid = false
 				port.connectTo(this)
 			} catch (_: NoSuchElementException) {
-				unresolvedPorts.add(PortRef(vertice, portId))
 				// If vertice has a DesignError, we assume that it is a SubGraphVerticeRef with a broken reference,
-				// and we can't connect this Net that Vertice
+				// and we can't connect this Net that Vertice. Its wires keep the connection, see UnresolvedPortSource.
+				// A pin that its circuit lost is dropped: its ID may be given to a new pin.
 				if (vertice.designError == null) {
 					LOG.warn("Couldn't resolve Port $portId of Vertice ${System.getClassName(vertice)}")
+					brokenRefDesignError = Net.BROKEN_REF_DESIGN_ERROR
 					BaseModule.eventBus.post(IssueImpl(
 						severity = IssueSeverity.Error,
 						name = Translations.getString("graph.designError.brokenPortRef.text"),
@@ -348,6 +350,11 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 	}
 
 	/** ---- [NetImpl] */
+
+	/** Reports the connections of a [Net] to ports that don't exist (yet), see [unresolvedPortSources]. */
+	fun interface UnresolvedPortSource {
+		fun unresolvedPortsOf(net: Net<*>): List<PortRef>
+	}
 
 	/** Used for storing references to the [Port]s of a [Net]: the port [portId] of [owner].*/
 	class PortRef(val owner: Vertice? = null, var portId: Int = -1) : AbstractStorable() {

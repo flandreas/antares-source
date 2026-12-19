@@ -1,6 +1,5 @@
 package io.antarescircuit.jabbah.graph.model.graph
 
-import io.antarescircuit.jabbah.graph.model.net.NetImpl
 import io.antarescircuit.jabbah.base.*
 import io.antarescircuit.jabbah.base.collection.ImmutableList
 import io.antarescircuit.jabbah.base.dsl.DslError
@@ -406,7 +405,6 @@ open class GraphImpl(
 	private fun handleVerticeRemoved(vertice: Vertice) {
 		vertice.getInputs().filter { it.net != null }.forEach { it.net!!.unconnect(it) }
 		vertice.getOutputs().filter { it.net != null }.forEach { it.net!!.unconnect(it) }
-		_elements.forEach { (it as? NetImpl<*>)?.removeUnresolvedPorts { owner -> owner === vertice } }
 	}
 
 	private fun getMaxId(): Int {

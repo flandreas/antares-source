@@ -1,6 +1,5 @@
 package io.antarescircuit.jabbah.graph.view.graph
 
-import io.antarescircuit.jabbah.graph.model.net.NetImpl
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.logger
 import io.antarescircuit.jabbah.draw.View
@@ -276,7 +275,6 @@ class GraphViewCopyPasteService(
 						net.unconnect(port)
 					}
 				}
-				(net as? NetImpl<*>)?.removeUnresolvedPorts { it !in viewed }
 			}
 	}
 

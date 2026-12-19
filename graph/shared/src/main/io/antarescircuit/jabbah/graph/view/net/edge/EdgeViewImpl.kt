@@ -150,14 +150,14 @@ open class EdgeViewImpl<T : Any>(
 	override val executionStroke: Stroke get() = stroke
 
 	/**
-	 * The ends read from the persistence store at a port that doesn't exist (yet), see [NetImpl]: written back while
-	 * that end stays unconnected or connected to the part only, so that the wire connects again when the port is back.
+	 * The ends read from the persistence store at a port of a part that has none, a sub-circuit whose circuit is
+	 * missing: written back, also to the net, while an open end of this wire still lies exactly there, so that the wire
+	 * connects again when the circuit is back. Passed on when the wire is split or joined.
 	 */
-	private val unresolvedEnds = mutableMapOf<String, VerticeViewRef>()
+	private val unresolvedEnds = mutableListOf<UnresolvedEnd>()
 
 	final override var origin: Connection<T>? = null
 		private set(value) {
-			forgetUnresolvedEnd("orig", value)
 			if (field != value) {
 				invalidate()
 				field = value
@@ -170,7 +170,6 @@ open class EdgeViewImpl<T : Any>(
 
 	final override var destination: Connection<T>? = null
 		private set(value) {
-			forgetUnresolvedEnd("dest", value)
 			if (field != value) {
 				invalidate()
 				field = value
@@ -636,6 +635,7 @@ open class EdgeViewImpl<T : Any>(
 
 	override fun split(index: Int, splitLocation: Point2D, edgeViewCreator: (NetView<T>) -> EdgeView<T>): EdgeView<T> =
 		EdgeViewSplitterJoiner.split(this, index, splitLocation, edgeViewCreator)
+			.also { (it as? EdgeViewImpl<T>)?.addUnresolvedEnds(unresolvedEnds) }
 
 	override fun join(
 		endpointType: EdgeViewEndpointType,
@@ -643,6 +643,7 @@ open class EdgeViewImpl<T : Any>(
 		otherEndpointType: EdgeViewEndpointType
 	): EdgeView<*> =
 		EdgeViewSplitterJoiner.join(this, endpointType, other, otherEndpointType)
+			.also { if (other is EdgeViewImpl<T>) addUnresolvedEnds(other.unresolvedEnds) }
 
 	override fun snap(x: Double, y: Double, outgoing: Boolean, snapManager: SnapManager?): EdgeViewSnapLocatorResult? =
 		EdgeViewSnapLocator.snap(this, x, y, outgoing, snapManager)
@@ -830,34 +831,54 @@ open class EdgeViewImpl<T : Any>(
 			writer.writeBoolean("arrow", true)
 		}
 
-		writeEnd(writer, "orig", origin)
-		writeEnd(writer, "dest", destination)
+		writeEnd(writer, "orig", origin, ORIGIN)
+		writeEnd(writer, "dest", destination, DESTINATION)
 
 		writer.writeBoolean("adjusted", layout.isAdjusted)
 		writer.writePoints("shape", "polylineShape", "points", polyline.getPoints(0, polyline.pointsCount))
 	}
 
-	/** Writes the end [connection], or the port it was read with while that port doesn't exist. */
-	private fun writeEnd(writer: StoreWriter, end: String, connection: Connection<T>?) {
-		val unresolved = unresolvedEnds[end]
-		val view = connection?.connectableView ?: unresolved?.view?.takeIf { it.parent != null && it.parent === parent } ?: return
-		writer.writeInt(end, writer.provideIdentity(view))
-		val port = connection?.port
+	/** Writes the end [connection], or the unresolved port that the open end at [endpointType] lies at. */
+	private fun writeEnd(writer: StoreWriter, end: String, connection: Connection<T>?, endpointType: EdgeViewEndpointType) {
+		if (connection == null) {
+			val unresolved = unresolvedEndAt(endpointType) ?: return
+			writer.writeInt(end, writer.provideIdentity(unresolved.view))
+			writer.writeInt("${end}Port", unresolved.portId)
+			return
+		}
+		writer.writeInt(end, writer.provideIdentity(connection.connectableView))
+		val port = connection.port
 		if (port != null) {
 			writer.writeInt("${end}Port", port.portId)
 			if (port.portType.isOutput) {
 				writer.writeBoolean("${end}PortOutput", true)
 			}
-		} else if (unresolved != null && unresolved.view === view) {
-			writer.writeInt("${end}Port", unresolved.portId!!)
 		}
 	}
 
-	/** Forgets the unresolved port at [end] once it is connected to something else. */
-	private fun forgetUnresolvedEnd(end: String, connection: Connection<T>?) {
-		if (connection != null && (connection.port != null || connection.connectableView !== unresolvedEnds[end]?.view)) {
-			unresolvedEnds.remove(end)
-		}
+	/** The unresolved port that the open end at [endpointType] lies exactly at, if any, see [unresolvedEnds]. */
+	private fun unresolvedEndAt(endpointType: EdgeViewEndpointType): UnresolvedEnd? {
+		if (unresolvedEnds.isEmpty() || parent == null || polyline.pointsCount == 0) return null
+		val connection = if (endpointType == ORIGIN) origin else destination
+		if (connection != null) return null
+		val point = if (endpointType == ORIGIN) polyline.getFirstPoint() else polyline.getLastPoint()
+		return unresolvedEnds.firstOrNull { it.view.parent === parent && it.view.location.add(it.offset).distance(point) < 1e-6 }
+	}
+
+	/** Takes over [ends], e.g. of the wire this one was split from. */
+	private fun addUnresolvedEnds(ends: List<UnresolvedEnd>) {
+		ends.forEach { if (it !in unresolvedEnds) unresolvedEnds.add(it) }
+		registerUnresolvedEnds()
+	}
+
+	/** Lets the net write the ports of [unresolvedEnds] too, see [NetImpl.UnresolvedPortSource]. */
+	private fun registerUnresolvedEnds() {
+		if (unresolvedEnds.isNotEmpty()) (model as? NetImpl<*>)?.addUnresolvedPortSource(unresolvedPortSource)
+	}
+
+	private val unresolvedPortSource = NetImpl.UnresolvedPortSource { net ->
+		if (net !== model) emptyList()
+		else listOfNotNull(unresolvedEndAt(ORIGIN), unresolvedEndAt(DESTINATION)).map { NetImpl.PortRef(it.view.vertice, it.portId) }
 	}
 
 	override fun read(reader: StoreReader) {
@@ -923,12 +944,15 @@ open class EdgeViewImpl<T : Any>(
 				try {
 					port = cv.getPort(ref.portId)
 				} catch (_: NoSuchElementException) {
+					// A pin that its circuit lost: dropped, as its ID may be given to a new pin
 					LOG.warn("Couldn't resolve Port ${ref.portId} to connect to EdgeView")
-					unresolvedEnds[reference.name!!] = ref.copy(view = cv)
 					return
 				}
-				// A part with a design error, e.g. a missing sub-circuit, has no ports: connect to the part only
-				if (port == null) unresolvedEnds[reference.name!!] = ref.copy(view = cv)
+				// A part with a design error, e.g. a missing sub-circuit, has no ports: remember where the end is
+				if (port == null && cv is VerticeView<*> && polyline.pointsCount > 0) {
+					val end = if ("orig" == reference.name) polyline.getFirstPoint() else polyline.getLastPoint()
+					unresolvedEnds.add(UnresolvedEnd(cv, ref.portId, end.subtract(cv.location)))
+				}
 			}
 
 			if (cv.isConnectable) {
@@ -945,11 +969,15 @@ open class EdgeViewImpl<T : Any>(
 
 	override fun resolutionDone() {
 		super<AbstractNetViewElement>.resolutionDone()
+		registerUnresolvedEnds()
 		invalidate()
 		styling.updateBoundingBox()
 	}
 
-	private data class VerticeViewRef(val verticeViewId: Int, val portId: Int?, val view: ConnectableView? = null)
+	private data class VerticeViewRef(val verticeViewId: Int, val portId: Int?)
+
+	/** The port [portId] of [view] that has none (yet), at [offset] from the location of [view]. */
+	private data class UnresolvedEnd(val view: VerticeView<*>, val portId: Int, val offset: Point2D)
 
 	/** ---- [AbstractGraphElementView] */
 
