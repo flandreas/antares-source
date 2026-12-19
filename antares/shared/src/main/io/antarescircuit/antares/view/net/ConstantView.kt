@@ -110,8 +110,7 @@ class ConstantView(
 		}
 
 		// Draw background
-		val color = Themes.get<DrawTheme>().background.color.deriveBackgroundTowardsTextColor()
-		context.g.color = transparent.applyTo(context.chooseBackground(backgroundColor))
+		context.g.color = getApplicableBackgroundColor(context)
 		context.g.fillRect(xInt, yInt, widthInt, heightInt)
 		context.g.stroke = BORDER_STROKE
 		context.g.color = transparent.applyTo(context.chooseForeground(foregroundColor))

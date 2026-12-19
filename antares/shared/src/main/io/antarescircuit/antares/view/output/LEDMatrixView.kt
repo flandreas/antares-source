@@ -275,7 +275,7 @@ class LEDMatrixView(
 		context.g.color = if (isExecute) {
 			Themes.get<AntaresTheme>().screen.backgroundColor
 		} else {
-			context.chooseBackground(backgroundColor)
+			getApplicableBackgroundColor(context)
 		}
 		context.g.fillRect(0, 0, width.toInt(), height.toInt())
 

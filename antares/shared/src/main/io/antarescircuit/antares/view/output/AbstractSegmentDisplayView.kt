@@ -209,7 +209,7 @@ abstract class AbstractSegmentDisplayView<T: AbstractSegmentDisplay<T>>(
 		context.g.color = if (isExecute) {
 			transparent.applyTo(Themes.get<AntaresTheme>().screen.backgroundColor)
 		} else {
-			context.chooseBackground(backgroundColor)
+			getApplicableBackgroundColor(context)
 		}
 		context.g.fillRect(0, 0, geom.width, geom.height)
 

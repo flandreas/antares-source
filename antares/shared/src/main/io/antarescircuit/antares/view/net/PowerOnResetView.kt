@@ -7,6 +7,7 @@ import io.antarescircuit.jabbah.edit.Look.SCALE
 import io.antarescircuit.jabbah.graph.view.OrientableRectangularVerticeView
 import io.antarescircuit.antares.view.port.AbstractAntaresPortView
 import io.antarescircuit.antares.view.port.DigitalPortView
+import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
 import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Path
@@ -121,7 +122,7 @@ class PowerOnResetView(
 	}
 
 	private fun drawBackground(context: DrawContext) {
-		context.g.color = transparent.applyTo(context.chooseBackground(backgroundColor))
+		context.g.color = getApplicableBackgroundColor(context)
 		context.g.fill(bounds)
 	}
 

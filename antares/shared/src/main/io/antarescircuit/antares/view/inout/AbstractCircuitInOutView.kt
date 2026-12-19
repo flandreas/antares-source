@@ -98,12 +98,6 @@ abstract class AbstractCircuitInOutView<T : CircuitInOut<*>>(
 			update()
 		}
 
-	protected val propertiesBackgroundColor get() = if (Look.FILL_BASIC_COMPONENTS) {
-		backgroundColor
-	} else {
-		styleProvider.getStyle(StyleType.BACKGROUND).color.backgroundColor
-	}
-
 	/** ----  UI properties */
 
 	var name: String?

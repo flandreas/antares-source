@@ -13,6 +13,7 @@ import io.antarescircuit.jabbah.draw.drawable.TransparentImpl
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.Graphics2D
 import io.antarescircuit.jabbah.draw.style.StyleProvider
+import io.antarescircuit.jabbah.draw.style.StyleType
 import io.antarescircuit.jabbah.draw.style.Themes
 import io.antarescircuit.jabbah.edit.*
 import io.antarescircuit.jabbah.edit.model.ComponentMessage
@@ -511,9 +512,14 @@ abstract class AbstractVerticeView<T : Vertice>(
 		return if (context.useContextColors) {
 			transparent.applyTo(context.color!!.backgroundColor)
 		} else {
-			transparent.applyTo(backgroundColor)
+			transparent.applyTo(propertiesBackgroundColor)
 		}
 	}
+
+	protected val propertiesBackgroundColor
+		get() = if (Look.FILL_BASIC_COMPONENTS) backgroundColor else styleProvider.getStyle(
+			StyleType.BACKGROUND
+		).color.backgroundColor
 
 	private fun isExecutionInfoDrawn(requiredBySystemSpeed: Boolean, isPausing: Boolean): Boolean =
 		requiredBySystemSpeed && model.waiting && isPausing && (this !is ControlView<*> || !this.isActiveControlView)

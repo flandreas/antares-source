@@ -4,7 +4,6 @@ import io.antarescircuit.jabbah.base.geom.MutableRectangularShape
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
 import io.antarescircuit.jabbah.draw.drawable.Orientable
 import io.antarescircuit.jabbah.draw.style.StyleProvider
-import io.antarescircuit.jabbah.draw.style.StyleType
 import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.graph.model.Vertice
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractRectangularVerticeView
@@ -46,9 +45,4 @@ open class OrientableRectangularVerticeView<T : Vertice>(
 
 		fun hInt(value: Int): Int = value * Look.SCALE
 	}
-
-	protected val propertiesBackgroundColor
-		get() = if (Look.FILL_BASIC_COMPONENTS) backgroundColor else styleProvider.getStyle(
-			StyleType.Companion.BACKGROUND
-		).color.backgroundColor
 }

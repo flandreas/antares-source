@@ -444,7 +444,7 @@ class DipSwitchView(
 			context.g.color = if (context.castedAppContext<GraphApplicationContext>()!!.showNetState) {
 				transparent.applyTo(context.choose(styleProvider.getStyle(StyleType.BACKGROUND).color).backgroundColor)
 			} else {
-				transparent.applyTo(context.choose(this@DipSwitchView.color).backgroundColor)
+				getApplicableBackgroundColor(context)
 			}
 			context.g.fillRect(x, y, width, height)
 
