@@ -60,9 +60,9 @@ class WiringTargetsTest : AbstractInputEventHandlerTest() {
 
 	@Test
 	fun shouldBranchEveryWireDraggedFromTheSamePin() {
-		// A circuit input fanned out to four gates stacked to its right, as for an ALU's operand
+		// A circuit input fanned out to five gates stacked to its right, as for an ALU's operand
 		val a = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("a", 0, 300))
-		val gates = listOf(150, 300, 450, 600).mapIndexed { i, y -> builder.addVerticeView(TestVerticeView("g$i", loc = Point2D(301, y))) }
+		val gates = listOf(150, 300, 450, 600, 750).mapIndexed { i, y -> builder.addVerticeView(TestVerticeView("g$i", loc = Point2D(301, y))) }
 
 		wire(a.output(), gates.first().input())
 		// Pressed on the wire right at the pin, where the junction of the first branches sits

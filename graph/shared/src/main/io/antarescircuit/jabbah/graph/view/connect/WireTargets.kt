@@ -127,7 +127,7 @@ internal object WireTargets {
 	/**
 	 * Returns the wire to branch off for a new wire from the connected pin [portView], and where: next to the pin on
 	 * its wire [edgeView] (see [branchPointNearPort]), or, if that wire ends in a junction too close to the pin to branch
-	 * before it (after earlier branches from the pin), on a wire going on from the junction.
+	 * before it (after earlier branches from the pin), on the wires going on from there, straight on first.
 	 */
 	fun branchNearPort(
 		edgeView: EdgeView<*>,
@@ -135,19 +135,34 @@ internal object WireTargets {
 		clearOfOtherNets: Boolean = false,
 		ignoredEdgeView: EdgeView<*>? = null
 	): Pair<EdgeView<*>, EdgeViewSnapLocatorResult>? {
-		branchPointNearPort(edgeView, portView, outgoing = false, clearOfOtherNets, ignoredEdgeView)?.let { return edgeView to it }
 		val atOrigin = edgeView.origin?.portView === portView
 		if (!atOrigin && edgeView.destination?.portView !== portView) return null
+		return branchNearEnd(edgeView, atOrigin, clearOfOtherNets, ignoredEdgeView, MAX_BRANCH_JUNCTIONS)
+	}
+
+	/** See [branchNearPort]: branches off [edgeView] next to its origin ([atOrigin]) or destination end. */
+	private fun branchNearEnd(
+		edgeView: EdgeView<*>,
+		atOrigin: Boolean,
+		clearOfOtherNets: Boolean,
+		ignoredEdgeView: EdgeView<*>?,
+		junctions: Int
+	): Pair<EdgeView<*>, EdgeViewSnapLocatorResult>? {
+		branchPointNearEnd(edgeView, atOrigin, outgoing = false, clearOfOtherNets, ignoredEdgeView)?.let { return edgeView to it }
+		if (junctions == 0) return null
 		val node = (if (atOrigin) edgeView.destination else edgeView.origin)?.connectableView as? NodeView<*> ?: return null
-		// The wire going straight on first, so that the branches line up
-		val pinDirection = edgeView.polyline.getPointList().let { if (atOrigin) it.takeLast(2) else it.take(2).reversed() }
-			.let { (a, b) -> Point2D(sign(b.x - a.x), sign(b.y - a.y)) }
+		// The direction going straight on through the junction
+		val straight = directionAt(edgeView, node).let { Point2D(0.0 - it.x, 0.0 - it.y) }
 		return node.getEdgeViews().filter { it !== edgeView && it !== ignoredEdgeView }
-			.sortedByDescending { next -> next.polyline.getPointList().let { if (next.origin?.connectableView === node) it.take(2) else it.takeLast(2).reversed() }
-				.let { (a, b) -> Point2D(sign(b.x - a.x), sign(b.y - a.y)) == pinDirection } }
-			.firstNotNullOfOrNull { next ->
-				branchPointNearEnd(next, next.origin?.connectableView === node, outgoing = false, clearOfOtherNets, ignoredEdgeView)?.let { next to it }
-			}
+			.sortedByDescending { directionAt(it, node) == straight }
+			.firstNotNullOfOrNull { branchNearEnd(it, it.origin?.connectableView === node, clearOfOtherNets, ignoredEdgeView, junctions - 1) }
+	}
+
+	/** The direction in which [edgeView] leaves [node], one of its ends. */
+	private fun directionAt(edgeView: EdgeView<*>, node: NodeView<*>): Point2D {
+		val points = edgeView.polyline.getPointList()
+		val (a, b) = if (edgeView.origin?.connectableView === node) points[0] to points[1] else points[points.size - 1] to points[points.size - 2]
+		return Point2D(sign(b.x - a.x), sign(b.y - a.y))
 	}
 
 	/** Like [branchPointNearPort], for the origin ([atOrigin]) or the destination end of [edgeView]. */
@@ -257,6 +272,9 @@ internal object WireTargets {
 
 	/** The stub that wires keep straight at a pin. */
 	private const val PIN_STUB = 2 * Look.GRID
+
+	/** How many junctions next to a pin [branchNearPort] passes to find room for a branch. */
+	private const val MAX_BRANCH_JUNCTIONS = 4
 
 	/** One grid step more than the stub that wires keep straight at a pin. */
 	private const val BRANCH_DISTANCE = 3 * Look.GRID
