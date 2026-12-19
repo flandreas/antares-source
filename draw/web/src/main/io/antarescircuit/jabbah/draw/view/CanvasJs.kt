@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.base.geom.Dimension2D
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
 import io.antarescircuit.jabbah.base.logger
+import io.antarescircuit.jabbah.draw.FocusManager
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.base.util.JsGlobal
 import io.antarescircuit.jabbah.draw.Canvas
@@ -141,7 +142,16 @@ class CanvasJs(
 		resize()
 
 		// Guarded like all browser callbacks: an error here must not stop the engine (see JsGlobal.guard)
-		events.addEventListener("mousedown", { JsGlobal.guard { pressed = true } })
+		events.addEventListener("mousedown", { JsGlobal.guard {
+			pressed = true
+			FocusManager.focusVisible = false
+		} })
+		events.addEventListener("keydown", { JsGlobal.guard {
+			if (!FocusManager.focusVisible) {
+				FocusManager.focusVisible = true
+				repaint()
+			}
+		} })
 		events.addEventListener("mouseup", { JsGlobal.guard { pressed = false } })
 		events.addEventListener("mousemove", { e -> JsGlobal.guard { mouseLocation = eventToCanvas(e.unsafeCast<WebMouseEvent>()) } })
 		events.addEventListener("mouseleave", { JsGlobal.guard { mouseLocation = Point2D(-1, -1) } })

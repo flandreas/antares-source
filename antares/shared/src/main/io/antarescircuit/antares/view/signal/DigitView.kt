@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.view.signal
 
+import io.antarescircuit.jabbah.draw.FocusManager
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
@@ -131,7 +132,7 @@ class DigitView(
 		    label.draw(context)
 	    }
 
-        if (hasFocus) {
+        if (hasFocus && FocusManager.focusVisible) {
             drawFocus(context, focusColor)
         }
 
