@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { closeAllMenus, focusActiveCanvas } from './Menu'
 import { t } from '../i18n/en/common'
 
@@ -244,7 +245,9 @@ export function DialogFrame({
 }) {
 	const cancel = () => closable && onCancel()
 	const ref = useModal<HTMLDivElement>(cancel)
-	return (
+	// On the page itself, so that dialogs opened from inside the editor's layout (which isolates its stacking) cover
+	// everything else, also toasts that were there before
+	return createPortal(
 		<div ref={ref} className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
 			<div className={`dialog${wide ? ' dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
 				<div className="dialog-header">
@@ -257,7 +260,8 @@ export function DialogFrame({
 				</div>
 				{children}
 			</div>
-		</div>
+		</div>,
+		document.body,
 	)
 }
 

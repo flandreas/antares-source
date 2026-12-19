@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type FocusEvent, type KeyboardEvent, type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Square } from 'lucide-react'
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import { remeasureCanvases } from '../core/canvasHost'
@@ -22,7 +22,8 @@ import { dialogs } from './Dialogs'
 import { MIN_SPEED, speedMeta, speedTooltip } from './features/simulation'
 import { t } from '../i18n/en/canvas'
 import { t as menus } from '../i18n/en/menus'
-import { formatPercent } from '../i18n'
+import { formatNumber, formatPercent } from '../i18n'
+import { showToast } from './Toasts'
 
 /**
  * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
@@ -86,19 +87,22 @@ function useOverlayInsets(area: MutableRefObject<HTMLElement | null>) {
 	}, [area])
 }
 
-/** Turns off the soft and scenario breakpoints that are on, then resumes. */
-/** The state shown in the simulation bar, and an explanation for its tooltip. */
-function runState(state: EditorState): { label: string; title?: string } {
+/**
+ * The state shown in the simulation bar: a short [label] (the bar keeps its width, see .sim-run-label), the [count]
+ * of clock cycles left that narrow bars show instead, and the full text with an explanation for its tooltip.
+ */
+function runState(state: EditorState): { label: string; count?: number; title?: string } {
 	const reason = state.pauseReason
 	if (state.stepping) {
 		if (state.stepTarget === 'breakpoint') return { label: t('runningToBreakpoint'), title: t('runningToBreakpointTitle') }
 		if (state.stepTarget === 'edge') return { label: t('stepping'), title: t('steppingTitle') }
-		const label = state.stepCyclesLeft > 1 ? t('steppingCycles', state.stepCyclesLeft) : t('stepping')
-		return { label, title: t('steppingCycleTitle') }
+		const cycles = state.stepCyclesLeft
+		if (cycles > 1) return { label: t('cyclesLeft', cycles), count: cycles, title: t('steppingCycles', cycles) }
+		return { label: t('stepping'), title: t('steppingCycleTitle') }
 	}
 	if (!state.paused) return { label: t('running') }
 	if (state.inBreakpoint || reason?.kind === 'breakpoint') return { label: t('atBreakpoint'), title: t('atBreakpointTitle') }
-	if (reason?.kind === 'issue') return { label: t('pausedOn', reason.text), title: t('pausedOnIssueTitle') }
+	if (reason?.kind === 'issue') return { label: t('pausedOn', reason.text), title: `${t('pausedOn', reason.text)}. ${t('pausedOnIssueTitle')}` }
 	if (reason?.kind === 'error') return { label: t('pausedInternalError'), title: t('pausedInternalErrorTitle') }
 	if (reason?.kind === 'settled') return { label: t('pausedSettled'), title: t('pausedSettledTitle') }
 	if (reason?.kind === 'step') {
@@ -146,13 +150,35 @@ const stepMenu = (): MenuEntry[] => [
 	{ label: t('stepEdge'), onSelect: () => engine.step('edge') },
 	'separator',
 	{ label: t('runCycles'), onSelect: () => void runCycles() },
-	{ label: t('runToBreakpoint'), onSelect: () => engine.step('breakpoint') },
+	{ label: t('runToBreakpoint'), onSelect: runToBreakpoint },
 ]
+
+/** Runs to the next breakpoint, or explains that there is none to stop at (it would run forever). */
+function runToBreakpoint() {
+	const sim = simulationApi.current()
+	if (sim && !sim.breakpointParts && !sim.options.softBreakpoints.checked && !sim.options.scenarioBreakpoints.checked) {
+		showToast({ text: t('noBreakpoints') })
+		return
+	}
+	engine.step('breakpoint')
+}
+
+/** When Shift+Tab was last pressed, to know that the focus came back to the canvas from the controls after it. */
+let shiftTabAt = -Infinity
+window.addEventListener('keydown', (e) => e.key === 'Tab' && e.shiftKey && (shiftTabAt = performance.now()), true)
+
+/** What a screen reader says about the state of a part (see `SimulationState.parts`). */
+function partStateText(state: string | null): string | null {
+	if (state === 'on') return t('partOn')
+	if (state === 'off') return t('partOff')
+	return state === null ? null : t('partValue', state)
+}
 
 /**
  * Operates the interactive parts of the simulated circuit from the keyboard: Tab and Shift+Tab go through them
- * (leaving the canvas after the last one, or before the first), Space presses the focused one like Enter does.
- * Returns the key handlers for the circuit canvas and what a screen reader announces.
+ * (leaving the canvas after the last one, or before the first, and coming back with Shift+Tab to the last one),
+ * Space presses the focused one like Enter does. Returns the handlers for the circuit canvas and what a screen reader
+ * announces: the focused part with its state, and then each change of its state.
  */
 function usePartKeyboard(simulating: boolean) {
 	const sim = useSimulationState()
@@ -193,10 +219,36 @@ function usePartKeyboard(simulating: boolean) {
 	const onKeyUp = (e: KeyboardEvent<HTMLCanvasElement>) => {
 		if (e.key === ' ') release()
 	}
-	const announcement = parts && parts.focused >= 0 && parts.label ? t('partFocused', parts.label, parts.focused + 1, parts.count) : ''
-	return { onKeyDown, onKeyUp, onBlur: release, announcement }
+	const onFocus = (e: FocusEvent<HTMLCanvasElement>) => {
+		canvas.current = e.currentTarget
+		const from = e.relatedTarget
+		const back = from instanceof Node && e.currentTarget.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING
+		if (!parts || parts.count === 0 || !back || performance.now() - shiftTabAt > 100) return
+		setFocused(parts.count - 1)
+		void simulationApi.focusPart(parts.count - 1)
+	}
+
+	const [announcement, setAnnouncement] = useState('')
+	const announced = useRef<{ index: number; state: string | null }>({ index: -1, state: null })
+	useEffect(() => {
+		const index = parts?.focused ?? -1
+		const previous = announced.current
+		announced.current = { index, state: parts?.state ?? null }
+		if (index < 0 || !parts?.label) {
+			setAnnouncement('')
+			return
+		}
+		const state = partStateText(parts.state)
+		if (index !== previous.index) {
+			setAnnouncement(t('partFocused', state ? `${parts.label}, ${state}` : parts.label, index + 1, parts.count))
+		} else if (state && parts.state !== previous.state) {
+			setAnnouncement(t('partChanged', parts.label, state))
+		}
+	}, [parts?.focused, parts?.label, parts?.state, parts?.count])
+	return { onKeyDown, onKeyUp, onFocus, onBlur: release, announcement }
 }
 
+/** Turns off the soft and scenario breakpoints that are on, then resumes. */
 async function continueWithoutBreakpoints() {
 	const options = simulationApi.current()?.options
 	for (const id of ['softBreakpoints', 'scenarioBreakpoints'] as const) {
@@ -375,6 +427,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				}}
 				onKeyUp={partKeys.onKeyUp}
 				onBlur={partKeys.onBlur}
+				onFocus={partKeys.onFocus}
 			/>
 			<div className="sr-only" aria-live="polite">
 				{partKeys.announcement}
@@ -474,11 +527,16 @@ export function CanvasArea({ state }: { state: EditorState }) {
 								<div className="sim-bar" role="toolbar" aria-label={t('simulation')}>
 									<span
 										className={`sim-run-state${state.paused ? ' paused' : ''}${state.pauseReason?.kind === 'error' ? ' failed' : ''}`}
-										title={run.title}
+										title={run.title ?? run.label}
 										role="status"
 									>
 										<span className="pulse" />
 										<span className="sim-run-label">{run.label}</span>
+										{run.count !== undefined && (
+											<span className="sim-run-count" aria-hidden="true">
+												{formatNumber(run.count)}
+											</span>
+										)}
 									</span>
 									{(state.inBreakpoint || (state.paused && state.pauseReason?.kind === 'breakpoint')) && (
 										<button
@@ -574,6 +632,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				</div>
 			)}
 
+			{state.circuit &&
+				!documentShown &&
+				canvasOverlays.map(({ id, component: Overlay }) => (
+					<ErrorBoundary key={id} label={t('thisOverlay')}>
+						<Overlay state={state} />
+					</ErrorBoundary>
+				))}
+			{/* After the overlays (the drawing tools), which come first with Tab */}
 			{state.circuit && (
 				<div className="canvas-overlay bottom-right zoom-controls">
 					<button type="button" className="icon-btn" onClick={() => engine.zoomOut()} title={t('zoomOut', formatShortcut('Mod+-'))}>
@@ -597,13 +663,6 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				</div>
 			)}
 
-			{state.circuit &&
-				!documentShown &&
-				canvasOverlays.map(({ id, component: Overlay }) => (
-					<ErrorBoundary key={id} label={t('thisOverlay')}>
-						<Overlay state={state} />
-					</ErrorBoundary>
-				))}
 			{!documentShown && <SideViews state={state} />}
 			{menu && (
 				<Menu

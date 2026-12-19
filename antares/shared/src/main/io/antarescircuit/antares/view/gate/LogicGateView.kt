@@ -17,6 +17,7 @@ import io.antarescircuit.antares.view.truthtable.TruthTableView
 import io.antarescircuit.jabbah.base.Properties
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.base.geom.Rotation
 import io.antarescircuit.jabbah.base.help.HelpId
 import io.antarescircuit.jabbah.base.help.HelpProvider
 import io.antarescircuit.jabbah.base.module.BaseModule
@@ -366,6 +367,20 @@ class LogicGateView(
 	}
 
 	override val internalLabelFont: Font get() = SymbolStyle.getSymbolFont(size, font)
+
+	/**
+	 * Places the upright symbol text (see init) where it appears in an unrotated gate: centred horizontally, in the
+	 * upper third of the gate as shown, rather than in the upper third of the unrotated box, which a rotation moves
+	 * to a side.
+	 */
+	override fun setInternalLabelLocation(location: Point2D) {
+		if (rotation == Rotation.R0 || internalLabelStyle != InternalLabelStyle.LARGE_CENTERED) {
+			return super.setInternalLabelLocation(location)
+		}
+		val shownHeight = if (rotation == Rotation.R180) height else width
+		val offset = rotation.inverse().rotatePoint(0.0, -shownHeight / 6)
+		super.setInternalLabelLocation(Point2D(x + width / 2 + offset.x, y + height / 2 + offset.y))
+	}
 
 	override val relativeExternalLabelLocation: Point2D get() =
 		Point2D(-AbstractAntaresPortView.LENGTH - width / 2, -height / 2 - LABEL_DIST)

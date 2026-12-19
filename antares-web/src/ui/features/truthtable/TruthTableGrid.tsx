@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { engine } from '../../../core/engine'
 import { truthTableApi, inputValue, outputValue, type CellValue, type TableData } from './api'
 import { RichName } from './RichName'
@@ -28,6 +28,9 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 	const [sel, setSel] = useState<Range | null>(null)
 	const drag = useRef<{ row: number; col: number; moved: boolean } | null>(null)
 	const grid = useRef<HTMLDivElement>(null)
+	const tableRef = useRef<HTMLTableElement>(null)
+	const id = useId()
+	const cellId = (row: number, col: number) => `${id}-${row}-${col}`
 	const inputs = table.inputs.length
 	const outputs = table.outputs.length
 	const rows = table.truncated ? Math.min(table.rows, table.outputs[0]?.values.length ?? 0) : table.rows
@@ -110,6 +113,9 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 		if (key === '0' || key === '1' || key === 'x') {
 			e.preventDefault()
 			fill(key.toUpperCase() as CellValue)
+		} else if (key === 'delete' || key === 'backspace') {
+			e.preventDefault()
+			fill('X')
 		} else if (key === ' ' || key === 'enter') {
 			e.preventDefault()
 			const r = norm(sel)
@@ -147,7 +153,7 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 
 	const onPointerDown = (e: PointerEvent, row: number, col: number) => {
 		if (e.button !== 0) return
-		grid.current?.focus({ preventScroll: true })
+		tableRef.current?.focus({ preventScroll: true })
 		if (e.shiftKey && sel) {
 			setSel({ ...sel, row2: row, col2: col })
 			return
@@ -174,21 +180,33 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 	})
 
 	const rowIndices = Array.from({ length: rows }, (_, i) => i)
+	// The table keeps the focus and points screen readers at the active cell, which is named with its row's inputs
+	const active = sel ? { row: sel.row2, col: sel.col2 } : null
+	const activeLabel = (row: number, col: number) =>
+		t(
+			'gridCellLabel',
+			table.outputs[col]?.name ?? '',
+			row,
+			table.inputs.map((name, i) => `${name}=${inputValue(table, i, row)}`).join(', '),
+			outputValue(table, col, row),
+		)
 	return (
-		<div
-			ref={grid}
-			className={`tt-grid${editable ? ' editable' : ''}`}
-			tabIndex={0}
-			onKeyDown={onKeyDown}
-			onFocus={(e) => {
-				// Keyboard focus shows where typing goes; a click selects its own cell
-				if (!sel && e.target === e.currentTarget && rows > 0 && outputs > 0 && e.currentTarget.matches(':focus-visible')) setSel(first)
-			}}
-			role="grid"
-			aria-label={t('truthTable')}
-			aria-readonly={!editable}
-		>
-			<table>
+		<div ref={grid} className={`tt-grid${editable ? ' editable' : ''}`}>
+			<table
+				ref={tableRef}
+				data-skip-target
+				tabIndex={0}
+				onKeyDown={onKeyDown}
+				onFocus={(e) => {
+					// Keyboard focus shows where typing goes; a click selects its own cell
+					if (!sel && e.target === e.currentTarget && rows > 0 && outputs > 0 && e.currentTarget.matches(':focus-visible')) setSel(first)
+				}}
+				role="grid"
+				aria-label={t('truthTable')}
+				aria-readonly={!editable}
+				aria-multiselectable
+				aria-activedescendant={active ? cellId(active.row, active.col) : undefined}
+			>
 				<thead>
 					<tr>
 						<th className="tt-index">#</th>
@@ -215,9 +233,13 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 							))}
 							{table.outputs.map((_, col) => {
 								const v = outputValue(table, col, row)
+								const isActive = active?.row === row && active.col === col
 								return (
 									<td
 										key={`o${col}`}
+										id={cellId(row, col)}
+										role="gridcell"
+										aria-label={isActive ? activeLabel(row, col) : undefined}
 										data-cell={`${row}:${col}`}
 										className={`tt-out v${v}${selected(row, col) ? ' selected' : ''}`}
 										onPointerDown={(e) => onPointerDown(e, row, col)}

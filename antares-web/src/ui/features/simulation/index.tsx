@@ -12,6 +12,7 @@ import { matches } from '../../commands'
 import { isTypingTarget } from '../../hooks'
 import { simulationApi, useSimulationState, type Choice, type SimulationOption, type SimulationState } from './api'
 import { t } from '../../../i18n/en/simulation'
+import { locale } from '../../../i18n'
 import './simulation.css'
 
 const circuitOpen = (state: EditorState) => !!state.circuit && !state.document
@@ -278,7 +279,7 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 	}, [simulating, state.circuit?.uuid])
 
 	if (!isCircuit || !sim) return null
-	const showTime = simulating && sim.options.simulationTime.checked && !!sim.time
+	const showTime = simulating && sim.options.simulationTime.checked && sim.time !== null
 	const showStatus = simulating && (showTime || sim.analog)
 
 	return (
@@ -315,7 +316,7 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 					{showTime && (
 						<div className="sim-status" title={t('simulationTime')}>
 							<Clock3 size={13} />
-							<span className="sim-time">{sim.time?.replace(/_/g, '\u2009')}</span>
+							<span className="sim-time">{formatSimulationTime(sim.time ?? 0)}</span>
 						</div>
 					)}
 					{sim.analog && <CurrentFlow flow={sim.currentFlow} />}
@@ -325,7 +326,23 @@ function SimulationStatus({ state }: DocumentEditorProps) {
 	)
 }
 
-/** Why options that apply when a simulation starts can't be changed while it runs. */
+const TIME_UNITS: [number, string][] = [
+	[1e9, 's'],
+	[1e6, 'ms'],
+	[1e3, 'µs'],
+	[1, 'ns'],
+]
+
+/** [ns] nanoseconds in the largest unit that fits, with about three significant digits, e.g. "48 s", "1.25 ms". */
+export function formatSimulationTime(ns: number): string {
+	const [factor, unit] = TIME_UNITS.find(([f]) => Math.abs(ns) >= f) ?? TIME_UNITS[TIME_UNITS.length - 1]
+	const value = ns / factor
+	const digits = value >= 100 || factor === 1 ? 0 : value >= 10 ? 1 : 2
+	const format = (timeFormats[digits] ??= new Intl.NumberFormat(locale, { maximumFractionDigits: digits }))
+	return `${format.format(value)}\u202f${unit}`
+}
+const timeFormats: Intl.NumberFormat[] = []
+
 
 function ToggleRow({
 	label,

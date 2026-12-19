@@ -27,6 +27,8 @@ export interface InputEvent {
 	dy?: number
 	/** Drag events: the HTML drag data types */
 	dataTransfer?: { types: string[] }
+	/** Mouse events made from touch input (see canvasHost's touchInput) */
+	touch?: boolean
 }
 
 /** Where a canvas gets bound in the Kotlin editor: the path of a bind method and arguments before the surface. */

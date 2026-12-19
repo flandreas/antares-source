@@ -13,6 +13,7 @@ const itemKinds: Record<ItemKind, string> = {
 export const en = {
 	// Command palette
 	menuNew: 'New',
+	newKeywords: 'new create add',
 	menuEdit: 'Edit',
 	menuView: 'View',
 	menuSimulation: 'Simulation',

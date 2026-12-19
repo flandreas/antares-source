@@ -450,6 +450,7 @@ class AntaresWebEditor(
 			io.antarescircuit.jabbah.draw.graphics.Color(74, 36, 24),
 			io.antarescircuit.jabbah.draw.graphics.Color(255, 196, 174)
 		)
+		installWebThemeStyles()
 		AntaresThemes.install(if (dark) DARK_THEME else LIGHT_THEME)
 
 		dataController = GraphDataViewController()
@@ -1029,8 +1030,10 @@ class AntaresWebEditor(
 			"stepTarget" to stepTarget
 			"stepCyclesLeft" to stepCyclesLeft
 			"pauseReason" to pauseReason?.let { r -> jObj { "kind" to r.kind; "text" to r.text } }
-			// A stop after a single step is just a pause
-			"inBreakpoint" to (scheduler.isInBreakpoint && !scheduler.isSingleStepMode)
+			// A stop after a single step is just a pause, unless the step wasn't done yet: running to a breakpoint, or
+			// through clock cycles that a breakpoint interrupted
+			"inBreakpoint" to (scheduler.isInBreakpoint &&
+				(!scheduler.isSingleStepMode || stepTarget == "breakpoint" || stepTarget == "cycle" && stepCyclesLeft > 0))
 			"speed" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed
 			"speedCategory" to frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeedCategory.toString()
 			"view" to (if (isSymbolView) "symbol" else "circuit")
@@ -1446,6 +1449,31 @@ class AntaresWebEditor(
 
 	fun setSpeed(speed: Int) = simulationGuarded {
 		frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.speed = speed.coerceIn(MIN_SPEED, SystemSpeed.MAX_SPEED)
+	}
+
+	/**
+	 * Styles of the canvas themes that match the page: tooltips like its popovers (instead of the desktop's yellow
+	 * bubbles), and a solid accent frame around the part that the keyboard operates.
+	 */
+	private fun installWebThemeStyles() {
+		val font = io.antarescircuit.antares.view.theme.AbstractAntaresThemeBuilder.TOOLTIP_FONT
+		val thin = io.antarescircuit.jabbah.draw.graphics.Stroke(1f)
+		val focus = io.antarescircuit.jabbah.draw.graphics.Stroke(3f)
+		fun color(r: Int, g: Int, b: Int) = io.antarescircuit.jabbah.draw.graphics.Color(r, g, b)
+		fun style(fg: io.antarescircuit.jabbah.draw.graphics.Color, bg: io.antarescircuit.jabbah.draw.graphics.Color? = null,
+			text: io.antarescircuit.jabbah.draw.graphics.Color? = null, stroke: io.antarescircuit.jabbah.draw.graphics.Stroke) =
+			io.antarescircuit.jabbah.draw.style.BasicStyle(
+				color = io.antarescircuit.jabbah.draw.graphics.CompositeColor(fg, bg ?: fg, text ?: fg),
+				stroke = stroke,
+				font = font,
+			)
+		// --border-strong, --bg-raised and --text, and --accent of styles/tokens.css
+		io.antarescircuit.antares.view.theme.AbstractAntaresLightThemeBuilder.lightTooltipStyle =
+			style(color(195, 201, 209), color(255, 255, 255), color(29, 35, 43), thin)
+		io.antarescircuit.antares.view.theme.AbstractAntaresLightThemeBuilder.lightFocusStyle = style(color(194, 65, 12), stroke = focus)
+		io.antarescircuit.antares.view.theme.DarculaThemeBuilder.tooltipStyle =
+			style(color(70, 74, 80), color(43, 45, 49), color(227, 229, 232), thin)
+		io.antarescircuit.antares.view.theme.DarculaThemeBuilder.focusStyle = style(color(240, 122, 67), stroke = focus)
 	}
 
 	/** ---- Saving */

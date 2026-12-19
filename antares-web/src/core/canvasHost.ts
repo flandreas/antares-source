@@ -366,7 +366,7 @@ function touchInput(
 	const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 	const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 	const mouse = (type: string, p: Point, buttons: number, detail = 1, button = 0) =>
-		send({ type, offsetX: p.x, offsetY: p.y, buttons, detail, button })
+		send({ type, offsetX: p.x, offsetY: p.y, buttons, detail, button, touch: true })
 	const cancelLongPress = () => {
 		clearTimeout(longPress)
 		longPress = 0

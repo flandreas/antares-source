@@ -37,12 +37,13 @@
 	--text-muted: #525b67;
 	/* Secondary text that still meets WCAG AA (4.5:1) on panels */
 	--text-faint: #687180;
-	--accent: #c8432f;
-	--accent-hover: #b13a28;
+	/* A warm orange-red, like selections on the canvas, kept clearly apart from the crimson of destructive actions */
+	--accent: #c2410c;
+	--accent-hover: #a8380a;
 	/* Filled accent buttons with white text */
-	--accent-fill: #c8432f;
-	--accent-fill-hover: #b13a28;
-	--accent-soft: #fbe9e6;
+	--accent-fill: #c2410c;
+	--accent-fill-hover: #a8380a;
+	--accent-soft: #fdecdf;
 	--accent-text: #ffffff;
 	/* Focus rings and keyboard selection use the accent, like selections on the canvas */
 	--focus: var(--accent);
@@ -52,9 +53,9 @@
 	--run-soft: #e2f4ea;
 	/* Warnings are also text (e.g. "2 issues"), so dark enough for 4.5:1 on panels */
 	--warn: #8f5d14;
-	--danger: #c53030;
+	--danger: #be123c;
 	/* Filled danger buttons with white text */
-	--danger-fill: #c53030;
+	--danger-fill: #be123c;
 	--shadow-pop: 0 8px 28px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08);
 	--shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
 	color-scheme: light;
@@ -73,19 +74,19 @@
 	--text: #e3e5e8;
 	--text-muted: #a1a7b0;
 	--text-faint: #959ca6;
-	--accent: #e0634d;
-	--accent-hover: #ea7561;
-	--accent-fill: #c4452f;
-	--accent-fill-hover: #b33d2a;
-	--accent-soft: #3a2622;
+	--accent: #f07a43;
+	--accent-hover: #f48b58;
+	--accent-fill: #c2410c;
+	--accent-fill-hover: #a8380a;
+	--accent-soft: #3b2619;
 	--accent-text: #ffffff;
 	--focus: var(--accent);
 	--run: #3cbf7f;
 	--run-fill: #1e8452;
 	--run-soft: #1d3329;
 	--warn: #d69e2e;
-	--danger: #ef6b6b;
-	--danger-fill: #c53a3a;
+	--danger: #fb7185;
+	--danger-fill: #be123c;
 	--shadow-pop: 0 10px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
 	--shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
 	color-scheme: dark;

@@ -68,6 +68,8 @@ function collect(state: EditorState): PaletteCommand[] {
 				shortcut: e.shortcut,
 				icon: e.icon,
 				enabled: !e.disabled,
+				// "New truth table" finds "New › Truth table…"
+				keywords: id === 'new' ? t('newKeywords') : undefined,
 				run: e.onSelect,
 			})
 		}
@@ -202,7 +204,16 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 						onKeyDown={onKeyDown}
 					/>
 				</div>
-				<div className="cmd-results" id="cmd-results" role="listbox" aria-label={t('results', matches.length)} tabIndex={0} onKeyDown={onKeyDown} ref={list}>
+				{/* Without results, the list is no listbox (one needs options) but says why it's empty */}
+				<div
+					className="cmd-results"
+					id="cmd-results"
+					role={matches.length > 0 ? 'listbox' : undefined}
+					aria-label={matches.length > 0 ? t('results', matches.length) : undefined}
+					tabIndex={0}
+					onKeyDown={onKeyDown}
+					ref={list}
+				>
 					{matches.length === 0 && <div className="empty-small">{t('noMatchingCommands', query.trim())}</div>}
 					{matches.map((c, i) => (
 						<div

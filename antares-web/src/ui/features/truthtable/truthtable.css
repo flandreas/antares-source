@@ -102,7 +102,7 @@
 .tt-tip,
 .tt-note {
 	margin: 0 0 var(--space-2);
-	color: var(--text-faint);
+	color: var(--text-muted);
 	font-size: var(--text-sm);
 }
 
@@ -126,8 +126,13 @@
 	overflow: auto;
 }
 
-.tt-grid:focus-visible {
+.tt-grid:has(> table:focus-visible) {
 	border-color: var(--focus);
+	box-shadow: 0 0 0 1px var(--focus);
+}
+
+.tt-grid > table {
+	outline: none;
 }
 
 .tt-grid table {

@@ -59,35 +59,39 @@ export const language: Language = (() => {
 	return pref === 'system' ? systemLanguage() : pref
 })()
 
-/** The locale for numbers and dates: the browser's if it's of the UI language, otherwise Swiss German or English. */
-export const locale: string = navigator.language?.toLowerCase().startsWith(language)
-	? navigator.language
-	: language === 'de'
-		? 'de-CH'
-		: 'en'
+/**
+ * The locale for numbers and dates: the browser's if it's of the UI language (e.g. de-CH, en-GB), otherwise the UI
+ * language's own (de, en), never the formats of another language.
+ */
+export const locale: string = navigator.language?.toLowerCase().startsWith(language) ? navigator.language : language
 
 let translations: Partial<Record<Area, Catalog>> = {}
 let loaded = language === 'en'
 
-/** Loads the UI language's catalogs of the page shell; called once before the UI renders. */
-export async function loadLanguage(): Promise<void> {
-	document.documentElement.lang = language
+/**
+ * Adds the German catalogs of [chunk] once it has loaded. The chunks load concurrently, so each merges into the
+ * translations as they are when it arrives (never into a copy taken before the wait, which would drop another
+ * chunk's catalogs that arrived meanwhile).
+ */
+async function addCatalogs(chunk: () => Promise<{ default: Partial<Record<Area, Catalog>> }>): Promise<void> {
+	if (language !== 'de') return
 	try {
-		if (language === 'de') translations = { ...(await import('./de/start')).default, ...translations }
+		const catalogs = (await chunk()).default
+		translations = { ...translations, ...catalogs }
 	} catch (e) {
 		console.warn('The translations could not be loaded, using English:', e)
 	}
+}
+
+/** Loads the UI language's catalogs of the page shell; called once before the UI renders. */
+export async function loadLanguage(): Promise<void> {
+	document.documentElement.lang = language
+	await addCatalogs(() => import('./de/start'))
 	loaded = true
 }
 
 /** Loads the UI language's catalogs of the editor, before its code runs (see ui/editorLoader.ts). */
-export async function loadEditorLanguage(): Promise<void> {
-	try {
-		if (language === 'de') translations = { ...translations, ...(await import('./de/editor')).default }
-	} catch (e) {
-		console.warn('The translations could not be loaded, using English:', e)
-	}
-}
+export const loadEditorLanguage = (): Promise<void> => addCatalogs(() => import('./de/editor'))
 
 /**
  * Returns the message lookup of [area], whose English catalog is [en]: `t(key, ...values)`. Falls back to English
@@ -104,7 +108,7 @@ export function translator<C extends Catalog>(area: Area, en: C) {
 
 const numberFormat = new Intl.NumberFormat(locale)
 
-/** [n] with the locale's digit grouping, e.g. 65’536 in Swiss German. */
+/** [n] with the locale's digit grouping, e.g. 65’536 in Swiss German, 65,536 in English. */
 export const formatNumber = (n: number): string => numberFormat.format(n)
 
 let percentFormat: Intl.NumberFormat | null = null

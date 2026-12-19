@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.CompositeColor
 import io.antarescircuit.jabbah.draw.graphics.DrawGraphicsModule
 import io.antarescircuit.jabbah.draw.style.BasicStyle
+import io.antarescircuit.jabbah.draw.style.Style
 import io.antarescircuit.jabbah.graph.view.style.EdgeStyle
 
 object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
@@ -90,6 +91,10 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 
 	private val FOCUS_STYLE = BasicStyle(color = FOCUS_COLOR, stroke = FOCUS_STROKE)
 
+	/** Tooltip and keyboard focus styles of the Darcula theme built from now on (the web editor uses its own). */
+	var tooltipStyle: Style = TOOLTIP_STYLE
+	var focusStyle: Style = FOCUS_STYLE
+
 	override fun build(): AntaresTheme {
 		return AntaresTheme(
 			name = name,
@@ -99,7 +104,7 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 			background = BACKGROUND_STYLE,
 			text = TEXT_STYLE,
 			figure = FIGURE_STYLE,
-			tooltip = TOOLTIP_STYLE,
+			tooltip = tooltipStyle,
 			highlight = HIGHLIGHT_STYLE,
 			vertice = VERTICE_STYLE,
 			edge = EDGE_STYLE,
@@ -115,7 +120,7 @@ object DarculaThemeBuilder : AbstractAntaresDarkThemeBuilder("Darcula") {
 			wordZero = WORD_ZERO_COLOR,
 			word = WORD_COLOR,
 			error = DARK_ERROR_COLOR,
-			focus = FOCUS_STYLE,
+			focus = focusStyle,
 			overlay = OVERLAY_COLOR,
 			screen = SCREEN_COLOR,
 			shadow = CompositeColor(SHADOW_COLOR, SHADOW_COLOR),

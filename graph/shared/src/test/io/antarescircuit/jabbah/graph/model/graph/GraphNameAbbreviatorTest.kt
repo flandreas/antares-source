@@ -39,9 +39,11 @@ class GraphNameAbbreviatorTest {
 	}
 
 	@Test
-	fun shouldUseFirstCharactersAsUppercase() {
+	fun shouldKeepLongSingleWordsReadable() {
+		assertEquals("Ampelsteuerung", GraphNameAbbreviator.abbreviate("Ampelsteuerung"))
+		assertEquals("Siebensegmentdekoder", GraphNameAbbreviator.abbreviate(" Siebensegmentdekoder "))
 		@Suppress("SpellCheckingInspection")
-		assertEquals("THI", GraphNameAbbreviator.abbreviate("Thisisaverylongword"))
+		assertEquals("Siebensegmentanz…", GraphNameAbbreviator.abbreviate("Siebensegmentanzeigetreiber"))
 	}
 
 	@Test
