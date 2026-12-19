@@ -61,19 +61,22 @@ class PinZoneDragTest : AbstractGraphViewEditingTest() {
 		}
 	}
 
-	/** A drag on an unselected wire next to a pin branches, although the press selects the wire first. */
+	/** A drag on a pin or its unselected wire next to it branches, although the press selects the wire first. */
 	@Test
 	fun shouldBranchWhenDraggingUnselectedWireNextToPin() {
 		val previousConnectMethod = CurrentConnectMethod.defaultMethod
 		CurrentConnectMethod.defaultMethod = ConnectMethod.AutoLayout
 		try {
 			val a = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("a", 0, 300))
-			val (g1, g2) = listOf(150, 450).map { y -> builder.addVerticeView(TestVerticeView("g$y", loc = Point2D(301, y))) }
-			val wire = builder.connect(a, g1)
+			val gates = listOf(150, 450, 600).map { y -> builder.addVerticeView(TestVerticeView("g$y", loc = Point2D(301, y))) }
+			val start = builder.connect(a, gates[0]).polyline.getFirstPoint()
 
-			drag(wire.polyline.getFirstPoint().addX(11.0), g2.getPortConnectionPoint(g2.model.getInput<Boolean>()))
-
-			assertSame(a.model.getOutput<Boolean>().net, g2.model.getInput<Boolean>().net)
+			// On the pin, then on the wire past it
+			for ((dx, gate) in listOf(3.0, 11.0).zip(gates.drop(1))) {
+				editor.view.selectionManager.deselectAll()
+				drag(start.addX(dx), gate.getPortConnectionPoint(gate.model.getInput<Boolean>()))
+				assertSame(a.model.getOutput<Boolean>().net, gate.model.getInput<Boolean>().net, "at $dx")
+			}
 		} finally {
 			CurrentConnectMethod.defaultMethod = previousConnectMethod
 		}

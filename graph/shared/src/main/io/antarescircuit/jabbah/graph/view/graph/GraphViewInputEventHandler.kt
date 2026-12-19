@@ -70,8 +70,8 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 					// A new wire dragged from a connected pin branches off its wire next to it; a click selects as usual.
 					// If the wire is selected with more, a drag moves the selection.
 					val edgeView = (drawableBag as GraphView).getEdgeView(portView.port)
-					val selection = context.editor.view.selectionManager
-					val movesSelection = edgeView != null && selection.selectionCount > 1 && selection.isSelected(edgeView)
+					val movesSelection = edgeView != null && WireTargets.wasSelected(edgeView, context) &&
+						context.editor.view.selectionManager.selectionCount > 1
 					if (edgeView != null && !movesSelection && WireTargets.branchNearPort(edgeView, portView) != null) {
 						branchOrSelectHandler.pin = portView
 						return branchOrSelectHandler

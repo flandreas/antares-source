@@ -63,25 +63,23 @@ internal object WireTargets {
 		return pin.takeIf { graphView.getNodeViews().none { it.contains(context.location) } }
 	}
 
-	/** The last press asked about in [wasSelected], its wire, and whether that was selected before the press. */
+	/** The last press asked about in [wasSelected], and whether the wires asked about were selected before it. */
 	private var press: MouseEvent? = null
-	private var pressedEdgeView: EdgeView<*>? = null
-	private var pressedSelected = false
+	private val pressSelected = mutableMapOf<EdgeView<*>, Boolean>()
 
 	/**
-	 * Whether [edgeView] is selected, or for a press of [context], whether it was before the press: the selection tool
-	 * hands a press on once more after selecting what it is on.
+	 * Whether [edgeView] is selected, or for a press of [context], whether it was before the press when first asked
+	 * (before the selection tool selects what the press is on and hands the press on once more).
 	 */
-	private fun wasSelected(edgeView: EdgeView<*>, context: EditInputEventContext): Boolean {
+	fun wasSelected(edgeView: EdgeView<*>, context: EditInputEventContext): Boolean {
 		val selected = context.editor.view.selectionManager.isSelected(edgeView)
 		val event = context.mouseEvent
 		if (event?.type != MouseEventType.PRESSED) return selected
-		if (event !== press || edgeView !== pressedEdgeView) {
+		if (event !== press) {
 			press = event
-			pressedEdgeView = edgeView
-			pressedSelected = selected
+			pressSelected.clear()
 		}
-		return pressedSelected
+		return pressSelected.getOrPut(edgeView) { selected }
 	}
 
 	/** The length of [edgeView] if it runs straight from [pin] to a junction at most [BRANCH_DISTANCE] away. */
