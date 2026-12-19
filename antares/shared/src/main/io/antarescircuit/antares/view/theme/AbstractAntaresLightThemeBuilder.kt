@@ -83,6 +83,10 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 		/** Optional predefined color override for light themes built from now on (e.g. a darker yellow for wires on web). */
 		var lightPredefinedColors: List<PredefinedColor>? = null
 
+		/** Optional tooltip and keyboard focus style overrides for light themes built from now on. */
+		var lightTooltipStyle: Style? = null
+		var lightFocusStyle: Style? = null
+
 		/** Optional detached-view overlay override for light themes built from now on. */
 		var lightOverlay: Color? = null
 
@@ -114,7 +118,7 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 			background = createBackgroundStyle(backgroundColor),
 			text = TEXT_STYLE,
 			figure = BasicStyle(color = objectColor, stroke = BOX_STROKE, font = FONT, shadow = true),
-			tooltip = TOOLTIP_STYLE,
+			tooltip = lightTooltipStyle ?: TOOLTIP_STYLE,
 			highlight = HIGHLIGHT_STYLE,
 			vertice = BasicStyle(color = objectColor, stroke = BOX_STROKE, font = FONT, shadow = true),
 			edge = EDGE_STYLE,
@@ -129,7 +133,7 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 			wordZero = WORD_ZERO_COLOR,
 			word = WORD_COLOR,
 			error = ERROR_COLOR,
-			focus = FOCUS_STYLE,
+			focus = lightFocusStyle ?: FOCUS_STYLE,
 			screen = SCREEN_COLOR,
 			softPinLabels = softPinLabels,
 		)

@@ -28,16 +28,18 @@ export interface SimulationState {
 	/** An analog circuit is open (current flow animation) */
 	analog: boolean
 	currentFlow: { speed: number; turbo: boolean; min: number; max: number }
-	/** The simulation time shown by the desktop's status bar, e.g. "1,250 ns", or null */
-	time: string | null
+	/** The simulated time in nanoseconds while simulating, otherwise null */
+	time: number | null
 	canResetTime: boolean
+	/** The simulated circuit (or one of its sub-circuits) has Breakpoint parts */
+	breakpointParts: boolean
 	/** Comma-separated IDs of the selected components */
 	selectedIds: string
 	/**
 	 * While simulating: the interactive parts that Tab goes through, the index of the one with the keyboard focus
-	 * (-1 for none) and its name
+	 * (-1 for none), its name and its state: "on", "off", the value of a wider input, or null if unknown
 	 */
-	parts: { count: number; focused: number; label: string | null }
+	parts: { count: number; focused: number; label: string | null; state: string | null }
 }
 
 const api = () => engine.api.simulation

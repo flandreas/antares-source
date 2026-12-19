@@ -2,7 +2,13 @@ package io.antarescircuit.antares.web
 
 import io.antarescircuit.antares.model.AntaresGraphTypes
 import io.antarescircuit.antares.view.analog.CurrentFlowAnimationSpeed
+import io.antarescircuit.antares.model.net.Break
+import io.antarescircuit.antares.model.signal.Bit
+import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.jabbah.base.Action
+import io.antarescircuit.jabbah.base.EmptyHierarchyVisitor
+import io.antarescircuit.jabbah.graph.model.vertice.AbstractInteractableVertice
+import io.antarescircuit.jabbah.graph.model.Vertice
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.Status
 import io.antarescircuit.jabbah.base.StatusType
@@ -32,8 +38,6 @@ import io.antarescircuit.jabbah.draw.FocusManager
 import io.antarescircuit.jabbah.draw.view.FocusDrawablePlayer
 import io.antarescircuit.jabbah.execution.actor.ActorInteractionContext
 import io.antarescircuit.jabbah.execution.actor.ActorView
-import io.antarescircuit.jabbah.graph.view.ControlView
-import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractSubGraphVerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.ControlViewVisibility
 
@@ -101,8 +105,8 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 
 	/**
 	 * Returns all options as JSON: `options` (name → `{checked, enabled}`), the selected `noise`, `conflict` and
-	 * `scenarioMode` with their choices, the analog `currentFlow` speed, the simulation `time` shown in the
-	 * desktop's status bar (or `null`), whether the execution time can be reset and the selected component IDs.
+	 * `scenarioMode` with their choices, the analog `currentFlow` speed, the simulation `time` in nanoseconds
+	 * (or `null` when not simulating), whether the simulated circuit has `breakpointParts`, whether the execution time can be reset and the selected component IDs.
 	 */
 	fun state(): String = ctx.guarded("null") {
 		val optionsJs = jObj {
@@ -129,13 +133,16 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		// Computed here instead of the desktop's status text, which isn't updated at the highest speeds
 		val executing = ctx.frame().applicationModeHolder.currentMode.isExecute()
 		// The next simulation starts at 0 again
-		if (!executing) timeOrigin = 0
-		val time = if (executing) shownTime() else null
+		if (!executing) {
+			timeOrigin = 0
+			breakpointParts = null
+		}
+		val time = if (executing) scheduler.executionTime - timeOrigin else null
 		val canResetTime = scheduler.isActive
 		val ids = selectedIds()
 		val parts = if (executing) parts() else emptyList()
 		val focused = parts.indexOfFirst { it.part.isFocusOwner }
-		val focusedLabel = parts.getOrNull(focused)?.let(::label)
+		val focusedPart = parts.getOrNull(focused)
 		toJson(jObj {
 			"options" to optionsJs
 			"noise" to noise
@@ -153,11 +160,13 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 			}
 			"time" to time
 			"canResetTime" to canResetTime
+			"breakpointParts" to (executing && hasBreakpointParts())
 			"selectedIds" to ids
 			"parts" to jObj {
 				"count" to parts.size
 				"focused" to focused
-				"label" to focusedLabel
+				"label" to focusedPart?.let(::label)
+				"state" to focusedPart?.let(::partState)
 			}
 		})
 	}
@@ -216,11 +225,6 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 	/** The scheduler time shown as 0 since [resetExecutionTime]. */
 	private var timeOrigin = 0L
 
-	private fun shownTime(): String {
-		val now = scheduler.executionTime
-		return "${io.antarescircuit.jabbah.base.StringUtils.formatLong(now - timeOrigin)} ns"
-	}
-
 	/** ---- Operating parts with the keyboard while simulating */
 
 	/** An interactive [part] and the component of the shown circuit that shows it (itself, or its sub-circuit). */
@@ -252,11 +256,60 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		return parts
 	}
 
-	private fun label(part: Part): String = when (val p = part.part) {
-		is ControlView<*> -> p.controlName
-		is VerticeView<*> -> listOfNotNull(p.model.type, p.model.name).distinct().joinToString(" ")
-		else -> ""
+	/**
+	 * What a screen reader calls [part]: its name, or its type numbered among the unnamed parts of that type next to
+	 * it ("Push Button 3"), after the sub-circuit whose control panel shows it ("Keyboard › Push Button 3").
+	 */
+	private fun label(part: Part): String {
+		val vertice = vertice(part.part) ?: return ""
+		val type = type(part.part)
+		val name = vertice.name?.takeIf { it.isNotBlank() } ?: run {
+			val alike = parts.filter { other ->
+				other.shownIn === part.shownIn && type(other.part) == type && vertice(other.part)?.name.isNullOrBlank()
+			}
+			if (alike.size > 1) "$type ${alike.indexOf(part) + 1}" else type
+		}
+		val panel = if (part.shownIn !== part.part) vertice(part.shownIn) else null
+		val panelName = panel?.let { it.name?.takeIf(String::isNotBlank) ?: it.type }
+		return if (panelName != null) "$panelName › $name" else name
 	}
+
+	/** The type shown to the user, e.g. "Push Button" for a switch working as one. */
+	private fun type(view: Any): String = (view as? Component)?.type ?: vertice(view)?.type.orEmpty()
+
+	/** The state of [part] for a screen reader: "on" or "off", or the value of a wider input, `null` if unknown. */
+	private fun partState(part: Part): String? =
+		when (val signal = (vertice(part.part) as? AbstractInteractableVertice<*>)?.signal) {
+			is Boolean -> if (signal) "on" else "off"
+			is DigitalSignal -> when {
+				signal.bitWidth.width > 1 -> signal.decimalString
+				signal.bitAt(0) == Bit.True -> "on"
+				signal.bitAt(0) == Bit.False -> "off"
+				else -> null
+			}
+			else -> null
+		}
+
+	private fun vertice(view: Any): Vertice? = (view as? GraphElementView<*>)?.model as? Vertice
+
+	/** ---- Breakpoints */
+
+	/** Whether the simulated circuit has Breakpoint parts, see [hasBreakpointParts]; `null` until looked up. */
+	private var breakpointParts: Boolean? = null
+
+	/** Whether the simulated circuit (also its sub-circuits) has Breakpoint parts; looked up once per simulation. */
+	private fun hasBreakpointParts(): Boolean = breakpointParts ?: run {
+		var found = false
+		panel.graphHierarchyController.rootGraphView?.graph?.accept(object : EmptyHierarchyVisitor() {
+			override fun visitEnter(node: Any): Boolean = !found
+
+			override fun visit(node: Any): Boolean {
+				if (node is Break) found = true
+				return !found
+			}
+		})
+		found
+	}.also { breakpointParts = it }
 
 	/**
 	 * Gives the focus to the interactive part with [index] (see [parts]) and brings it into view, or takes it away

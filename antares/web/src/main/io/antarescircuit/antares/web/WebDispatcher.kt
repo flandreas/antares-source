@@ -147,6 +147,10 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("zoomOut") { e.zoomOut() }
 	unit("zoomAt") { a -> e.zoomAt(a.dbl(0), a.dbl(1), a.dbl(2)) }
 	unit("panBy") { a -> e.panBy(a.dbl(0), a.dbl(1)) }
+	// Hover tooltips are off while fingers are used: a long press would show them along with the context menu
+	unit("setTouchInput") { a ->
+		io.antarescircuit.jabbah.base.module.BaseModule.properties.set(io.antarescircuit.jabbah.draw.view.TooltipHandler.PROP_TOOLTIPS_ENABLED, !a.bool(0))
+	}
 	str("itemUsages") { a -> e.itemUsages(a.str(0)) }
 	str("selectionBounds") { e.selectionBounds() }
 	str("selectForContextMenu") { a -> e.selectForContextMenu(a.dbl(0), a.dbl(1)) }
