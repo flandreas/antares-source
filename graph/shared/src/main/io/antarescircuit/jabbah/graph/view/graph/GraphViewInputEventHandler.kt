@@ -17,7 +17,6 @@ import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.connect.*
 import io.antarescircuit.jabbah.graph.view.connect.highlight.ConnectionPointHighlighter
 import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
-import io.antarescircuit.jabbah.graph.view.net.node.NodeView
 import io.antarescircuit.jabbah.graph.view.port.PortView
 
 /**
@@ -68,9 +67,12 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 						return reconnectDestinationConnector.handler
 					}
 				} else if (portView.port.isConnected) {
-					// A new wire dragged from a connected pin branches off its wire next to it; a click selects as usual
+					// A new wire dragged from a connected pin branches off its wire next to it; a click selects as usual.
+					// If the wire is selected with more, a drag moves the selection.
 					val edgeView = (drawableBag as GraphView).getEdgeView(portView.port)
-					if (edgeView != null && WireTargets.branchNearPort(edgeView, portView) != null) {
+					val selection = context.editor.view.selectionManager
+					val movesSelection = edgeView != null && selection.selectionCount > 1 && selection.isSelected(edgeView)
+					if (edgeView != null && !movesSelection && WireTargets.branchNearPort(edgeView, portView) != null) {
 						branchOrSelectHandler.pin = portView
 						return branchOrSelectHandler
 					}
@@ -86,13 +88,9 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 			}
 		}
 
-		if (context.mouseEvent?.isAltDown != true) {
-			val pin = when (drawable) {
-				is EdgeView<*> -> WireTargets.branchingPinNear(drawableBag as GraphView, drawable, context.location)
-				is NodeView<*> -> WireTargets.branchingPinOfJunction(drawable)
-				else -> null
-			}
-			if (pin != null) {
+		// A drag on a junction moves it, and one on a selected wire moves the selection
+		if (drawable is EdgeView<*>) {
+			WireTargets.branchingPinAt(drawable, context)?.let { pin ->
 				branchOrSelectHandler.pin = pin
 				return branchOrSelectHandler
 			}

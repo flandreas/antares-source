@@ -1,7 +1,6 @@
 package io.antarescircuit.jabbah.graph.view.net.edge
 
 import io.antarescircuit.jabbah.graph.view.connect.WireTargets
-import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.logger
@@ -48,8 +47,7 @@ class DragEdgeSegmentHandler : EdgeViewInputEventHandler() {
 	}
 
 	/** Next to a connected pin, the graph's handler takes over, where a drag branches off a new wire. */
-	private fun isNextToPin(context: EditInputEventContext): Boolean =
-		(edgeView!!.parent as? GraphView)?.let { WireTargets.branchingPinNear(it, edgeView!!, context.location) } != null
+	private fun isNextToPin(context: EditInputEventContext): Boolean = WireTargets.branchingPinAt(edgeView!!, context) != null
 
 	override fun mousePressed(context: EditInputEventContext): InputEventHandler<EditInputEventContext>? {
 		if (isNextToPin(context)) return null

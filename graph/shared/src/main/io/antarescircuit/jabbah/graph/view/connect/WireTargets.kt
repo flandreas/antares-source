@@ -1,6 +1,7 @@
 package io.antarescircuit.jabbah.graph.view.connect
 
 import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.edit.EditInputEventContext
 import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.graph.view.EdgeView
 import io.antarescircuit.jabbah.graph.view.EdgeViewSnapLocatorResult
@@ -50,12 +51,14 @@ internal object WireTargets {
 		return null
 	}
 
-	/** Returns the connected pin whose short wire ends at the junction [node], see [branchingPinNear]. */
-	fun branchingPinOfJunction(node: NodeView<*>): PortView<*>? =
-		node.getEdgeViews().firstNotNullOfOrNull { wire ->
-			val pin = (if (wire.destination?.connectableView === node) wire.origin else wire.destination)?.portView
-			pin?.takeIf { stubToJunctionLength(wire, it) != null && branchNearPort(wire, it) != null }
-		}
+	/**
+	 * Returns the pin that a drag from a press of [context] on [edgeView] starts a new wire from, see [branchingPinNear],
+	 * if it doesn't move: not with Alt, nor on a selected wire, which a drag moves with the selection.
+	 */
+	fun branchingPinAt(edgeView: EdgeView<*>, context: EditInputEventContext): PortView<*>? {
+		if (context.mouseEvent?.isAltDown == true || context.editor.view.selectionManager.isSelected(edgeView)) return null
+		return (edgeView.parent as? GraphView)?.let { branchingPinNear(it, edgeView, context.location) }
+	}
 
 	/** The length of [edgeView] if it runs straight from [pin] to a junction at most [BRANCH_DISTANCE] away. */
 	private fun stubToJunctionLength(edgeView: EdgeView<*>, pin: PortView<*>): Double? {

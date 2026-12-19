@@ -76,20 +76,20 @@ class WiringTargetsTest : AbstractInputEventHandlerTest() {
 
 	/**
 	 * Right of a pin with junctions next to it, a press on the pin, on whichever wire is next to it, or on its short
-	 * wire up to and on the first junction, branches.
+	 * wire up to the first junction, branches. (A drag on the junction itself moves it.)
 	 */
 	@Test
 	fun shouldBranchFromPinWithJunctionsNextToIt() {
 		val a = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("a", 0, 300))
-		val gates = listOf(300, 150, 450, 600, 750, 900, 1050, 1200).map { y -> builder.addVerticeView(TestVerticeView("g$y", loc = Point2D(301, y))) }
+		val gates = listOf(300, 150, 450, 600, 750, 900, 1050).map { y -> builder.addVerticeView(TestVerticeView("g$y", loc = Point2D(301, y))) }
 		wire(a.output(), gates[0].input())
 		wire(a.output().addX(13.0), gates[1].input())
 		wire(a.output().addX(13.0), gates[2].input())
 
 		val junction = builder.graphView.getNodeViews().minBy { it.location.x }.location
 		assertEquals(a.output().y, junction.y)
-		// Past the stub of two grid steps, up to and on the junction
-		listOf(0.0, 3.0, 15.0, junction.x - a.output().x - 5, junction.x - a.output().x).forEachIndexed { i, dx ->
+		// Past the stub of two grid steps, up to the junction
+		listOf(0.0, 3.0, 15.0, junction.x - a.output().x - 5).forEachIndexed { i, dx ->
 			wire(a.output().addX(dx), gates[3 + i].input())
 		}
 
