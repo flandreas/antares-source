@@ -16,7 +16,7 @@ export default {
 	pixels: (width, height) => `${formatNumber(width)} × ${formatNumber(height)} px`,
 	vector: 'Vektorgrafik, frei skalierbar',
 	colors: 'Farben',
-	currentTheme: (theme) => `Aktuelles Theme (${theme})`,
+	currentTheme: (theme) => `Aktuelles Design (${theme})`,
 	transparent: 'Transparenter Hintergrund',
 	fileName: 'Dateiname',
 	tooLarge: 'Das Bild ist zu gross. Wähle eine kleinere Grösse.',

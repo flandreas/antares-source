@@ -11,7 +11,9 @@ import io.antarescircuit.jabbah.draw.module.DrawModule
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
+import io.antarescircuit.jabbah.draw.style.Theme
 import io.antarescircuit.jabbah.draw.style.Themes
+import io.antarescircuit.antares.view.style.AntaresTheme
 import io.antarescircuit.jabbah.edit.model.text.HorizontalAlignment
 import io.antarescircuit.jabbah.edit.model.text.HorizontalAlignment.*
 import io.antarescircuit.jabbah.edit.model.text.Label
@@ -139,7 +141,9 @@ abstract class AbstractAntaresPortView<T: Any>(
 				c.g.color = transparent.applyTo(if (portLabelPosition == PortLabelPosition.EXTERNAL) {
 					c.choose(styleProvider.getStyle(GraphStyleType.EDGE).color).textColor
 				} else {
-					c.choose(c.styleColor(styleProvider.getStyle(StyleType.FIGURE).color).deriveTextTowardsBackgroundColor()).textColor
+					val figure = c.styleColor(styleProvider.getStyle(StyleType.FIGURE).color)
+					val soft = (Themes.get<Theme>() as? AntaresTheme)?.softPinLabels != false
+					c.choose(if (soft) figure.deriveTextTowardsBackgroundColor() else figure).textColor
 				})
 				portLabel?.draw(c)
 			}

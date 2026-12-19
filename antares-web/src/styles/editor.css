@@ -1361,6 +1361,13 @@ main.canvas-area:focus {
 	overflow: hidden;
 }
 
+.inspector-tab-list {
+	display: flex;
+	align-items: center;
+	gap: inherit;
+	align-self: stretch;
+}
+
 .inspector .inspector-tabs button,
 .tabs-measure > * {
 	flex: none;
@@ -1467,7 +1474,14 @@ main.canvas-area:focus {
 	color: var(--text-muted);
 	font-size: var(--text-sm);
 	line-height: 1.25;
-	overflow-wrap: anywhere;
+	/* Long (German) words break at syllables with a hyphen, not anywhere */
+	hyphens: auto;
+	overflow-wrap: break-word;
+}
+
+/* German labels are longer */
+:lang(de) .prop-row:not(.stacked, .inline) {
+	grid-template-columns: 120px 1fr;
 }
 
 .prop-control {

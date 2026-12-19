@@ -106,3 +106,8 @@ const numberFormat = new Intl.NumberFormat(locale)
 
 /** [n] with the locale's digit grouping, e.g. 65’536 in Swiss German. */
 export const formatNumber = (n: number): string => numberFormat.format(n)
+
+let percentFormat: Intl.NumberFormat | null = null
+/** Formats [fraction] (1 = 100 %) as a whole percentage in the UI's locale, e.g. "87 %" in German. */
+export const formatPercent = (fraction: number): string =>
+	(percentFormat ??= new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })).format(fraction)

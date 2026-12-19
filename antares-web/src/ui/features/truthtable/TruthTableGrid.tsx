@@ -79,9 +79,18 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 		return lines.join('\n')
 	}
 
+	const first: Range = { row1: 0, col1: 0, row2: 0, col2: 0 }
+
 	const onKeyDown = (e: KeyboardEvent) => {
-		if (!sel) return
 		const key = e.key.toLowerCase()
+		if (!sel) {
+			// Reached with Tab: the first key selects the first output cell, so arrows and values work at once
+			if (rows > 0 && outputs > 0 && !e.metaKey && !e.ctrlKey && /^(arrow\w+|[01x ]|enter)$/.test(key)) {
+				e.preventDefault()
+				select(first)
+			}
+			return
+		}
 		const mod = e.metaKey || e.ctrlKey
 		const move = (dr: number, dc: number) => {
 			e.preventDefault()
@@ -171,6 +180,10 @@ export function TruthTableGrid({ table, editable = false }: { table: TableData; 
 			className={`tt-grid${editable ? ' editable' : ''}`}
 			tabIndex={0}
 			onKeyDown={onKeyDown}
+			onFocus={(e) => {
+				// Keyboard focus shows where typing goes; a click selects its own cell
+				if (!sel && e.target === e.currentTarget && rows > 0 && outputs > 0 && e.currentTarget.matches(':focus-visible')) setSel(first)
+			}}
 			role="grid"
 			aria-label={t('truthTable')}
 			aria-readonly={!editable}

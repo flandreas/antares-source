@@ -4,7 +4,10 @@ import io.antarescircuit.antares.AntaresApplication
 import io.antarescircuit.antares.model.AntaresGraphTypes
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.edit.SnapResult
+import io.antarescircuit.jabbah.base.Language
+import io.antarescircuit.jabbah.base.System
 import io.antarescircuit.jabbah.base.Translations
+import io.antarescircuit.jabbah.base.module.BaseModuleJs
 import io.antarescircuit.jabbah.base.UUID
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.richtext.RichText
@@ -59,6 +62,20 @@ internal class WebLibrary(
 
 	private fun plainName(item: LibraryItem): String = displayName(item.name.value)
 
+	/**
+	 * The English name of [item] if the UI shows another one, so that the palette search finds components by their
+	 * English names too (as in most tutorials), or `null`.
+	 */
+	private fun englishName(item: LibraryItem): String? {
+		if (System.currentLanguage() == Language.English) return null
+		val text = when (item) {
+			is BaseLibraryElement -> LibraryModule.baseLibraryElementRepository.getTranslationKey(item.id)
+				?.let { (BaseModuleJs.translationService as? StaticTranslationServiceJs)?.englishString("$it.name") }
+			else -> item.name.getOptionalTranslation(Language.English)
+		} ?: return null
+		return displayName(text).takeIf { it.isNotBlank() && it != plainName(item) }
+	}
+
 	/** ---- Palette */
 
 	/** The palette of the last [palette] call, kept until libraries change, because the UI re-reads it after every change. */
@@ -92,6 +109,7 @@ internal class WebLibrary(
 			if (children.isEmpty()) null else jObj {
 				"kind" to "folder"
 				"name" to plainName(item)
+				englishName(item)?.let { "en" to it }
 				"children" to jArr(children)
 			}
 		}
@@ -102,6 +120,7 @@ internal class WebLibrary(
 				"kind" to (if (item is ContainerLibraryElement) "circuit" else "component")
 				"key" to key
 				"name" to plainName(item)
+				englishName(item)?.let { "en" to it }
 				"type" to item.graphType.toString()
 			}
 		}

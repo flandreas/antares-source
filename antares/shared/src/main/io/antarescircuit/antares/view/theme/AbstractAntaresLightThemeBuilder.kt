@@ -103,7 +103,8 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 	protected fun standardForColor(
 		objectColor: CompositeColor,
 		backgroundColor: CompositeColor = BACKGROUND_COLOR,
-		referenceColors: List<ReferenceColor> = DrawTheme.DEF_REF_COLORS
+		referenceColors: List<ReferenceColor> = DrawTheme.DEF_REF_COLORS,
+		softPinLabels: Boolean = true,
 	): AntaresTheme {
 		return AntaresTheme(
 			name = name,
@@ -129,7 +130,8 @@ abstract class AbstractAntaresLightThemeBuilder(name: String) : AbstractAntaresT
 			word = WORD_COLOR,
 			error = ERROR_COLOR,
 			focus = FOCUS_STYLE,
-			screen = SCREEN_COLOR
+			screen = SCREEN_COLOR,
+			softPinLabels = softPinLabels,
 		)
 	}
 }

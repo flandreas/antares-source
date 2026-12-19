@@ -20,7 +20,9 @@ export const en = {
 	importCsv: 'Import CSV…',
 	exportCsv: 'Export CSV',
 	createCircuit: 'Create circuit…',
-	tableTip: 'Click an output to cycle 0, 1 and X (don’t care). Drag to select; type 0, 1 or X to fill, ⌘C/⌘V to copy and paste.',
+	tableTip: (copy: string, paste: string) =>
+		`Click an output to cycle 0, 1 and X (don’t care). Drag to select; type 0, 1 or X to fill, ${copy}/${paste} to copy and paste.`,
+	tableTipTouch: 'Tap an output to cycle 0, 1 and X (don’t care).',
 	readOnly: 'Read-only.',
 	minimizedExpressions: 'Minimized expressions',
 	saveAsExpressions: 'Save as expressions…',

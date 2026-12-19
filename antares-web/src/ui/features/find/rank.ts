@@ -7,6 +7,10 @@ export interface Rankable {
 	enabled: boolean
 	/** Listed only when searching, e.g. components to place */
 	searchOnly?: boolean
+	/** Other names that find it, e.g. a component's English name in the German UI (see [componentAliases]) */
+	aliases?: string[]
+	/** More words matched like [path], but not shown, e.g. the English name of a component's folder */
+	keywords?: string
 }
 
 /** Whether a palette folder is the "Frequently used" one (which repeats components of other folders). */
@@ -15,6 +19,38 @@ export const isFrequentFolder = (name: string) => /^(frequently|häufig)/i.test(
 const words = (text: string) => text.trim().toLowerCase().split(/\s+/).filter(Boolean)
 
 const nameWords = (name: string) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+/** [text] without hyphens, spaces and other separators, so "Flip-Flop", "flip flop" and "Flipflop" match. */
+const compact = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, '')
+
+/** Common names and abbreviations of components that their names don't contain, by a pattern of the English name. */
+const ALIASES: Array<[RegExp, string]> = [
+	[/demultiplexer/i, 'demux'],
+	[/\bmultiplexer/i, 'mux'],
+	[/flip-?flop|latch/i, 'ff flipflop'],
+	[/^combiner$/i, 'merge bundle join bündel zusammenführen'],
+	[/splitter/i, 'split bus'],
+	[/7-segment/i, 'seven segment siebensegment'],
+	[/16-segment/i, 'sixteen segment sechzehnsegment'],
+	[/^switch$|push button|dip switch/i, 'schalter toggle button'],
+	[/^clock$/i, 'takt oscillator'],
+	[/^circuit (input|output)$/i, 'pin port io'],
+	[/exclusive or/i, 'exor eor'],
+	[/^led$/i, 'lamp light lampe'],
+]
+
+/**
+ * Other names that find a component: its English name (when the UI shows another) and common abbreviations, e.g.
+ * "MUX" for a multiplexer or "Merge" for the combiner. Shared by the palette's search and the command search.
+ */
+export function componentAliases(name: string, english?: string): string[] {
+	const aliases = english && english !== name ? [english] : []
+	for (const [pattern, words] of ALIASES) if (pattern.test(english ?? name)) aliases.push(words)
+	return aliases
+}
+
+/** The first score of fuzzy matches */
+const FUZZY = 6
 
 /** Whether the letters of [word] occur in [text] in order. */
 function isSubsequence(word: string, text: string): boolean {
@@ -29,26 +65,35 @@ function isSubsequence(word: string, text: string): boolean {
  * occur in order.
  */
 function score(c: Rankable, ws: string[], joined: string): number | null {
-	const name = c.label.toLowerCase()
-	const path = c.path.toLowerCase()
+	let best = nameScore(c.label.toLowerCase(), `${c.path} ${c.keywords ?? ''}`.toLowerCase(), ws, joined)
+	for (const alias of c.aliases ?? []) {
+		const s = nameScore(alias.toLowerCase(), '', ws, joined)
+		// An alias is as good as the name, except for fuzzy matches, which would find too much in lists of words
+		if (s !== null && s < FUZZY && (best === null || s < best)) best = s
+	}
+	return best
+}
+
+function nameScore(name: string, path: string, ws: string[], joined: string): number | null {
 	const parts = nameWords(name)
 	const acronym = parts.map((w) => w[0]).join('')
 	if (name === joined) return 0
 	if (name.startsWith(joined)) return 1
 	// Every query word starts a word of the name, e.g. "flip d" for "D flip-flop"
 	if (ws.every((w) => parts.some((p) => p.startsWith(w)))) return 2
-	if (ws.every((w) => name.includes(w))) return 3
+	if (ws.every((w) => name.includes(w)) || compact(name).includes(compact(joined))) return 3
 	if (ws.length === 1 && acronym.startsWith(ws[0])) return 4
 	if (ws.every((w) => name.includes(w) || path.includes(w) || acronym.startsWith(w))) return 5
 	// Fuzzy: better when each word's first letter starts a word of the name
-	if (ws.every((w) => isSubsequence(w, name))) return ws.every((w) => parts.some((p) => p[0] === w[0])) ? 6 : 7
+	if (ws.every((w) => isSubsequence(w, name))) return ws.every((w) => parts.some((p) => p[0] === w[0])) ? FUZZY : FUZZY + 1
 	return null
 }
 
 /**
  * The commands matching [query], best first. Within one match quality, enabled commands come before disabled ones and
- * components to place before menu commands (typing a part's name usually means placing it). Without a query, the
- * commands that aren't search-only, those that can run now first.
+ * components to place before menu commands (typing a part's name usually means placing it). Fuzzy matches are only
+ * listed when nothing matches better. Without a query, the commands that aren't search-only, those that can run now
+ * first.
  */
 export function rankCommands<T extends Rankable>(commands: T[], query: string): T[] {
 	const ws = words(query)
@@ -59,7 +104,9 @@ export function rankCommands<T extends Rankable>(commands: T[], query: string): 
 		const s = score(c, ws, joined)
 		if (s !== null) scored.push([c, s * 4 + (c.enabled ? 0 : 2) + (c.searchOnly ? 0 : 1)])
 	}
-	return scored.sort((a, b) => a[1] - b[1]).map(([c]) => c)
+	scored.sort((a, b) => a[1] - b[1])
+	const exact = scored.filter(([, s]) => s < FUZZY * 4)
+	return (exact.length > 0 ? exact : scored).map(([c]) => c)
 }
 
 /** Makes the ids of [commands] unique (they are React keys), keeping the first occurrence's id. */

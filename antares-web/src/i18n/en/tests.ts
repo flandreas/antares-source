@@ -86,7 +86,7 @@ export const en = {
 	allIgnored: (n: number) => `All ${n} test cases are ignored.`,
 	staleText: 'The circuit or its tests were edited since this run. Run the tests again for current results.',
 	testResults: 'Test results',
-	allVectorsPassed: (n: number) => `All ${vectors(n)} passed`,
+	allVectorsPassed: (n: number) => (n === 1 ? 'The test vector passed' : `All ${vectors(n)} passed`),
 	someVectorsFailed: (failed: number, n: number) => `${failed} of ${vectors(n)} failed`,
 	propagation: (ns: number) => `Propagation ${ns} ns`,
 	runBlock: 'Run block',
@@ -122,7 +122,8 @@ export const en = {
 	deleteStep: 'Delete step',
 	deleteScenario: 'Delete scenario',
 	deleteStepQuestion: (step: string, scenario: string) => `Delete the step “${step}” of “${scenario}”?`,
-	deleteScenarioQuestion: (scenario: string, steps: number) => `Delete the scenario “${scenario}” and its ${steps} steps?`,
+	deleteScenarioQuestion: (scenario: string, steps: number) =>
+		`Delete the scenario “${scenario}” and its ${steps === 1 ? 'step' : `${steps} steps`}?`,
 	step: 'Step',
 	activeMarked: 'The scenario and step detected in the running simulation are marked.',
 	noScenariosYet: 'No scenarios yet',

@@ -264,7 +264,7 @@ abstract class AbstractSwitchView<T : AbstractSwitch<T>>(
 	protected open val circleRadius: Double get() = DEF_CIRCLE_RADIUS
 
 	override fun drawFocus(context: DrawContext) {
-		if (isFocusOwner) {
+		if (showsFocus) {
 			context.g.color = transparent.applyTo(Themes.get<AntaresTheme>().focus.color.foregroundColor)
 			context.g.stroke = Themes.get<AntaresTheme>().focus.stroke
 			context.g.draw(bounds)

@@ -367,6 +367,11 @@ textarea.input {
 	font-variant-numeric: tabular-nums;
 }
 
+/* The highlighted row's background needs the darker text for 4.5:1 */
+.menu-item.active .menu-shortcut {
+	color: var(--text-muted);
+}
+
 .menu-separator {
 	height: 1px;
 	margin: 4px 6px;

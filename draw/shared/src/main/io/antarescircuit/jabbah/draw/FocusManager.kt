@@ -10,6 +10,9 @@ interface Focusable {
 	/** Determines whether this [Focusable] currently has the focus.*/
 	val isFocusOwner: Boolean get() = FocusManager.focusOwner === this
 
+	/** Whether this [Focusable] draws its focus frame: it has the focus, and [FocusManager.focusVisible]. */
+	val showsFocus: Boolean get() = isFocusOwner && FocusManager.focusVisible
+
     /**
      * Returns `true` if this [Focusable] can consume the specified [KeyEvent].
      * Used for deciding whether top-level window accelerator key events should be intercepted
@@ -44,6 +47,12 @@ interface Focusable {
  * [Drawable] focus management is only active when in execution mode.
  */
 object FocusManager {
+
+	/**
+	 * Whether the focus owner shows its focus frame. Always on the desktop; the web turns it off on pointer input and
+	 * on again on key input (like CSS `:focus-visible`), so a tapped switch doesn't keep a frame.
+	 */
+	var focusVisible: Boolean = true
 
     /** The [Drawable] that currently has the focus, if any.*/
     var focusOwner: Focusable? = null

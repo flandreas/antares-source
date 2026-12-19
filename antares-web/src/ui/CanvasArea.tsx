@@ -13,13 +13,15 @@ import { wiringHints } from './wiring'
 import { useConnectMethod } from './preferenceStore'
 import { canvasContextActions, canvasOverlays, canvasTopItems, documentEditors } from './features/registry'
 import { documentationMenuEntries } from './features/docs'
-import { memoryMenuEntries } from './features/memory'
+import { memoryContentsEntryAt, memoryMenuEntries } from './features/memory'
 import { selectionHelpEntries } from './features/help'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useInlineTextEditor } from './InlineTextEditor'
 import { simulationApi } from './features/simulation/api'
 import { MIN_SPEED, speedMeta, speedTooltip } from './features/simulation'
 import { t } from '../i18n/en/canvas'
+import { t as menus } from '../i18n/en/menus'
+import { formatPercent } from '../i18n'
 
 /**
  * Plays a short zoom-in transition on the canvas when entering a sub-circuit, and a zoom-out when leaving it, instead
@@ -49,6 +51,8 @@ function overlayInsets(area: HTMLElement): { top: number; left: number } {
 		const overlay = area.querySelector(`:scope > ${selector}`)
 		if (!overlay) return 0
 		const rect = overlay.getBoundingClientRect()
+		// A single button (the phone's collapsed drawing tools) may cover content; a strip of tools takes a column
+		if (side === 'right' && rect.height < 2 * rect.width) return 0
 		return Math.max(0, (side === 'bottom' ? rect.bottom - bounds.top : rect.right - bounds.left) + INSET_MARGIN)
 	}
 	return { top: edge(INSET_OVERLAYS.top, 'bottom'), left: edge(INSET_OVERLAYS.left, 'right') }
@@ -112,7 +116,7 @@ async function continueWithoutBreakpoints() {
  * What a context menu is for (see `AntaresWebEditor.selectForContextMenu`): the selection, the empty canvas, or while
  * simulating a sub-circuit or anything else.
  */
-type MenuTarget = 'component' | 'canvas' | 'subCircuit' | 'simulation'
+type MenuTarget = 'component' | 'canvas' | 'subCircuit' | 'memory' | 'simulation'
 
 interface ContextMenuAt {
 	/** Where it opened on the page */
@@ -166,23 +170,30 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	}, [issuePause])
 
 	const contextMenu = ({ target, canvas }: ContextMenuAt): MenuEntry[] => {
-		const entry = (id: string): MenuEntry => {
+		const entry = (id: string, label?: string): MenuEntry => {
 			const c = command(id)
-			return { label: c.label, shortcut: c.shortcut, disabled: !c.enabled(state), onSelect: c.run }
+			return { label: label ?? c.label, shortcut: c.shortcut, disabled: !c.enabled(state), onSelect: c.run }
 		}
-		if (target === 'subCircuit' && canvas) {
+		if (simulating) {
+			// What the pointer is on first (open the sub-circuit, edit the memory), then the simulation with state-aware labels
+			const part: MenuEntry[] =
+				target === 'subCircuit' && canvas
+					? [
+							{ label: t('openCircuit'), onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, false) },
+							{ label: t('openInSeparateView'), onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, true) },
+						]
+					: target === 'memory' && canvas
+						? [memoryContentsEntryAt(canvas.x, canvas.y)]
+						: []
 			return [
-				{ label: t('openCircuit'), onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, false) },
-				{ label: t('openInSeparateView'), onSelect: () => void engine.api.openSubCircuitAt(canvas.x, canvas.y, true) },
-				'separator',
-				entry('simulate'),
-				entry('pause'),
+				...(part.length > 0 ? [...part, 'separator' as const] : []),
+				entry('pause', menus(state.paused ? 'resume' : 'pauseSimulation')),
 				entry('step'),
+				entry('simulate', menus('stopSimulation')),
 				'separator',
 				entry('zoomFit'),
 			]
 		}
-		if (simulating) return [entry('simulate'), entry('pause'), entry('step'), 'separator', entry('zoomFit')]
 		if (target === 'canvas') {
 			const paste = command('paste')
 			return [
@@ -207,9 +218,8 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				: []),
 			...selectionHelpEntries(),
 			'separator',
-			entry('cut'),
-			entry('copy'),
-			entry('paste'),
+			// Touch menus stay short: Duplicate covers copying a part there
+			...(isTouch ? [] : [entry('cut'), entry('copy'), entry('paste')]),
 			entry('duplicate'),
 			entry('delete'),
 			'separator',
@@ -461,7 +471,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 						type="button"
 						className="zoom-value"
 						onClick={() => engine.zoomToNormal()}
-						title={t('zoomReset', formatShortcut(command('zoomNormal').shortcut ?? ''))}
+						title={t('zoomReset', formatPercent(1), formatShortcut(command('zoomNormal').shortcut ?? ''))}
 					>
 						<ZoomLevel />
 					</button>
@@ -502,5 +512,5 @@ export function CanvasArea({ state }: { state: EditorState }) {
 /** The zoom level in percent; re-renders on its own while zooming. */
 function ZoomLevel() {
 	const zoom = useEngine(() => engine.zoom)
-	return <>{Math.round((zoom * 100) / (window.devicePixelRatio || 1))}%</>
+	return <>{formatPercent(zoom / (window.devicePixelRatio || 1))}</>
 }

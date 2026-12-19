@@ -19,7 +19,9 @@ export default {
 	importCsv: 'CSV importieren…',
 	exportCsv: 'CSV exportieren',
 	createCircuit: 'Schaltung erzeugen…',
-	tableTip: 'Klicke auf einen Ausgang, um zwischen 0, 1 und X (beliebig) zu wechseln. Ziehe, um auszuwählen; tippe 0, 1 oder X zum Füllen, ⌘C/⌘V zum Kopieren und Einsetzen.',
+	tableTip: (copy, paste) =>
+		`Klicke auf einen Ausgang, um zwischen 0, 1 und X (beliebig) zu wechseln. Ziehe, um auszuwählen; tippe 0, 1 oder X zum Füllen, ${copy}/${paste} zum Kopieren und Einsetzen.`,
+	tableTipTouch: 'Tippe auf einen Ausgang, um zwischen 0, 1 und X (beliebig) zu wechseln.',
 	readOnly: 'Schreibgeschützt.',
 	minimizedExpressions: 'Minimierte Ausdrücke',
 	saveAsExpressions: 'Als Ausdrücke speichern…',

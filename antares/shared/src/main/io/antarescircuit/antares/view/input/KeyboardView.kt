@@ -265,7 +265,7 @@ class KeyboardView(
 	}
 
 	override fun drawFocus(context: DrawContext) {
-		if (isFocusOwner) {
+		if (showsFocus) {
 			context.g.color = transparent.applyTo(Themes.get<AntaresTheme>().focus.color.foregroundColor)
 			context.g.stroke = Themes.get<AntaresTheme>().focus.stroke
 			context.g.drawRect(x + INSET - 1, y + INSET - 1, width - INSET - RIGHT_INSET + 2, height - 2 * INSET + 2)

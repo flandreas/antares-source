@@ -282,7 +282,12 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 		engineCursor = cursor
 		showCursor()
 	})
-	port.onFocusRequest(id, () => element.focus({ preventScroll: true }))
+	// The engine asks for the focus after input on the canvas (e.g. a drop); the user may have moved it since, e.g. to the
+	// component search, which keeps it
+	port.onFocusRequest(id, () => {
+		const active = document.activeElement
+		if (!active || active === document.body || active === element || active instanceof HTMLCanvasElement) element.focus({ preventScroll: true })
+	})
 
 	let resizeFrame = 0
 	const resize = () => {

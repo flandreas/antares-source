@@ -38,7 +38,9 @@ class AntaresTheme(
 	val wordZero: CompositeColor = DEF_WORD_ZERO,
 	val word: CompositeColor = DEF_WORD,
 	val focus: Style = DEF_FOCUS,
-	val screen: CompositeColor = DEF_SCREEN
+	val screen: CompositeColor = DEF_SCREEN,
+	/** Whether pin names inside symbols are drawn lighter than other text; off for Black & White (printing, slides). */
+	val softPinLabels: Boolean = true,
 ) : GraphTheme(
 	name,
 	dark,

@@ -9,6 +9,7 @@ export default {
 	exported: (fileName) => `${fileName} exportiert`,
 	exportCircuit: 'Schaltung exportieren',
 	importCircuit: 'Schaltung importieren',
+	importFailed: 'Schaltung konnte nicht importiert werden',
 	notACircuit: (fileName) => `Die Datei «${fileName}» ist keine exportierte Antares-Schaltung.`,
 	importCopiesTitle: 'Kopien importieren?',
 	replaceTitle: 'Schaltungen ersetzen?',

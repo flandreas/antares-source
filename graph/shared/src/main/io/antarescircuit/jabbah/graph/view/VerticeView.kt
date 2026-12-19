@@ -64,6 +64,12 @@ interface VerticeView<T : Vertice>
 	fun drawFocus(context: DrawContext) {}
 
 	/**
+	 * A hint shown when a wire can't be connected to [portView] (e.g. a second output on a net), pointing to what to use
+	 * instead, or `null`.
+	 */
+	fun connectDeniedHint(portView: PortView<*>): String? = null
+
+	/**
 	 * Returns the foreground [CompositeColor] in which to draw a [PortView] during editing (not during execution).
 	 * By default, the color of [GraphStyleType.EDGE] is returned. Implementors can override this
 	 * if they are "wire-type" components that can draw themselves in a custom color, and like

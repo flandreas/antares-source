@@ -2,12 +2,12 @@ import type { Translation } from '..'
 import type { en } from '../en/ai'
 
 export default {
-	show: 'AI-Assistent',
-	hide: 'AI-Assistent ausblenden',
-	toggle: 'AI-Assistent ein-/ausblenden',
-	title: 'AI-Assistent',
+	show: 'KI-Assistent',
+	hide: 'KI-Assistent ausblenden',
+	toggle: 'KI-Assistent ein-/ausblenden',
+	title: 'KI-Assistent',
 	noApiKey: 'Kein OpenRouter API-Schlüssel konfiguriert. Trage den Schlüssel in den Einstellungen des Assistenten ein.',
-	versionReason: 'Vor Änderungen durch den AI-Assistenten',
+	versionReason: 'Vor Änderungen durch den KI-Assistenten',
 	apply: 'Übernehmen',
 	dontApply: 'Nicht übernehmen',
 	cancelled: 'Anfrage abgebrochen.',

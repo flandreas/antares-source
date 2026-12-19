@@ -166,7 +166,7 @@ class JoystickView(
 	}
 
 	override fun drawFocus(context: DrawContext) {
-		if (isFocusOwner) {
+		if (showsFocus) {
 			context.g.color = transparent.applyTo(Themes.get<AntaresTheme>().focus.color.foregroundColor)
 			context.g.stroke = Themes.get<AntaresTheme>().focus.stroke
 			context.g.drawRect(bounds.x + FOCUS_INSET, bounds.y + FOCUS_INSET, bounds.width - 2 * FOCUS_INSET, bounds.height - 2 * FOCUS_INSET)

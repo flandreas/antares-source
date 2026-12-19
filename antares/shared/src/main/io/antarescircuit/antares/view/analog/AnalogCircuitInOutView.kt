@@ -168,7 +168,7 @@ class AnalogCircuitInOutView(
 		}
 
 	override fun drawFocus(context: DrawContext) {
-		if (isFocusOwner) {
+		if (showsFocus) {
 			context.g.color = transparent.applyTo(Themes.get<AntaresTheme>().focus.color.foregroundColor)
 			context.g.stroke = Themes.get<AntaresTheme>().focus.stroke
 			context.g.draw(Rectangle2D(arrowPath!!.path.boundingBox).expandBy(3.0))

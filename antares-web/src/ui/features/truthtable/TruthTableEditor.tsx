@@ -1,5 +1,5 @@
 import { Columns3, Cpu, FileDown, FileUp, Grid2x2, Sigma, Table2 } from 'lucide-react'
-import { useStoredState } from '../../hooks'
+import { formatShortcut, isTouch, useStoredState } from '../../hooks'
 import type { DocumentEditorProps } from '../registry'
 import { useExpressions, useTable } from './api'
 import { NotationMenu, useDocumentUndo } from './common'
@@ -71,7 +71,9 @@ export function TruthTableEditor({ state }: DocumentEditorProps) {
 						<>
 							<p className="tt-tip">
 								{editable
-									? t('tableTip')
+									? isTouch
+										? t('tableTipTouch')
+										: t('tableTip', formatShortcut('Mod+C'), formatShortcut('Mod+V'))
 									: t('readOnly')}
 							</p>
 							<TruthTableGrid table={table} editable={editable} />

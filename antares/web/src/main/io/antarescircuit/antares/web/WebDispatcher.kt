@@ -151,6 +151,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	str("selectionBounds") { e.selectionBounds() }
 	str("selectForContextMenu") { a -> e.selectForContextMenu(a.dbl(0), a.dbl(1)) }
 	unit("openSubCircuitAt") { a -> e.openSubCircuitAt(a.dbl(0), a.dbl(1), a.bool(2)) }
+	unit("openContentsAt") { a -> e.openContentsAt(a.dbl(0), a.dbl(1)) }
 	bool("pasteAt") { a -> e.pasteAt(a.dbl(0), a.dbl(1)) }
 	unit("zoomToSelection") { e.zoomToSelection() }
 	unit("zoomToFit") { e.zoomToFit() }

@@ -3,6 +3,7 @@
     <libraryFolder _id='1'>
       <name>
         <translation lang='en' text='Sine Wave'/>
+        <translation lang='de' text='Sinuswelle'/>
       </name>
       <items>
         <containerLibraryElement _id='2' uuid='aa0b5590-4ca5-4c8f-90d9-8f8fc0bbada9'>

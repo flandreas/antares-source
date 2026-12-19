@@ -5,6 +5,8 @@ import io.antarescircuit.jabbah.base.geom.Rectangle2D
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.graphics.Stroke
 import io.antarescircuit.jabbah.draw.graphics.FontImpl
+import io.antarescircuit.jabbah.draw.graphics.FontStyle
+import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.edit.model.rectangle.AbstractRectangularComponent
 import io.antarescircuit.jabbah.edit.model.text.Label
 import io.antarescircuit.jabbah.edit.model.text.VerticalAlignment
@@ -20,8 +22,24 @@ class PosterElement(
     companion object {
         private val MARGIN_STROKE = Stroke(0.1f)
         private val BORDER_STROKE = Stroke(0.3f)
-        private val FONT = FontImpl(size = 3)
+        /** The title's font, in the circuit's units: a bit larger than the circuit's own texts. */
+        private val FONT = FontImpl(style = FontStyle.BOLD.value, size = 16)
+
+        /** The smallest title height on the page (millimeter), for small zooms. */
+        private const val MIN_TITLE_SIZE = 3.5
+
+        /** The space a title takes, as a factor of its font size. */
+        private const val TITLE_LINE_HEIGHT = 1.4
     }
+
+    /** The scale at which the title is drawn: the circuit's [zoom], but at least [MIN_TITLE_SIZE] high. */
+    private fun titleScale(zoom: Double): Double = maxOf(zoom, MIN_TITLE_SIZE / FONT.size)
+
+    /** The width of the title on the page at [zoom], which the element needs at least. */
+    fun titleWidth(zoom: Double): Double = label.boundingBox.width * titleScale(zoom)
+
+    /** The space needed for the title above the circuit, beyond the top [margin], at [zoom]. */
+    fun extraTitleHeight(zoom: Double): Double = maxOf(0.0, FONT.size * TITLE_LINE_HEIGHT * titleScale(zoom) - margin.top)
 
     override val type: String get() = metaGraph.name
 
@@ -29,11 +47,6 @@ class PosterElement(
 
     init {
         filled = false
-    }
-
-    override fun update() {
-        super.update()
-        label.location = topCenter
     }
 
     override fun draw(context: DrawContext) {
@@ -44,7 +57,8 @@ class PosterElement(
 
         val bbox = metaGraph.graph.graphView.boundingBox
         val cX = minX + margin.left + (width - margin.horizontalSum) / 2.0
-        val cY = minY + margin.top + (height - margin.verticalSum) / 2.0
+        val extra = extraTitleHeight(zoom)
+        val cY = minY + margin.top + extra + (height - margin.verticalSum - extra) / 2.0
 
         context.g.translate(cX, cY)
 
@@ -60,7 +74,13 @@ class PosterElement(
         context.g.translate(-cX, -cY)
 
         context.g.color = style.color.foregroundColor
+        val scale = titleScale(zoom)
+        val top = Point2D(topCenter.x, topCenter.y + FONT.size * (TITLE_LINE_HEIGHT - 1) / 2 * scale)
+        context.g.translate(top)
+        context.g.scale(scale, scale)
         label.draw(context)
+        context.g.scale(1.0 / scale, 1.0 / scale)
+        context.g.translate(top.negate)
 
         // BEGIN Debug: Draw margin
         /*

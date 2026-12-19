@@ -262,7 +262,7 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 	/** ---- [AbstractSwitchView] */
 
 	override fun drawFocus(context: DrawContext) {
-		if (isFocusOwner) {
+		if (showsFocus) {
 			context.g.color = transparent.applyTo(Themes.get<AntaresTheme>().focus.color.foregroundColor)
 			context.g.stroke = Themes.get<AntaresTheme>().focus.stroke
 			context.g.drawRect(xInt + BORDER_WIDTH - 1, yInt + BORDER_WIDTH - 1,

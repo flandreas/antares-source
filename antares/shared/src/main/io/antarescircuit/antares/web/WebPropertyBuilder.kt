@@ -390,10 +390,16 @@ private fun Translatable.toTranslatableText(): TranslatableText = when (this) {
 	else -> TranslatableText(allTranslations().asSequence().toList())
 }
 
-/** Replaces the text of the current language, keeping translations into other languages. */
+/**
+ * Sets the text of the current language. A text in a single language (as users write them) is replaced, also when it
+ * was written in another language, so an edit still shows after switching the language; only texts translated into
+ * several languages (e.g. of samples and libraries) keep their other translations.
+ */
 internal fun Translatable?.withText(text: String): TranslatableText {
 	val base = this?.toTranslatableText() ?: TranslatableText()
 	val language = System.currentLanguage()
+	val translated = base.allTranslations().asSequence().map { it.text }.filter { it.isNotEmpty() }.distinct().count() > 1
+	if (!translated) return if (text.isEmpty()) TranslatableText() else TranslatableText(language, text)
 	return if (text.isEmpty()) base.withoutTranslation(language) else base.withTranslation(language, text)
 }
 

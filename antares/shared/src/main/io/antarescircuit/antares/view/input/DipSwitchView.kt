@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.view.input
 
+import io.antarescircuit.jabbah.draw.FocusManager
 import io.antarescircuit.antares.model.input.DipSwitch
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.signal.BitWidth
@@ -488,7 +489,7 @@ class DipSwitchView(
 				draw(context)
 			}
 
-			if (hasFocus && context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
+			if (hasFocus && FocusManager.focusVisible && context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
 				drawFocus(context)
 			}
 		}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { CornerDownLeft, FileText, Plus, Search } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import type { EditorState, PaletteItem, PaletteNode, ProjectNode } from '../../../core/types'
-import { isFrequentFolder, rankCommands, uniqueIds } from './rank'
+import { componentAliases, isFrequentFolder, rankCommands, uniqueIds } from './rank'
 import { dialogs, useModal } from '../../Dialogs'
 import { formatShortcut } from '../../hooks'
 import { menuBarActions, menuEntries } from '../../MenuBar'
@@ -25,6 +25,8 @@ export interface PaletteCommand {
 	enabled: boolean
 	/** Listed only when searching, e.g. components to place */
 	searchOnly?: boolean
+	aliases?: string[]
+	keywords?: string
 	run: () => void
 }
 
@@ -57,8 +59,8 @@ function collect(state: EditorState): PaletteCommand[] {
 				heading = ''
 				continue
 			}
-			// The palette's own menu entry is not listed
-			if (e.onSelect === showCommandPalette) continue
+			// The palette's own menu entry is not listed, nor a command that another menu offers too (Export project)
+			if (e.onSelect === showCommandPalette || result.some((r) => r.run === e.onSelect)) continue
 			result.push({
 				id: `${id}:${heading}:${e.label}`,
 				label: e.label,
@@ -97,13 +99,14 @@ function collect(state: EditorState): PaletteCommand[] {
 	// Each is listed once, under its group rather than under "Frequently used".
 	const canPlace = state.mode === 'edit' && !!state.circuit?.editable && !state.document && state.view === 'circuit' && state.breadcrumbs.length <= 1
 	const circuitType = state.circuit?.type
-	const placeable = new Map<string, { item: PaletteItem; folder: string }>()
-	const visitPalette = (nodes: PaletteNode[], folder: string, frequent: boolean) => {
+	const placeable = new Map<string, { item: PaletteItem; folder: string; folderEn?: string }>()
+	const visitPalette = (nodes: PaletteNode[], folder: string, frequent: boolean, folderEn?: string) => {
 		for (const node of nodes) {
 			if (node.kind === 'folder') {
-				visitPalette(node.children, folder ? `${folder} › ${node.name}` : node.name, frequent || isFrequentFolder(node.name))
+				const join = (path: string | undefined, name: string) => (path ? `${path} › ${name}` : name)
+				visitPalette(node.children, join(folder, node.name), frequent || isFrequentFolder(node.name), node.en ? join(folderEn, node.en) : folderEn)
 			} else if ((!circuitType || node.type === circuitType) && !(frequent && placeable.has(node.key))) {
-				placeable.set(node.key, { item: node, folder })
+				placeable.set(node.key, { item: node, folder, folderEn })
 			}
 		}
 	}
@@ -120,14 +123,17 @@ function collect(state: EditorState): PaletteCommand[] {
 	}
 	if (state.circuit && state.project) visitOwn(engine.items ?? [])
 	if (state.circuit) visitPalette(engine.palette, '', false)
-	for (const { item, folder } of placeable.values()) {
+	for (const { item, folder, folderEn } of placeable.values()) {
 		result.push({
 			id: `place:${item.key}`,
 			label: item.name,
 			path: `${item.kind === 'circuit' ? t('placeSubCircuit') : t('placeComponent')}${folder ? ` · ${folder}` : ''}`,
+			// The English folder finds it too ("memory" in the German UI)
+			keywords: folderEn,
 			icon: <Plus size={14} />,
 			enabled: canPlace,
 			searchOnly: true,
+			aliases: componentAliases(item.name, item.en),
 			run: () => engine.placeAtCenter(item.key),
 		})
 	}
