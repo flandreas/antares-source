@@ -15,8 +15,14 @@ object GraphNameAbbreviator {
 	/** At most this many initials, e.g. "MFC" for "My first circuit". */
 	private const val MAX_INITIALS = 4
 
-	/** Characters of a single long word that are kept, e.g. "THI" for "Thisisaverylongword". */
-	private const val MAX_PREFIX = 3
+	/**
+	 * A single word up to this many characters is shown in full, as compound words (e.g. "Prioritätskodierer",
+	 * "Ampelsteuerung") have no readable initials; the symbol widens to fit it.
+	 */
+	private const val MAX_WORD_LENGTH = 20
+
+	/** Characters of a longer single word that are kept, followed by an ellipsis. */
+	private const val MAX_PREFIX = 16
 
 	fun abbreviate(name: String): String {
 		val visible = codePoints(name.filterNot { RichTextLexer.CONTROL_CHARS.contains(it) }.trim())
@@ -34,7 +40,8 @@ object GraphNameAbbreviator {
 				.joinToString("") { word -> if (word.all { it.all(Char::isDigit) }) word.joinToString("") else word.first().uppercase() }
 				.let { codePoints(it).take(MAX_INITIALS).joinToString("") }
 		}
-		return visible.filterNot { it.isBlank() }.take(MAX_PREFIX).joinToString("").uppercase()
+		val word = words.singleOrNull() ?: visible.filterNot { it.isBlank() }
+		return if (word.size <= MAX_WORD_LENGTH) word.joinToString("") else word.take(MAX_PREFIX).joinToString("") + "…"
 	}
 
 	/** The characters of [text] as strings, keeping surrogate pairs (e.g. emoji) together and dropping variation selectors. */

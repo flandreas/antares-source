@@ -44,7 +44,8 @@ internal object WebSynthesis {
 		val metaGraph = MetaGraph.create(TranslatableText(circuitName), AntaresGraphTypes.Digital)
 		metaGraph.graph.model!!.script = if (combinational) executionScript(truthTable) else null
 		type.build(truthTable, twoInputGatesOnly && type.supportTwoInputGatesOnly, metaGraph.graph)
-		AbstractContainerDrawingFiller.fillStandard(metaGraph)
+		// Named like new circuits, so the symbol shows what it is
+		AbstractContainerDrawingFiller.fillStandard(metaGraph, addLabel = true)
 		if (createTestcase && combinational) {
 			val testcaseName = truthTable.name.value.ifBlank { circuitName }
 			(metaGraph.graph.model as DigitalGraph).testcases.add(Testcase(testcaseName, TestcaseScriptGenerator.generate(truthTable)))
