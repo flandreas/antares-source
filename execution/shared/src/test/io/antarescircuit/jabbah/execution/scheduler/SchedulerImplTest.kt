@@ -476,6 +476,26 @@ class SchedulerImplTest {
 		assertTrue(scheduler.isInBreakpoint)
 	}
 
+	/** A step started after a plain pause consults [SchedulerImpl.stepBreakpoint] also for the slot it starts with. */
+	@Test
+	fun shouldConsultStepBreakpointForFirstSlotAfterPause() {
+		val consulted = mutableListOf<Actor>()
+		val first = createActor(isBreakpoint = false)
+		val second = createActor(isBreakpoint = false)
+		scheduler.isSoftBreakpointsEnabled = false
+		scheduler.stepBreakpoint = { consulted.add(it); it === second }
+		scheduler.isActive = true
+		scheduler.systemSpeedCategory.systemSpeed.pause()
+		scheduler.requestActingAfter(first, 100 * MILLION, createActorData())
+		scheduler.requestActingAfter(second, 200 * MILLION, createActorData())
+
+		scheduler.isSingleStepMode = true
+		scheduler.systemSpeedCategory.systemSpeed.resume()
+
+		assertEquals(listOf(first), consulted.take(1))
+		verify(exactly(1)) { first.act(any(), any()) }
+	}
+
 	@Test
 	fun shouldPause() {
 		val actor = createActor()

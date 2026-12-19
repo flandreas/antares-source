@@ -321,7 +321,10 @@ class SchedulerImpl(
 
 	override var softBreakpointsArmTime: Long = 0
 
-	/** Selects further [Actor]s whose acting ends a single step, e.g. clocks; see [checkForBreakpoint]. */
+	/**
+	 * Selects further [Actor]s whose acting ends a single step, e.g. clocks; see [checkForBreakpoint]. Also consulted
+	 * for the first slot that a single step runs after a pause, which acts whatever it returns.
+	 */
 	var stepBreakpoint: ((Actor) -> Boolean)? = null
 
 	override fun addListener(listener: SchedulerListener) {
@@ -577,6 +580,11 @@ class SchedulerImpl(
 		}
 		accumulatedPauseTime += (timeService.nowNanos() - pauseTime)
 		refreshTraceEnabled()
+		// The next slot acts without stopping: it is the one a breakpoint stopped at, or after a plain pause, stopping
+		// there would make no progress. Then [stepBreakpoint] still learns about it, e.g. a clock edge that a step counts.
+		if (!isInBreakpoint && isSingleStepMode) {
+			heapPeek()?.takeIf { it.isExecutable }?.let { slot -> stepBreakpoint?.let { slot.hasActable(it) } }
+		}
 		executeImpl(resume = true)
 		hardBreakpointReceived = false
 		isInBreakpoint = false
