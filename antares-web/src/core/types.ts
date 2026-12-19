@@ -78,6 +78,8 @@ export interface EditorState {
 export interface PaletteFolder {
 	kind: 'folder'
 	name: string
+	/** The English name, if the UI shows another (for searching) */
+	en?: string
 	children: PaletteNode[]
 }
 
@@ -85,6 +87,8 @@ export interface PaletteItem {
 	kind: 'component' | 'circuit'
 	key: string
 	name: string
+	/** The English name, if the UI shows another (for searching) */
+	en?: string
 	type: string
 }
 

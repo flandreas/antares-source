@@ -9,7 +9,7 @@ import { useEngine, useStoredState } from './hooks'
 import { startDragPreview } from './dragPreview'
 import { paletteHelpEntries } from './features/help'
 import { ProjectTree } from './features/library/ProjectTree'
-import { isFrequentFolder } from './features/find/rank'
+import { componentAliases, isFrequentFolder, rankCommands } from './features/find/rank'
 import { t } from '../i18n/en/canvas'
 
 export type SidebarTab = 'components' | 'circuits'
@@ -100,40 +100,42 @@ function Palette({ state, onPlaced }: { state: EditorState; onPlaced?: () => voi
 		return { roots: filtered, libraryRoots: true }
 	}, [palette, circuitType])
 
-	const results = useMemo(() => {
-		const q = query.trim().toLowerCase()
-		if (!q) return null
-		const byKey = new Map<string, PaletteItem & { folder: string; own?: boolean }>()
-		const isFrequent = isFrequentFolder
-		const walk = (nodes: PaletteNode[], folder: string) =>
-			nodes.forEach((n) => {
-				if (n.kind === 'folder') walk(n.children, n.name)
-				else if (n.name.toLowerCase().includes(q)) {
-					const existing = byKey.get(n.key)
-					if (!existing || (isFrequent(existing.folder) && !isFrequent(folder))) {
-						byKey.set(n.key, { ...n, folder })
-					}
-				}
-			})
-		walk(roots, '')
+	// Everything that can be searched, with the matcher of the command search (English names, aliases, folders)
+	const searchable = useMemo(() => {
+		type Entry = PaletteItem & { folder: string; label: string; path: string; keywords?: string; aliases: string[]; enabled: true; searchOnly: true }
+		const entry = (item: PaletteItem, folder: string, folderEn?: string): Entry => ({
+			...item,
+			folder,
+			label: item.name,
+			path: folder,
+			keywords: folderEn,
+			aliases: componentAliases(item.name, item.en),
+			enabled: true,
+			searchOnly: true,
+		})
+		const byKey = new Map<string, Entry>()
 		// The project's own circuits, placeable as sub-circuits (except the open one), listed before library parts
 		const own = (nodes: ProjectNode[]) =>
 			nodes.forEach((n) => {
 				if (n.kind === 'folder') own(n.children)
-				else if (
-					n.kind === 'circuit' &&
-					n.key &&
-					!n.isOpen &&
-					(!circuitType || n.type === circuitType) &&
-					n.name.toLowerCase().includes(q)
-				) {
-					byKey.set(n.key, { kind: 'circuit', key: n.key, name: n.name, type: n.type ?? '', folder: t('thisProject'), own: true })
+				else if (n.kind === 'circuit' && n.key && !n.isOpen && (!circuitType || n.type === circuitType)) {
+					byKey.set(n.key, entry({ kind: 'circuit', key: n.key, name: n.name, type: n.type ?? '' }, t('thisProject')))
 				}
 			})
 		own(items ?? [])
-		const rank = (i: { name: string; own?: boolean }) => (i.name.toLowerCase().startsWith(q) ? 0 : 2) + (i.own ? 0 : 1)
-		return [...byKey.values()].sort((a, b) => rank(a) - rank(b))
-	}, [query, roots, items, circuitType])
+		// Each component once, under its group rather than "Frequently used"
+		const walk = (nodes: PaletteNode[], folder: string, folderEn?: string) =>
+			nodes.forEach((n) => {
+				if (n.kind === 'folder') walk(n.children, n.name, n.en)
+				else {
+					const existing = byKey.get(n.key)
+					if (!existing || (isFrequentFolder(existing.folder) && !isFrequentFolder(folder))) byKey.set(n.key, entry(n, folder, folderEn))
+				}
+			})
+		walk(roots, '')
+		return [...byKey.values()]
+	}, [roots, items, circuitType])
+	const results = useMemo(() => (query.trim() ? rankCommands(searchable, query) : null), [query, searchable])
 
 	return (
 		<div className="panel-scroll palette">
@@ -300,6 +302,8 @@ const PaletteRow = memo(function PaletteRow({
 				className="palette-item"
 				draggable={!disabled}
 				aria-disabled={disabled}
+				// Out of the Tab order while nothing can be placed (e.g. a document is open), so the editor is reached sooner
+				tabIndex={disabled ? -1 : undefined}
 				title={disabled ? item.name : t('clickOrDrag', item.name)}
 				onClick={() => !disabled && onPlace(item.key)}
 				onContextMenu={(e) => {

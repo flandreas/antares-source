@@ -24,6 +24,12 @@ class StaticTranslationServiceJs(private val baseUrl: String) : TranslationServi
 
 	private val requests = mutableMapOf<String, Pending>()
 
+	/** The English texts of all loaded bundles, e.g. to find components by their English names in another language. */
+	private val english = mutableMapOf<String, String>()
+
+	/** The English text of [key], if a loaded bundle has one. */
+	fun englishString(key: String): String? = english[key]
+
 	/** Loads each bundle only once, so bundles can be prefetched in parallel and applied in order later. */
 	override fun load(name: String, onLoaded: (Map<String, String>) -> Unit) {
 		val existing = requests[name]
@@ -42,6 +48,7 @@ class StaticTranslationServiceJs(private val baseUrl: String) : TranslationServi
 		languages.forEachIndexed { index, language ->
 			fetchBundle("$baseUrl/translations/${name}_${language.code}.properties") { map ->
 				loaded[index] = map
+				if (language == Language.English) english.putAll(map)
 				if (--remaining == 0) complete(pending, loaded.fold(emptyMap()) { all, map -> all + map!! })
 			}
 		}
