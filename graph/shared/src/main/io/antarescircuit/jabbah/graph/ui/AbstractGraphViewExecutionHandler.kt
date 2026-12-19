@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.draw.Drawable
 import io.antarescircuit.jabbah.draw.View
 import io.antarescircuit.jabbah.draw.view.TooltipHandler
+import io.antarescircuit.jabbah.draw.view.TooltipManager
 import io.antarescircuit.jabbah.edit.DrawingView
 import io.antarescircuit.jabbah.execution.actor.ActorView
 import io.antarescircuit.jabbah.graph.GraphApplicationContextHolder
@@ -83,7 +84,8 @@ abstract class AbstractGraphViewExecutionHandler(
 	protected val tooltipHandler = TooltipHandler(
 		eventBus,
 		{ _, x, y -> getActorViewAt(x, y) as Drawable? },
-		{ d, context -> (d as ActorView).getExecutionTooltip(context) })
+		{ d, context -> (d as ActorView).getExecutionTooltip(context) },
+		delayProperty = TooltipManager.PROP_EXECUTION_DELAY)
 
 	/** Returns the [ActorView] in [view] at the specified location, if any.*/
 	protected fun getActorViewAt(x: Double, y: Double): ActorView? {

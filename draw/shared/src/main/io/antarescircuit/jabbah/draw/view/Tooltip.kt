@@ -82,6 +82,8 @@ private data class TooltipEvent(
 	val owner: TooltipHandler,
 	val view: View<*>? = null,
 	val resolve: (() -> TooltipContent?)? = null,
+	/** The delay (ms) before showing, see [TooltipManager.PROP_DELAY] */
+	val delay: Int = 0,
 )
 
 /** Content resolved once the pointer has rested. Either part can be absent. */
@@ -93,12 +95,16 @@ private data class TooltipContent(
 /**
  * Submits deferred tooltip lookups for mouse moves. Neither hit testing nor content creation happens
  * until [TooltipManager]'s delay expires. Custom accessors also support execution-specific tooltips.
+ *
+ * @param delayProperty the name of the [Int] property with the delay (ms) of this handler's tooltips; if it isn't
+ * set, [TooltipManager.PROP_DELAY] applies
  */
 class TooltipHandler(
 	private val eventBus: EventBus,
 	private val drawableRetriever: (DrawableContainer<*>, Double, Double) -> Drawable? = { c, x, y -> c.getDrawableAt(x, y) },
 	private val tooltipAccessor: (Drawable, InputEventContext) -> Tooltip? = { d, context -> d.getTooltip(context) },
 	private val explanationAccessor: (Drawable, Double, Double) -> DrawableExplanation<RectangularDrawable>? = { d, x, y -> d.getExplanation(x, y) },
+	private val delayProperty: String = TooltipManager.PROP_DELAY,
 ) {
 
 	companion object {
@@ -128,7 +134,9 @@ class TooltipHandler(
 			clear(view)
 			return
 		}
-		eventBus.post(TooltipEvent(this, view) { resolve(container, context) })
+		val properties = BaseModule.properties
+		val delay = properties.getInt(if (properties.contains(delayProperty)) delayProperty else TooltipManager.PROP_DELAY)
+		eventBus.post(TooltipEvent(this, view, { resolve(container, context) }, delay))
 	}
 
 	private fun resolve(container: DrawableContainer<*>, context: InputEventContext): TooltipContent? {
@@ -161,6 +169,12 @@ object TooltipManager {
 
 	/** The name of the [Int] property in [Properties] designating the time (in ms) of delaying the displaying of the tooltip.*/
 	const val PROP_DELAY = "draw.view.TooltipManager.delay"
+
+	/**
+	 * The name of the optional [Int] property with the delay (ms) of tooltips showing the state of a running
+	 * simulation, such as the value of a wire; [PROP_DELAY] applies if it isn't set.
+	 */
+	const val PROP_EXECUTION_DELAY = "draw.view.TooltipManager.executionDelay"
 
 	private const val WIDTH = 300
 
@@ -246,6 +260,7 @@ object TooltipManager {
 		// Timer.start() does not restart an already running timer.
 		val hoverTimer = timer
 		hoverTimer.stop()
+		hoverTimer.interval = event.delay
 		disposeTooltip()
 		owner = event.owner
 		request = event
