@@ -29,6 +29,26 @@ class DragManagerImplTest : AbstractEditIntegrationTest() {
 	}
 
 	@Test
+	fun shouldRegisterTheMoveDoneWhenTheSelectionChangesDuringTheDrag() {
+		val rect = RectangleComponent(shape = Rectangle2D(10, 10, 20, 20))
+		EditModule.drawingAppService.add(rect, editor.view)
+		editor.commandManager.reset()
+
+		driver.mouseMoveTo(20, 20)
+		driver.pressMouseAt(20, 20)
+		driver.dragMouseTo(50, 50)
+		// E.g. something else deselects while the button is still down
+		editor.view.selectionManager.deselectAll()
+		driver.dragMouseTo(100, 100)
+		driver.releaseMouseAt(100, 100)
+		assertEquals(Point2D(90, 90), editor.drawing.drawables.first().location)
+
+		editor.commandManager.undo()
+		editor.commandManager.redo()
+		assertEquals(Point2D(90, 90), editor.drawing.drawables.first().location)
+	}
+
+	@Test
 	fun shouldDragHorizontally() {
 		val rect = RectangleComponent(shape = Rectangle2D(10, 10, 20, 20))
 		EditModule.drawingAppService.add(rect, editor.view)

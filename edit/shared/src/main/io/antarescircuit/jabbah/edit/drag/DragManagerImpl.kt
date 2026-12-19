@@ -36,6 +36,15 @@ class DragManagerImpl(
 	private var endRecording: (() -> Command?)? = null
 
 	/**
+	 * The components the current drag moves: the selection when it started moving. They stay the same if the selection
+	 * changes meanwhile, so that the registered move is the one that happened.
+	 */
+	private var dragged: Collection<Component>? = null
+
+	/** The components a drag moves, see [dragged]. */
+	private val draggedSelection: Collection<Component> get() = dragged ?: editor.view.selectionManager.selection
+
+	/**
 	 * Set to `true` if any of the registered plugins implements [DragManagerDestinationPlugin], in which
 	 * case destination [Component]s as drag targets are located.
 	 */
@@ -84,7 +93,8 @@ class DragManagerImpl(
 	}
 
 	override fun mouseDragged(context: InputEventContext): InputEventHandler<InputEventContext>? {
-		val selection = editor.view.selectionManager.selection
+		if (dragged == null && movedReferenceComponent != null) dragged = editor.view.selectionManager.selection.toList()
+		val selection = draggedSelection
 		if (selection.size == 1 && selection.first().isDragManager) {
 			return null
 		}
@@ -170,7 +180,7 @@ class DragManagerImpl(
 
 	override fun mouseReleased(context: InputEventContext): InputEventHandler<InputEventContext>? {
 		if (movedReferenceComponent != null) {
-			val selection = editor.view.selectionManager.selection
+			val selection = draggedSelection
 
 			if (selection.size == 1 && selection.first().isDragManager) {
 				return null
@@ -210,7 +220,7 @@ class DragManagerImpl(
 			return this
 		}
 		if (movedReferenceComponent != null && context.keyEvent?.key == KeyEvent.VK_SHIFT) {
-			val selection = editor.view.selectionManager.selection
+			val selection = draggedSelection
 			if (selection.size == 1 && selection.first().isDragManager) {
 				return null
 			}
@@ -221,7 +231,7 @@ class DragManagerImpl(
 
 	override fun keyReleased(context: InputEventContext): InputEventHandler<InputEventContext>? {
 		if (movedReferenceComponent != null &&  context.keyEvent?.key == KeyEvent.VK_SHIFT) {
-			val selection = editor.view.selectionManager.selection
+			val selection = draggedSelection
 			if (selection.size == 1 && selection.first().isDragManager) {
 				return null
 			}
@@ -238,6 +248,7 @@ class DragManagerImpl(
 
 	private fun involvePluginsDragTerminated() {
 		endRecording = null
+		dragged = null
 		multiComponentSnappable = null
 		movedReferenceComponent = null
 		dropComponent = null
@@ -270,7 +281,7 @@ class DragManagerImpl(
 
 	override fun cancelDrag() {
 		val reference = movedReferenceComponent ?: return
-		val selection = editor.view.selectionManager.selection
+		val selection = draggedSelection
 		if (!(selection.size == 1 && selection.first().isDragManager)) {
 			Movable.moveBy(selection, moveStartLocation.subtract(reference.location))
 		}
@@ -305,7 +316,7 @@ class DragManagerImpl(
 	/** ---- [DragManagerImpl] */
 
 	private fun logMove(action: String, offset: Point2D, additionalCommandsCount: Int) {
-		val selection = editor.view.selectionManager.selection
+		val selection = draggedSelection
 		if (selection.size == 1) {
 			LOG.userTrail("Move component '${selection.first().type}' with ID ${selection.first().id} with $action by $offset, $additionalCommandsCount additional commands")
 		} else {
