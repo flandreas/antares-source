@@ -3,10 +3,13 @@ package io.antarescircuit.jabbah.graph.view.net.edge
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.graph.view.AbstractGraphViewEditingTest
 import io.antarescircuit.jabbah.graph.view.EdgeView
+import io.antarescircuit.jabbah.graph.view.connect.ConnectMethod
+import io.antarescircuit.jabbah.graph.view.connect.CurrentConnectMethod
 import io.antarescircuit.jabbah.graph.view.vertice.TestVerticeView
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 
 /** Presses and drags next to a connected pin, with a junction two grid steps from it. */
 class PinZoneDragTest : AbstractGraphViewEditingTest() {
@@ -55,6 +58,24 @@ class PinZoneDragTest : AbstractGraphViewEditingTest() {
 
 			assertEquals(selected, editor.view.selectionManager.selectionCount, "at $dx")
 			assertEquals(edges, builder.graphView.getEdgeViews().size, "at $dx")
+		}
+	}
+
+	/** A drag on an unselected wire next to a pin branches, although the press selects the wire first. */
+	@Test
+	fun shouldBranchWhenDraggingUnselectedWireNextToPin() {
+		val previousConnectMethod = CurrentConnectMethod.defaultMethod
+		CurrentConnectMethod.defaultMethod = ConnectMethod.AutoLayout
+		try {
+			val a = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("a", 0, 300))
+			val (g1, g2) = listOf(150, 450).map { y -> builder.addVerticeView(TestVerticeView("g$y", loc = Point2D(301, y))) }
+			val wire = builder.connect(a, g1)
+
+			drag(wire.polyline.getFirstPoint().addX(11.0), g2.getPortConnectionPoint(g2.model.getInput<Boolean>()))
+
+			assertSame(a.model.getOutput<Boolean>().net, g2.model.getInput<Boolean>().net)
+		} finally {
+			CurrentConnectMethod.defaultMethod = previousConnectMethod
 		}
 	}
 

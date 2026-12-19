@@ -88,9 +88,8 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 			}
 		}
 
-		// A drag on a junction moves it, and one on a selected wire moves the selection
 		if (drawable is EdgeView<*>) {
-			WireTargets.branchingPinAt(drawable, context)?.let { pin ->
+			WireTargets.branchingPinAt(drawableBag as GraphView, drawable, context)?.let { pin ->
 				branchOrSelectHandler.pin = pin
 				return branchOrSelectHandler
 			}

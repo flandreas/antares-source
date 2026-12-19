@@ -1,5 +1,7 @@
 package io.antarescircuit.jabbah.graph.view.connect
 
+import io.antarescircuit.jabbah.base.event.MouseEvent
+import io.antarescircuit.jabbah.base.event.MouseEventType
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.edit.EditInputEventContext
 import io.antarescircuit.jabbah.edit.Look
@@ -52,12 +54,34 @@ internal object WireTargets {
 	}
 
 	/**
-	 * Returns the pin that a drag from a press of [context] on [edgeView] starts a new wire from, see [branchingPinNear],
-	 * if it doesn't move: not with Alt, nor on a selected wire, which a drag moves with the selection.
+	 * Returns the pin that a drag from a press of [context] on [edgeView] in [graphView] starts a new wire from, see
+	 * [branchingPinNear]. Elsewhere, the drag moves as usual: with Alt, on a junction, and on a wire that was selected.
 	 */
-	fun branchingPinAt(edgeView: EdgeView<*>, context: EditInputEventContext): PortView<*>? {
-		if (context.mouseEvent?.isAltDown == true || context.editor.view.selectionManager.isSelected(edgeView)) return null
-		return (edgeView.parent as? GraphView)?.let { branchingPinNear(it, edgeView, context.location) }
+	fun branchingPinAt(graphView: GraphView, edgeView: EdgeView<*>, context: EditInputEventContext): PortView<*>? {
+		if (context.mouseEvent?.isAltDown == true || wasSelected(edgeView, context)) return null
+		val pin = branchingPinNear(graphView, edgeView, context.location) ?: return null
+		return pin.takeIf { graphView.getNodeViews().none { it.contains(context.location) } }
+	}
+
+	/** The last press asked about in [wasSelected], its wire, and whether that was selected before the press. */
+	private var press: MouseEvent? = null
+	private var pressedEdgeView: EdgeView<*>? = null
+	private var pressedSelected = false
+
+	/**
+	 * Whether [edgeView] is selected, or for a press of [context], whether it was before the press: the selection tool
+	 * hands a press on once more after selecting what it is on.
+	 */
+	private fun wasSelected(edgeView: EdgeView<*>, context: EditInputEventContext): Boolean {
+		val selected = context.editor.view.selectionManager.isSelected(edgeView)
+		val event = context.mouseEvent
+		if (event?.type != MouseEventType.PRESSED) return selected
+		if (event !== press || edgeView !== pressedEdgeView) {
+			press = event
+			pressedEdgeView = edgeView
+			pressedSelected = selected
+		}
+		return pressedSelected
 	}
 
 	/** The length of [edgeView] if it runs straight from [pin] to a junction at most [BRANCH_DISTANCE] away. */
