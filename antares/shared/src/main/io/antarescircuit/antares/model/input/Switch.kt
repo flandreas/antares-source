@@ -33,7 +33,7 @@ class Switch : AbstractSwitch<Switch>(CALCULATOR) {
 		}
 	}
 
-	private var switchedOnAt: Long = 0
+	/** The time a press keeps the switch on at least, e.g. to give a pulse long enough for slow parts behind it. */
 	var minOnTime: Long = 0
 
 	init {
@@ -45,21 +45,10 @@ class Switch : AbstractSwitch<Switch>(CALCULATOR) {
 	override val type: String get() = TYPE
 	override val typeDesc: String? get() = TYPE_DESC
 
-	/** ---- [AbstractSwitch] */
+	/** ---- [AbstractAntaresInteractableVertice] */
 
-	override fun on(signalHandler: SignalHandler) {
-		switchedOnAt = signalHandler.executionTime
-		super.on(signalHandler)
-	}
-
-	override fun off(signalHandler: SignalHandler) {
-		val passedNs = signalHandler.executionTime - switchedOnAt
-		if (passedNs < minOnTime) {
-			super.delayedOff(signalHandler, minOnTime - passedNs)
-		} else {
-			super.off(signalHandler)
-		}
-	}
+	override fun minimumHold(signal: Boolean, explore: Boolean): Long =
+		if (signal) super.minimumHold(signal, explore) else maxOf(minOnTime, super.minimumHold(signal, explore))
 
 	/** ---- [Storable] interface */
 

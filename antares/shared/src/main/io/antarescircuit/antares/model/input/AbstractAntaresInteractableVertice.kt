@@ -1,5 +1,6 @@
 package io.antarescircuit.antares.model.input
 
+import io.antarescircuit.antares.model.gate.CurrentDefaultPropagationDelay
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.execution.speed.SystemSpeedCategory
 import io.antarescircuit.jabbah.graph.model.vertice.AbstractInteractableVertice
@@ -19,22 +20,28 @@ abstract class AbstractAntaresInteractableVertice<S: Any>(
     override var interactivePropagationDelay: Long = DEF_PROP_DELAY.value
 
     /**
+     * Requests [signal] after the interactive delay, but not before the current state has been kept for
+     * [minimumHold], so that a short press still gives a pulse that the parts behind don't filter.
+     *
      * At the slow (animated) speed, each wave of signal changes takes a visible animation, so simulated time advances
      * only a few nanoseconds per second in larger circuits, and the interactive delay would leave a click pending for
-     * minutes. There a change is requested for the next nanosecond, so it applies with the next wave, unless the
-     * current state was applied less than the interactive delay ago: then that state is kept for the interactive delay,
-     * as at the other speeds. So the release of a short press still gives a pulse that downstream parts don't filter.
+     * minutes. There a change is requested for the next nanosecond, so it applies with the next wave.
      */
     override fun requestSetSignal(signal: S, signalHandler: SignalHandler) {
-        if (signalHandler.systemSpeedCategory.systemSpeedCategory == SystemSpeedCategory.Explore) {
-            val delay = effectivePropagationDelay
-            val shortest = minOf(delay, 1L)
-            val held = signalChangeTime?.let { signalHandler.executionTime - it }
-            requestSetSignalAfter(signal, signalHandler, if (held == null) shortest else (delay - held).coerceIn(shortest, delay))
-        } else {
-            super.requestSetSignal(signal, signalHandler)
-        }
+        val explore = signalHandler.systemSpeedCategory.systemSpeedCategory == SystemSpeedCategory.Explore
+        val delay = if (explore) minOf(effectivePropagationDelay, 1L) else effectivePropagationDelay
+        val held = signalChangeTime?.let { signalHandler.executionTime - it }
+        val remaining = if (held == null) 0 else minimumHold(signal, explore) - held
+        requestSetSignalAfter(signal, signalHandler, maxOf(delay, remaining))
     }
+
+    /**
+     * The time the current state is kept at least before it changes to [signal], measured from when it was applied.
+     * At the slow speed, where changes skip the interactive delay, this is twice the default gate delay (at most the
+     * interactive delay): long enough for a pulse to pass the gates behind, short enough to apply within about a wave.
+     */
+    protected open fun minimumHold(signal: S, explore: Boolean): Long =
+        if (explore) minOf(effectivePropagationDelay, 2 * CurrentDefaultPropagationDelay.value.value) else 0
 
     /** ---- [Storable] interface */
 

@@ -70,14 +70,6 @@ abstract class AbstractSwitch<T : AbstractSwitch<T>>(
 		}
 	}
 
-	protected fun delayedOff(signalHandler: SignalHandler, delayedBy: Long) {
-		if (enabled && isOn) {
-			requestSetSignalAfter(false, signalHandler, delayedBy)
-		} else {
-			off(signalHandler)
-		}
-	}
-
 	/** ---- [Storable] interface */
 
 	override fun write(writer: StoreWriter) {
