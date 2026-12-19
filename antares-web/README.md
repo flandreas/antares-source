@@ -49,14 +49,20 @@ ANTARES_KOTLIN_DEV=1 pnpm dev
 - `src/core/` – the TypeScript side of the bridge: `engine.ts` wraps the Kotlin API, `fileStore.ts` keeps all files
   in memory and persists user projects to IndexedDB, `projectFile.ts` reads and writes desktop-compatible `.acp`
   project files.
-- `src/ui/` – the React UI (top bar, palette, circuit list, canvas, inspector, dialogs).
+- `src/ui/` – the React UI (top bar, palette, circuit list, canvas, inspector, dialogs). The first screen needs
+  only the page shell (`App.tsx`: projects screen, dialogs, menus, toasts; styles in `src/styles/app.css`); the
+  editor (`Editor.tsx` with all features under `src/ui/features/`; styles in `src/styles/editor.css`) is a separate
+  chunk, loaded while the browser is idle once the projects screen shows, or at once when the last project is
+  reopened. Keep imports from the shell to the editor dynamic, and load rarely used dialogs on demand.
 
 The editor renders circuits on a `<canvas>` through the Kotlin `CanvasJs`; editing interactions (selection, wiring,
 moving, simulation input) are handled by the shared Kotlin code, exactly as on the desktop.
 
 ## Data
 
-System libraries, sample projects and translations are copied from the Kotlin modules by `scripts/prepare-data.mjs`.
+System libraries, sample projects and translations are copied from the Kotlin modules by `scripts/prepare-data.mjs`,
+which bundles them into a few JSON files (`system.json`, one `samples/<uuid>.json` per sample,
+`translations-<lang>.json`), so that starting and opening an example take few requests.
 User projects live in the browser's IndexedDB; export them as `.acp` files to back them up or to open them in
 Antares Desktop.
 
@@ -64,7 +70,8 @@ Antares Desktop.
 
 The editor is available in English and German (Preferences → Language; by default the browser's language). The
 React UI's texts are in message catalogs: `src/i18n/en/<area>.ts` (English, bundled with the code that uses it) and
-`src/i18n/de/<area>.ts` (German, one chunk loaded only for German), typed so that `tsc` reports missing
+`src/i18n/de/<area>.ts` (German, loaded only for German: the shell's catalogs before the first render, the editor's
+with its code), typed so that `tsc` reports missing
 translations; see `src/i18n/index.ts`. The Kotlin core uses the desktop's `*_<lang>.properties` bundles, which
 `prepare-data.mjs` packs into `data/translations-<lang>.json`. Changing the language or a circuit display preference
 reloads the editor, which reopens the open project.

@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { updates } from './core/updates'
 import { loadLanguage } from './i18n'
 import { App, boot } from './ui/App'
-import { installTabListKeyboard } from './ui/a11y'
 import './styles/tokens.css'
 import './styles/app.css'
 
@@ -20,8 +19,6 @@ void loadLanguage().then(() =>
 		</StrictMode>,
 	),
 )
-
-installTabListKeyboard()
 
 // Safari ignores touch-action for pinch zoom (see app.css): only the canvas zooms, never the whole page
 document.addEventListener('gesturestart', (e) => e.preventDefault())

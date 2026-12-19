@@ -1,4 +1,4 @@
-// Keyboard behaviour of every `role="tablist"` in the app (WAI-ARIA tabs pattern), installed once by main.tsx:
+// Keyboard behaviour of every `role="tablist"` in the app (WAI-ARIA tabs pattern), installed once by Editor.tsx:
 // the arrow keys, Home and End select another tab, and the list is a single Tab stop that lands on the selected tab.
 
 const TABBABLE =

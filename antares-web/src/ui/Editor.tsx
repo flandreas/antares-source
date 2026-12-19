@@ -25,10 +25,13 @@ import { exportOpen, PROJECTS_SHORTCUT } from './projectMenu'
 import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type GoToResult, type Place } from './places'
 import { libraryApi } from './features/library/api'
 import { editorMounted, whenIdle } from './editorLoader'
+import { installTabListKeyboard } from './a11y'
 import { t } from '../i18n/en/app'
 import { t as common } from '../i18n/en/common'
 import './features'
 import '../styles/editor.css'
+
+installTabListKeyboard()
 
 // Dialogs that are rarely opened, loaded when needed
 const PreferencesDialog = lazyComponent(() => import('./Preferences').then((m) => m.PreferencesDialog))
