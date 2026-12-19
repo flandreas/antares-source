@@ -47,7 +47,12 @@ interface Editing {
 	text: string
 	/** The number format [text] is written in */
 	format: ValueFormat
+	/** Reopened after the engine refused [text] */
+	invalid?: boolean
 }
+
+/** Characters of a value in each format; others are refused as they are typed. */
+const VALUE_CHARS: Record<ValueFormat, RegExp> = { hex: /^[0-9a-f]*$/i, dec: /^-?[0-9]*$/, oct: /^[0-7]*$/, bin: /^[01]*$/ }
 
 /** Shows the memory of [target], or [empty] if there is none. */
 export function MemoryView({ target, empty, notice }: { target: MemoryTarget; empty?: ReactNode; notice?: (info: MemoryInfo) => ReactNode }) {
@@ -265,9 +270,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	}
 
 	/** Commits the edit and moves on right away; an invalid value is reopened unless the user has moved on since. */
-	const finishEdit = (move: number) => {
-		if (!editing) return
-		const e = editing
+	const finishEdit = (move: number, e: Editing | null = editing) => {
+		if (!e) return
 		const next = clampAddress(e.address + move)
 		closeEditor()
 		setSel({ anchor: next, focus: next, field: e.field })
@@ -277,7 +281,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 			if (ok || editing || sel.anchor !== next || sel.focus !== next) return
 			setSel({ anchor: e.address, focus: e.address, field: e.field })
 			reveal.current = e.address
-			setEditing(e)
+			setEditing({ ...e, invalid: true })
 		})
 	}
 
@@ -364,6 +368,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		}
 		if (e.key.length === 1 && editable && e.key !== ' ') {
 			handled()
+			// Typing starts editing the cell, with a digit of the shown format
+			if (sel.field === 'value' && !VALUE_CHARS[format].test(e.key)) return
 			void startEdit(sel.focus, sel.field, e.key)
 		}
 	}
@@ -546,21 +552,21 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 			for (let c = 0; c < cols; c++) {
 				const address = rowAddress + c
 				if (address > maxAddress) {
-					items.push(<div key={c} className="mem-cell void" />)
+					items.push(<div key={c} className="mem-cell void" role="gridcell" />)
 					continue
 				}
 				items.push(renderCell(address, 'value', cells.values[address - cellsStart] ?? '', c))
 			}
 			if (single) {
 				const i = rowAddress - cellsStart
-				if (cells.disassembly) items.push(<div key="dis" className="mem-cell mem-dis">{cells.disassembly[i]}</div>)
+				if (cells.disassembly) items.push(<div key="dis" className="mem-cell mem-dis" role="gridcell">{cells.disassembly[i]}</div>)
 				items.push(renderCell(rowAddress, 'comment', cells.comments[i] ?? '', 'comment'))
 			} else {
-				items.push(<div key="fill" />)
+				items.push(<div key="fill" role="presentation" />)
 			}
 			rows.push(
-				<div key={rowAddress} className="mem-row" style={{ top: r * ROW_H, gridTemplateColumns: columnsTemplate }}>
-					<div className="mem-address">{formatAddress(rowAddress, addressWidth, addressFormat)}</div>
+				<div key={rowAddress} className="mem-row" role="row" style={{ top: r * ROW_H, gridTemplateColumns: columnsTemplate }}>
+					<div className="mem-address" role="rowheader">{formatAddress(rowAddress, addressWidth, addressFormat)}</div>
 					{items}
 				</div>,
 			)
@@ -580,15 +586,25 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 			field === 'value' && /^0+$/.test(text) ? 'zero' : '',
 		].join(' ')
 		return (
-			<div key={key} className={className} data-address={address} data-field={field}>
+			<div key={key} className={className} data-address={address} data-field={field} role="gridcell" aria-selected={selected}>
 				{isEditing ? (
 					<input
-						className="mem-input"
+						className={`mem-input${editing.invalid ? ' invalid' : ''}`}
 						autoFocus
 						spellCheck={false}
+						aria-invalid={editing.invalid || undefined}
 						value={editing.text}
 						onFocus={(e) => (editing.text.length > 1 ? e.target.select() : undefined)}
-						onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+						onChange={(e) => {
+							const text = e.target.value
+							if (field === 'comment') return setEditing({ ...editing, text })
+							// Like a hex editor: digits of other formats are refused, and a full value moves on to the next cell
+							if (!VALUE_CHARS[editing.format].test(text.trim())) return flashInvalid(e.target)
+							const next = { ...editing, text, invalid: false }
+							const full = editing.format !== 'dec' && text.length > editing.text.length && text.length >= valueChars(dataWidth, editing.format)
+							if (full && e.target.selectionStart === text.length) finishEdit(1, next)
+							else setEditing(next)
+						}}
 						onBlur={() => {
 							if (closing.current) return
 							void commit(editing)
@@ -614,20 +630,20 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	const header = single ? (
 		<>
-			<div className="mem-address">{t('address')}</div>
-			<div className="mem-head-cell">{t('value')}</div>
-			{cells?.disassembly && <div className="mem-head-cell left">{t('disassembly')}</div>}
-			<div className="mem-head-cell left">{t('comment')}</div>
+			<div className="mem-address" role="columnheader">{t('address')}</div>
+			<div className="mem-head-cell" role="columnheader">{t('value')}</div>
+			{cells?.disassembly && <div className="mem-head-cell left" role="columnheader">{t('disassembly')}</div>}
+			<div className="mem-head-cell left" role="columnheader">{t('comment')}</div>
 		</>
 	) : (
 		<>
-			<div className="mem-address">{t('address')}</div>
+			<div className="mem-address" role="columnheader">{t('address')}</div>
 			{Array.from({ length: cols }, (_, c) => (
-				<div key={c} className="mem-head-cell">
+				<div key={c} className="mem-head-cell" role="columnheader">
 					{c.toString(radix).toUpperCase()}
 				</div>
 			))}
-			<div />
+			<div role="presentation" />
 		</>
 	)
 
@@ -757,10 +773,10 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					onMouseOver={onMouseOver}
 					onDoubleClick={onDoubleClick}
 				>
-					<div className="mem-head" style={{ gridTemplateColumns: columnsTemplate }}>
+					<div className="mem-head" role="row" style={{ gridTemplateColumns: columnsTemplate }}>
 						{header}
 					</div>
-					<div className="mem-body" style={{ height: pageRows * ROW_H }}>
+					<div className="mem-body" role="rowgroup" style={{ height: pageRows * ROW_H }}>
 						{rows}
 					</div>
 				</div>
@@ -786,6 +802,13 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 			</div>
 		</div>
 	)
+}
+
+/** Briefly marks [input] as refusing a typed character. */
+function flashInvalid(input: HTMLInputElement) {
+	input.classList.remove('refused')
+	void input.offsetWidth // restarts the animation
+	input.classList.add('refused')
 }
 
 /** Binary addresses would be unreadably long, so they are shown in hex like in most hex editors. */

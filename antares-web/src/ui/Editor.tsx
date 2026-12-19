@@ -5,7 +5,7 @@ import { AlertTriangle, BookOpen, Bug, ExternalLink, PanelLeft, PanelRight, Plus
 import { engine } from '../core/engine'
 import type { EditorState } from '../core/types'
 import { CanvasArea } from './CanvasArea'
-import { commands, matches } from './commands'
+import { command, commands, matches } from './commands'
 import { DialogFrame, dialogs, isModalOpen } from './Dialogs'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DragPreview } from './dragPreview'
@@ -19,7 +19,7 @@ import { showIssues } from './features/analysis'
 import { manualUrl, openManual, reportIssueUrl } from './features/help'
 import { TopBar } from './TopBar'
 import { AntaresMark } from './AntaresMark'
-import { isMac, isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
+import { formatShortcut, isMac, isTypingTarget, useEditorState, useEngine, useMediaQuery, useStoredState } from './hooks'
 import { itemNames, kindLabel } from './projectActions'
 import { exportOpen, PROJECTS_SHORTCUT } from './projectMenu'
 import { currentPlace, goTo, lastPlace, placeFromUrl, showPlace, type GoToResult, type Place } from './places'
@@ -223,7 +223,8 @@ export function Editor({
 				const shortcuts = [c.shortcut, ...(c.altShortcuts ?? [])].filter(Boolean) as string[]
 				if (shortcuts.some((s) => matches(e, s))) {
 					e.preventDefault()
-					if (c.enabled(engine.state)) void c.run()
+					const s = engine.state
+					if (c.checkedByEngine ? s.mode === 'edit' && !!s.circuit && !s.document : c.enabled(s)) void c.run()
 					return
 				}
 			}
@@ -231,7 +232,9 @@ export function Editor({
 		const onCopy = (e: ClipboardEvent) => {
 			if (isTypingTarget(e.target) || isModalOpen() || window.getSelection()?.toString()) return
 			const action = e.type === 'cut' ? 'cut' : 'copy'
-			if (engine.state.mode === 'edit' && engine.state.actions[action]) {
+			// The engine decides whether there is something to copy: the page's state may not know the selection yet
+			const s = engine.state
+			if (s.mode === 'edit' && s.circuit && !s.document) {
 				e.preventDefault()
 				void engine.perform(action)
 			}
@@ -355,14 +358,16 @@ export function Editor({
 	)
 }
 
-/** Focuses the circuit canvas, or the open document's first control. */
+/** Focuses the open document's first control, or the visible circuit or symbol canvas. */
 function skipToEditor(e: React.MouseEvent) {
 	e.preventDefault()
 	const main = document.querySelector<HTMLElement>('main.canvas-area')
-	const target =
-		main?.querySelector<HTMLElement>('canvas.editor-canvas:not(.hidden)') ??
-		main?.querySelector<HTMLElement>('input, textarea, select, button, [tabindex="0"]') ??
-		main
+	const visible = (el: HTMLElement) => el.offsetParent !== null
+	const host = main?.querySelector<HTMLElement>('.document-host')
+	const candidates = host
+		? host.querySelectorAll<HTMLElement>('input, textarea, select, button, [tabindex="0"], [contenteditable="true"]')
+		: main?.querySelectorAll<HTMLElement>('canvas.editor-canvas:not(.hidden)')
+	const target = [...(candidates ?? [])].find((el) => visible(el) && !el.matches(':disabled')) ?? main
 	target?.focus()
 }
 
@@ -475,17 +480,19 @@ function StatusBar({
 		if (state.document) return t('editingDocument', kindLabel(state.document.kind), state.document.name)
 		if (!state.circuit) return t('noCircuitOpen')
 		if (state.mode === 'simulate')
-			return state.paused ? t('simulationPaused') : t('simulating')
-		if (state.breadcrumbs.length > 1) return t('viewingSubCircuit')
+			return state.paused ? t('simulationPaused') : t(touch ? 'simulatingTouch' : 'simulating')
+		if (state.breadcrumbs.length > 1) return t(touch ? 'viewingSubCircuitTouch' : 'viewingSubCircuit')
 		if (state.view === 'symbol') return t('editingSymbol')
 		// The engine's tool hints name the Alt key like the desktop; Macs call it ⌥
 		if (state.toolStatus) return isMac ? state.toolStatus.replace(/\bAlt\b/g, '⌥') : state.toolStatus
 		if (state.selectionCount > 1) return t('itemsSelected', state.selectionCount)
 		if (state.selectionCount === 1) {
-			if (isWire) return touch ? t('wireSelectedTouch') : t('wireSelected')
+			// The key the Edit menu shows for Delete (⌫ on a Mac, Entf on a German keyboard)
+			const deleteKey = formatShortcut(command('delete').shortcut ?? 'Delete')
+			if (isWire) return touch ? t('wireSelectedTouch') : t('wireSelected', deleteKey)
 			if (touch) return t('componentSelectedTouch')
-			if (state.actions.rotateRight) return t('rotatableSelected')
-			return t('componentSelected')
+			if (state.actions.rotateRight) return t('rotatableSelected', deleteKey)
+			return t('componentSelected', deleteKey)
 		}
 		return t('idle', wiring.status)
 	})()

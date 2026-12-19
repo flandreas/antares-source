@@ -154,8 +154,11 @@ function InspectorTabs({ tabs, selected, onSelect }: { tabs: Array<{ id: string;
 		</button>
 	)
 	return (
-		<div className="tabs inspector-tabs" role="tablist" ref={row}>
-			{visibleTabs.map(tab)}
+		<div className="tabs inspector-tabs" ref={row}>
+			{/* Only tabs in the tab list; the "More" menu button is next to it */}
+			<div className="inspector-tab-list" role="tablist">
+				{visibleTabs.map(tab)}
+			</div>
 			{hidden.length > 0 && (
 				<MenuButton
 					className="inspector-more"

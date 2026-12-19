@@ -386,3 +386,35 @@
 	color: var(--text-muted);
 	white-space: nowrap;
 }
+
+/* A value the engine refused, reopened for correction, and a typed character that isn't a digit of the format */
+.mem-cell.focus:has(.mem-input.invalid) {
+	box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.mem-input.invalid {
+	color: var(--danger);
+}
+
+.mem-input.refused {
+	animation: mem-refused 0.3s ease;
+}
+
+@keyframes mem-refused {
+	0%,
+	100% {
+		transform: none;
+	}
+	25% {
+		transform: translateX(-2px);
+	}
+	75% {
+		transform: translateX(2px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mem-input.refused {
+		animation: none;
+	}
+}

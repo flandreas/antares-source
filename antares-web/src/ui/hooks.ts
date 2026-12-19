@@ -46,6 +46,7 @@ export function formatShortcut(shortcut: string): string {
 			if (part === 'Alt') return isMac ? '⌥' : 'Alt'
 			if (part === 'Enter') return isMac ? '↩' : 'Enter'
 			if (part === 'Backspace') return isMac ? '⌫' : 'Backspace'
+			if (part === 'Delete') return isMac ? '⌦' : language === 'de' ? 'Entf' : 'Delete'
 			if (part === 'Space') return language === 'de' ? 'Leertaste' : 'Space'
 			return part
 		})

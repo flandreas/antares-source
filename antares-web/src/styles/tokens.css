@@ -44,7 +44,8 @@
 	--accent-fill-hover: #b13a28;
 	--accent-soft: #fbe9e6;
 	--accent-text: #ffffff;
-	--focus: #3d7be0;
+	/* Focus rings and keyboard selection use the accent, like selections on the canvas */
+	--focus: var(--accent);
 	--run: #1a7f4f;
 	/* Filled "running" surfaces with white text */
 	--run-fill: #1a7f4f;
@@ -78,7 +79,7 @@
 	--accent-fill-hover: #b33d2a;
 	--accent-soft: #3a2622;
 	--accent-text: #ffffff;
-	--focus: #5b93ec;
+	--focus: var(--accent);
 	--run: #3cbf7f;
 	--run-fill: #1e8452;
 	--run-soft: #1d3329;

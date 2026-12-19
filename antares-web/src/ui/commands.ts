@@ -17,6 +17,11 @@ export interface Command {
 	/** Additional shortcuts that trigger the command but are not displayed. */
 	altShortcuts?: string[]
 	enabled: (s: EditorState) => boolean
+	/**
+	 * Whether the engine checks [enabled] itself when the command runs. Shortcuts then run it without checking the page's
+	 * last known state, which lags behind a click or Select all a moment before.
+	 */
+	checkedByEngine?: boolean
 	run: () => void
 }
 
@@ -31,6 +36,7 @@ const action = (id: ActionName & CommandId, group: Command['group'], shortcut?: 
 	shortcut,
 	altShortcuts,
 	enabled: (s) => s.mode === 'edit' && s.actions[id],
+	checkedByEngine: true,
 	run: () => engine.perform(id),
 })
 
