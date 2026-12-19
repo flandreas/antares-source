@@ -39,7 +39,8 @@ export const en = {
 		}`,
 	exported: (file: string) => `Exported ${file}`,
 	circuitNameSuffix: (name: string) => `${name} circuit`,
-	synthesisTitle: 'Circuit from truth table',
+	synthesisTitle: (source: 'truthTable' | 'expression' | 'analysis' | 'fsm'): string =>
+		source === 'expression' ? 'Circuit from expressions' : source === 'fsm' ? 'Circuit from state machine' : 'Circuit from truth table',
 	createCircuit: 'Create circuit',
 	circuitExists: 'A circuit with this name already exists.',
 	circuitName: 'Circuit name',

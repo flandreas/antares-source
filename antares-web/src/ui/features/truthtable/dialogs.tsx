@@ -301,7 +301,7 @@ function SynthesisDialog({
 	const supportsTwoInput = types.find((ty) => ty.id === type)?.twoInputGatesOnly ?? false
 	return (
 		<FormDialog
-			title={t('synthesisTitle')}
+			title={t('synthesisTitle', source)}
 			confirmLabel={t('createCircuit')}
 			disabled={!name.trim()}
 			onCancel={() => done(null)}
