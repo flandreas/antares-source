@@ -214,10 +214,14 @@ class ROM(
 		}
 	}
 
-	/** Reports that memory item [item] has more or wider words than this ROM, which then holds only part of it. */
+	/**
+	 * Reports that memory item [item] has more or wider words than this ROM, which then holds only part of it. Only if
+	 * its contents don't fit: a memory item declared larger often holds a program that fits.
+	 */
 	private fun warnIfTooLarge(item: MemoryLibraryItem) {
 		val source = item.storable
-		if (source.dataWidth.width <= dataWidth.width && source.addressWidth.width <= addressWidth.width) return
+		val mask = dataWidth.maxValue
+		if (source.memory.getNonZeroCells().asSequence().none { it.address > maxAddress || it.value and mask != it.value }) return
 		fun words(width: BitWidth) = (1L shl width.width).toString()
 		BaseModule.eventBus.post(IssueImpl(
 			IssueSeverity.Warning,

@@ -13,7 +13,12 @@ import io.antarescircuit.jabbah.draw.drawable.Page
 import io.antarescircuit.jabbah.draw.drawable.PageOrientation
 import io.antarescircuit.jabbah.draw.drawable.PageSize
 import io.antarescircuit.jabbah.draw.drawable.Resolution
+import io.antarescircuit.jabbah.draw.graphics.FontImpl
+import io.antarescircuit.jabbah.draw.graphics.FontStyle
 import io.antarescircuit.jabbah.draw.graphics.Graphics2DJs
+import io.antarescircuit.jabbah.edit.model.text.HorizontalAlignment
+import io.antarescircuit.jabbah.edit.model.text.Label
+import io.antarescircuit.jabbah.edit.model.text.VerticalAlignment
 import io.antarescircuit.jabbah.draw.module.DrawModule
 import io.antarescircuit.jabbah.draw.style.DrawTheme
 import io.antarescircuit.jabbah.draw.style.Theme
@@ -39,6 +44,10 @@ class WebPoster internal constructor(private val ctx: WebEditorContext) {
 		private const val GAP = 2
 		private val PAGE_MARGIN = Margin.allOf(5)
 		private val ELEM_MARGIN = Margin(5, 2, 2, 2)
+
+		/** The project's name at the top of the page, unlike the desktop, so that printed posters say what they show. */
+		private val HEADER_FONT = FontImpl(style = FontStyle.BOLD.value, size = 6)
+		private const val HEADER_HEIGHT = 9
 	}
 
 	private val appContext = GraphApplicationContext(CurrentSystemSpeedCategory(SystemSpeed()))
@@ -100,7 +109,9 @@ class WebPoster internal constructor(private val ctx: WebEditorContext) {
 		var handedOff = false
 		ctx.guarded(Unit) {
 			val project = ctx.project ?: return@guarded
-			val page = Page(PageSize.predefinedWithName(size), PageOrientation.withName(orientation), PAGE_MARGIN)
+			val margin = PAGE_MARGIN.let { Margin(it.top + HEADER_HEIGHT, it.left, it.bottom, it.right) }
+			val page = Page(PageSize.predefinedWithName(size), PageOrientation.withName(orientation), margin)
+			val header = Label(displayName(project.name.value), HEADER_FONT, horizontalAlignment = HorizontalAlignment.LEFT, verticalAlignment = VerticalAlignment.TOP, richText = false)
 			val selected = uuids.toSet()
 			val elements = circuitsOf().filter { it.uuid.id in selected }.map {
 				PosterElement(project.libraryService.getMetaGraph(project, it), drawBorder = borders, margin = ELEM_MARGIN)
@@ -110,7 +121,7 @@ class WebPoster internal constructor(private val ctx: WebEditorContext) {
 			val theme = Themes.get<Theme>()
 			if (theme.dark) AntaresThemes.install(AntaresWebEditor.LIGHT_THEME)
 			try {
-				draw(page, elements, pixelsPerMm, onDone)
+				draw(page, header, elements, pixelsPerMm, onDone)
 				handedOff = true
 			} finally {
 				if (theme.dark) AntaresThemes.install(theme.name)
@@ -119,13 +130,17 @@ class WebPoster internal constructor(private val ctx: WebEditorContext) {
 		if (!handedOff) onDone(null)
 	}
 
-	private fun draw(page: Page, elements: List<PosterElement>, pixelsPerMm: Double, onDone: (String?) -> Unit) {
+	private fun draw(page: Page, header: Label, elements: List<PosterElement>, pixelsPerMm: Double, onDone: (String?) -> Unit) {
 		val canvas = OffscreenCanvases.create((page.width * pixelsPerMm).toInt(), (page.height * pixelsPerMm).toInt())
 		val g = Graphics2DJs(OffscreenCanvases.context2d(canvas))
 		g.color = Themes.get<DrawTheme>().background.color.backgroundColor
 		g.fillRect(0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
 		g.scale(pixelsPerMm, pixelsPerMm)
 		val context = DrawModule.drawContextFactory(g, null, appContext)
+		g.color = Themes.get<DrawTheme>().text.color.foregroundColor
+		g.translate(PAGE_MARGIN.left.toDouble(), PAGE_MARGIN.top.toDouble())
+		header.draw(context)
+		g.translate(-PAGE_MARGIN.left.toDouble(), -PAGE_MARGIN.top.toDouble())
 		elements.forEach { element ->
 			try {
 				element.draw(context)
