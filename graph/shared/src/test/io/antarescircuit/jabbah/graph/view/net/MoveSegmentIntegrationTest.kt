@@ -103,6 +103,29 @@ class MoveSegmentIntegrationTest {
 		assertEquals(4, ev.segmentPointCount)
 	}
 
+	/** A branch moved towards the pin its junction is next to stops before the pin's stub, in any number of steps. */
+	@Test
+	fun shouldStopJunctionBeforePin() {
+		val v1 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("v1", 100, 100))
+		val v2 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("v2", 300, 100))
+		val v3 = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("v3", 300, 200))
+		val stub = builder.connect(v1, v2)
+		val pin = stub.polyline.getFirstPoint()
+		val split = builder.split(stub, 0, Point2D(pin.x + 28, pin.y), v3)
+		val branch = split.newEdgeView
+		assertEquals(Direction.SOUTH, branch.getSegmentDirection(0))
+
+		repeat(3) { branch.moveSegment(0, -7.0) }
+		val stop = split.nodeView.location
+		branch.moveSegment(0, -7.0)
+		branch.moveSegment(0, -40.0)
+
+		assertEquals(stop, split.nodeView.location)
+		assertTrue(stop.x - pin.x >= 7, "$stop")
+		assertTrue(builder.graphView.getEdgeViews().none { it.isDegenerated })
+		assertTrue(branch.polyline.getPointList().all { it.x >= stop.x }, "${branch.polyline.getPointList()}")
+	}
+
     private fun createVerticeView(x: Int, y: Int, dir: Direction): TestVerticeView {
         return TestVerticeView(loc = Point2D(x, y), inputDirection = dir, portViewLength = 20)
     }

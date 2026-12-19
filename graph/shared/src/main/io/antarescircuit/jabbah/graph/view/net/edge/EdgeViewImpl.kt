@@ -43,7 +43,10 @@ import io.antarescircuit.jabbah.graph.view.net.netview.NetViewStyling
 import io.antarescircuit.jabbah.graph.view.net.netview.NetViewTraversal
 import io.antarescircuit.jabbah.graph.view.net.node.NodeView
 import io.antarescircuit.jabbah.io.*
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.reflect.KClass
 
 /**
@@ -492,17 +495,19 @@ open class EdgeViewImpl<T : Any>(
 
 	override fun moveSegment(segmentIndex: Int, offset: Double): MoveEdgeSegmentInfo {
 		var index = segmentIndex
-		if (offset == 0.0) {
+		val segmentDirection = getSegmentDirection(index) ?: return MoveEdgeSegmentInfo(index, 0.0)
+		val moveDirection = segmentDirection.next().abs()
+		var move = offset
+		if (index == 0) move = limitJunctionSlide(origin, polyline.getPointAt(0), moveDirection, move)
+		if (index == polyline.pointsCount - 2) move = limitJunctionSlide(destination, polyline.getPointAt(index + 1), moveDirection, move)
+		if (move == 0.0) {
 			return MoveEdgeSegmentInfo(index, 0.0)
 		}
 
-		val segmentDirection = getSegmentDirection(index) ?: return MoveEdgeSegmentInfo(index, 0.0)
-
 		invalidate()
 
-		val moveDirection = segmentDirection.next().abs()
-		val dx = moveDirection.dx * offset
-		val dy = moveDirection.dy * offset
+		val dx = moveDirection.dx * move
+		val dy = moveDirection.dy * move
 
 		var newOrigNodePoint: Point2D? = null
 		var newDestNodePoint: Point2D? = null
@@ -587,8 +592,31 @@ open class EdgeViewImpl<T : Any>(
 		layout.suspendDestinationLayout = false
 
 		return polyline.findSegment(center.x, center.y)?.let {
-			MoveEdgeSegmentInfo(it, offset)
-		} ?: MoveEdgeSegmentInfo(min(index, segmentPointCount - 2), offset)
+			MoveEdgeSegmentInfo(it, move)
+		} ?: MoveEdgeSegmentInfo(min(index, segmentPointCount - 2), move)
+	}
+
+	/**
+	 * Limits [offset] by which a segment moves the junction of [connection] at [point] along [axis] (on which it slides
+	 * along its other wires), so that it stops a grid step or the pin's minimum stub before a pin that a straight wire
+	 * from it ends at: sliding onto or past the pin left a wire of no length there and routed this one through the part.
+	 */
+	private fun limitJunctionSlide(connection: Connection<T>?, point: Point2D, axis: Direction, offset: Double): Double {
+		val node = connection?.connectableView as? NodeView<*> ?: return offset
+		var result = offset
+		for (other in node.getEdgeViews()) {
+			if (other === this || other.segmentPointCount != 2) continue
+			val atOrigin = other.origin?.connectableView === node
+			val pin = (if (atOrigin) other.destination else other.origin)?.portView ?: continue
+			val end = if (atOrigin) other.polyline.getLastPoint() else other.polyline.getFirstPoint()
+			// The pin's distance ahead along the axis, if the wire to it runs along the axis
+			val ahead = if (axis.dx != 0) end.x - point.x else end.y - point.y
+			val across = if (axis.dx != 0) end.y - point.y else end.x - point.x
+			if (across != 0.0 || ahead == 0.0 || ahead * offset < 0) continue
+			val room = max(0.0, abs(ahead) - max(pin.minSegmentLength, Look.GRID))
+			if (abs(result) > room) result = sign(offset) * room
+		}
+		return result
 	}
 
 	override fun getSegmentDirection(segmentIndex: Int): Direction? =
