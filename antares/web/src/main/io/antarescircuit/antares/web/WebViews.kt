@@ -214,7 +214,8 @@ internal class WebContainerPanelView(
 		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
 	}
 	private val nameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.edit.model.text.description.NameChangedEvent> = {
-		if (requiresAutoLayout && it.owner === controller()?.graphView?.graph) generateContainerDrawing()
+		// Saving sets the circuit's name again, unchanged
+		if (requiresAutoLayout && it.owner === controller()?.graphView?.graph && it.name != it.oldValue) generateContainerDrawing()
 	}
 
 	init {
