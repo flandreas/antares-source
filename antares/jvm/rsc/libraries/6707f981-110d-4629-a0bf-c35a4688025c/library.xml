@@ -661,6 +661,7 @@
             <baseLibraryElement _id='160' id='Counter' type='digital'/>
             <containerLibraryElement _id='161' uuid='a3990de2-dd5b-481e-ae95-2c77c12e0f87' type='digital'>
               <name>
+                <translation lang='en' text='Counter n Bit'/>
                 <translation lang='de' text='Zähler n Bit'/>
               </name>
             </containerLibraryElement>

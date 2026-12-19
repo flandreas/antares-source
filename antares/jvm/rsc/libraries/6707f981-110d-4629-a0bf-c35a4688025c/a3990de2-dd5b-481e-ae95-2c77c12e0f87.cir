@@ -171,7 +171,8 @@ run {
       <model>
         <subGraphVertice _id='32' id='0' delay='0' uuid='a3990de2-dd5b-481e-ae95-2c77c12e0f87'>
           <name>
-            <translation lang='de' text='Counter n Bit'/>
+            <translation lang='en' text='Counter n Bit'/>
+            <translation lang='de' text='Zähler n Bit'/>
           </name>
           <ports>
             <subCircuitPort _id='21' portId='1' name='C' logic='positive' bitWidth='1' trigger='edge' type='input' representation='binary'/>
