@@ -348,7 +348,7 @@ export class EngineHost {
 				prefix,
 				setTimeout(() => {
 					this.versionRemovals.delete(prefix)
-					if (this.files.list(prefix).length === 0) void this.history.removeAll(prefix).catch(() => {})
+					void this.history.removeAll(prefix, () => this.isGone(prefix)).catch(() => {})
 				}, keepVersions),
 			)
 		},
@@ -381,12 +381,21 @@ export class EngineHost {
 	private removeOrphanedVersions() {
 		if (!this.files.loaded) return
 		setTimeout(() => {
+			if (this.files.suspended) return
 			void this.history
 				.folders()
-				.then((folders) => folders.filter((f) => this.files.list(f).length === 0 && !this.versionRemovals.has(f)))
-				.then((orphans) => Promise.all(orphans.map((f) => this.history.removeAll(f))))
+				.then((folders) => folders.filter((f) => this.isGone(f) && !this.versionRemovals.has(f)))
+				.then((orphans) => Promise.all(orphans.map((f) => this.history.removeAll(f, () => this.isGone(f)))))
 				.catch(() => {})
 		}, ORPHAN_SWEEP_DELAY)
+	}
+
+	/**
+	 * Whether the project or library with folder [prefix] is gone, so its versions can go too. Never in a tab that
+	 * another tab took over: its files are outdated, e.g. without the projects created in the other tab.
+	 */
+	private isGone(prefix: string): boolean {
+		return !this.files.suspended && this.files.list(prefix).length === 0
 	}
 
 	private async call(id: number, path: string[], args: unknown[]) {

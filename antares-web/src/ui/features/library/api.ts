@@ -96,13 +96,26 @@ export interface LibraryImport {
 	isDefault: boolean
 	/** Imported by the open project or library, but not in this browser */
 	missing: boolean
+	/** The file a missing library was last imported from or exported to, if known */
+	file?: string | null
 }
 
-/** An item of a stored library that a library file replacing it lacks. */
+/**
+ * An item of a stored library that a library file replacing it lacks (reason `missing`), or a circuit used as
+ * sub-circuit whose pins differ in the file (`pins`).
+ */
 export interface MissingItem {
 	name: string
+	reason: 'missing' | 'pins'
 	/** Projects and libraries whose circuits use it */
 	usedIn: string[]
+}
+
+/** What this browser knows about a library, e.g. a missing one: its name and the file it was last seen in. */
+export interface KnownLibrary {
+	uuid: string
+	name: string | null
+	file: string | null
 }
 
 export type ImportStatus = 'ok' | 'exists' | 'nameExists' | 'staleReference' | 'open' | 'invalid'
@@ -149,13 +162,18 @@ export const libraryApi = {
 	rename: (uuid: string, name: string) => api().rename(uuid, name),
 	usedBy: async (uuid: string): Promise<string[]> => parse(await api().usedBy(uuid), []),
 	delete: (uuid: string) => api().delete(uuid),
-	exportLibrary: (uuid: string): Promise<string> => api().exportLibrary(uuid),
+	/**
+	 * Exports library [uuid] as JSON, with the contents of its non-volatile parts if [withData] (for copies kept in the
+	 * browser), remembering that it is saved as [fileName] if set.
+	 */
+	exportLibrary: (uuid: string, withData = false, fileName = ''): Promise<string> => api().exportLibrary(uuid, withData, fileName),
 	importLibrary: async (json: string, replace: boolean): Promise<{ status: ImportStatus; uuid: string; name: string }> =>
 		parse(await api().importLibrary(json, replace), { status: 'invalid' as ImportStatus, uuid: '', name: '' }),
-	/** The items of the stored library that exported library [json] would replace which [json] lacks. */
+	/** What replacing the stored library with exported library [json] would break (see [MissingItem]). */
 	missingInImport: async (json: string): Promise<MissingItem[]> => parse(await api().missingInImport(json), []),
 
 	imports: async (): Promise<LibraryImport[]> => parse(await api().imports(), []),
+	known: async (uuids: string[]): Promise<KnownLibrary[]> => parse(await api().known(JSON.stringify(uuids)), []),
 	addImport: (uuid: string) => api().addImport(uuid),
 	removeImport: (uuid: string) => api().removeImport(uuid),
 }

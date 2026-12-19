@@ -70,7 +70,9 @@ function MissingLibraryRow({ lib, onImport }: { lib: LibraryImport; onImport: ()
 		<li>
 			<div className="library-text">
 				<strong className="library-warning">{lib.name}</strong>
-				<span className="subtle">{t('missingLibraryNote')}</span>
+				<span className="subtle">{lib.file ? t('missingLibraryFileNote', lib.file) : t('missingLibraryNote')}</span>
+				{/* The project files store only this, so it tells libraries apart that are only known by it */}
+				<span className="subtle">{t('libraryId', lib.uuid)}</span>
 			</div>
 			<button
 				type="button"

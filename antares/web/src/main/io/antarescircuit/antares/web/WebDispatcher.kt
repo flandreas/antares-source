@@ -179,7 +179,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	str("duplicateProject") { a -> e.duplicateProject(a.str(0), a.str(1)) }
 	str("importProject") { a -> e.importProject(a.str(0)) }
 	str("importSample") { a -> e.importSample(a.str(0)) }
-	str("exportProject") { a -> e.exportProject(a.str(0)) }
+	str("exportProject") { a -> e.exportProject(a.str(0), a.optBool(1, false)) }
 	str("libraries") { e.libraries() }
 	unit("addLibrary") { a -> e.addLibrary(a.str(0)) }
 	unit("removeLibrary") { a -> e.removeLibrary(a.str(0)) }
@@ -384,10 +384,11 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("libraryManager.rename") { a -> e.libraryManager.rename(a.str(0), a.str(1)) }
 	str("libraryManager.usedBy") { a -> e.libraryManager.usedBy(a.str(0)) }
 	unit("libraryManager.delete") { a -> e.libraryManager.delete(a.str(0)) }
-	str("libraryManager.exportLibrary") { a -> e.libraryManager.exportLibrary(a.str(0)) }
+	str("libraryManager.exportLibrary") { a -> e.libraryManager.exportLibrary(a.str(0), a.optBool(1, false), if (a.size > 2) a.str(2) else "") }
 	str("libraryManager.importLibrary") { a -> e.libraryManager.importLibrary(a.str(0), a.bool(1)) }
 	str("libraryManager.missingInImport") { a -> e.libraryManager.missingInImport(a.str(0)) }
 	str("libraryManager.imports") { e.libraryManager.imports() }
+	str("libraryManager.known") { a -> e.libraryManager.known(a.str(0)) }
 	unit("libraryManager.addImport") { a -> e.libraryManager.addImport(a.str(0)) }
 	unit("libraryManager.removeImport") { a -> e.libraryManager.removeImport(a.str(0)) }
 

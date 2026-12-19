@@ -46,9 +46,18 @@ const editing = (s: EditorState) => s.mode === 'edit' && !!s.circuit
  * A step before the editor's undo history, which Undo takes once that history is used up, e.g. restoring an earlier
  * version of the circuit (which starts a new history). Set by the feature that made the step.
  */
-export const undoBefore: { current: { available: (s: EditorState) => boolean; run: () => void } | null } = { current: null }
+export const undoBefore: { current: HistoryStep | null } = { current: null }
+
+/** A step after the editor's redo history, which Redo takes once that history is used up, e.g. redoing a restore. */
+export const redoAfter: { current: HistoryStep | null } = { current: null }
+
+export interface HistoryStep {
+	available: (s: EditorState) => boolean
+	run: () => void
+}
 
 const canUndoBefore = (s: EditorState) => !s.document && !s.actions.undo && !!undoBefore.current?.available(s)
+const canRedoAfter = (s: EditorState) => !s.document && !s.actions.redo && !!redoAfter.current?.available(s)
 
 export const commands: Command[] = [
 	{
@@ -70,8 +79,8 @@ export const commands: Command[] = [
 		group: 'Edit',
 		shortcut: 'Mod+Shift+Z',
 		altShortcuts: ['Mod+Y'],
-		enabled: (s) => s.mode === 'edit' && (s.document ? s.canRedo : s.actions.redo),
-		run: () => engine.api.redo(),
+		enabled: (s) => s.mode === 'edit' && (s.document ? s.canRedo : s.actions.redo || canRedoAfter(s)),
+		run: () => (canRedoAfter(engine.state) ? redoAfter.current!.run() : engine.api.redo()),
 	},
 	action('cut', 'Edit', 'Mod+X'),
 	action('copy', 'Edit', 'Mod+C'),

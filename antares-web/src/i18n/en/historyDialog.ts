@@ -11,7 +11,7 @@ export const en = {
 	historyOf: (name: string) => `Version history of “${name}”`,
 	noDeleted: 'No deleted circuits of this project are kept in this browser.',
 	noVersions:
-		'No earlier versions yet. While you edit, a version is kept every few minutes and when you close the circuit, and before changes such as removing many parts, extracting a sub-circuit or applying AI suggestions.',
+		'No earlier versions yet. While you edit, a version is kept every few minutes and when you close the circuit. One is also kept before bigger changes, such as removing many parts or extracting a sub-circuit.',
 	unnamed: 'Unnamed circuit',
 	deleted: (when: string) => `Deleted ${when}`,
 	versions: 'Versions',

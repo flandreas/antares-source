@@ -49,10 +49,17 @@ export function MarkdownView({ text, empty }: { text: string; empty: string }) {
 		<div
 			className="markdown"
 			onClick={(e) => {
-				if (!(e.target instanceof Element && e.target.closest('button.md-blocked-image'))) return
-				// At once, not after loading the code: not also opening a link around the image
-				e.preventDefault()
-				void import('./markdown').then((m) => m.loadBlockedImage(e.target))
+				const target = e.target instanceof Element ? e.target : null
+				const container = e.currentTarget
+				if (target?.closest('button.md-blocked-image')) {
+					// At once, not after loading the code: not also opening a link around the image
+					e.preventDefault()
+					void import('./markdown').then((m) => m.loadBlockedImage(target))
+				} else if (target?.closest('a[href^="#"]')) {
+					// In-page links scroll the documentation; following them would navigate the editor
+					e.preventDefault()
+					void import('./markdown').then((m) => m.followAnchor(m.anchorLinkAt(target)!, container))
+				}
 			}}
 			dangerouslySetInnerHTML={{ __html: html }}
 		/>

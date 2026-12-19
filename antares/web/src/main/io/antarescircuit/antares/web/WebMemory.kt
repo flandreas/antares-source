@@ -1,7 +1,10 @@
 package io.antarescircuit.antares.web
 
 import io.antarescircuit.antares.model.addressable.Addressable
+import io.antarescircuit.antares.model.addressable.AbstractRAM
 import io.antarescircuit.antares.model.addressable.AddressableCellChange
+import io.antarescircuit.antares.model.addressable.CompressedMemoryDump
+import io.antarescircuit.antares.model.addressable.Memory
 import io.antarescircuit.antares.model.addressable.AddressableCellChangeCommand
 import io.antarescircuit.antares.model.addressable.AddressableClearCommand
 import io.antarescircuit.antares.model.addressable.AddressableCommentChange
@@ -23,7 +26,11 @@ import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.edit.model.text.description.Name
 import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.model.Graph
+import io.antarescircuit.jabbah.graph.model.module.GraphModelModule
+import io.antarescircuit.jabbah.graph.model.nonvolatile.NonVolatileStorable
 import io.antarescircuit.jabbah.graph.model.vertice.ObjectLink
+import io.antarescircuit.jabbah.io.StorableCloner
+import io.antarescircuit.jabbah.io.StringStorable
 import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
 
@@ -47,6 +54,8 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 		val title: String,
 		val type: String,
 		val editable: Boolean,
+		/** The contents a non-volatile RAM keeps between simulations, shown (read-only) while not simulating. */
+		val stored: Memory? = null,
 	)
 
 	private val isExecute get() = ctx.frame().applicationModeHolder.currentMode.isExecute()
@@ -87,7 +96,25 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 			// Memories whose cells only change while simulating: RAM, SynchronousRAM, …
 			else -> if (addressable.storesCells) "memory" else "ram"
 		}
-		return Target(addressable, request.drawingView, request.link, request.name, type, editable)
+		val stored = if (type == "ram" && !isExecute) storedContents(addressable, request.drawingView.drawing.graph) else null
+		return Target(addressable, request.drawingView, request.link, request.name, type, editable, stored)
+	}
+
+	/** The last contents read by [storedContents], with the data and RAM they were read for. */
+	private var storedCache: Triple<String, Int, Memory?>? = null
+
+	/** The contents that non-volatile RAM [addressable] in the shown circuit [graph] kept from the last simulation. */
+	private fun storedContents(addressable: Addressable, graph: Graph?): Memory? {
+		val ram = (addressable as? AbstractRAM<*>)?.takeIf { it.nonVolatile } ?: return null
+		val circuit = (ctx.dataController().data?.content as? MetaGraph)?.takeIf { it.graph.model === graph } ?: return null
+		val xml = (GraphModelModule.nonVolatileService as? WebNonVolatileService)?.xml(circuit.uuid) ?: return null
+		storedCache?.takeIf { it.first == xml && it.second == ram.id }?.let { return it.third }
+		val memory = runCatching {
+			val content = (StorableCloner.deserialize(xml) as NonVolatileStorable).getChild(ram.id)?.getContent("memory")
+			(content as? StringStorable)?.let { Memory().apply { CompressedMemoryDump.read(this, it.content) } }
+		}.getOrNull()
+		storedCache = Triple(xml, ram.id, memory)
+		return memory
 	}
 
 	/** Runs [command] undoably, or directly for memories that are only changed while simulating (RAM). */
@@ -115,7 +142,8 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 	/**
 	 * Describes the memory of [target] as JSON, or `null` if there is none (e.g. the component was deleted):
 	 * title, type (memory|rom|ram|lookupTable), widths, maxAddress, editable, simulating, disassembly (whether the
-	 * memory has a disassembly column), currentAddress (the cell last accessed while simulating, or -1),
+	 * memory has a disassembly column), currentAddress (the cell last accessed while simulating, or -1), stored
+	 * (whether the cells are the contents a non-volatile RAM kept from the last simulation),
 	 * dataSource and linkedMemory (the memory item a ROM is loaded from).
 	 */
 	fun info(target: String): String = ctx.guarded("null") {
@@ -136,6 +164,7 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 			"simulating" to simulating
 			"disassembly" to (a.disassemblyWidth > 0)
 			"currentAddress" to current
+			"stored" to (t.stored != null)
 			"dataSource" to a.dataSource
 			"linkedMemory" to linked?.let { item -> jObj { "uuid" to item.uuid.id; "name" to linkedName } }
 		})
@@ -152,8 +181,9 @@ class WebMemory internal constructor(private val ctx: WebEditorContext) {
 		if (start < 0 || end < start) return@guarded toJson(jObj { "values" to jArrStr(emptyList()); "comments" to jArrStr(emptyList()); "disassembly" to (null as String?) })
 		val width = a.dataWidth
 		val addresses = start..end
-		val values = jArrStr(addresses.map { render(a.dataAt(it), width, format) })
-		val comments = jArrStr(addresses.map { a.commentAt(it) ?: "" })
+		val stored = t.stored
+		val values = jArrStr(addresses.map { render(stored?.read(it) ?: a.dataAt(it), width, format) })
+		val comments = jArrStr(addresses.map { (if (stored != null) stored.readComment(it) else a.commentAt(it)) ?: "" })
 		val disassembly = if (a.disassemblyWidth > 0) jArrStr(addresses.map { a.disassemblyAt(it) }) else null
 		toJson(jObj {
 			"values" to values

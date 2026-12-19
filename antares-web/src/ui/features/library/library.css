@@ -228,39 +228,11 @@
 
 /* ---- Dialogs */
 
-.library-form {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-3);
-}
-
-.library-form textarea.input {
-	resize: vertical;
-	min-height: 64px;
-	font: inherit;
-	line-height: 1.45;
-}
-
-.library-form .select {
-	height: 34px;
-	font-size: var(--text-md);
-	color: var(--text);
-	background-position:
-		calc(100% - 13px) 15px,
-		calc(100% - 9px) 15px;
-}
-
 .field-label-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 }
-
-.field-hint {
-	color: var(--text-faint);
-	font-size: var(--text-sm);
-}
-
 
 .language-switch button {
 	position: relative;
@@ -350,10 +322,6 @@
 	font-size: var(--text-sm);
 }
 
-.library-missing {
-	margin: 6px 0 0;
-	padding-left: 20px;
-}
 
 /* ---- Your libraries */
 

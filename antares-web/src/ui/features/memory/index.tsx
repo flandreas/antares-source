@@ -297,7 +297,7 @@ const typeLabel = (type: MemoryInfo['type']) =>
 /** Notes about where the contents come from, shown above the cells. */
 function contentsNotice(info: MemoryInfo, onClose: () => void) {
 	if (info.type === 'ram' && !info.simulating) {
-		return <div className="mem-notice">{t('ramNotSimulating')}</div>
+		return <div className="mem-notice">{info.stored ? t('ramStored') : t('ramNotSimulating')}</div>
 	}
 	if (info.linkedMemory) {
 		const linked = info.linkedMemory

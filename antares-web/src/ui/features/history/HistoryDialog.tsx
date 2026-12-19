@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { engine } from '../../../core/engine'
 import type { EditorState, ProjectNode } from '../../../core/types'
-import { undoBefore } from '../../commands'
+import { redoAfter, undoBefore, type HistoryStep } from '../../commands'
 import { formatShortcut } from '../../hooks'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { offerUndo } from '../../projectActions'
@@ -20,6 +20,8 @@ const uuidOf = (path: string) => /([^/]+)\.cir$/.exec(path)?.[1] ?? ''
 
 const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
+const preciseDateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' })
+const preciseTimeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'medium' })
 
 /** Why a version was kept, in the user's language: the history itself stores its reasons in English. */
 function reasonLabel(reason: string): string {
@@ -32,21 +34,54 @@ function reasonLabel(reason: string): string {
 	return labels[reason] ?? reason
 }
 
-/** "Today, 14:32" or "12 Dec 2026, 14:32". */
-function when(time: number): string {
+/** "Today, 14:32" or "12 Dec 2026, 14:32"; with seconds if [precise]. */
+function when(time: number, precise = false): string {
 	const date = new Date(time)
-	return date.toDateString() === new Date().toDateString() ? t('today', timeFormat.format(date)) : dateFormat.format(date)
+	const today = date.toDateString() === new Date().toDateString()
+	if (today) return t('today', (precise ? preciseTimeFormat : timeFormat).format(date))
+	return (precise ? preciseDateFormat : dateFormat).format(date)
 }
 
-/** Forgets undo [step] of a restore once circuit [uuid] is left (its later edits aren't in any undo history). */
-function forgetOnLeaving(uuid: string, step: NonNullable<typeof undoBefore.current>) {
+/** The times of [times] as [when] shows them, with seconds where two would read the same otherwise. */
+function distinctTimes(times: number[]): string[] {
+	const labels = times.map((time) => when(time))
+	return labels.map((label, i) => (labels.indexOf(label) !== labels.lastIndexOf(label) ? when(times[i], true) : label))
+}
+
+/**
+ * Forgets [step] in [slot] once circuit [uuid] is left, or, if [onEdit], once it is edited: the step only fits the
+ * circuit as it is now.
+ */
+function forgetWhenOutdated(slot: { current: HistoryStep | null }, step: HistoryStep, uuid: string, onEdit: boolean) {
 	const unsubscribe = engine.subscribe(() => {
-		if (undoBefore.current !== step) return unsubscribe()
-		if (engine.state.circuit?.uuid !== uuid || engine.state.document) {
-			undoBefore.current = null
+		if (slot.current !== step) return unsubscribe()
+		const s = engine.state
+		if (s.circuit?.uuid !== uuid || s.document || (onEdit && s.actions.undo)) {
+			slot.current = null
 			unsubscribe()
 		}
 	})
+}
+
+/**
+ * Lets Undo (and the notification's Undo) bring back version [before] of circuit [uuid] after version [restored]
+ * was restored, and Redo restore it again, as long as the circuit isn't edited in between.
+ */
+function offerUndoRedo(uuid: string, before: number, restored: string, toast: string) {
+	const available = (s: EditorState) => s.circuit?.uuid === uuid
+	const undoStep: HistoryStep = { available, run: () => void undo() }
+	const redoStep: HistoryStep = { available, run: () => void redo() }
+	const restore = async (xml: string | null, slot: { current: HistoryStep | null }, step: HistoryStep, onEdit: boolean) => {
+		undoBefore.current = redoAfter.current = null
+		if (!xml || !(await engine.api.restoreVersion(uuid, xml))) return
+		slot.current = step
+		forgetWhenOutdated(slot, step, uuid, onEdit)
+	}
+	const undo = async () => restore(await versionContent(before), redoAfter, redoStep, true)
+	const redo = () => restore(restored, undoBefore, undoStep, false)
+	undoBefore.current = undoStep
+	forgetWhenOutdated(undoBefore, undoStep, uuid, false)
+	offerUndo(toast, undo)
 }
 
 /** Shows the versions of [circuit], or the deleted circuits of the open project if [circuit] is null. */
@@ -116,15 +151,7 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 				return
 			}
 			// Undone from the notification, or with Undo while the circuit's new undo history is empty
-			const undo = async () => {
-				if (undoBefore.current === step) undoBefore.current = null
-				const previous = await versionContent(before)
-				if (previous) await engine.api.restoreVersion(uuid, previous)
-			}
-			const step = { available: (s: EditorState) => s.circuit?.uuid === uuid, run: () => void undo() }
-			undoBefore.current = step
-			forgetOnLeaving(uuid, step)
-			offerUndo(t('restoredAsOf', name, when(selected.time)), undo)
+			offerUndoRedo(uuid, before, xml, t('restoredAsOf', name, when(selected.time)))
 		} finally {
 			setBusy(false)
 		}
@@ -134,7 +161,10 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 	const empty = deleted
 		? t('noDeleted')
 		: t('noVersions')
-	const rows = useMemo(() => versions.map((v) => ({ v, label: deleted ? (v.name ?? t('unnamed')) : when(v.time), detail: deleted ? t('deleted', when(v.time)) : reasonLabel(v.reason) })), [versions, deleted])
+	const rows = useMemo(() => {
+		const times = distinctTimes(versions.map((v) => v.time))
+		return versions.map((v, i) => ({ v, label: deleted ? (v.name ?? t('unnamed')) : times[i], detail: deleted ? t('deleted', times[i]) : reasonLabel(v.reason) }))
+	}, [versions, deleted])
 
 	return (
 		<DialogFrame title={title} onCancel={onClose} wide>
@@ -172,7 +202,7 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 			)}
 			<div className="dialog-actions">
 				<span className="subtle history-note">
-					{deleted ? t('restoreAddsNote') : t('restoreReplacesNote', formatShortcut('Mod+Z'))}
+					{versions.length > 0 && (deleted ? t('restoreAddsNote') : t('restoreReplacesNote', formatShortcut('Mod+Z')))}
 				</span>
 				<button type="button" className="btn" onClick={onClose}>
 					{versions.length === 0 ? t('close') : t('cancel')}

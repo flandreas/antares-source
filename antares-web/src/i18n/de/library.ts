@@ -42,6 +42,10 @@ export default {
 	libraryExistsAfter: ' existiert bereits in diesem Browser. Durch die Version aus der Datei ersetzen, oder die Datei als eigene Bibliothek importieren?',
 	missingInFile: (n) =>
 		n === 1 ? 'Dieses Element der Bibliothek fehlt in der Datei, vielleicht weil sie eine ältere Version ist:' : `Diese ${formatNumber(n)} Elemente der Bibliothek fehlen in der Datei, vielleicht weil sie eine ältere Version ist:`,
+	pinsChangedInFile: (n) =>
+		n === 1
+			? 'Die Anschlüsse dieser Schaltung sind in der Datei anders, deshalb können Leitungen zu ihnen verloren gehen, wo sie verwendet wird:'
+			: `Die Anschlüsse dieser ${formatNumber(n)} Schaltungen sind in der Datei anders, deshalb können Leitungen zu ihnen verloren gehen, wo sie verwendet werden:`,
 	usedIn: (names) => ` (verwendet in ${names})`,
 	importAsCopy: 'Als Kopie importieren',
 	replace: 'Ersetzen',

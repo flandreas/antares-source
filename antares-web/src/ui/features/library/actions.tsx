@@ -158,7 +158,8 @@ export async function deleteLibrary(uuid: string, name: string): Promise<boolean
 		danger: true,
 	})
 	if (!ok) return false
-	const backup = await libraryApi.exportLibrary(uuid)
+	// With the contents of non-volatile parts, which undoing brings back too
+	const backup = await libraryApi.exportLibrary(uuid, true)
 	await libraryApi.delete(uuid)
 	// Its versions are kept until the deletion can't be undone any more
 	await engine.call(['$host', 'removeFiles'], `user/${uuid}/`, 2 * UNDO_TIME)
@@ -173,9 +174,9 @@ export async function deleteLibrary(uuid: string, name: string): Promise<boolean
 }
 
 export async function exportLibrary(uuid: string, name: string): Promise<void> {
-	const json = await libraryApi.exportLibrary(uuid)
-	if (!json) return
 	const fileName = `${fileNameOf(name, 'library')}.acl`
+	const json = await libraryApi.exportLibrary(uuid, false, fileName)
+	if (!json) return
 	const { libraryToAcl } = await import('./libraryFile')
 	download(fileName, await libraryToAcl(json), 'application/zip')
 	engine.message('success', '', t('exported', fileName))
@@ -199,25 +200,15 @@ function chooseLibraryImport(name: string, missing: MissingItem[]): Promise<'rep
 					<strong>{name}</strong>
 					{t('libraryExistsAfter')}
 				</p>
-				{missing.length > 0 && (
-					<div className="dialog-p library-warning">
-						{t('missingInFile', missing.length)}
-						<ul className="library-missing">
-							{missing.map((item, i) => (
-								<li key={i}>
-									<strong>{item.name}</strong>
-									{item.usedIn.length > 0 && t('usedIn', item.usedIn.join(', '))}
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
+				<ItemList items={missing.filter((i) => i.reason === 'missing')} heading={(n) => t('missingInFile', n)} />
+				<ItemList items={missing.filter((i) => i.reason === 'pins')} heading={(n) => t('pinsChangedInFile', n)} />
 			</div>
 			<div className="dialog-actions">
 				<button type="button" className="btn" onClick={() => done(null)}>
 					{t('cancel')}
 				</button>
-				<button type="button" className="btn btn-primary" autoFocus onClick={() => done('copy')}>
+				{/* Not in the accent colour, which is close to the danger colour: only replacing is destructive */}
+				<button type="button" className="btn" autoFocus onClick={() => done('copy')}>
 					{t('importAsCopy')}
 				</button>
 				<button type="button" className="btn btn-danger" onClick={() => done('replace')}>
@@ -226,6 +217,24 @@ function chooseLibraryImport(name: string, missing: MissingItem[]): Promise<'rep
 			</div>
 		</DialogFrame>
 	))
+}
+
+/** A warning about [items] that replacing a library breaks, with the projects and libraries that use them. */
+function ItemList({ items, heading }: { items: MissingItem[]; heading: (count: number) => string }) {
+	if (items.length === 0) return null
+	return (
+		<div className="dialog-p library-warning">
+			{heading(items.length)}
+			<ul className="library-missing">
+				{items.map((item, i) => (
+					<li key={i}>
+						<strong>{item.name}</strong>
+						{item.usedIn.length > 0 && t('usedIn', item.usedIn.join(', '))}
+					</li>
+				))}
+			</ul>
+		</div>
+	)
 }
 
 /** Exported library [json] to be imported under [name], as a new library if [copy]. */
@@ -247,7 +256,8 @@ export async function importLibraryFile(data: Uint8Array, fileName: string, sing
 		engine.message('error', t('importFailedOf', fileName), text)
 		return false
 	}
-	let json = parsed.json
+	// The file's name is remembered, to name the library if it goes missing
+	let json = JSON.stringify({ ...(JSON.parse(parsed.json) as object), fileName })
 	let result = await libraryApi.importLibrary(json, false)
 	const names = async () => (await libraryApi.list()).map((l) => l.name)
 	let backup = ''
@@ -257,7 +267,7 @@ export async function importLibraryFile(data: Uint8Array, fileName: string, sing
 		if (choice === 'copy') {
 			json = renamed(json, uniqueName(result.name, await names()), true)
 		} else {
-			backup = await libraryApi.exportLibrary(result.uuid)
+			backup = await libraryApi.exportLibrary(result.uuid, true)
 			if (backup) await keepCircuitVersions(backup, t('beforeReplacing'), 'user')
 		}
 		result = await libraryApi.importLibrary(json, choice === 'replace')

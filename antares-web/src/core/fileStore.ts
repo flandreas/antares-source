@@ -38,8 +38,8 @@ export class FileStore {
 	private flushTimer: ReturnType<typeof setTimeout> | undefined
 	private retryDelay = 1000
 	private error: unknown = null
-	/** Set when another tab took over: changes then stay in memory only. */
-	private suspended = false
+	/** Set when another tab took over: changes then stay in memory only, and the files may be outdated. */
+	suspended = false
 	private persistenceRequested = false
 	/** Whether the persisted files were read, so that [list] lists them all. */
 	loaded = false

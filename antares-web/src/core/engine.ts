@@ -642,9 +642,12 @@ export class Engine implements CanvasPort {
 		return this.api.duplicateProject(uuid, name)
 	}
 
-	/** Exports a stored project (the open one is saved first) as JSON. */
-	exportProject(uuid: string): Promise<string> {
-		return this.api.exportProject(uuid)
+	/**
+	 * Exports a stored project (the open one is saved first) as JSON; [withData] includes the contents of its
+	 * non-volatile parts, for copies kept in the browser (e.g. to undo deleting it), not for files.
+	 */
+	exportProject(uuid: string, withData = false): Promise<string> {
+		return this.api.exportProject(uuid, withData)
 	}
 
 	/** Imports a project exported by [exportProject]; resolves to its UUID, or the error why it can't be imported. */

@@ -117,10 +117,17 @@ export default {
 	cyclic: 'Verwendet diese Bibliothek und kann deshalb hier nicht hinzugefügt werden',
 	use: (name) => `${name} verwenden`,
 	missingLibraryNote: 'Das Projekt verwendet diese Bibliothek, sie fehlt aber in diesem Browser. Importiere die Bibliotheksdatei (.acl), die zum Projekt gehört.',
+	missingLibraryFileNote: (file) => `Das Projekt verwendet diese Bibliothek, sie fehlt aber in diesem Browser. Importiere ihre Bibliotheksdatei «${file}».`,
+	libraryId: (uuid) => `ID ${uuid}`,
 	importLibraryFile: 'Bibliotheksdatei importieren…',
 	missingLibraries: (n) =>
 		n === 1
 			? 'Es verwendet eine Bibliothek, die in diesem Browser fehlt, deshalb fehlen einige Bauteile. Importiere die Bibliotheksdatei (.acl), die dazugehört.'
 			: `Es verwendet ${n} Bibliotheken, die in diesem Browser fehlen, deshalb fehlen einige Bauteile. Importiere die Bibliotheksdateien (.acl), die dazugehören.`,
+	missingNamedLibraries: (names, n) =>
+		n === 1
+			? `Es verwendet die Bibliothek ${names}, die in diesem Browser fehlt, deshalb fehlen einige Bauteile. Importiere ihre Bibliotheksdatei (.acl).`
+			: `Es verwendet die Bibliotheken ${names}, die in diesem Browser fehlen, deshalb fehlen einige Bauteile. Importiere ihre Bibliotheksdateien (.acl).`,
+	libraryLabel: (name, file) => (file ? `«${name}» (Datei «${file}»)` : `«${name}»`),
 	importLibraryShort: 'Importieren…',
 } satisfies Translation<typeof en>

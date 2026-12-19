@@ -118,11 +118,20 @@ export const en = {
 	cyclic: 'Uses this library, so it can’t be added here',
 	use: (name: string) => `Use ${name}`,
 	missingLibraryNote: 'The project uses this library, but it isn’t in this browser. Import the library file (.acl) that came with the project.',
+	missingLibraryFileNote: (file: string) => `The project uses this library, but it isn’t in this browser. Import its library file “${file}”.`,
+	libraryId: (uuid: string) => `ID ${uuid}`,
 	importLibraryFile: 'Import library file…',
 	missingLibraries: (n: number) =>
 		n === 1
 			? 'It uses a library that isn’t in this browser, so some parts are missing. Import the library file (.acl) that came with it.'
 			: `It uses ${n} libraries that aren’t in this browser, so some parts are missing. Import the library files (.acl) that came with it.`,
+	/** [names]: the missing libraries, e.g. “Adders (file Adders v2.acl)” */
+	missingNamedLibraries: (names: string, n: number) =>
+		n === 1
+			? `It uses the library ${names}, which isn’t in this browser, so some parts are missing. Import its library file (.acl).`
+			: `It uses the libraries ${names}, which aren’t in this browser, so some parts are missing. Import their library files (.acl).`,
+	/** A library by its [name], with the [file] it came from if known */
+	libraryLabel: (name: string, file: string | null) => (file ? `“${name}” (file “${file}”)` : `“${name}”`),
 	importLibraryShort: 'Import…',
 } satisfies Catalog
 
