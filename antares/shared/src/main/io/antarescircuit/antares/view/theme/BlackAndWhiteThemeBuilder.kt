@@ -11,5 +11,5 @@ object BlackAndWhiteThemeBuilder : AbstractAntaresLightThemeBuilder("Black & Whi
 		backgroundColor = Color.WHITE
 	)
 
-	override fun build(): AntaresTheme = standardForColor(BLACK_AND_WHITE)
+	override fun build(): AntaresTheme = standardForColor(BLACK_AND_WHITE, softPinLabels = false)
 }
