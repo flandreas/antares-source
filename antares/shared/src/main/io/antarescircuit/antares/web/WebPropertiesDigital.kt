@@ -610,7 +610,7 @@ private fun WebPropertyRegistry.registerMemories() {
 		choice(
 			"memoryStorableId", "element.property.memoryStorable", MemoryStorableIdentification.getAll(),
 			{ it.memoryStorableId }, { b, v -> b.memoryStorableId = v },
-			id = { it.uuid.id }, label = { displayName(it.name.value) }, nullLabel = Translations.getString("web.property.none"),
+			id = { it.uuid.id }, label = ::memoryLabel, nullLabel = Translations.getString("web.property.none"),
 		)
 	}
 	define<AbstractAddressableView<*>>({ it is AbstractRAMView<*> || it is ROMView }) { mem ->
@@ -737,3 +737,12 @@ private fun WebPropertyRegistry.registerInOut() {
 	}
 }
 
+/** A memory item to load a ROM from, with its size, which the ROM's should match (see `ROM.warnIfTooLarge`). */
+private fun memoryLabel(id: MemoryStorableIdentification): String {
+	val item = io.antarescircuit.jabbah.graph.library.LibraryModule.libraryHolder.l
+		?.firstLocalItemOrNull { it is io.antarescircuit.antares.model.addressable.MemoryLibraryItem && it.uuid == id.uuid }
+		as? io.antarescircuit.antares.model.addressable.MemoryLibraryItem
+	val name = displayName(id.name.value)
+	val memory = item?.storable ?: return name
+	return Translations.getString("web.property.memorySize", name, (1L shl memory.addressWidth.width).toString(), memory.dataWidth.width.toString())
+}
