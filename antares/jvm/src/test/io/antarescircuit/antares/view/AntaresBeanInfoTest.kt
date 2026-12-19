@@ -386,6 +386,7 @@ class AntaresBeanInfoTest {
             view.ledShape = shape
             readWrite(view, info)
             val names = info.getProperties(view, editor).map { it.name }
+            assertEquals(shape == LEDShape.AnnunciatorLight, "annunciatorWidth" in names)
             assertEquals(shape == LEDShape.AnnunciatorLight, "illumination" in names)
             assertEquals(shape == LEDShape.AnnunciatorLight, "secretUntilLit" in names)
             assertEquals(shape != LEDShape.AnnunciatorLight, "showExternalLabel" in names)

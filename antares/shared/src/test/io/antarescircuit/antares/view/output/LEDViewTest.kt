@@ -37,6 +37,29 @@ class LEDViewTest {
     }
 
     @Test
+    fun shouldKeepTheConfiguredWidthUntilCleared() {
+        val originalX = view.x
+        view.name = "Hydraulic pressure warning"
+        val automatic = view.width
+        view.annunciatorWidth = 37
+        assertEquals(37.0, view.width)
+        assertEquals(view.bounds.center, view.label.location)
+        assertEquals(view.name, view.label.text)
+        view.name = "A"
+        assertEquals(37.0, view.width)
+        assertEquals(view.bounds.center, view.label.location)
+        assertEquals(originalX, view.x)
+        view.ledShape = LEDShape.Square
+        assertEquals(view.height, view.width)
+        view.ledShape = LEDShape.AnnunciatorLight
+        assertEquals(37.0, view.width)
+        view.name = "Hydraulic pressure warning"
+        view.annunciatorWidth = 0
+        assertNull(view.annunciatorWidth)
+        assertEquals(automatic, view.width)
+    }
+
+    @Test
     fun shouldSwapLitColorsAndDimOrHideUnlitText() {
         val light = view.lightColor
         for (mode in LEDIllumination.entries) {
@@ -58,10 +81,12 @@ class LEDViewTest {
 
     @Test
     fun shouldPreserveAnnunciatorSettingsInStorageAndControls() {
+        view.annunciatorWidth = 81
         view.illumination = LEDIllumination.Text
         view.secretUntilLit = true
         for (copy in listOf(StorableCloner.clone(view), view.createControlView() as LEDView)) {
             assertEquals(LEDShape.AnnunciatorLight, copy.ledShape)
+            assertEquals(81.0, copy.width)
             assertEquals(LEDIllumination.Text, copy.illumination)
             assertTrue(copy.secretUntilLit)
         }

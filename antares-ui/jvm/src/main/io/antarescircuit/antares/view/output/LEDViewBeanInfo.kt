@@ -51,12 +51,16 @@ internal fun MutableList<Property>.addAnnunciatorProperties(
     prefix: String = "",
 ) {
     if (led.ledShape != LEDShape.AnnunciatorLight) return
+    val width = CommandPropertySwing(
+        "${prefix}annunciatorWidth", "element.property.annunciatorWidth", Int::class.javaObjectType, componentBeanProvider,
+    )
     val illumination = CommandPropertySwing(
         "${prefix}illumination", LEDIllumination.BASE_KEY, LEDIllumination::class.java, componentBeanProvider,
     )
     val secret = CommandPropertySwing(
         "${prefix}secretUntilLit", "element.property.secretUntilLit", Boolean::class.java, componentBeanProvider,
     )
+    add(width.bind(editor, ids, optional = true))
     add(illumination.bind(editor, ids))
     add(secret.bind(editor, ids))
 }

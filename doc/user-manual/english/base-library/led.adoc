@@ -33,7 +33,9 @@ Border:: If not set, the LED is drawn without a border, which can be useful for 
 
 Set "LED shape" to "Annunciator light" and enter a "Name", such as "LOW OIL". The LED displays the name in the center of a rectangle that widens to fit the text. The rectangle keeps its width even when the text is hidden.
 
-Only this shape offers the following two properties.
+The following properties are available only for the annunciator light.
+
+Width (px):: Leave this field blank for automatic sizing. To line up lights on a front panel, give them the same width in pixels, including the border. For example, set both "RUN" and "LOW OIL" to 80. The name stays centered. If it is too long, the rectangle clips it at both ends. Clear the field or enter 0 to restore automatic sizing.
 
 Illumination:: Selects which part of the LED lights up when the input is 1.
 

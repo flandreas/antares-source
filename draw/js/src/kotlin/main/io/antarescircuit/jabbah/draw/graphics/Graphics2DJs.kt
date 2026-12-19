@@ -95,9 +95,12 @@ class Graphics2DJs(
 		// Not yet implemented
 	}
 
-	override fun clip(x: Int, y: Int, w: Int, h: Int) {
-		// Not yet implemented
-	}
+    override fun clip(x: Int, y: Int, w: Int, h: Int) {
+        ctx.beginPath()
+        ctx.rect(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble())
+        ctx.clip()
+        ctx.beginPath()
+    }
 
 	/**
 	 * HTML canvas doesn't provide access to the current transform yet, so keep a local

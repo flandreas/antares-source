@@ -20,4 +20,4 @@ Orientation:: The direction in which the luminous body is pointing.
 
 Name:: The name appears inside an annunciator light. For other shapes, it appears next to the RGB LED, opposite the input pin.
 
-LED shape:: Choose Circle, Square, Stripe, or link:{{site.basedir}}/user-manual/english/base-library/led#annunciator-light[Annunciator light]. With the annunciator shape, "Illumination" selects whether the input color lights up the background or the name. Enable "Secret until lit" to hide the name when the input is black (all 24 bits are 0).
+LED shape:: Choose Circle, Square, Stripe, or link:{{site.basedir}}/user-manual/english/base-library/led#annunciator-light[Annunciator light]. For an annunciator, set "Width (px)" to give the rectangle a fixed width or leave it blank to fit the name. "Illumination" selects whether the input color lights up the background or the name. Enable "Secret until lit" to hide the name when the input is black (all 24 bits are 0).

@@ -68,6 +68,15 @@ abstract class AbstractLEDView<T: Vertice>(
 	@Suppress("MemberVisibilityCanBePrivate") // Reflection
 	var hasBorder: Boolean by ControlViewSourceProperty(DEFAULT_HAS_BORDER, eventBus)
 
+    private var fixedWidth: Int? by ControlViewSourceProperty<Int?>(null, eventBus, ::updateGeometry)
+
+    /** The numeric property editor returns zero when the field is cleared. */
+    var annunciatorWidth: Int?
+        get() = fixedWidth
+        set(value) {
+            fixedWidth = value?.takeIf { it > 0 }
+        }
+
     var illumination: LEDIllumination by ControlViewSourceProperty(LEDIllumination.Background, eventBus)
     var secretUntilLit: Boolean by ControlViewSourceProperty(false, eventBus)
 
@@ -125,7 +134,9 @@ abstract class AbstractLEDView<T: Vertice>(
     override fun updateGeometry() {
         val unit = scaleFactor * Look.SCALE
         val text = name.orEmpty()
+        val requestedWidth = annunciatorWidth
         val bodyWidth = when {
+            ledShape == AnnunciatorLight && requestedWidth != null -> requestedWidth
             ledShape == Striped -> 3 * unit
             ledShape == AnnunciatorLight && text.isNotEmpty() -> {
                 val textWidth = TextRenderInfoFactory.measureSingleLineText(text, internalLabelFont).textBounds.width
@@ -153,6 +164,7 @@ abstract class AbstractLEDView<T: Vertice>(
 		super.write(writer)
 		writer.writeString("shape", ledShape.customName)
 		writer.writeString("size", size.customName)
+        annunciatorWidth?.let { writer.writeInt("annunciatorWidth", it) }
         if (illumination != LEDIllumination.Background) {
             writer.writeString("illumination", illumination.customName)
         }
@@ -176,6 +188,9 @@ abstract class AbstractLEDView<T: Vertice>(
 		} else if (reader.hasAttribute("shape")) {
 			ledShape = LEDShape.withName(reader.readString("shape"))
 		}
+        if (reader.hasAttribute("annunciatorWidth")) {
+            annunciatorWidth = reader.readInt("annunciatorWidth")
+        }
         if (reader.hasAttribute("illumination")) {
             val value = reader.readString("illumination")
             illumination = LEDIllumination.entries.first { it.customName == value }
@@ -225,6 +240,7 @@ abstract class AbstractLEDView<T: Vertice>(
 		dest.ledShape = source.ledShape
 		dest.size = source.size
 		dest.hasBorder = source.hasBorder
+        dest.annunciatorWidth = source.annunciatorWidth
         dest.illumination = source.illumination
         dest.secretUntilLit = source.secretUntilLit
         // Linked control views may already share the renamed model.
@@ -261,9 +277,9 @@ abstract class AbstractLEDView<T: Vertice>(
 				context.g.drawOval(
 					xInt + borderOfSize, yInt + borderOfSize,
                     widthInt - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
-			} else {
-				context.g.drawRect(
-					xInt + borderOfSize, yInt + borderOfSize,
+            } else if (widthInt > 2 * borderOfSize) {
+                context.g.drawRect(
+                    xInt + borderOfSize, yInt + borderOfSize,
                     widthInt - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
 			}
             if (ledShape == AnnunciatorLight) {
@@ -280,6 +296,23 @@ abstract class AbstractLEDView<T: Vertice>(
 	protected abstract fun getBulbExecuteColor(): Color
 
 	protected open fun getBulbEditColor(): Color = backgroundColor
+
+    override fun drawInternalLabel(context: DrawContext, text: String?) {
+        if (annunciatorWidth == null || ledShape != AnnunciatorLight) {
+            super.drawInternalLabel(context, text)
+            return
+        }
+        val inset = borderOfSize
+        val available = widthInt - 2 * inset
+        if (available <= 0) return
+        context.g.save()
+        try {
+            context.g.clip(xInt + inset, yInt + inset, available, heightInt - 2 * inset)
+            super.drawInternalLabel(context, text)
+        } finally {
+            context.g.restore()
+        }
+    }
 
     private fun drawBulb(context: DrawContext) {
         val executing = context.castedAppContext<GraphApplicationContext>()!!.isExecute
@@ -323,7 +356,8 @@ abstract class AbstractLEDView<T: Vertice>(
 
 	/** Draws the bulb using the specified [Color].*/
 	protected fun drawBulb(context: DrawContext, color: Color) {
-		context.g.color = color
+        if (widthInt <= 2 * borderOfSize) return
+        context.g.color = color
 		if (ledShape.oval) {
 			context.g.fillOval(xInt + borderOfSize, yInt + borderOfSize,
                 widthInt - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
