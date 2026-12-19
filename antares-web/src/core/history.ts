@@ -8,6 +8,17 @@ const CONTENTS = 'contents'
 
 /** Saving keeps the version before it at most this often per circuit. */
 const AUTO_INTERVAL = 5 * 60_000
+/**
+ * Saving keeps the version before it anyway when it removes this many parts and wires, and at least this share of
+ * them, e.g. when everything is deleted: work that undo can't bring back once the circuit is left.
+ */
+const LARGE_REMOVAL = 3
+const LARGE_REMOVAL_SHARE = 0.2
+
+/** Reasons of versions kept by the history itself (the page shows them translated). */
+export const AUTOSAVE = 'Autosave'
+export const BEFORE_REMOVAL = 'Before removing parts'
+export const ON_LEAVING = 'On leaving'
 /** At most this many versions per circuit, and this much content in all; the oldest go first. */
 const MAX_PER_CIRCUIT = 30
 const MAX_TOTAL_SIZE = 30 * 1024 * 1024
@@ -24,10 +35,16 @@ export interface Version {
 	size: number
 }
 
-/** Whether circuit file [content] has no components (its graph's first element list is empty), like a new circuit. */
-function isEmptyCircuit(content: string): boolean {
-	const at = content.indexOf('<elements')
-	return at >= 0 && /^<elements\s*(\/>|>\s*<\/elements>)/.test(content.slice(at, at + 40))
+/**
+ * The number of components (parts, wires, texts, figures, images) of circuit file [content]: the elements with an
+ * `id` in the circuit's drawing, before its symbol (`<container>`).
+ */
+export function componentCount(content: string): number {
+	const start = /<components(\/?)>/.exec(content)
+	// None, or `<components/>`
+	if (!start || start[1]) return 0
+	const end = content.indexOf('<container>', start.index)
+	return content.slice(start.index, end < 0 ? undefined : end).match(/<\w+ _id='\d+' id='\d+'/g)?.length ?? 0
 }
 
 const isCircuit = (path: string) => /^(projects|user)\/[^/]+\/[^/]+\.cir$/.test(path)
@@ -50,6 +67,8 @@ export class History {
 	private db: Promise<IDBDatabase> | null = null
 	/** When saving last kept a version, by path. */
 	private readonly lastAuto = new Map<string, number>()
+	/** Circuits changed since their last version was kept. */
+	private readonly changed = new Set<string>()
 	/** Operations run one after another, so that pruning sees every added version. */
 	private queue: Promise<unknown> = Promise.resolve()
 
@@ -71,13 +90,34 @@ export class History {
 		return result
 	}
 
-	/** Called before circuit file [path] is overwritten with [next]: keeps the [previous] content now and then, unless empty. */
+	/**
+	 * Called before circuit file [path] is overwritten with [next]: keeps the [previous] content now and then, and
+	 * before most of it is removed, unless it is empty.
+	 */
 	beforeWrite(path: string, previous: string | null, next: string) {
-		if (previous === null || previous === next || !isCircuit(path) || isEmptyCircuit(previous)) return
+		if (previous === null || previous === next || !isCircuit(path)) return
+		this.changed.add(path)
+		const before = componentCount(previous)
+		if (before === 0) return
+		const removed = before - componentCount(next)
 		const now = Date.now()
-		if (now - (this.lastAuto.get(path) ?? 0) < AUTO_INTERVAL) return
-		this.lastAuto.set(path, now)
-		void this.add(path, previous, 'Autosave').catch(() => {})
+		if (removed >= LARGE_REMOVAL && removed >= before * LARGE_REMOVAL_SHARE) {
+			this.lastAuto.set(path, now)
+			void this.add(path, previous, BEFORE_REMOVAL).catch(() => {})
+		} else if (now - (this.lastAuto.get(path) ?? 0) >= AUTO_INTERVAL) {
+			this.lastAuto.set(path, now)
+			void this.add(path, previous, AUTOSAVE).catch(() => {})
+		}
+	}
+
+	/**
+	 * Called when circuit file [path] is closed with [content]: keeps it if it changed since its last version, as its
+	 * undo history is gone then.
+	 */
+	left(path: string, content: string | null) {
+		if (content === null || !this.changed.delete(path) || componentCount(content) === 0) return
+		this.lastAuto.set(path, Date.now())
+		void this.add(path, content, ON_LEAVING).catch(() => {})
 	}
 
 	/** Keeps [content] of circuit file [path] as a version; returns its id (the latest one's if unchanged). */
@@ -115,6 +155,27 @@ export class History {
 
 	async content(id: number): Promise<string | null> {
 		return this.enqueue(async () => (await request<string | undefined>((await this.open()).transaction(CONTENTS).objectStore(CONTENTS).get(id))) ?? null)
+	}
+
+	/** The folders (e.g. "projects/<uuid>/") that have versions. */
+	folders(): Promise<string[]> {
+		return this.enqueue(async () => {
+			const db = await this.open()
+			const folders = new Set<string>()
+			// One step per circuit, not per version
+			await new Promise<void>((resolve, reject) => {
+				const cursor = db.transaction(VERSIONS).objectStore(VERSIONS).index('path').openKeyCursor(null, 'nextunique')
+				cursor.onsuccess = () => {
+					const c = cursor.result
+					if (!c) return resolve()
+					const path = String(c.key)
+					folders.add(path.slice(0, path.lastIndexOf('/') + 1))
+					c.continue()
+				}
+				cursor.onerror = () => reject(cursor.error)
+			})
+			return [...folders]
+		})
 	}
 
 	/** Forgets the versions of all circuit files below [prefix], e.g. of a deleted project. */

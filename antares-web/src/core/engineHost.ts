@@ -49,6 +49,9 @@ interface Watch {
 
 type Post = (message: FromWorker, transfer?: Transferable[]) => void
 
+/** How long after starting the versions of deleted projects and libraries are cleaned up, out of the way of starting. */
+const ORPHAN_SWEEP_DELAY = 10_000
+
 // Minimal Wasm feature probes for Kotlin/Wasm (WasmGC + Exception Handling).
 // `(module (type (struct)))`
 const WASM_GC_PROBE = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x03, 0x01, 0x5f, 0x00])
@@ -177,6 +180,8 @@ export class EngineHost {
 	private callsPending = false
 	private updateSeq = 0
 	private lastSaveStatus = ''
+	/** Timers that forget the versions of deleted projects and libraries, by folder (see `removeFiles`). */
+	private readonly versionRemovals = new Map<string, ReturnType<typeof setTimeout>>()
 
 	constructor(private readonly post: Post) {}
 
@@ -299,6 +304,7 @@ export class EngineHost {
 			)
 		})
 		this.files.onStatusChange(() => this.scheduleUpdate())
+		this.removeOrphanedVersions()
 		return backend.kind
 	}
 
@@ -336,10 +342,18 @@ export class EngineHost {
 		removeFiles: (prefix: string, keepVersions = 0) => {
 			if (!prefix.startsWith('projects/') && !prefix.startsWith('user/')) return
 			this.files.list(prefix).forEach(this.files.remove)
-			setTimeout(() => {
-				if (this.files.list(prefix).length === 0) void this.history.removeAll(prefix).catch(() => {})
-			}, keepVersions)
+			// Deleting again (after undoing) restarts the time to undo
+			clearTimeout(this.versionRemovals.get(prefix))
+			this.versionRemovals.set(
+				prefix,
+				setTimeout(() => {
+					this.versionRemovals.delete(prefix)
+					if (this.files.list(prefix).length === 0) void this.history.removeAll(prefix).catch(() => {})
+				}, keepVersions),
+			)
 		},
+		/** Keeps the stored content of circuit file [path], which was just closed, as a version if it changed. */
+		circuitLeft: (path: string) => this.history.left(path, this.files.read(path)),
 		/** Keeps the stored content of circuit file [path] as a version (saving the open circuit first); returns its id. */
 		keepVersion: (path: string, reason: string, name?: string) => {
 			this.guard(() => this.backend?.callAntares('saveNow', '[]'))
@@ -358,6 +372,21 @@ export class EngineHost {
 			this.files.addStatic((await response.json()) as Record<string, string>)
 			return decodeWire(this.backend!.callAntares('importSample', JSON.stringify([uuid])))
 		},
+	}
+
+	/**
+	 * Forgets the versions of projects and libraries that are gone, e.g. because the page was closed before the time
+	 * to undo their deletion was over. Only once the stored files have been read: otherwise every folder looks gone.
+	 */
+	private removeOrphanedVersions() {
+		if (!this.files.loaded) return
+		setTimeout(() => {
+			void this.history
+				.folders()
+				.then((folders) => folders.filter((f) => this.files.list(f).length === 0 && !this.versionRemovals.has(f)))
+				.then((orphans) => Promise.all(orphans.map((f) => this.history.removeAll(f))))
+				.catch(() => {})
+		}, ORPHAN_SWEEP_DELAY)
 	}
 
 	private async call(id: number, path: string[], args: unknown[]) {

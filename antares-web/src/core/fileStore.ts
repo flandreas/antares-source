@@ -41,6 +41,8 @@ export class FileStore {
 	/** Set when another tab took over: changes then stay in memory only. */
 	private suspended = false
 	private persistenceRequested = false
+	/** Whether the persisted files were read, so that [list] lists them all. */
+	loaded = false
 	private listeners = new Set<() => void>()
 
 	/** Loads all persisted user files into memory. */
@@ -54,6 +56,7 @@ export class FileStore {
 				request<string[]>(store.getAll()),
 			])
 			keys.forEach((key, i) => this.files.set(String(key), values[i]))
+			this.loaded = true
 		} catch (e) {
 			console.warn('IndexedDB unavailable, user projects will not persist', e)
 			this.error = e

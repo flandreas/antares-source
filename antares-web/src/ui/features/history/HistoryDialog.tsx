@@ -7,6 +7,7 @@ import { formatShortcut } from '../../hooks'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { offerUndo } from '../../projectActions'
 import { circuitPath, keepVersion, storeFolder, type Version } from '.'
+import { AUTOSAVE, BEFORE_REMOVAL, ON_LEAVING } from '../../../core/history'
 import './history.css'
 import { locale } from '../../../i18n'
 import { t } from '../../../i18n/en/historyDialog'
@@ -19,6 +20,17 @@ const uuidOf = (path: string) => /([^/]+)\.cir$/.exec(path)?.[1] ?? ''
 
 const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
+
+/** Why a version was kept, in the user's language: the history itself stores its reasons in English. */
+function reasonLabel(reason: string): string {
+	const labels: Record<string, string> = {
+		[AUTOSAVE]: t('reasonAutosave'),
+		[BEFORE_REMOVAL]: t('reasonBeforeRemoval'),
+		[ON_LEAVING]: t('reasonOnLeaving'),
+		Deleted: t('reasonDeleted'),
+	}
+	return labels[reason] ?? reason
+}
 
 /** "Today, 14:32" or "12 Dec 2026, 14:32". */
 function when(time: number): string {
@@ -122,7 +134,7 @@ function HistoryDialog({ circuit, versions, onClose }: { circuit: { uuid: string
 	const empty = deleted
 		? t('noDeleted')
 		: t('noVersions')
-	const rows = useMemo(() => versions.map((v) => ({ v, label: deleted ? (v.name ?? t('unnamed')) : when(v.time), detail: deleted ? t('deleted', when(v.time)) : v.reason })), [versions, deleted])
+	const rows = useMemo(() => versions.map((v) => ({ v, label: deleted ? (v.name ?? t('unnamed')) : when(v.time), detail: deleted ? t('deleted', when(v.time)) : reasonLabel(v.reason) })), [versions, deleted])
 
 	return (
 		<DialogFrame title={title} onCancel={onClose} wide>
