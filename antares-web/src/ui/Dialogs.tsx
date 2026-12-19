@@ -284,10 +284,12 @@ function PromptDialog({
 	const [touched, setTouched] = useState(false)
 	const input = useRef<HTMLInputElement>(null)
 	useEffect(() => input.current?.select(), [])
-	const error = value.trim() === '' ? t('enterName') : (validate?.(value.trim()) ?? null)
+	// Names are one line: tabs and other runs of white space become one space
+	const name = value.replace(/\s+/g, ' ').trim()
+	const error = name === '' ? t('enterName') : (validate?.(name) ?? null)
 	const submit = () => {
 		setTouched(true)
-		if (!error) done(value.trim())
+		if (!error) done(name)
 	}
 	return (
 		<DialogFrame title={title} onCancel={() => done(null)}>

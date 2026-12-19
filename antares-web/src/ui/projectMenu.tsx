@@ -38,8 +38,18 @@ export function exportMenuEntries(state: EditorState): MenuEntry[] {
 			onSelect: exportCircuitImage,
 		},
 		...circuitActions.map(toEntry),
-		...(projectActions.length > 0
-			? (['separator', { heading: state.project?.kind === 'library' ? t('library') : t('project') }, ...projectActions.map(toEntry)] as MenuEntry[])
+		...(state.project
+			? ([
+					'separator',
+					{ heading: state.project.kind === 'library' ? t('library') : t('project') },
+					// The whole project (or library) as file, like in the project menu
+					{
+						label: state.project.kind === 'library' ? t('exportLibrary') : t('exportProject'),
+						icon: <Download size={15} />,
+						onSelect: exportOpen,
+					},
+					...projectActions.map(toEntry),
+				] as MenuEntry[])
 			: []),
 	]
 }

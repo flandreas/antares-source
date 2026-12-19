@@ -14,6 +14,8 @@ interface ScriptEditorProps {
 	value: string
 	/** Stores the edited script (called on blur, Ctrl/Cmd+Enter or when the large editor is saved) */
 	onCommit: (script: string) => void
+	/** Called with the text while it is edited, before it is committed */
+	onDraft?: (script: string) => void
 	/** Parses the script, returning the first error */
 	check?: (script: string) => Promise<ScriptError | null>
 	readOnly?: boolean
@@ -31,15 +33,19 @@ interface ScriptEditorProps {
 
 /** A monospace script editor with line numbers and live error reporting, committing like other property fields. */
 export function ScriptEditor(props: ScriptEditorProps) {
-	const { value, onCommit, readOnly, title, placeholder } = props
-	const [text, setText] = useState(value)
+	const { value, onCommit, onDraft, readOnly, title, placeholder } = props
+	const [text, setTextState] = useState(value)
+	const setText = (script: string) => {
+		setTextState(script)
+		onDraft?.(script)
+	}
 	const [focused, setFocused] = useState(false)
 	const reverted = useRef(false)
 	// The stored script when the last edit was committed: shown until the engine reports the new one, not reverted to
 	const committedOver = useRef<string | null>(null)
 	useEffect(() => {
 		if (value !== committedOver.current) committedOver.current = null
-		if (!focused && committedOver.current === null) setText(value)
+		if (!focused && committedOver.current === null) setTextState(value)
 	}, [value, focused])
 
 	const commit = (script: string) => {

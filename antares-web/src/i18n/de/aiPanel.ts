@@ -2,7 +2,7 @@ import type { Translation } from '..'
 import type { en } from '../en/aiPanel'
 
 export default {
-	title: 'AI-Assistent',
+	title: 'KI-Assistent',
 	model: (model) => `Modell: ${model}`,
 	newConversationHint: 'Neues Gespräch – bisheriges Gespräch verwerfen. Die Schaltung wird nicht verändert.',
 	newConversation: 'Neues Gespräch',

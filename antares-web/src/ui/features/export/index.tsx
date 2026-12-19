@@ -69,7 +69,7 @@ async function importCircuitFile(file: File) {
 		if (entries.length !== 1) throw new Error('Expected one file')
 		xml = strFromU8(entries[0])
 	} catch {
-		engine.message('error', t('importCircuit'), t('notACircuit', file.name))
+		engine.message('error', t('importFailed'), t('notACircuit', file.name))
 		return
 	}
 	// Like the desktop: each confirmed conflict sets its flag and the import runs again
@@ -92,7 +92,7 @@ async function importCircuitFile(file: File) {
 	}
 	if (!result) return
 	if (result.result === 'success') engine.message('success', '', t('imported', name))
-	else engine.message('error', t('importCircuit'), result.message)
+	else engine.message('error', t('importFailed'), result.message)
 }
 
 // Labels are getters and the actions are keyed without them: messages can't be looked up while modules load

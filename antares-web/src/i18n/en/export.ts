@@ -8,6 +8,7 @@ export const en = {
 	exported: (fileName: string) => `Exported ${fileName}`,
 	exportCircuit: 'Export circuit',
 	importCircuit: 'Import circuit',
+	importFailed: 'Couldn’t import the circuit',
 	notACircuit: (fileName: string) => `The file “${fileName}” is not an exported Antares circuit.`,
 	importCopiesTitle: 'Import copies?',
 	replaceTitle: 'Replace circuits?',

@@ -23,14 +23,15 @@ const scriptHelp = () => (
 
 const EXAMPLE_SCRIPT = 'A  B  Y\n0  0  0\n1  1  1'
 
-const isBlank = (t: TestcaseInfo) => !t.script.trim()
-
 /** Test cases of the open digital circuit (desktop: "Test cases" pane and test results pane). */
 export function TestsPanel({ state }: DocumentEditorProps) {
 	const list = useTestcases()
 	const snapshot = useTestResults()
 	const [selectedId, setSelectedId] = useState<number | null>(null)
 	const [running, setRunning] = useState(false)
+	// The test vectors being typed: they count before they are stored (on blur), so Run is enabled while typing
+	const [draft, setDraft] = useState<{ id: number; script: string } | null>(null)
+	const isBlank = (t: TestcaseInfo) => !(draft?.id === t.id ? draft.script : t.script).trim()
 
 	const circuitUuid = state.circuit?.uuid ?? null
 	// Results of this circuit, from a circuit or project run
@@ -230,13 +231,26 @@ export function TestsPanel({ state }: DocumentEditorProps) {
 					result={resultOf(selected)}
 					stale={stale}
 					editable={editable}
+					onDraft={(script) => setDraft({ id: selected.id, script })}
 				/>
 			)}
 		</div>
 	)
 }
 
-function TestcaseDetails({ testcase: t, result, stale, editable }: { testcase: TestcaseInfo; result?: TestResult; stale: boolean; editable: boolean }) {
+function TestcaseDetails({
+	testcase: t,
+	result,
+	stale,
+	editable,
+	onDraft,
+}: {
+	testcase: TestcaseInfo
+	result?: TestResult
+	stale: boolean
+	editable: boolean
+	onDraft: (script: string) => void
+}) {
 	const set = (key: string, value: string | boolean | number) => testcasesApi.raw.setProperty(t.id, key, String(value))
 	const check = useCallback((script: string) => testcasesApi.check(t.id, script), [t.id])
 	return (
@@ -249,6 +263,7 @@ function TestcaseDetails({ testcase: t, result, stale, editable }: { testcase: T
 				readOnly={!editable}
 				check={check}
 				onCommit={(s) => set('script', s)}
+				onDraft={onDraft}
 				placeholder={EXAMPLE_SCRIPT}
 				example
 				help={scriptHelp()}

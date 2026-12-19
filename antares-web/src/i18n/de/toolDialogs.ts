@@ -17,7 +17,7 @@ export default {
 	type: 'Typ',
 	nameOf: (port) => `Name von ${port}`,
 	embedTitle: 'In Webseite einbetten',
-	theme: 'Theme',
+	theme: 'Design',
 	embedNote:
 		'Das HTML zeigt diese Schaltung im Online-Viewer. Es funktioniert nur für online veröffentlichte Projekte, nicht für Projekte, die nur in diesem Browser gespeichert sind.',
 	copy: 'Kopieren',

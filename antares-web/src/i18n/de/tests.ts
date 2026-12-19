@@ -83,7 +83,7 @@ export default {
 	allIgnored: (n) => `Alle ${n} Testfälle werden ignoriert.`,
 	staleText: 'Die Schaltung oder ihre Tests wurden seit dieser Ausführung bearbeitet. Führe die Tests erneut aus, um aktuelle Resultate zu erhalten.',
 	testResults: 'Testresultate',
-	allVectorsPassed: (n) => (n === 1 ? '1 Test-Vektor erfolgreich' : `Alle ${vectors(n)} erfolgreich`),
+	allVectorsPassed: (n) => (n === 1 ? 'Der Test-Vektor war erfolgreich' : `Alle ${vectors(n)} erfolgreich`),
 	someVectorsFailed: (failed, n) => `${failed} von ${vectors(n)} fehlgeschlagen`,
 	propagation: (ns) => `Laufzeit ${ns} ns`,
 	runBlock: 'Run-Block',
@@ -117,7 +117,8 @@ export default {
 	deleteStep: 'Schritt löschen',
 	deleteScenario: 'Szenario löschen',
 	deleteStepQuestion: (step, scenario) => `Den Schritt «${step}» von «${scenario}» löschen?`,
-	deleteScenarioQuestion: (scenario, steps) => `Das Szenario «${scenario}» und seine ${steps} Schritte löschen?`,
+	deleteScenarioQuestion: (scenario, steps) => 
+		`Das Szenario «${scenario}» und ${steps === 1 ? 'seinen Schritt' : `seine ${steps} Schritte`} löschen?`,
 	step: 'Schritt',
 	activeMarked: 'Das Szenario und der Schritt, die in der laufenden Simulation erkannt werden, sind markiert.',
 	noScenariosYet: 'Noch keine Szenarien',
