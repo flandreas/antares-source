@@ -516,9 +516,18 @@ export class EngineHost {
 		this.scheduleUpdate()
 	}
 
+	/** Whether the last mouse event came from touch input, see [dispatchInput]. */
+	private touchInput = false
+
 	private dispatchInput(id: number, input: InputEvent) {
 		const surface = this.surfaces.get(id)
 		if (!surface) return
+		// Hover tooltips are for mice: with fingers, a long press would show them along with the context menu
+		const touch = input.touch === true
+		if (input.type.startsWith('mouse') && touch !== this.touchInput) {
+			this.touchInput = touch
+			this.guard(() => this.backend?.callAntares('setTouchInput', JSON.stringify([touch])))
+		}
 		const event = new Event(input.type, { cancelable: true })
 		for (const [k, v] of Object.entries(input)) {
 			if (k !== 'type') Object.defineProperty(event, k, { value: v })

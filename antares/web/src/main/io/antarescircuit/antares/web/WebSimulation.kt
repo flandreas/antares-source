@@ -9,6 +9,8 @@ import io.antarescircuit.jabbah.base.Action
 import io.antarescircuit.jabbah.base.EmptyHierarchyVisitor
 import io.antarescircuit.jabbah.graph.model.vertice.AbstractInteractableVertice
 import io.antarescircuit.jabbah.graph.model.Vertice
+import io.antarescircuit.jabbah.graph.model.GraphElementEvent
+import io.antarescircuit.jabbah.graph.model.GraphElementListener
 import io.antarescircuit.jabbah.base.JsExportable
 import io.antarescircuit.jabbah.base.Status
 import io.antarescircuit.jabbah.base.StatusType
@@ -143,6 +145,9 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		val parts = if (executing) parts() else emptyList()
 		val focused = parts.indexOfFirst { it.part.isFocusOwner }
 		val focusedPart = parts.getOrNull(focused)
+		observe(focusedPart)
+		val focusedState = focusedPart?.let(::partState)
+		reportedState = focusedState
 		toJson(jObj {
 			"options" to optionsJs
 			"noise" to noise
@@ -166,7 +171,7 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 				"count" to parts.size
 				"focused" to focused
 				"label" to focusedPart?.let(::label)
-				"state" to focusedPart?.let(::partState)
+				"state" to focusedState
 			}
 		})
 	}
@@ -291,6 +296,29 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		}
 
 	private fun vertice(view: Any): Vertice? = (view as? GraphElementView<*>)?.model as? Vertice
+
+	/** The model of the focused part, observed so that the page hears of its changes (e.g. after a press's delay). */
+	private var observed: Pair<Part, Vertice>? = null
+
+	/** The state of the focused part last reported by [state]. */
+	private var reportedState: String? = null
+
+	private val stateListener = object : GraphElementListener {
+		override fun checkStateChange(e: GraphElementEvent) {}
+
+		override fun stateChanged(e: GraphElementEvent) {
+			val part = observed?.first ?: return
+			if (partState(part) != reportedState) ctx.notifyChanged()
+		}
+	}
+
+	private fun observe(part: Part?) {
+		val vertice = part?.let { vertice(it.part) }
+		if (observed?.first === part && observed?.second === vertice) return
+		observed?.second?.removeGraphElementListener(stateListener)
+		observed = if (part != null && vertice != null) part to vertice else null
+		vertice?.addGraphElementListener(stateListener)
+	}
 
 	/** ---- Breakpoints */
 

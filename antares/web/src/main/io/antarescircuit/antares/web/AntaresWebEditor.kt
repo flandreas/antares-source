@@ -1458,7 +1458,7 @@ class AntaresWebEditor(
 	private fun installWebThemeStyles() {
 		val font = io.antarescircuit.antares.view.theme.AbstractAntaresThemeBuilder.TOOLTIP_FONT
 		val thin = io.antarescircuit.jabbah.draw.graphics.Stroke(1f)
-		val focus = io.antarescircuit.jabbah.draw.graphics.Stroke(2f)
+		val focus = io.antarescircuit.jabbah.draw.graphics.Stroke(3f)
 		fun color(r: Int, g: Int, b: Int) = io.antarescircuit.jabbah.draw.graphics.Color(r, g, b)
 		fun style(fg: io.antarescircuit.jabbah.draw.graphics.Color, bg: io.antarescircuit.jabbah.draw.graphics.Color? = null,
 			text: io.antarescircuit.jabbah.draw.graphics.Color? = null, stroke: io.antarescircuit.jabbah.draw.graphics.Stroke) =
