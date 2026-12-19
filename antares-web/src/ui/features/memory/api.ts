@@ -20,6 +20,8 @@ export interface MemoryInfo {
 	simulating: boolean
 	/** Whether the memory has a disassembly column (ROMs with a disassembler configuration) */
 	disassembly: boolean
+	/** Whether the cells are the contents a non-volatile RAM kept from the last simulation (shown while not simulating) */
+	stored: boolean
 	/** The cell accessed by the simulation, or -1 */
 	currentAddress: number
 	dataSource: string | null
