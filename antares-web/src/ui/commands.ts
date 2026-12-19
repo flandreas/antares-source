@@ -185,6 +185,15 @@ export const commands: Command[] = [
 		run: () => engine.step(),
 	},
 	{
+		id: 'stepEdge',
+		get label() {
+			return t('stepEdge')
+		},
+		group: 'Simulation',
+		enabled: (s) => s.mode === 'simulate',
+		run: () => engine.step('edge'),
+	},
+	{
 		id: 'newCircuit',
 		get label() {
 			return t('newCircuit')

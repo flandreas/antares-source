@@ -1,4 +1,4 @@
-import type { Translation } from '..'
+import { formatNumber, type Translation } from '..'
 import type { en } from '../en/canvas'
 
 export default {
@@ -25,6 +25,10 @@ export default {
 
 	stepping: 'Schritt läuft…',
 	steppingTitle: 'Läuft bis zur nächsten Taktflanke oder zum nächsten Breakpoint',
+	steppingCycleTitle: 'Läuft einen Taktzyklus: über die nächste steigende Taktflanke bis zur fallenden',
+	steppingCycles: (cycles) => `Schritt läuft… noch ${formatNumber(cycles)} Taktzyklen`,
+	runningToBreakpoint: 'Läuft bis zum Breakpoint…',
+	runningToBreakpointTitle: 'Läuft, bis ein Breakpoint die Simulation anhält; «Pause» hält früher an',
 	running: 'Läuft',
 	atBreakpoint: 'Am Breakpoint',
 	atBreakpointTitle:
@@ -43,7 +47,17 @@ export default {
 	continueWithoutBreakpoints: 'Ohne Breakpoints fortsetzen',
 	resume: (keys) => `Fortsetzen (${keys})`,
 	pause: (keys) => `Pause (${keys})`,
-	step: (keys) => `Schritt bis zur nächsten Taktflanke oder zum nächsten Breakpoint (${keys})`,
+	step: (keys) => `Einen Taktzyklus weiter (${keys})`,
+	stepMore: 'Weitere Schrittarten',
+	stepCycle: 'Einen Taktzyklus weiter',
+	stepEdge: 'Bis zur nächsten Taktflanke',
+	runCycles: 'Mehrere Taktzyklen ausführen…',
+	runToBreakpoint: 'Bis zum nächsten Breakpoint',
+	runCyclesTitle: 'Taktzyklen ausführen',
+	runCyclesLabel: 'Anzahl Taktzyklen',
+	runCyclesConfirm: 'Ausführen',
+	runCyclesInvalid: (max) => `Gib eine ganze Zahl von 1 bis ${formatNumber(max)} ein.`,
+	partFocused: (label, index, count) => `${label}, ${index} von ${count}. Leertaste oder Enter bedient es.`,
 	restart: (keys) => `Von vorne beginnen (${keys})`,
 	stop: (keys) => `Simulation stoppen (${keys})`,
 	simulation: 'Simulation',

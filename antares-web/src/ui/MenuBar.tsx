@@ -90,6 +90,7 @@ function builtIn(menu: AppMenuId, state: EditorState, actions: MenuBarActions): 
 				entry(state, 'simulate', state.mode === 'simulate' ? t('stopSimulation') : t('startSimulation')),
 				entry(state, 'pause', state.paused ? t('resume') : t('pauseSimulation')),
 				entry(state, 'step'),
+				entry(state, 'stepEdge'),
 				entry(state, 'restart'),
 			]
 		case 'tools':

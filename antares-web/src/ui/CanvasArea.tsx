@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Square } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Maximize, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Square } from 'lucide-react'
 import { DRAG_TYPE_PREFIX, engine } from '../core/engine'
 import { remeasureCanvases } from '../core/canvasHost'
 import type { EditorState } from '../core/types'
@@ -7,7 +7,7 @@ import { bottomPanel } from './features/analysis/store'
 import { command } from './commands'
 import { formatShortcut, isTouch, useEngine } from './hooks'
 import { useEngineCanvas } from './engineCanvas'
-import { focusActiveCanvas, Menu, type MenuEntry } from './Menu'
+import { focusActiveCanvas, Menu, MenuButton, type MenuEntry } from './Menu'
 import { SideViews } from './SideViews'
 import { wiringHints } from './wiring'
 import { useConnectMethod } from './preferenceStore'
@@ -17,7 +17,8 @@ import { memoryMenuEntries } from './features/memory'
 import { selectionHelpEntries } from './features/help'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useInlineTextEditor } from './InlineTextEditor'
-import { simulationApi } from './features/simulation/api'
+import { simulationApi, useSimulationState } from './features/simulation/api'
+import { dialogs } from './Dialogs'
 import { MIN_SPEED, speedMeta, speedTooltip } from './features/simulation'
 import { t } from '../i18n/en/canvas'
 
@@ -85,7 +86,12 @@ function useOverlayInsets(area: MutableRefObject<HTMLElement | null>) {
 /** The state shown in the simulation bar, and an explanation for its tooltip. */
 function runState(state: EditorState): { label: string; title?: string } {
 	const reason = state.pauseReason
-	if (state.stepping) return { label: t('stepping'), title: t('steppingTitle') }
+	if (state.stepping) {
+		if (state.stepTarget === 'breakpoint') return { label: t('runningToBreakpoint'), title: t('runningToBreakpointTitle') }
+		if (state.stepTarget === 'edge') return { label: t('stepping'), title: t('steppingTitle') }
+		const label = state.stepCyclesLeft > 1 ? t('steppingCycles', state.stepCyclesLeft) : t('stepping')
+		return { label, title: t('steppingCycleTitle') }
+	}
 	if (!state.paused) return { label: t('running') }
 	if (state.inBreakpoint || reason?.kind === 'breakpoint') return { label: t('atBreakpoint'), title: t('atBreakpointTitle') }
 	if (reason?.kind === 'issue') return { label: t('pausedOn', reason.text), title: t('pausedOnIssueTitle') }
@@ -98,6 +104,88 @@ function runState(state: EditorState): { label: string; title?: string } {
 	}
 	if (reason) return { label: t('paused'), title: t('pausedStepTitle', reason.text) }
 	return { label: t('paused') }
+}
+
+/** The most clock cycles one step runs (see the Kotlin `AntaresWebEditor.MAX_STEP_CYCLES`). */
+const MAX_STEP_CYCLES = 1_000_000
+const RUN_CYCLES_KEY = 'antares.runCycles'
+
+/** Asks how many clock cycles to run, remembering the number, and runs them. */
+async function runCycles() {
+	let initial = '10'
+	try {
+		initial = localStorage.getItem(RUN_CYCLES_KEY) ?? initial
+	} catch {
+		// Storage unavailable
+	}
+	const valid = (v: string) => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= MAX_STEP_CYCLES
+	const value = await dialogs.prompt({
+		title: t('runCyclesTitle'),
+		label: t('runCyclesLabel'),
+		initial,
+		confirmLabel: t('runCyclesConfirm'),
+		validate: (v) => (valid(v) ? null : t('runCyclesInvalid', MAX_STEP_CYCLES)),
+	})
+	if (!value || !valid(value)) return
+	const cycles = Number(value.trim())
+	try {
+		localStorage.setItem(RUN_CYCLES_KEY, String(cycles))
+	} catch {
+		// Storage unavailable
+	}
+	engine.step('cycle', cycles)
+}
+
+/** The other ways to step, next to the step button. */
+const stepMenu = (): MenuEntry[] => [
+	{ label: t('stepCycle'), shortcut: 'Mod+.', onSelect: () => engine.step('cycle') },
+	{ label: t('stepEdge'), onSelect: () => engine.step('edge') },
+	'separator',
+	{ label: t('runCycles'), onSelect: () => void runCycles() },
+	{ label: t('runToBreakpoint'), onSelect: () => engine.step('breakpoint') },
+]
+
+/**
+ * Operates the interactive parts of the simulated circuit from the keyboard: Tab and Shift+Tab go through them
+ * (leaving the canvas after the last one, or before the first), Space presses the focused one like Enter does.
+ * Returns the key handlers for the circuit canvas and what a screen reader announces.
+ */
+function usePartKeyboard(simulating: boolean) {
+	const sim = useSimulationState()
+	const parts = simulating ? sim?.parts : undefined
+	// The engine reports a newly focused part a moment later; until then, the one focused here counts
+	const focused = useRef(-1)
+	const canvas = useRef<HTMLCanvasElement | null>(null)
+	// Marks the canvas, so that it hands Space to the focused part instead of the engine (see canvasHost)
+	const setFocused = (index: number) => {
+		focused.current = index
+		if (index >= 0) canvas.current?.setAttribute('data-part-focus', '')
+		else canvas.current?.removeAttribute('data-part-focus')
+	}
+	useEffect(() => setFocused(parts?.focused ?? -1), [parts?.focused])
+	const spaceDown = useRef(false)
+
+	const onKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
+		canvas.current = e.currentTarget
+		if (!parts || parts.count === 0 || e.metaKey || e.ctrlKey || e.altKey) return
+		if (e.key === 'Tab') {
+			if (e.shiftKey && focused.current < 0) return
+			const next = focused.current + (e.shiftKey ? -1 : 1)
+			if (next < parts.count) e.preventDefault()
+			setFocused(next < parts.count ? next : -1)
+			void simulationApi.focusPart(focused.current)
+		} else if (e.key === ' ' && focused.current >= 0 && !e.repeat) {
+			spaceDown.current = true
+			void simulationApi.operatePart(true)
+		}
+	}
+	const onKeyUp = (e: KeyboardEvent<HTMLCanvasElement>) => {
+		if (e.key !== ' ' || !spaceDown.current) return
+		spaceDown.current = false
+		void simulationApi.operatePart(false)
+	}
+	const announcement = parts && parts.focused >= 0 && parts.label ? t('partFocused', parts.label, parts.focused + 1, parts.count) : ''
+	return { onKeyDown, onKeyUp, announcement }
 }
 
 async function continueWithoutBreakpoints() {
@@ -158,6 +246,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 	const inSubCircuit = state.breadcrumbs.length > 1
 	const wiring = wiringHints(useConnectMethod())
 	const run = runState(state)
+	const partKeys = usePartKeyboard(simulating && !symbol && !documentShown)
 
 	// A pause on an issue shows the issue, like a failed start shows the design errors
 	const issuePause = state.paused && state.pauseReason?.kind === 'issue' ? state.pauseReason.text : null
@@ -265,8 +354,15 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				className={`editor-canvas${symbol || documentShown ? ' hidden' : ''}`}
 				aria-label={t('circuitEditor')}
 				onDoubleClick={() => void textEditor.open()}
-				onKeyDown={openMenuFromKeyboard}
+				onKeyDown={(e) => {
+					openMenuFromKeyboard(e)
+					partKeys.onKeyDown(e)
+				}}
+				onKeyUp={partKeys.onKeyUp}
 			/>
+			<div className="sr-only" aria-live="polite">
+				{partKeys.announcement}
+			</div>
 			<canvas
 				ref={symbolCanvas}
 				className={`editor-canvas${symbol && !documentShown ? '' : ' hidden'}`}
@@ -391,9 +487,19 @@ export function CanvasArea({ state }: { state: EditorState }) {
 										className="icon-btn"
 										onClick={() => engine.step()}
 										title={t('step', formatShortcut('Mod+.'))}
+										aria-label={t('stepCycle')}
 									>
 										<SkipForward size={16} />
 									</button>
+									<MenuButton
+										entries={stepMenu}
+										className="icon-btn sim-step-more"
+										title={t('stepMore')}
+										ariaLabel={t('stepMore')}
+										returnFocusToCanvas
+									>
+										<ChevronDown size={13} />
+									</MenuButton>
 									<button
 										type="button"
 										className="icon-btn"

@@ -8,7 +8,7 @@ import { engineSettings } from './settings'
 import { TabLock } from './tabLock'
 import { language, locale } from '../i18n'
 import { t } from '../i18n/en/core'
-import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet } from './types'
+import type { ActionName, EditorState, Message, PaletteNode, ProjectEntry, ProjectNode, PropertySheet, StepTarget } from './types'
 
 type KotlinEditor = InstanceType<typeof lib.io.antarescircuit.antares.web.AntaresWebEditor>
 
@@ -604,8 +604,9 @@ export class Engine implements CanvasPort {
 		void this.api.togglePause()
 	}
 
-	step() {
-		void this.api.step()
+	/** Runs to the [target] and pauses: through [cycles] clock cycles, to the next clock edge or to a breakpoint. */
+	step(target: StepTarget = 'cycle', cycles = 1) {
+		void this.api.step(target, cycles)
 	}
 
 	/** Starts the running simulation over from time 0 without leaving simulate mode. */

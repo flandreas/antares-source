@@ -22,6 +22,20 @@ import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
 import io.antarescircuit.jabbah.graph.view.net.node.NodeView
 import io.antarescircuit.jabbah.graph.view.scenario.CurrentScenarioMode
 import io.antarescircuit.jabbah.graph.view.scenario.ScenarioMode
+import io.antarescircuit.antares.view.input.KeyboardView
+import io.antarescircuit.jabbah.base.event.KeyEvent
+import io.antarescircuit.jabbah.base.event.KeyEventImpl
+import io.antarescircuit.jabbah.base.event.KeyEventType
+import io.antarescircuit.jabbah.draw.Drawable
+import io.antarescircuit.jabbah.draw.Focusable
+import io.antarescircuit.jabbah.draw.FocusManager
+import io.antarescircuit.jabbah.draw.view.FocusDrawablePlayer
+import io.antarescircuit.jabbah.execution.actor.ActorInteractionContext
+import io.antarescircuit.jabbah.execution.actor.ActorView
+import io.antarescircuit.jabbah.graph.view.ControlView
+import io.antarescircuit.jabbah.graph.view.VerticeView
+import io.antarescircuit.jabbah.graph.view.vertice.AbstractSubGraphVerticeView
+import io.antarescircuit.jabbah.graph.view.vertice.ControlViewVisibility
 
 /**
  * Simulation options and view toggles of the desktop's "Simulation" and "View" menus
@@ -119,6 +133,9 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		val time = if (executing) shownTime() else null
 		val canResetTime = scheduler.isActive
 		val ids = selectedIds()
+		val parts = if (executing) parts() else emptyList()
+		val focused = parts.indexOfFirst { it.part.isFocusOwner }
+		val focusedLabel = parts.getOrNull(focused)?.let(::label)
 		toJson(jObj {
 			"options" to optionsJs
 			"noise" to noise
@@ -137,6 +154,11 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 			"time" to time
 			"canResetTime" to canResetTime
 			"selectedIds" to ids
+			"parts" to jObj {
+				"count" to parts.size
+				"focused" to focused
+				"label" to focusedLabel
+			}
 		})
 	}
 
@@ -197,6 +219,74 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 	private fun shownTime(): String {
 		val now = scheduler.executionTime
 		return "${io.antarescircuit.jabbah.base.StringUtils.formatLong(now - timeOrigin)} ns"
+	}
+
+	/** ---- Operating parts with the keyboard while simulating */
+
+	/** An interactive [part] and the component of the shown circuit that shows it (itself, or its sub-circuit). */
+	private class Part(val part: Focusable, val shownIn: Drawable)
+
+	private var parts: List<Part> = emptyList()
+
+	/** The drawing [parts] were collected from: the circuit can't change while simulating, only the shown one. */
+	private var partsDrawing: Any? = null
+
+	/**
+	 * The interactive parts of the shown circuit (switches, buttons, keyboards, circuit inputs, …, also on the
+	 * control panels of sub-circuits) in reading order, which Tab goes through while simulating.
+	 */
+	private fun parts(): List<Part> {
+		val drawing = ctx.editor.view.drawing
+		if (drawing !== partsDrawing) {
+			partsDrawing = drawing
+			val byPosition = compareBy<Drawable>({ it.boundingBox.minY }, { it.boundingBox.minX })
+			parts = (drawing as? GraphView)?.getVerticeViews().orEmpty().sortedWith(byPosition).flatMap { view ->
+				val controls = (view as? AbstractSubGraphVerticeView)
+					?.takeIf { it.controlViewVisibility != ControlViewVisibility.Never }
+					?.getControlViewComponents().orEmpty()
+					.sortedWith(byPosition)
+					.map { it.controlView }
+				(listOf(view) + controls).filter { it is Focusable && it.isFocusable }.map { Part(it as Focusable, view) }
+			}
+		}
+		return parts
+	}
+
+	private fun label(part: Part): String = when (val p = part.part) {
+		is ControlView<*> -> p.controlName
+		is VerticeView<*> -> listOfNotNull(p.model.type, p.model.name).distinct().joinToString(" ")
+		else -> ""
+	}
+
+	/**
+	 * Gives the focus to the interactive part with [index] (see [parts]) and brings it into view, or takes it away
+	 * with -1. The focused part takes the keys, e.g. Enter, 0 and 1 for switches, digits and arrows for inputs.
+	 */
+	fun focusPart(index: Int) = ctx.guarded(Unit) {
+		if (!ctx.frame().applicationModeHolder.currentMode.isExecute()) return@guarded
+		val part = parts().getOrNull(index)
+		if (part == null) {
+			FocusManager.resetFocus()
+		} else {
+			part.part.requestFocus()
+			FocusDrawablePlayer.ensureVisible(listOf(part.shownIn), ctx.editor.view)
+		}
+		ctx.notifyChanged()
+	}
+
+	/**
+	 * Presses ([down]) or releases the focused part like Enter does, for Space (which the page doesn't hand on to the
+	 * circuit while a part has the focus). A keyboard gets the Space itself.
+	 */
+	fun operatePart(down: Boolean) = ctx.guarded(Unit) {
+		val owner = FocusManager.focusOwner as? ActorView ?: return@guarded
+		if (!ctx.frame().applicationModeHolder.currentMode.isExecute()) return@guarded
+		val type = if (down) KeyEventType.PRESSED else KeyEventType.RELEASED
+		val event = if (owner is KeyboardView) KeyEventImpl(type, key = KeyEvent.VK_SPACE, keyChar = ' ')
+			else KeyEventImpl(type, key = KeyEvent.VK_ENTER, keyChar = '\n')
+		val context = ActorInteractionContext(scheduler, ctx.editor.view, keyEvent = event)
+		val handler = owner.getActorInteractionHandler(context)
+		if (down) handler.keyPressed(context) else handler.keyReleased(context)
 	}
 
 	/** The IDs of the selected components as shown by the desktop's `DisplayIdsAction` (without nodes). */

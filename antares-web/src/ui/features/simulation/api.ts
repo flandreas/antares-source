@@ -33,6 +33,11 @@ export interface SimulationState {
 	canResetTime: boolean
 	/** Comma-separated IDs of the selected components */
 	selectedIds: string
+	/**
+	 * While simulating: the interactive parts that Tab goes through, the index of the one with the keyboard focus
+	 * (-1 for none) and its name
+	 */
+	parts: { count: number; focused: number; label: string | null }
 }
 
 const api = () => engine.api.simulation
@@ -65,6 +70,10 @@ export const simulationApi = {
 	setCurrentFlow: (speed: number, turbo: boolean) => api().setCurrentFlow(speed, turbo),
 	/** Returns an error message, or an empty string on success. */
 	resetExecutionTime: (): Promise<string> => api().resetExecutionTime(),
+	/** Gives the keyboard focus to the interactive part with [index], or takes it away with -1. */
+	focusPart: (index: number) => api().focusPart(index),
+	/** Presses or releases the focused part, like Enter does. */
+	operatePart: (down: boolean) => api().operatePart(down),
 }
 
 /** Starts without animated signal changes when the system asks for reduced motion, unless the user turned them on. */

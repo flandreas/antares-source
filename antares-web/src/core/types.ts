@@ -28,6 +28,9 @@ export interface PauseReason {
 	text: string
 }
 
+/** Where a single step runs to: after the next rising clock edge, to the next clock edge, or to a breakpoint. */
+export type StepTarget = 'cycle' | 'edge' | 'breakpoint'
+
 export interface EditorState {
 	mode: Mode
 	paused: boolean
@@ -35,6 +38,10 @@ export interface EditorState {
 	inBreakpoint: boolean
 	/** Running a single step, which pauses at the next clock edge or breakpoint */
 	stepping: boolean
+	/** What the running or last step runs to (see `engine.step`) */
+	stepTarget: StepTarget
+	/** The clock cycles a running "cycle" step still has to run through */
+	stepCyclesLeft: number
 	/** Why the simulation paused by itself, if it did */
 	pauseReason: PauseReason | null
 	speed: number

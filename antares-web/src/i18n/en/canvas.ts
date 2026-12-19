@@ -1,4 +1,4 @@
-import { translator, type Catalog } from '..'
+import { formatNumber, translator, type Catalog } from '..'
 
 export const en = {
 	// Sidebar and palette
@@ -26,6 +26,10 @@ export const en = {
 	// Simulation bar
 	stepping: 'Stepping…',
 	steppingTitle: 'Running to the next clock edge or breakpoint',
+	steppingCycleTitle: 'Running one clock cycle: through the next rising clock edge, up to the falling one',
+	steppingCycles: (cycles: number) => `Stepping… ${formatNumber(cycles)} cycles left`,
+	runningToBreakpoint: 'Running to breakpoint…',
+	runningToBreakpointTitle: 'Runs until a breakpoint pauses it; Pause stops it earlier',
 	running: 'Running',
 	atBreakpoint: 'At breakpoint',
 	atBreakpointTitle: 'A breakpoint paused the simulation. Resume runs on; Step stops at the next one.',
@@ -43,7 +47,17 @@ export const en = {
 	continueWithoutBreakpoints: 'Continue without breakpoints',
 	resume: (keys: string) => `Resume (${keys})`,
 	pause: (keys: string) => `Pause (${keys})`,
-	step: (keys: string) => `Step to the next clock edge or breakpoint (${keys})`,
+	step: (keys: string) => `Step one clock cycle (${keys})`,
+	stepMore: 'More ways to step',
+	stepCycle: 'Step one clock cycle',
+	stepEdge: 'Step to the next clock edge',
+	runCycles: 'Run several clock cycles…',
+	runToBreakpoint: 'Run to the next breakpoint',
+	runCyclesTitle: 'Run clock cycles',
+	runCyclesLabel: 'Number of clock cycles',
+	runCyclesConfirm: 'Run',
+	runCyclesInvalid: (max: number) => `Enter a whole number from 1 to ${formatNumber(max)}.`,
+	partFocused: (label: string, index: number, count: number) => `${label}, ${index} of ${count}. Space or Enter operates it.`,
 	restart: (keys: string) => `Restart from the beginning (${keys})`,
 	stop: (keys: string) => `Stop simulation (${keys})`,
 	simulation: 'Simulation',
