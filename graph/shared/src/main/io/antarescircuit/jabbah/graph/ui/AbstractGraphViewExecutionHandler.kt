@@ -85,7 +85,8 @@ abstract class AbstractGraphViewExecutionHandler(
 		eventBus,
 		{ _, x, y -> getActorViewAt(x, y) as Drawable? },
 		{ d, context -> (d as ActorView).getExecutionTooltip(context) },
-		delayProperty = TooltipManager.PROP_EXECUTION_DELAY)
+		delayProperty = TooltipManager.PROP_EXECUTION_DELAY,
+		live = true)
 
 	/** Returns the [ActorView] in [view] at the specified location, if any.*/
 	protected fun getActorViewAt(x: Double, y: Double): ActorView? {

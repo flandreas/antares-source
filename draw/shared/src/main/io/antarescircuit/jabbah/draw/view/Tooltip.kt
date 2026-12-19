@@ -84,6 +84,8 @@ private data class TooltipEvent(
 	val resolve: (() -> TooltipContent?)? = null,
 	/** The delay (ms) before showing, see [TooltipManager.PROP_DELAY] */
 	val delay: Int = 0,
+	/** Whether the content changes while shown, so that it is looked up again while shown, see [TooltipHandler.live] */
+	val live: Boolean = false,
 )
 
 /** Content resolved once the pointer has rested. Either part can be absent. */
@@ -98,6 +100,8 @@ private data class TooltipContent(
  *
  * @param delayProperty the name of the [Int] property with the delay (ms) of this handler's tooltips; if it isn't
  * set, [TooltipManager.PROP_DELAY] applies
+ * @param live `true` if the content changes by itself, like the value of a wire in a running simulation: a shown
+ * tooltip then follows it
  */
 class TooltipHandler(
 	private val eventBus: EventBus,
@@ -105,6 +109,7 @@ class TooltipHandler(
 	private val tooltipAccessor: (Drawable, InputEventContext) -> Tooltip? = { d, context -> d.getTooltip(context) },
 	private val explanationAccessor: (Drawable, Double, Double) -> DrawableExplanation<RectangularDrawable>? = { d, x, y -> d.getExplanation(x, y) },
 	private val delayProperty: String = TooltipManager.PROP_DELAY,
+	private val live: Boolean = false,
 ) {
 
 	companion object {
@@ -136,7 +141,7 @@ class TooltipHandler(
 		}
 		val properties = BaseModule.properties
 		val delay = properties.getInt(if (properties.contains(delayProperty)) delayProperty else TooltipManager.PROP_DELAY)
-		eventBus.post(TooltipEvent(this, view, { resolve(container, context) }, delay))
+		eventBus.post(TooltipEvent(this, view, { resolve(container, context) }, delay, live))
 	}
 
 	private fun resolve(container: DrawableContainer<*>, context: InputEventContext): TooltipContent? {
@@ -158,7 +163,8 @@ class TooltipHandler(
 /** Holds the view data of a currently displayed [Tooltip] or [DrawableExplanation]. */
 private data class TooltipView(
 	val arrowBubble: ArrowBubble,
-	val view: View<*>
+	val view: View<*>,
+	val text: String? = null
 )
 
 /**
@@ -178,6 +184,9 @@ object TooltipManager {
 
 	private const val WIDTH = 300
 
+	/** How often (ms) a shown live tooltip looks up its content again, see [TooltipEvent.live]. */
+	private const val LIVE_INTERVAL = 250
+
 	private val tooltipEventHandler: EventHandler<TooltipEvent> = { handle(it) }
 
 	private val preferencesChangeHandler: EventHandler<PreferencesChangedEvent> = { initTimer() }
@@ -193,6 +202,11 @@ object TooltipManager {
 
 	/** Used to delay the displaying of a requested textTooltip. */
 	private var _timer: Timer? = null
+
+	/** The request whose live tooltip is shown, and the timer that updates it. */
+	private var liveRequest: TooltipEvent? = null
+
+	private var liveTimer: Timer? = null
 
 	private val timer: Timer
 		get() {
@@ -261,6 +275,7 @@ object TooltipManager {
 		val hoverTimer = timer
 		hoverTimer.stop()
 		hoverTimer.interval = event.delay
+		stopLive()
 		disposeTooltip()
 		owner = event.owner
 		request = event
@@ -283,6 +298,7 @@ object TooltipManager {
 
 	private fun tooltipDismissed() {
 		_timer?.stop()
+		stopLive()
 		request = null
 		owner = null
 		stopObservingView()
@@ -313,9 +329,16 @@ object TooltipManager {
 			tooltipDismissed()
 			return
 		}
-		val view = pending.view!!
+		show(content, pending.view!!)
+		if (pending.live && content.tooltip != null) {
+			liveRequest = pending
+			liveTimer = System.createTimer().initialize(LIVE_INTERVAL) { updateLive() }.also { it.start() }
+		}
+	}
+
+	private fun show(content: TooltipContent, view: View<*>) {
 		content.tooltip?.let {
-			textTooltip = TooltipView(createTextArrowBubble(it, view), view)
+			textTooltip = TooltipView(createTextArrowBubble(it, view), view, it.text)
 			view.overlayContainer.add(textTooltip!!.arrowBubble)
 		}
 		content.explanation?.let {
@@ -327,6 +350,26 @@ object TooltipManager {
 			}
 		}
 		view.overlayContainer.validate()
+	}
+
+	/** Shows the live tooltip anew if its text changed, or hides it once there is none. */
+	private fun updateLive() {
+		val live = liveRequest ?: return
+		val content = live.resolve!!.invoke()
+		if (liveRequest !== live) return
+		when {
+			content?.tooltip == null -> tooltipDismissed()
+			content.tooltip.text != textTooltip?.text -> {
+				disposeTooltip()
+				show(content, live.view!!)
+			}
+		}
+	}
+
+	private fun stopLive() {
+		liveRequest = null
+		liveTimer?.stop()
+		liveTimer = null
 	}
 
 	private fun disposeTooltip() {

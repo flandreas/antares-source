@@ -294,6 +294,27 @@ class TooltipTest {
 		assertEquals(1, drawable.contexts.size)
 	}
 
+	@Test
+	fun shouldFollowTheContentOfALiveTooltipWhileShown() {
+		val live = TooltipHandler(eventBus, live = true).also { handlers.add(it) }
+		live.handle(view, container, InputEventContext(view, x = 10.0, y = 20.0))
+		timer.advance(100)
+		val shown = view.overlayContainer.drawables.single()
+		val liveTimer = timers.last()
+
+		liveTimer.advance(250)
+		assertSame(shown, view.overlayContainer.drawables.single())
+		drawable.text = "Changed"
+		liveTimer.advance(250)
+		assertNotSame(shown, view.overlayContainer.drawables.single())
+		assertEquals(3, drawable.contexts.size)
+
+		drawable.text = null
+		liveTimer.advance(250)
+		assertTrue(view.overlayContainer.drawables.isEmpty())
+		assertFalse(liveTimer.isRunning())
+	}
+
 	private fun newHandler(): TooltipHandler = TooltipHandler(eventBus, drawableRetriever = { c, x, y ->
 		retrievals++
 		c.getDrawableAt(x, y)
@@ -323,15 +344,16 @@ class TooltipTest {
 		}
 	}
 
-	/** A one-shot timer whose start, like the production timers, does not restart a running timer. */
+	/** A timer whose start, like the production timers, does not restart a running timer. */
 	private class HoverTimer : Timer {
 		override var interval = 0
 		private var running = false
+		private var repeats = false
 		private var remaining = 0
 		private lateinit var handler: TimerHandler
 
 		override fun initialize(interval: Int, repeats: Boolean, handler: TimerHandler): Timer {
-			check(!repeats)
+			this.repeats = repeats
 			this.interval = interval
 			this.handler = handler
 			return this
@@ -350,7 +372,8 @@ class TooltipTest {
 			if (!running) return
 			remaining -= millis
 			if (remaining <= 0) {
-				running = false
+				running = repeats
+				remaining = interval
 				fire()
 			}
 		}
