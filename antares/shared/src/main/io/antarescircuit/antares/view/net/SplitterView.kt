@@ -11,7 +11,9 @@ import io.antarescircuit.jabbah.base.geom.RectangularShape
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.graph.model.Port
+import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition
+import io.antarescircuit.jabbah.graph.view.port.PortView
 
 /**
  * A view of a [Splitter].
@@ -45,6 +47,9 @@ class SplitterView(
 		portView.setLocation(narrowSidePortViewX, y)
 		return portView
 	}
+
+	/** Students wire bits back into a splitter to make a bus: point them to the combiner. */
+	override fun connectDeniedHint(portView: PortView<*>): String = Translations.getString("antares.splitter.connectDenied.hint")
 
 	override fun createBodyBounds(height: Int): RectangularShape =
 		Rectangle2D(AbstractAntaresPortView.LENGTH, -height / 2, WIDTH, height)

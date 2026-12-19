@@ -200,7 +200,9 @@ abstract class AbstractPortViewStartConnector(
 					state(insideDenyingPortView) {
 						onEntry {
 							snapToDenyingPortView(it)
-							replaceStatusBar(Translations.getString("graph.tool.connector.drag.insideDenyingPortView.stateTip"))
+							val message = Translations.getString("graph.tool.connector.drag.insideDenyingPortView.stateTip")
+							val hint = targetPortView?.let { pv -> pv.owner?.connectDeniedHint(pv) }
+							replaceStatusBar(if (hint == null) message else "$message · $hint")
 						}
 						onExit {
 							removePortViewHighlight(it)
