@@ -495,6 +495,9 @@ open class EdgeViewImpl<T : Any>(
 
 	override fun moveSegment(segmentIndex: Int, offset: Double): MoveEdgeSegmentInfo {
 		var index = segmentIndex
+		if (offset == 0.0) {
+			return MoveEdgeSegmentInfo(index, 0.0)
+		}
 		val segmentDirection = getSegmentDirection(index) ?: return MoveEdgeSegmentInfo(index, 0.0)
 		val moveDirection = segmentDirection.next().abs()
 		var move = offset
