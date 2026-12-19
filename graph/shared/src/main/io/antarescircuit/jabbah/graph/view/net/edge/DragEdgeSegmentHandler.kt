@@ -1,5 +1,7 @@
 package io.antarescircuit.jabbah.graph.view.net.edge
 
+import io.antarescircuit.jabbah.graph.view.connect.WireTargets
+import io.antarescircuit.jabbah.graph.view.GraphView
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.logger
@@ -27,7 +29,7 @@ class DragEdgeSegmentHandler : EdgeViewInputEventHandler() {
 
 	override fun mouseMoved(context: EditInputEventContext): InputEventHandler<EditInputEventContext>? {
 		val segment = edgeView!!.polyline.findSegment(context.x, context.y)
-		if (segment != null) {
+		if (segment != null && !isNextToPin(context)) {
 			updateCursor(segment, context)
 			return this
 		}
@@ -45,7 +47,12 @@ class DragEdgeSegmentHandler : EdgeViewInputEventHandler() {
 		}
 	}
 
-	override fun mousePressed(context: EditInputEventContext): InputEventHandler<EditInputEventContext> {
+	/** Next to a connected pin, the graph's handler takes over, where a drag branches off a new wire. */
+	private fun isNextToPin(context: EditInputEventContext): Boolean =
+		(edgeView!!.parent as? GraphView)?.let { WireTargets.branchingPinNear(it, edgeView!!, context.location) } != null
+
+	override fun mousePressed(context: EditInputEventContext): InputEventHandler<EditInputEventContext>? {
+		if (isNextToPin(context)) return null
 		lastX = context.x + context.editor.snapManager.snapX(context.x, context.y)
 		lastY = context.y + context.editor.snapManager.snapY(context.x, context.y)
 		origSegmentIndex = edgeView!!.polyline.findSegment(context.x, context.y)

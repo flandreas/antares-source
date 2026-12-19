@@ -30,13 +30,41 @@ internal object WireTargets {
 	}
 
 	/**
-	 * Returns the pin at an end of [edgeView] whose connection point is within [PIN_STUB] of [location]: a press on the
-	 * wire right at a pin, where a junction of earlier branches often sits, means the pin.
+	 * Returns the connected pin of [edgeView]'s net that a press at [location] on [edgeView] means, if a new wire can
+	 * branch off next to it: within [PIN_STUB] of its connection point, where junctions of earlier branches often sit,
+	 * on whichever wire is there; or, if the pin's own wire is a piece too short to split or worth moving up to a
+	 * junction, up to and around that junction.
 	 */
-	fun pinOfWireNear(edgeView: EdgeView<*>, location: Point2D): PortView<*>? =
-		listOfNotNull(edgeView.origin?.portView, edgeView.destination?.portView).firstOrNull { pin ->
-			pin.owner?.let { it.getPortConnectionPoint(pin.port).distance(location) <= PIN_STUB } == true
+	fun branchingPinNear(graphView: GraphView, edgeView: EdgeView<*>, location: Point2D): PortView<*>? {
+		for (port in edgeView.model.ports) {
+			val owner = port.owner ?: continue
+			for (view in graphView.getElementViews(owner)) {
+				if (view !is VerticeView<*> || !view.visible) continue
+				val pin = view.getPortView(port) ?: continue
+				val wire = graphView.getEdgeView(port) ?: continue
+				val distance = view.getPortConnectionPoint(port).distance(location)
+				val reach = max(PIN_STUB.toDouble(), stubToJunctionLength(wire, pin)?.let { it + Look.GRID / 2 } ?: 0.0)
+				if (distance <= reach && branchNearPort(wire, pin) != null) return pin
+			}
 		}
+		return null
+	}
+
+	/** Returns the connected pin whose short wire ends at the junction [node], see [branchingPinNear]. */
+	fun branchingPinOfJunction(node: NodeView<*>): PortView<*>? =
+		node.getEdgeViews().firstNotNullOfOrNull { wire ->
+			val pin = (if (wire.destination?.connectableView === node) wire.origin else wire.destination)?.portView
+			pin?.takeIf { stubToJunctionLength(wire, it) != null && branchNearPort(wire, it) != null }
+		}
+
+	/** The length of [edgeView] if it runs straight from [pin] to a junction at most [BRANCH_DISTANCE] away. */
+	private fun stubToJunctionLength(edgeView: EdgeView<*>, pin: PortView<*>): Double? {
+		val atOrigin = edgeView.origin?.portView === pin
+		if (!atOrigin && edgeView.destination?.portView !== pin) return null
+		if ((if (atOrigin) edgeView.destination else edgeView.origin)?.connectableView !is NodeView<*>) return null
+		val points = edgeView.polyline.getPointList()
+		return points[0].distance(points[points.size - 1]).takeIf { points.size == 2 && it <= BRANCH_DISTANCE }
+	}
 
 	/**
 	 * Returns the free pin nearest to [location] that [accept]s, of the topmost component whose body [location] is
@@ -148,9 +176,12 @@ internal object WireTargets {
 		ignoredEdgeView: EdgeView<*>?,
 		junctions: Int
 	): Pair<EdgeView<*>, EdgeViewSnapLocatorResult>? {
-		branchPointNearEnd(edgeView, atOrigin, outgoing = false, clearOfOtherNets, ignoredEdgeView)?.let { return edgeView to it }
-		if (junctions == 0) return null
-		val node = (if (atOrigin) edgeView.destination else edgeView.origin)?.connectableView as? NodeView<*> ?: return null
+		val node = (if (atOrigin) edgeView.destination else edgeView.origin)?.connectableView as? NodeView<*>
+		// Not on the junction at the other end, which would add a junction on top of it
+		branchPointNearEnd(edgeView, atOrigin, outgoing = false, clearOfOtherNets, ignoredEdgeView)
+			?.takeIf { node == null || it.location.distance(node.location) >= Look.GRID }
+			?.let { return edgeView to it }
+		if (junctions == 0 || node == null) return null
 		// The direction going straight on through the junction
 		val straight = directionAt(edgeView, node).let { Point2D(0.0 - it.x, 0.0 - it.y) }
 		return node.getEdgeViews().filter { it !== edgeView && it !== ignoredEdgeView }
@@ -254,20 +285,6 @@ internal object WireTargets {
 			}
 		}
 		return null
-	}
-
-	/**
-	 * Returns the pin at an end of [edgeView] that [location] is on or next to: on the wire's stub at the pin, which
-	 * is too close to split or worth moving, so a drag there starts a new wire from that pin.
-	 */
-	fun pinNear(edgeView: EdgeView<*>, location: Point2D): PortView<*>? =
-		listOfNotNull(edgeView.origin?.portView, edgeView.destination?.portView).firstOrNull { isNearPin(it, location) }
-
-	/** Whether [location] is on [pin]'s connection point or within the stub of a wire there. */
-	fun isNearPin(pin: PortView<*>, location: Point2D): Boolean {
-		val owner = pin.owner ?: return false
-		return owner.getPortViewAtConnectionPoint(location) === pin
-			|| owner.getPortConnectionPoint(pin.port).distance(location) <= PIN_STUB
 	}
 
 	/** The stub that wires keep straight at a pin. */

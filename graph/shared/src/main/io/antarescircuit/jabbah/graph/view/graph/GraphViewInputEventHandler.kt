@@ -1,10 +1,13 @@
 package io.antarescircuit.jabbah.graph.view.graph
 
 import io.antarescircuit.jabbah.base.event.MouseEvent
+import io.antarescircuit.jabbah.base.event.MouseEventImpl
+import io.antarescircuit.jabbah.base.event.MouseEventType
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rotation
 import io.antarescircuit.jabbah.draw.Drawable
 import io.antarescircuit.jabbah.draw.InputEventHandler
+import io.antarescircuit.jabbah.draw.InputEventHandlerAdapter
 import io.antarescircuit.jabbah.draw.container.DrawableBagInputEventHandler
 import io.antarescircuit.jabbah.edit.EditInputEventContext
 import io.antarescircuit.jabbah.graph.view.EdgeView
@@ -14,6 +17,7 @@ import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.connect.*
 import io.antarescircuit.jabbah.graph.view.connect.highlight.ConnectionPointHighlighter
 import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
+import io.antarescircuit.jabbah.graph.view.net.node.NodeView
 import io.antarescircuit.jabbah.graph.view.port.PortView
 
 /**
@@ -39,20 +43,10 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 		val graphView = drawableBag as GraphView
 		if (graphView.location != Point2D.ZERO || graphView.rotation != Rotation.R0) return super.getDrawableAt(location)
 		(WireTargets.portViewAt(graphView, location)?.owner as? VerticeView<*>)?.let { return it }
-		val drawable = super.getDrawableAt(location)
-		return branchingPinOnWire(drawable, location)?.owner as? VerticeView<*> ?: drawable
+		return super.getDrawableAt(location)
 	}
 
-	/** The pin of [vertice] at [location], also on its wire next to it (see [branchingPinOnWire]). */
-	private fun pinAt(vertice: VerticeView<*>, location: Point2D): PortView<*>? =
-		vertice.getPortViewAtConnectionPoint(location)
-			?: branchingPinOnWire(super.getDrawableAt(location), location)?.takeIf { it.owner === vertice }
-
-	/** The pin a press at [location] on its wire [drawable] next to it branches from, see [WireTargets.pinOfWireNear]. */
-	private fun branchingPinOnWire(drawable: Drawable?, location: Point2D): PortView<*>? {
-		val edgeView = drawable as? EdgeView<*> ?: return null
-		return WireTargets.pinOfWireNear(edgeView, location)?.takeIf { WireTargets.branchNearPort(edgeView, it) != null }
-	}
+	private val branchOrSelectHandler = BranchOrSelectHandler()
 
 	override fun handlerOfDrawable(drawable: Drawable, context: EditInputEventContext): InputEventHandler<EditInputEventContext> {
 
@@ -63,7 +57,7 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 		}
 
 		if (drawable is VerticeView<*>) {
-			pinAt(drawable, context.location)?.let { portView ->
+			drawable.getPortViewAtConnectionPoint(context.location)?.let { portView ->
 				if (portView.port.isConnected && context.mouseEvent?.isAltDown == true) {
 					val edgeView = (drawableBag as GraphView).getEdgeView(portView.port)
 					if (edgeView?.origin?.portView === portView) {
@@ -74,12 +68,11 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 						return reconnectDestinationConnector.handler
 					}
 				} else if (portView.port.isConnected) {
-					// A new wire from a connected pin branches off its wire next to it
+					// A new wire dragged from a connected pin branches off its wire next to it; a click selects as usual
 					val edgeView = (drawableBag as GraphView).getEdgeView(portView.port)
-					val branched = edgeView?.let { WireTargets.branchNearPort(it, portView)?.first }
-					if (branched != null) {
-						edgeToPortOrEdgeConnector.useFor(branched, context, portView)
-						return edgeToPortOrEdgeConnector.handler
+					if (edgeView != null && WireTargets.branchNearPort(edgeView, portView) != null) {
+						branchOrSelectHandler.pin = portView
+						return branchOrSelectHandler
 					}
 				} else {
 					if (portView.port.portType.isOutput) {
@@ -93,6 +86,55 @@ class GraphViewInputEventHandler<T : GraphElementView<*>>(
 			}
 		}
 
+		if (context.mouseEvent?.isAltDown != true) {
+			val pin = when (drawable) {
+				is EdgeView<*> -> WireTargets.branchingPinNear(drawableBag as GraphView, drawable, context.location)
+				is NodeView<*> -> WireTargets.branchingPinOfJunction(drawable)
+				else -> null
+			}
+			if (pin != null) {
+				branchOrSelectHandler.pin = pin
+				return branchOrSelectHandler
+			}
+		}
+
 		return super.handlerOfDrawable(drawable, context)
+	}
+
+	/**
+	 * Handles a connected [pin] and its wires next to it: a click selects what is there (which the selection tool does
+	 * on the press), a drag starts a new wire branching off next to the pin, see [WireTargets.branchNearPort].
+	 */
+	private inner class BranchOrSelectHandler : InputEventHandlerAdapter<EditInputEventContext>() {
+
+		lateinit var pin: PortView<*>
+
+		private var press: EditInputEventContext? = null
+
+		override fun mousePressed(context: EditInputEventContext): InputEventHandler<EditInputEventContext> {
+			press = context
+			return this
+		}
+
+		override fun mouseDragged(context: EditInputEventContext): InputEventHandler<EditInputEventContext>? {
+			val start = press ?: return null
+			press = null
+			val edgeView = (drawableBag as GraphView).getEdgeView(pin.port) ?: return null
+			val branched = WireTargets.branchNearPort(edgeView, pin)?.first ?: return null
+			// The press selected the wire and prepared moving it: a new wire starts instead
+			context.editor.dragManager.cancelDrag()
+			context.editor.view.selectionManager.deselectAll()
+			edgeToPortOrEdgeConnector.useFor(branched, start, pin)
+			val connector = edgeToPortOrEdgeConnector.handler
+			// The connector starts like after hovering the pin, at the press
+			val mouse = start.mouseEvent!!
+			connector.mouseMoved(EditInputEventContext(start.editor, MouseEventImpl(MouseEventType.MOVED, x = mouse.x, y = mouse.y), x = start.x, y = start.y))
+			return connector.mousePressed(start)?.mouseDragged(context)
+		}
+
+		override fun mouseReleased(context: EditInputEventContext): InputEventHandler<EditInputEventContext>? {
+			press = null
+			return null
+		}
 	}
 }
