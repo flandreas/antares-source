@@ -7,6 +7,7 @@ import io.antarescircuit.antares.model.testcase.MatchedValue
 import io.antarescircuit.antares.model.testcase.TestRunResult
 import io.antarescircuit.antares.model.testcase.TestVector
 import io.antarescircuit.antares.model.testcase.Testcase
+import io.antarescircuit.antares.model.testcase.TestcaseScriptGenerator
 import io.antarescircuit.antares.model.testcase.TestcaseService
 import io.antarescircuit.antares.model.testcase.Value
 import io.antarescircuit.jabbah.app.ApplicationDataHolder
@@ -79,10 +80,12 @@ class WebTestcases internal constructor(private val ctx: WebEditorContext) {
 		})
 	}
 
-	/** Adds a new test case and returns its ID, or -1. */
+	/** Adds a new test case, starting with a header line naming the circuit's pins, and returns its ID, or -1. */
 	fun add(name: String): Int = ctx.guarded(-1) {
-		if (!editable) return@guarded -1
-		service.addTestcase(dataHolder, Testcase(name)).also { ctx.notifyChanged() }
+		val circuit = circuit
+		if (!editable || circuit == null) return@guarded -1
+		val header = TestcaseScriptGenerator.header(circuit)
+		service.addTestcase(dataHolder, Testcase(name, if (header.isEmpty()) "" else "$header\n")).also { ctx.notifyChanged() }
 	}
 
 	/** Duplicates a test case and returns the ID of the copy, or -1. */

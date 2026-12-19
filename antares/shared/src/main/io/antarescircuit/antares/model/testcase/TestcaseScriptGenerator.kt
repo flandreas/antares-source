@@ -3,6 +3,7 @@ package io.antarescircuit.antares.model.testcase
 import io.antarescircuit.antares.model.signal.Bit
 import io.antarescircuit.antares.model.testcase.parser.TestcaseLexer
 import io.antarescircuit.antares.model.truthtable.TruthTable
+import io.antarescircuit.jabbah.graph.model.Graph
 
 /**
  * Creates [Testcase] scripts from [TruthTable]s.
@@ -28,6 +29,13 @@ object TestcaseScriptGenerator {
 			cells.mapIndexed { column, cell -> cell.padEnd(widths[column]) }.joinToString(" ").trimEnd()
 		}
 	}
+
+	/**
+	 * Returns the header line of a new test script for [graph]: the names of its inputs and then of its outputs, so
+	 * that test vectors can be written below it right away. Empty if [graph] has no inputs or outputs.
+	 */
+	fun header(graph: Graph): String =
+		(graph.graphInputs + graph.graphOutputs).mapNotNull { it.name?.let(::quoteIfNeeded) }.joinToString("  ")
 
 	/** Quotes names that would otherwise not be scanned as a single identifier, such as "!Q" or "run".*/
 	private fun quoteIfNeeded(name: String): String =
