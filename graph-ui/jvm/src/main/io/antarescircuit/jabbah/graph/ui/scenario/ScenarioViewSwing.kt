@@ -51,11 +51,8 @@ class ScenarioViewSwing(
 		controller.view = this
 
 		treeView.addTreeSelectionListener {
-			eventBus.post(ScenarioSelectionEvent(
-				graphView!!,
-				treeView.selectedScenario,
-				treeView.selectedScenarioStep))
-
+			// The selection is also cleared when the circuit is closed
+			graphView?.let { eventBus.post(ScenarioSelectionEvent(it, treeView.selectedScenario, treeView.selectedScenarioStep)) }
 		}
 
 		buildUI()

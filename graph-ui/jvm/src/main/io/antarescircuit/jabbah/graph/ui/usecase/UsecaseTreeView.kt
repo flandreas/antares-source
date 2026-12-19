@@ -66,7 +66,9 @@ class UsecaseTreeView(
 	}
 
 	private val nameChangedHandler: EventHandler<NameChangedEvent> = {
-		if (this.graphView != null && it.owner === this.graphView!!.graph) {
+		if (this.graphView == null) {
+			// Nothing shown
+		} else if (it.owner === this.graphView!!.graph) {
 			usecaseTreeModel.updateGraphName()
 		} else if (it.owner is Usecase) {
 			usecaseTreeModel.updateUsecaseName(it.owner as Usecase)
@@ -110,8 +112,7 @@ class UsecaseTreeView(
 		set(value) {
 			if (field != value) {
 				field = value
-				// TODO How about null?
-				model = UsecaseTreeModel(field!!, Graphics2DJvm.fromAwtFont(font))
+				model = value?.let { UsecaseTreeModel(it, Graphics2DJvm.fromAwtFont(font)) } ?: DefaultTreeModel(null)
 			}
 		}
 

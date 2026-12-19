@@ -114,7 +114,9 @@ class ScenarioTreeView(
 	}
 
 	private val nameChangedHandler: EventHandler<NameChangedEvent> = {
-		if (this.graphView != null && it.owner === this.graphView!!.graph) {
+		if (this.graphView == null) {
+			// Nothing shown
+		} else if (it.owner === this.graphView!!.graph) {
 			scenarioTreeModel.updateGraphName()
 		} else if (it.owner is Scenario) {
 			scenarioTreeModel.updateScenarioName(it.owner as Scenario)
@@ -168,8 +170,7 @@ class ScenarioTreeView(
 		set(value) {
 			if (field != value) {
 				field = value
-				// TODO How about null?
-				model = ScenarioTreeModel(field!!, Graphics2DJvm.fromAwtFont(font))
+				model = value?.let { ScenarioTreeModel(it, Graphics2DJvm.fromAwtFont(font)) } ?: DefaultTreeModel(null)
 			}
 		}
 

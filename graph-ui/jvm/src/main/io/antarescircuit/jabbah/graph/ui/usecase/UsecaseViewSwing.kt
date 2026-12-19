@@ -45,8 +45,8 @@ class UsecaseViewSwing(
 		controller.view = this
 
 		treeView.addTreeSelectionListener {
-			val usecase = treeView.selectedUsecase
-			eventBus.post(UsecaseSelectionEvent(graphView!!, usecase))
+			// The selection is also cleared when the circuit is closed
+			graphView?.let { eventBus.post(UsecaseSelectionEvent(it, treeView.selectedUsecase)) }
 		}
 
 		buildUI()
