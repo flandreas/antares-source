@@ -23,20 +23,21 @@ class EdgeViewSelectBuddyTest : AbstractGraphViewEditingTest() {
 		builder.split(ev, 0, Point2D(150, 100), vv3)
 	}
 
+	// Clicked away from the pins: a press at a pin starts a wire there
 	@Test
 	fun shouldSelectSingleNetViewElement() {
-		driver.mouseMoveTo(130, 100)
-		driver.pressMouseAt(130, 100)
-		driver.releaseMouseAt(130, 100)
+		driver.mouseMoveTo(175, 100)
+		driver.pressMouseAt(175, 100)
+		driver.releaseMouseAt(175, 100)
 
 		assertEquals(1, editor.view.selectionManager.selectionCount)
 	}
 
 	@Test
 	fun shouldSelectAllNetViewElements() {
-		driver.mouseMoveTo(130, 100)
-		driver.pressMouseAt(130, 100, Modifier.Meta.mask)
-		driver.releaseMouseAt(130, 100)
+		driver.mouseMoveTo(175, 100)
+		driver.pressMouseAt(175, 100, Modifier.Meta.mask)
+		driver.releaseMouseAt(175, 100)
 
 		assertEquals(3, editor.view.selectionManager.selectionCount)
 	}
