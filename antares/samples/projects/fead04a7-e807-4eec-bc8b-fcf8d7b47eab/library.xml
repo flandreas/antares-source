@@ -3,6 +3,7 @@
     <libraryFolder _id='1'>
       <name>
         <translation lang='en' text='Logic Gates from transistors'/>
+        <translation lang='de' text='Logikgatter aus Transistoren'/>
       </name>
       <items>
         <containerLibraryElement _id='2' uuid='a6d1e8b0-9cca-4d1e-9774-ff9d6b261d22'>
