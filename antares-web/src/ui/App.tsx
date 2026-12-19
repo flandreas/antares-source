@@ -30,6 +30,8 @@ export function boot(): Promise<boolean> {
 	// Not while switching to a new version, which reloads the page
 	return (booting ??= updates.settled.then(() => engine.tabLock.tryAcquire()).then((acquired) => {
 		if (acquired) {
+			// Reopening the last place needs the editor at once: its code loads while the engine starts
+			if ((placeFromUrl() ?? lastPlace()) !== null) loadEditor()
 			const theme = readThemePreference()
 			const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 			// Failures are shown once the App handles the same promise
