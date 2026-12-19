@@ -4,14 +4,14 @@
 	--code-line: 18px;
 	--pass: #1f8f5a;
 	--pass-soft: #e3f4ea;
-	--fail: #c53030;
+	--fail: #be123c;
 	--fail-soft: #fbe5e3;
 }
 
 :root[data-theme='dark'] {
 	--pass: #3cbf7f;
 	--pass-soft: #1d3329;
-	--fail: #ef6b6b;
+	--fail: #fb7185;
 	--fail-soft: #3b2224;
 }
 

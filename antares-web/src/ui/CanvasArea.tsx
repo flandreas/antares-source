@@ -626,6 +626,14 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				</div>
 			)}
 
+			{state.circuit &&
+				!documentShown &&
+				canvasOverlays.map(({ id, component: Overlay }) => (
+					<ErrorBoundary key={id} label={t('thisOverlay')}>
+						<Overlay state={state} />
+					</ErrorBoundary>
+				))}
+			{/* After the overlays (the drawing tools), which come first with Tab */}
 			{state.circuit && (
 				<div className="canvas-overlay bottom-right zoom-controls">
 					<button type="button" className="icon-btn" onClick={() => engine.zoomOut()} title={t('zoomOut', formatShortcut('Mod+-'))}>
@@ -649,13 +657,6 @@ export function CanvasArea({ state }: { state: EditorState }) {
 				</div>
 			)}
 
-			{state.circuit &&
-				!documentShown &&
-				canvasOverlays.map(({ id, component: Overlay }) => (
-					<ErrorBoundary key={id} label={t('thisOverlay')}>
-						<Overlay state={state} />
-					</ErrorBoundary>
-				))}
 			{!documentShown && <SideViews state={state} />}
 			{menu && (
 				<Menu

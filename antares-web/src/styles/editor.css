@@ -119,14 +119,15 @@ main.canvas-area:focus {
 	flex: none;
 }
 
-/* Names take the remaining width; the project name gives way first, so the circuit name stays readable */
+/* Names take the remaining width and share the shortage, but the project name keeps a readable start (it says
+   where the circuit belongs), while a long circuit name gives way more */
 .topbar-left > .project-btn {
-	flex: 0 4 auto;
-	min-width: 44px;
+	flex: 0 1 auto;
+	min-width: min(9em, max-content);
 }
 
 .topbar-left > .circuit-name {
-	flex: 0 1 auto;
+	flex: 0 3 auto;
 	min-width: 56px;
 }
 
@@ -1511,8 +1512,9 @@ main.canvas-area:focus {
 	color: var(--text-muted);
 	font-size: var(--text-sm);
 	line-height: 1.25;
-	/* Long (German) words break at syllables with a hyphen, not anywhere */
+	/* Long (German) words break at syllables with a hyphen, not anywhere, and only into long pieces (no "Dau-er") */
 	hyphens: auto;
+	hyphenate-limit-chars: 12 5 5;
 	overflow-wrap: break-word;
 }
 
@@ -1906,6 +1908,10 @@ main.canvas-area:focus {
 	.topbar-left > .circuit-name {
 		min-width: 96px;
 	}
+
+	.topbar-left > .project-btn {
+		min-width: min(5em, max-content);
+	}
 }
 
 /* The project name gives way to the circuit name (the project menu keeps its folder icon), and the mode switch
@@ -2146,9 +2152,14 @@ main.canvas-area:focus {
 	}
 
 	.sim-bar .icon-btn.sim-step-more {
-		width: 28px;
-		min-width: 28px;
+		width: 32px;
+		min-width: 32px;
 		margin-left: 0;
+	}
+
+	/* The whole bar height can be grabbed */
+	.sim-bar .speed input[type='range'] {
+		height: 40px;
 	}
 
 	.zoom-value {
