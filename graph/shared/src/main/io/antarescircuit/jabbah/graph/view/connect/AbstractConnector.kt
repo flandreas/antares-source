@@ -1,5 +1,8 @@
 package io.antarescircuit.jabbah.graph.view.connect
 
+import io.antarescircuit.jabbah.graph.view.net.edge.EdgeRouteRecorder
+import io.antarescircuit.jabbah.edit.Editor
+import io.antarescircuit.jabbah.edit.Command
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.draw.StateMachineInputEventHandler
@@ -42,6 +45,24 @@ abstract class AbstractConnector(
 	 * its wire next to it.
 	 */
 	private var targetConnectedPortView: PortView<*>? = null
+
+	/** Records the routes that the wires get from the connection being made, see [commitKeepingRoutes]. */
+	private var routeRecording: (() -> Command?)? = null
+
+	/** Starts recording the routes of the wires before the connection's transaction begins, see [commitKeepingRoutes]. */
+	protected fun recordRoutes(editor: Editor) {
+		routeRecording = EdgeRouteRecorder.begin(editor)
+	}
+
+	/**
+	 * Commits the connection's transaction with the routes its wires got, so that a redo, which lays them out in one
+	 * step against what is there then, ends with the same routes, like a drag's Move (see [EdgeRouteRecorder]).
+	 */
+	protected fun commitKeepingRoutes(editor: Editor) {
+		routeRecording?.invoke()?.let { editor.commandManager.register(it) }
+		routeRecording = null
+		editor.commandManager.commitTransaction()
+	}
 
 	protected open fun reset() {
 		edgeView = null

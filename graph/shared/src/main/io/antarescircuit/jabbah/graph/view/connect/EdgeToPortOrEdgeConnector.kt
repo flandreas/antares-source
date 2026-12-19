@@ -569,6 +569,7 @@ class EdgeToPortOrEdgeConnector(
 			edgeView = null
 		} else {
 			splitEdgeViewCommand = createSplitEdgeViewCommand(context.editor)
+			recordRoutes(context.editor)
 			context.editor.commandManager.beginTransaction(splitEdgeViewCommand!!)
 
 			edgeView = splitEdgeViewCommand!!.addedNewEdgeView
@@ -619,7 +620,7 @@ class EdgeToPortOrEdgeConnector(
 				context.editor.commandManager.register(createMoveDestinationCommand(context.editor))
 			}
 
-			context.editor.commandManager.commitTransaction()
+			commitKeepingRoutes(context.editor)
 		} catch (e: Exception) {
 			if (context.editor.commandManager.isInTransaction) {
 				context.editor.commandManager.rollbackTransaction()
@@ -644,7 +645,7 @@ class EdgeToPortOrEdgeConnector(
 
 		edgeView?.underConstruction = false
 		context.editor.commandManager.execute(createSplitEdgeViewToEdgeViewCommand(context.editor))
-		context.editor.commandManager.commitTransaction()
+		commitKeepingRoutes(context.editor)
 	}
 
 	private fun createSplitEdgeViewToEdgeViewCommand(editor: Editor): Command {

@@ -60,6 +60,7 @@ class OutputToInputOrEdgeConnector(
 		context.drawingView.drawing.remove(edgeView!!)
 
 		try {
+			recordRoutes(context.editor)
 			context.editor.commandManager.beginTransaction("graph.command.connect", context.drawingView)
 
 			val addCommand = AddCommand(context.editor, edgeView!!)
@@ -99,7 +100,7 @@ class OutputToInputOrEdgeConnector(
 				)
 			}
 
-			context.editor.commandManager.commitTransaction()
+			commitKeepingRoutes(context.editor)
 
 			context.drawingView.selectionManager.select(
 				context.drawingView.drawing.getWithId(addCommand.addedComponentId)!!

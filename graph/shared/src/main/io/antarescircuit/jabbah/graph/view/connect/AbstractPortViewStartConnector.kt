@@ -511,6 +511,7 @@ abstract class AbstractPortViewStartConnector(
 		context.drawingView.drawing.remove(edgeView!!)
 
 		try {
+			recordRoutes(context.editor)
 			context.editor.commandManager.beginTransaction("graph.command.connect", context.drawingView)
 
 			context.editor.commandManager.execute(
@@ -531,7 +532,7 @@ abstract class AbstractPortViewStartConnector(
 				context.editor.commandManager.execute(it)
 			}
 
-			context.editor.commandManager.commitTransaction()
+			commitKeepingRoutes(context.editor)
 		} catch (e: Exception) {
 			if (context.editor.commandManager.isInTransaction) {
 				context.editor.commandManager.rollbackTransaction()
