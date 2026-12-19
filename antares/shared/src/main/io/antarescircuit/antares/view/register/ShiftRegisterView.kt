@@ -15,6 +15,7 @@ import io.antarescircuit.jabbah.base.geom.Path
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rotation
 import io.antarescircuit.jabbah.draw.DrawContext
+import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
@@ -209,6 +210,10 @@ class ShiftRegisterView(
     }
 
     override fun drawImpl(context: DrawContext) {
+        if (shadow) {
+            drawShadow(context)
+        }
+
         drawImplBeforeBorder(context)
         val foreground = getApplicableForegroundColor(context)
         val background = getApplicableBackgroundColor(context)
@@ -240,6 +245,19 @@ class ShiftRegisterView(
             top += height
         }
         drawImplAfterBorder(context)
+    }
+
+    private fun drawShadow(context: DrawContext) {
+        DropShadow.draw(context, transparency) {
+            context.g.fill(controlBlockShape)
+            var top = -hInt(2)
+            repeat(model.dataPortCount) { index ->
+                val endStage = index == 0 || index == model.dataPortCount - 1
+                val height = hInt(DATA_ELEMENT_HEIGHT) * if (endStage) 2 else 1
+                context.g.fillRect(LENGTH, top, wInt(WIDTH), height)
+                top += height
+            }
+        }
     }
 
     private fun drawValue(context: DrawContext, signal: DigitalSignal, centerY: Double, maxWidth: Double) {

@@ -14,6 +14,7 @@ import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rotation
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.graphics.Color
+import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
@@ -251,6 +252,12 @@ class RegisterView(
     // TODO: Refactor - This is basically the same as in AbstractFlipFlopView. Can this be generalized?
 
     override fun drawImpl(context: DrawContext) {
+        if (shadow) {
+            DropShadow.draw(context, transparency) {
+                context.g.fill(bounds)
+            }
+        }
+
         drawImplBeforeBorder(context)
         drawShape(context, getApplicableForegroundColor(context), getApplicableBackgroundColor(context))
         drawImplAfterBorder(context)

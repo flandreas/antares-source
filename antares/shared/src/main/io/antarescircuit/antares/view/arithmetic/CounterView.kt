@@ -20,6 +20,7 @@ import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rotation
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.graphics.Color
+import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
@@ -364,9 +365,25 @@ class CounterView(
 	}
 
 	override fun drawImpl(context: DrawContext) {
+		if (shadow) {
+		    drawShadow(context)
+		}
+
 		drawImplBeforeBorder(context)
 		drawShape(context, getApplicableForegroundColor(context), getApplicableBackgroundColor(context))
 		drawImplAfterBorder(context)
+	}
+
+	private fun drawShadow(context: DrawContext) {
+		DropShadow.draw(context, transparency) {
+			context.g.fill(controlBlockShape)
+
+			var y = -hInt(2)
+			repeat(model.branchCount.count) { index ->
+				context.g.fillRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
+				y += h(DATA_ELEMENT_HEIGHT).toInt()
+			}
+		}
 	}
 
 	private fun drawShape(context: DrawContext, foregroundColor: Color, backgroundColor: Color) {

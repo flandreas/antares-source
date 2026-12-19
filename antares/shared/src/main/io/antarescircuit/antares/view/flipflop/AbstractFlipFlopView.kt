@@ -13,6 +13,7 @@ import io.antarescircuit.jabbah.base.geom.Direction.SOUTH
 import io.antarescircuit.jabbah.base.geom.Direction.WEST
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.graphics.Color
+import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
@@ -173,6 +174,12 @@ abstract class AbstractFlipFlopView<T: FlipFlop>(
     }
 
     override fun drawImpl(context: DrawContext) {
+        if (shadow) {
+            DropShadow.draw(context, transparency) {
+                context.g.fill(bounds)
+            }
+        }
+
         drawImplBeforeBorder(context)
         drawShape(context, getApplicableForegroundColor(context), getApplicableBackgroundColor(context))
         drawImplAfterBorder(context)

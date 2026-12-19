@@ -12,6 +12,7 @@ import io.antarescircuit.jabbah.base.geom.Path
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.graphics.Color
+import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.view.OrientableRectangularVerticeView
@@ -160,6 +161,12 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
     override val showsStateAtAnySpeed: Boolean get() = false
 
     override fun drawImpl(context: DrawContext) {
+        if (shadow) {
+            DropShadow.draw(context, transparency) {
+                context.g.fill(shapePath)
+            }
+        }
+
         drawImplBeforeBorder(context)
         drawShape(context, getApplicableForegroundColor(context), getApplicableBackgroundColor(context))
         if (context.castedAppContext<GraphApplicationContext>()?.showNetState == true) {
