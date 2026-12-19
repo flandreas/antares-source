@@ -434,7 +434,11 @@ function MemoryContentsDock() {
 /** Pans the canvas so the selected component (the memory) isn't hidden under a dock [dockHeight] high. */
 async function revealAbove(dock: HTMLElement | null, dockHeight: number) {
 	const canvas = dock?.parentElement?.querySelector<HTMLCanvasElement>('canvas.editor-canvas:not(.hidden)')
-	const bounds = JSON.parse(await engine.api.selectionBounds()) as { x: number; y: number; width: number; height: number } | null
+	// While simulating, the memory opened from its context menu isn't selected: the point it was opened at stands for it
+	const at = openedAt
+	openedAt = null
+	const selected = JSON.parse(await engine.api.selectionBounds()) as { x: number; y: number; width: number; height: number } | null
+	const bounds = selected ?? (at && { x: at.x - 40, y: at.y - 40, width: 80, height: 80 })
 	if (!canvas || !bounds) return
 	const margin = 24
 	// The zoom controls sit above the dock; on narrow screens they would cover the memory
@@ -458,8 +462,15 @@ export function memoryMenuEntries(): MenuEntry[] {
 
 /** "Edit contents…" for the RAM, ROM or lookup table at ([x], [y]) on the canvas while simulating. */
 export function memoryContentsEntryAt(x: number, y: number): MenuEntry {
-	return { label: t('editContents'), icon: <TableProperties size={15} />, onSelect: () => void engine.api.openContentsAt(x, y) }
+	const onSelect = () => {
+		openedAt = { x, y }
+		void engine.api.openContentsAt(x, y)
+	}
+	return { label: t('editContents'), icon: <TableProperties size={15} />, onSelect }
 }
+
+/** Where on the canvas (CSS pixels) the memory contents were last opened from a context menu, see [revealAbove]. */
+let openedAt: { x: number; y: number } | null = null
 
 // Keyed by the action's code, not its label, which is looked up when shown
 register(newItemActions, (a) => a.id, {
