@@ -272,14 +272,40 @@ async function importProjectFile(data: Uint8Array, fileName: string, single: boo
 			await engine.importProject(backup)
 			if (open) await engine.openProject(uuid)
 		})
-	} else if (single) {
+	} else if (!(await warnOfMissingLibraries(parsed.json, name)) && single) {
 		engine.message('success', '', t('importedProject', name))
 	}
 	return true
 }
 
-/** Keeps the circuits of the exported project [json] as versions (see Edit › Version history), with their names. */
-async function keepCircuitVersions(json: string, reason: string) {
+/**
+ * Tells the user if the imported project [json] (named [name]) uses libraries that aren't in this browser, e.g.
+ * because a teacher shared the project without its library: their parts are missing until they are imported too.
+ * Resolves whether it did.
+ */
+async function warnOfMissingLibraries(json: string, name: string): Promise<boolean> {
+	const { files } = JSON.parse(json) as { files: Record<string, string> }
+	const imports = /<project\b[^>]*\simports=(['"])([^'"]*)\1/.exec(files['library.xml'] ?? '')?.[2].split(',').filter(Boolean) ?? []
+	if (imports.length === 0) return false
+	const known = new Set((await libraryApi.imports()).filter((l) => !l.missing).map((l) => l.uuid))
+	if (engine.state.project) known.add(engine.state.project.uuid)
+	const missing = imports.filter((uuid) => !known.has(uuid)).length
+	if (missing === 0) return false
+	showToast({
+		type: 'warning',
+		title: t('importedProject', name),
+		text: t('missingLibraries', missing),
+		duration: 30_000,
+		action: { label: t('importLibraryShort'), onClick: () => void pickFiles('.acl') },
+	})
+	return true
+}
+
+/**
+ * Keeps the circuits of the exported project (or user library, with [root] "user") [json] as versions (see Edit ›
+ * Version history), with their names.
+ */
+export async function keepCircuitVersions(json: string, reason: string, root: 'projects' | 'user' = 'projects') {
 	const { uuid, files } = JSON.parse(json) as { uuid: string; files: Record<string, string> }
 	const names = new Map<string, string>()
 	const xml = new DOMParser().parseFromString(files['library.xml'] ?? '', 'application/xml')
@@ -292,7 +318,7 @@ async function keepCircuitVersions(json: string, reason: string) {
 		Object.keys(files)
 			.filter((file) => file.endsWith('.cir'))
 			.map((file) =>
-				engine.call(['$host', 'keepVersion'], `projects/${uuid}/${file}`, reason, names.get(file.slice(0, -4))).catch(() => null),
+				engine.call(['$host', 'keepVersion'], `${root}/${uuid}/${file}`, reason, names.get(file.slice(0, -4))).catch(() => null),
 			),
 	)
 }

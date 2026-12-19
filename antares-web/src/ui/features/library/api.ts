@@ -94,6 +94,15 @@ export interface LibraryImport {
 	cyclic: boolean
 	/** The standard library imported by new projects */
 	isDefault: boolean
+	/** Imported by the open project or library, but not in this browser */
+	missing: boolean
+}
+
+/** An item of a stored library that a library file replacing it lacks. */
+export interface MissingItem {
+	name: string
+	/** Projects and libraries whose circuits use it */
+	usedIn: string[]
 }
 
 export type ImportStatus = 'ok' | 'exists' | 'nameExists' | 'staleReference' | 'open' | 'invalid'
@@ -143,6 +152,8 @@ export const libraryApi = {
 	exportLibrary: (uuid: string): Promise<string> => api().exportLibrary(uuid),
 	importLibrary: async (json: string, replace: boolean): Promise<{ status: ImportStatus; uuid: string; name: string }> =>
 		parse(await api().importLibrary(json, replace), { status: 'invalid' as ImportStatus, uuid: '', name: '' }),
+	/** The items of the stored library that exported library [json] would replace which [json] lacks. */
+	missingInImport: async (json: string): Promise<MissingItem[]> => parse(await api().missingInImport(json), []),
 
 	imports: async (): Promise<LibraryImport[]> => parse(await api().imports(), []),
 	addImport: (uuid: string) => api().addImport(uuid),

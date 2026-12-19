@@ -385,6 +385,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("libraryManager.delete") { a -> e.libraryManager.delete(a.str(0)) }
 	str("libraryManager.exportLibrary") { a -> e.libraryManager.exportLibrary(a.str(0)) }
 	str("libraryManager.importLibrary") { a -> e.libraryManager.importLibrary(a.str(0), a.bool(1)) }
+	str("libraryManager.missingInImport") { a -> e.libraryManager.missingInImport(a.str(0)) }
 	str("libraryManager.imports") { e.libraryManager.imports() }
 	unit("libraryManager.addImport") { a -> e.libraryManager.addImport(a.str(0)) }
 	unit("libraryManager.removeImport") { a -> e.libraryManager.removeImport(a.str(0)) }

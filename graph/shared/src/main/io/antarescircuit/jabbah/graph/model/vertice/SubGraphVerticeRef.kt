@@ -120,6 +120,9 @@ class SubGraphVerticeRef(
 
 	private var graphReference = GraphReference.open()
 
+	/** Whether the referenced circuit couldn't be found, e.g. because it was deleted or its library is missing. */
+	val isBrokenReference: Boolean get() = graphReference.state == BROKEN
+
 	/**
 	 * Instantiated for execution purposes if demanded by [GraphType.needsGraphViewForExecution]
 	 * at the moment when [graphReference] is instantiated.

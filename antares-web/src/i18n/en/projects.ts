@@ -117,6 +117,13 @@ export const en = {
 	indirect: 'Included through another library',
 	cyclic: 'Uses this library, so it can’t be added here',
 	use: (name: string) => `Use ${name}`,
+	missingLibraryNote: 'The project uses this library, but it isn’t in this browser. Import the library file (.acl) that came with the project.',
+	importLibraryFile: 'Import library file…',
+	missingLibraries: (n: number) =>
+		n === 1
+			? 'It uses a library that isn’t in this browser, so some parts are missing. Import the library file (.acl) that came with it.'
+			: `It uses ${n} libraries that aren’t in this browser, so some parts are missing. Import the library files (.acl) that came with it.`,
+	importLibraryShort: 'Import…',
 } satisfies Catalog
 
 export const t = translator('projects', en)

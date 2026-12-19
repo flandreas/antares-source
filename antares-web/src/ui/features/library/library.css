@@ -350,6 +350,11 @@
 	font-size: var(--text-sm);
 }
 
+.library-missing {
+	margin: 6px 0 0;
+	padding-left: 20px;
+}
+
 /* ---- Your libraries */
 
 .library-manager {

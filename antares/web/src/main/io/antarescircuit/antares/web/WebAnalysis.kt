@@ -154,11 +154,12 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		val graphView = metaGraph.graph.graphView
 		val designErrors = graph.elements.filter { it.designError != null }.map { element ->
 			val isNet = element is io.antarescircuit.jabbah.graph.model.Net<*>
+			val type = if ((element as? SubGraphVerticeRef)?.isBrokenReference == true) Translations.getString("web.issue.missingPart.name") else element.type
 			IssueImpl(
 				IssueSeverity.Error,
 				Translations.getString("graph.designError.name"),
 				designErrorDescription(element, graphView),
-				if (isNet) Translations.getString("web.issue.wire") else "${element.type} (${element.id})",
+				if (isNet) Translations.getString("web.issue.wire") else "$type (${element.id})",
 				circuit,
 				element,
 			) { showElement(element) }
@@ -188,6 +189,11 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 
 	/** Inconsistent bit widths of a wire name the parts and pins of each width, the other errors are described as is. */
 	private fun designErrorDescription(element: io.antarescircuit.jabbah.graph.model.GraphElement, graphView: GraphView): String? {
+		if ((element as? SubGraphVerticeRef)?.isBrokenReference == true) {
+			// Most often a project shared without the library its parts come from
+			val libraryMissing = ctx.project?.expandedImports?.libraries?.any { it.isBrokenImport } == true
+			return Translations.getString(if (libraryMissing) "web.issue.missingLibraryPart" else "web.issue.missingPart")
+		}
 		val byWidth = (element as? DigitalNet)?.inconsistentBitWidthPorts.orEmpty()
 		if (byWidth.isEmpty()) return element.designError?.description
 		val widths = byWidth.entries.sortedByDescending { it.key }.joinToString("; ") { (width, ports) ->
