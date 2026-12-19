@@ -396,7 +396,8 @@
 	color: var(--danger);
 }
 
-.mem-input.refused {
+.mem-input.refused,
+.mem-cell.refused {
 	animation: mem-refused 0.3s ease;
 }
 
@@ -414,7 +415,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.mem-input.refused {
+	.mem-input.refused,
+	.mem-cell.refused {
 		animation: none;
 	}
 }

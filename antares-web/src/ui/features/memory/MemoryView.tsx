@@ -47,8 +47,8 @@ interface Editing {
 	text: string
 	/** The number format [text] is written in */
 	format: ValueFormat
-	/** Reopened after the engine refused [text] */
-	invalid?: boolean
+	/** Why the engine refused [text], when reopened for correction */
+	invalid?: string
 }
 
 /** Characters of a value in each format; others are refused as they are typed. */
@@ -244,18 +244,18 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		setEditing({ address, field, text: current, format: fmt })
 	}
 
-	/** Commits the edited text, showing it until the engine applied it; returns false if the value is invalid. */
-	const commit = async (e: Editing): Promise<boolean> => {
-		if (e.field === 'value' && e.text.trim() === '') return true
+	/** Commits the edited text, showing it until the engine applied it; resolves to the error if the value is invalid. */
+	const commit = async (e: Editing): Promise<string> => {
+		if (e.field === 'value' && e.text.trim() === '') return ''
 		setPending((p) => [...p, e])
 		try {
 			if (e.field === 'comment') {
 				await memoryApi.setComment(target, e.address, e.text)
-				return true
+				return ''
 			}
 			const error = await memoryApi.setValues(target, e.address, [e.text], e.format)
 			if (error) engine.message('error', t('invalidValue'), error)
-			return !error
+			return error
 		} finally {
 			setPending((p) => p.filter((x) => x !== e))
 		}
@@ -276,12 +276,12 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		closeEditor()
 		setSel({ anchor: next, focus: next, field: e.field })
 		reveal.current = next
-		void commit(e).then((ok) => {
+		void commit(e).then((error) => {
 			const { sel, editing } = latest.current
-			if (ok || editing || sel.anchor !== next || sel.focus !== next) return
+			if (!error || editing || sel.anchor !== next || sel.focus !== next) return
 			setSel({ anchor: e.address, focus: e.address, field: e.field })
 			reveal.current = e.address
-			setEditing({ ...e, invalid: true })
+			setEditing({ ...e, invalid: error })
 		})
 	}
 
@@ -369,7 +369,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 		if (e.key.length === 1 && editable && e.key !== ' ') {
 			handled()
 			// Typing starts editing the cell, with a digit of the shown format
-			if (sel.field === 'value' && !VALUE_CHARS[format].test(e.key)) return
+			if (sel.field === 'value' && !VALUE_CHARS[format].test(e.key)) {
+				const cell = grid.current?.querySelector<HTMLElement>('.mem-cell.focus')
+				if (cell) flashInvalid(cell)
+				return
+			}
 			void startEdit(sel.focus, sel.field, e.key)
 		}
 	}
@@ -591,7 +595,8 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 						className={`mem-input${editing.invalid ? ' invalid' : ''}`}
 						autoFocus
 						spellCheck={false}
-						aria-invalid={editing.invalid || undefined}
+						aria-invalid={!!editing.invalid || undefined}
+						aria-describedby={editing.invalid ? 'mem-cell-error' : undefined}
 						value={editing.text}
 						onFocus={(e) => (editing.text.length > 1 ? e.target.select() : undefined)}
 						onChange={(e) => {
@@ -599,7 +604,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 							if (field === 'comment') return setEditing({ ...editing, text })
 							// Like a hex editor: digits of other formats are refused, and a full value moves on to the next cell
 							if (!VALUE_CHARS[editing.format].test(text.trim())) return flashInvalid(e.target)
-							const next = { ...editing, text, invalid: false }
+							const next = { ...editing, text, invalid: undefined }
 							const full = editing.format !== 'dec' && text.length > editing.text.length && text.length >= valueChars(dataWidth, editing.format)
 							if (full && e.target.selectionStart === text.length) finishEdit(1, next)
 							else setEditing(next)
@@ -622,6 +627,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 					/>
 				) : (
 					text
+				)}
+				{isEditing && editing.invalid && (
+					<span id="mem-cell-error" className="sr-only">
+						{editing.invalid}
+					</span>
 				)}
 			</div>
 		)
@@ -803,11 +813,11 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 	)
 }
 
-/** Briefly marks [input] as refusing a typed character. */
-function flashInvalid(input: HTMLInputElement) {
-	input.classList.remove('refused')
-	void input.offsetWidth // restarts the animation
-	input.classList.add('refused')
+/** Briefly marks [el] (a cell or its editor) as refusing a typed character. */
+function flashInvalid(el: HTMLElement) {
+	el.classList.remove('refused')
+	void el.offsetWidth // restarts the animation
+	el.classList.add('refused')
 }
 
 /** Binary addresses would be unreadably long, so they are shown in hex like in most hex editors. */
