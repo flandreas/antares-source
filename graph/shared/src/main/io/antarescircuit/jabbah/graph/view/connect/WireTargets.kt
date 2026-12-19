@@ -30,6 +30,15 @@ internal object WireTargets {
 	}
 
 	/**
+	 * Returns the pin at an end of [edgeView] whose connection point is within [PIN_STUB] of [location]: a press on the
+	 * wire right at a pin, where a junction of earlier branches often sits, means the pin.
+	 */
+	fun pinOfWireNear(edgeView: EdgeView<*>, location: Point2D): PortView<*>? =
+		listOfNotNull(edgeView.origin?.portView, edgeView.destination?.portView).firstOrNull { pin ->
+			pin.owner?.let { it.getPortConnectionPoint(pin.port).distance(location) <= PIN_STUB } == true
+		}
+
+	/**
 	 * Returns the free pin nearest to [location] that [accept]s, of the topmost component whose body [location] is
 	 * inside: a wire released on a component connects to the pin it was most likely meant for.
 	 */

@@ -64,7 +64,9 @@ class WiringTargetsTest : AbstractInputEventHandlerTest() {
 		val a = builder.addVerticeView(TestVerticeView.createEastOutputVerticeView("a", 0, 300))
 		val gates = listOf(150, 300, 450, 600).mapIndexed { i, y -> builder.addVerticeView(TestVerticeView("g$i", loc = Point2D(301, y))) }
 
-		gates.forEach { wire(a.output(), it.input()) }
+		wire(a.output(), gates.first().input())
+		// Pressed on the wire right at the pin, where the junction of the first branches sits
+		gates.drop(1).forEach { wire(a.output().addX(13.0), it.input()) }
 
 		val net = a.model.getOutput<Any>().net
 		assertNotNull(net)
