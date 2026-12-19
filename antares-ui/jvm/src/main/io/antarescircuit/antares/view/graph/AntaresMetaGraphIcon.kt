@@ -16,7 +16,7 @@ open class AntaresMetaGraphIcon(
 ) : Icon {
 
 	companion object {
-		const val BOX_X = 9
+		const val BOX_X = 7
 		const val BOX_Y = 5
 		const val BOX_W = 14
 		const val BOX_H = 18
