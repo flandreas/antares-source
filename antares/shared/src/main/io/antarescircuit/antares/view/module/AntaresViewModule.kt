@@ -18,6 +18,8 @@ import io.antarescircuit.antares.model.gate.UnaryLogicGateType.Not
 import io.antarescircuit.antares.model.inout.DigitalCircuitInOutImpl
 import io.antarescircuit.antares.model.module.AntaresModelModule
 import io.antarescircuit.antares.model.net.TransistorType
+import io.antarescircuit.antares.model.plexer.Multiplexer
+import io.antarescircuit.antares.model.plexer.Demultiplexer
 import io.antarescircuit.antares.model.register.Register
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalNotation
@@ -58,6 +60,8 @@ import io.antarescircuit.antares.view.oscilloscope.AnalogOscilloscopeProbeVertic
 import io.antarescircuit.antares.view.oscilloscope.AntaresOscilloscopeViewFactory
 import io.antarescircuit.antares.view.oscilloscope.DigitalVerticeViewNameStrategy
 import io.antarescircuit.antares.view.output.*
+import io.antarescircuit.antares.view.plexer.MultiplexerView
+import io.antarescircuit.antares.view.plexer.DemultiplexerView
 import io.antarescircuit.antares.view.port.AbstractAntaresPortView
 import io.antarescircuit.antares.view.port.DigitalPortView
 import io.antarescircuit.antares.view.port.DigitalPortViewFactory
@@ -189,6 +193,9 @@ object AntaresViewModule : AbstractModule() {
 	private const val D_FLIP_FLOP = "DFlipFlop"
 	private const val JK_FLIP_FLOP = "JKFlipFlop"
 	private const val T_FLIP_FLOP = "TFlipFlop"
+
+	private const val MULTIPLEXER = "Multiplexer"
+    private const val DEMULTIPLEXER = "Demultiplexer"
 
 	// Analog
 
@@ -441,6 +448,9 @@ object AntaresViewModule : AbstractModule() {
 		typeMap.register("xorGateShape", XorGateFigure::class)
 		typeMap.register("notGateShape", NotGateFigure::class)
 
+		typeMap.register("multiplexerView", MultiplexerView::class)
+        typeMap.register("demultiplexerView", DemultiplexerView::class)
+
 		// Analog
 
 		typeMap.register("analogGraphView", AnalogGraphView::class)
@@ -540,6 +550,10 @@ object AntaresViewModule : AbstractModule() {
 		factory.register(SelectionDrawingStrategy.REPLACE, DFlipFlopView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, JKFlipFlopView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, TFlipFlopView::class, selectedColorSelectionModelFactory)
+
+		factory.register(SelectionDrawingStrategy.REPLACE, MultiplexerView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, DemultiplexerView::class, selectedColorSelectionModelFactory)
+
 
 		// Analog
 		factory.register(SelectionDrawingStrategy.REPLACE, AnalogOscilloscopeProbeVerticeView::class, selectedColorSelectionModelFactory)
@@ -734,6 +748,10 @@ object AntaresViewModule : AbstractModule() {
 		repository.register(D_FLIP_FLOP, DFlipFlop.BASE_KEY, { "/img/d-flipflop.png" }, DFlipFlopView::class)
 		repository.register(JK_FLIP_FLOP, JKFlipFlop.BASE_KEY, { "/img/jk-flipflop.png" }, JKFlipFlopView::class)
 		repository.register(T_FLIP_FLOP, TFlipFlop.BASE_KEY, { "/img/t-flipflop.png" }, TFlipFlopView::class)
+
+		// TODO Icon
+        repository.register(MULTIPLEXER, Multiplexer.BASE_KEY, { "/img/multiplexer.png" }, MultiplexerView::class)
+        repository.register(DEMULTIPLEXER, Demultiplexer.BASE_KEY, { "/img/demultiplexer.png" }, DemultiplexerView::class)
 
 		// Analog
 
@@ -995,6 +1013,8 @@ object AntaresViewModule : AbstractModule() {
 			register(HelpId(JKFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
 			register(HelpId(DFlipFlopView::class.simpleName!!), HelpSource("$base/flipflops"))
 
+			register(HelpId(MultiplexerView::class.simpleName!!), HelpSource("$base/multiplexer"))
+            register(HelpId(DemultiplexerView::class.simpleName!!), HelpSource("$base/demultiplexer"))
 
 			// Other
 			register(Testcase.SCRIPT_HELP_ID, HelpSource("/circuits/circuit-tests"))

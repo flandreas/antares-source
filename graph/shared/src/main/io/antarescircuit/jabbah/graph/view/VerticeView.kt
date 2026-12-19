@@ -41,6 +41,9 @@ interface VerticeView<T : Vertice>
 	/** Removes the specified [PortView] from this [VerticeView]. */
 	fun removePortView(portView: PortView<*>)
 
+	/** Removes the last n [PortView]s starting with [index] (inclusive). */
+	fun removeLastPortViews(index: Int)
+
 	/** Returns the [PortView]s of this [VerticeView].*/
 	fun getPortViews(): ImmutableList<PortView<*>>
 

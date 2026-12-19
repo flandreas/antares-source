@@ -158,6 +158,14 @@ abstract class AbstractVerticeView<T : Vertice>(
 		portView.owner = null
 	}
 
+	override fun removeLastPortViews(index: Int) {
+		var i = portViews.size - 1
+		while (i >= index) {
+			removePortView(portViews[i])
+			i--
+		}
+	}
+
 	override fun getPortViews(): ImmutableList<PortView<*>> {
 		return portViews.toImmutableList()
 	}

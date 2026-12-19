@@ -72,6 +72,11 @@ interface StoreWriter : GlobalIdentityProvider {
     fun writeBoolean(name: String, value: Boolean)
 
     /**
+     * Writes [value] under name [name] only if it differs from [defValue]
+     */
+    fun writeNonDefaultBoolean(name: String, defValue: Boolean, value: Boolean)
+
+    /**
      * Writes the specified [Long] attribute under the given name.
      * @param name the name of the attribute.
      * @param value the value of the attribute.

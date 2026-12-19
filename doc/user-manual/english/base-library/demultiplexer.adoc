@@ -1,0 +1,50 @@
+= Demultiplexer
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/demultiplexer
+
+== Appearance
+
+image:user-manual/base-library/demultiplexer-edit.png[Demultiplexer in edit mode, 200]
+image:user-manual/base-library/demultiplexer-sim.png[Demultiplexer routing I to O0, 200]
+
+== Behaviour
+
+The Demultiplexer routes the value at input `I` to one of several outputs. The binary value at `S` selects the output, counting from `O0` at the top. The other outputs supply zero. Changing the selection clears the previous output and sends the input value to the new output. No clock is required.
+
+The default configuration has four outputs and a two-bit selector. The small circle at `E` means that a low signal enables routing.
+
+[cols="1,1,1,1,1,1",options="header"]
+|===
+|Enable E |Selector S |O0 |O1 |O2 |O3
+|0 |00 |I |0 |0 |0
+|0 |01 |0 |I |0 |0
+|0 |10 |0 |0 |I |0
+|0 |11 |0 |0 |0 |I
+|1 |Any |Z |Z |Z |Z
+|===
+
+For example, set *Bit Width* to 8, drive `E` low and set `S` to binary `10`. After the propagation delay, all eight bits of `I` appear at `O2` and the other three outputs supply eight zero bits each. When Antares displays signal states during simulation, a line inside the symbol shows the selected path.
+
+The Demultiplexer evaluates its inputs at startup. If `I` is entirely at high impedance (`Z`), the selected output is also at `Z`. If you disable the Demultiplexer, all outputs go to `Z` and the line disappears.
+
+== Pins
+
+I:: Data input on the left.
+
+O0, O1, …:: Data outputs on the right, numbered from top to bottom. Only the first output is labelled.
+
+S:: Selector input at the bottom right.
+
+E:: Optional one-bit enable input at the bottom left.
+
+== Properties
+
+Bit Width:: Number of bits in the input and each output, from 1 to 64. Defaults to 1.
+
+Number of selector bits:: Width of `S`, from 1 to 6. Each additional bit doubles the number of outputs, from 2 outputs with 1 bit to 64 outputs with 6 bits. The default is 2 bits (4 outputs). Disconnect all pins before changing this property.
+
+Use "Enable" input:: Adds `E` by default. Clear this option to keep routing enabled. Disconnect `E` before removing it.
+
+Enable logic:: Negative logic (default) enables routing at 0. Positive logic enables it at 1. This property is available only when the Demultiplexer has an enable input.
+
+Propagation Delay (ns):: Time between an input change and the resulting output changes. Defaults to 60 ns.

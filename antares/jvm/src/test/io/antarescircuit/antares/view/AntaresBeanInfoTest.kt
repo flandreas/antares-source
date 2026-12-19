@@ -3,6 +3,7 @@ package io.antarescircuit.antares.view
 import io.antarescircuit.antares.model.Logic
 import io.antarescircuit.antares.AntaresJvmTestRule
 import io.antarescircuit.antares.model.DigitalGraph
+import io.antarescircuit.antares.model.PortCount
 import io.antarescircuit.antares.model.net.DigitalNet
 import io.antarescircuit.antares.view.addressable.RAMView
 import io.antarescircuit.antares.view.addressable.RAMViewBeanInfo
@@ -25,6 +26,10 @@ import io.antarescircuit.antares.view.net.*
 import io.antarescircuit.antares.view.net.tunnel.TunnelView
 import io.antarescircuit.antares.view.net.tunnel.TunnelViewBeanInfo
 import io.antarescircuit.antares.view.output.*
+import io.antarescircuit.antares.view.plexer.DemultiplexerView
+import io.antarescircuit.antares.view.plexer.DemultiplexerViewBeanInfo
+import io.antarescircuit.antares.view.plexer.MultiplexerView
+import io.antarescircuit.antares.view.plexer.MultiplexerViewBeanInfo
 import io.antarescircuit.jabbah.base.collection.toImmutableList
 import io.antarescircuit.jabbah.edit.*
 import io.antarescircuit.jabbah.edit.module.EditModule
@@ -95,6 +100,38 @@ class AntaresBeanInfoTest {
 				}
 			}
 	}
+
+    @Test
+    fun shouldExposeDemultiplexerPropertiesAndHideUnusedEnableLogic() {
+        val view = DemultiplexerView()
+        try {
+            val info = DemultiplexerViewBeanInfo()
+            readWrite(view, info)
+            val properties = info.getProperties(view, editor)
+            @Suppress("UNCHECKED_CAST")
+            val selector = properties.single { it.name == "selectorBitsCount" } as CommandPropertySwing<PortCount>
+            assertEquals((1..6).toList(), PortCount.entries.filter(selector.filter).map { it.count })
+            assertEquals(1, properties.count { it.name == "enableLogic" })
+            view.useEnablePort = false
+            assertEquals(0, info.getProperties(view, editor).count { it.name == "enableLogic" })
+            assertEquals(false, view.getPortView(view.model.enable)!!.visible)
+        } finally {
+            view.dispose()
+        }
+    }
+
+    @Test
+    fun shouldOfferOneToSixMultiplexerSelectorBits() {
+        val view = MultiplexerView()
+        try {
+            @Suppress("UNCHECKED_CAST")
+            val property = MultiplexerViewBeanInfo().getProperties(view, editor)
+                .single { it.name == "selectorBitsCount" } as CommandPropertySwing<PortCount>
+            assertEquals((1..6).toList(), PortCount.entries.filter(property.filter).map { it.count })
+        } finally {
+            view.dispose()
+        }
+    }
 
 	// arithmetic
 

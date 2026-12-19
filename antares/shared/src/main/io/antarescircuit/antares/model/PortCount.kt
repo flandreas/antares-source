@@ -31,10 +31,10 @@ enum class PortCount(val count: Int) : EnumProperty<PortCount> {
 	    const val INPUT_COUNT_BASE_KEY = "element.property.inputCount"
 	    const val OUTPUT_COUNT_BASE_KEY = "element.property.outputCount"
 
-        fun of(value: Int): PortCount = values().first { it.count == value }
+        fun of(value: Int): PortCount = entries.first { it.count == value }
 
         fun withName(customName: String): PortCount {
-            for (inputCount in values()) {
+            for (inputCount in entries) {
                 if (inputCount.customName == customName) {
                     return inputCount
                 }

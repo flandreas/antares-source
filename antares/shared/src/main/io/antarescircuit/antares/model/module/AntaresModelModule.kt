@@ -26,6 +26,8 @@ import io.antarescircuit.antares.model.inout.DigitalCircuitInOutImpl
 import io.antarescircuit.antares.model.input.*
 import io.antarescircuit.antares.model.net.*
 import io.antarescircuit.antares.model.output.*
+import io.antarescircuit.antares.model.plexer.Multiplexer
+import io.antarescircuit.antares.model.plexer.Demultiplexer
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.port.SubCircuitPort
 import io.antarescircuit.antares.model.register.Register
@@ -177,6 +179,8 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("powerOnReset", PowerOnReset::class)
 		typeMap.register("counter", Counter::class)
 		typeMap.register("register", Register::class)
+		typeMap.register("multiplexer", Multiplexer::class)
+        typeMap.register("demultiplexer", Demultiplexer::class)
 
 		typeMap.register("truthTable", TruthTable::class)
 		typeMap.register("truthTableInputColumn", TruthTableInputColumn::class)

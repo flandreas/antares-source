@@ -146,6 +146,16 @@
             <baseLibraryElement _id='83' id='TFlipFlop'/>
           </items>
         </libraryFolder>
+        <libraryFolder _id='85'>
+          <name>
+            <translation lang='en' text='Plexer'/>
+            <translation lang='de' text='Plexer'/>
+          </name>
+          <items>
+            <baseLibraryElement _id='86' id='Multiplexer'/>
+            <baseLibraryElement _id='87' id='Demultiplexer'/>
+          </items>
+        </libraryFolder>
       </items>
     </libraryFolder>
   </folder>

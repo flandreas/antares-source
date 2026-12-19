@@ -152,6 +152,8 @@ These components are contained in the built-in library "Standard".
 
 === Plexer
 
+* link:{{site.basedir}}/user-manual/english/base-library/multiplexer[Multiplexer]
+* link:{{site.basedir}}/user-manual/english/base-library/demultiplexer[Demultiplexer]
 * Multiplexer n Bit
 * Bit Selector n Bit
 * 2x 4-4 Multiplexer

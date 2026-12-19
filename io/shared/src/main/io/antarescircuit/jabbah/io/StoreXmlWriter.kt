@@ -114,6 +114,12 @@ class StoreXmlWriter(
 		xmlWriter.setAttributeValue(name, if (value) "true" else "false")
 	}
 
+	override fun writeNonDefaultBoolean(name: String, defValue: Boolean, value: Boolean) {
+		if (value != defValue) {
+			writeBoolean(name, value)
+		}
+	}
+
 	override fun writeLong(name: String, value: Long) {
 		xmlWriter.setAttributeValue(name, value.toString())
 	}
