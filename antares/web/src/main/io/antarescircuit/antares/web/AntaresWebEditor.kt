@@ -653,7 +653,9 @@ class AntaresWebEditor(
 		}
 		if (event is io.antarescircuit.jabbah.app.ApplicationDataEvent) {
 			manualSymbolAtOpen = (event.newData?.content as? MetaGraph)?.isManualContainer == true
+			disposeReplaced(event.oldData?.content, event.newData?.content)
 		}
+		if (event is io.antarescircuit.jabbah.app.ApplicationDataContentEvent) disposeReplaced(event.oldContent, event.data.content)
 		// Undoing without a replay doesn't run commands, so the flag is derived from the remaining history then
 		if (event is CommandEvent && (event.type == CommandEventType.UNDO || event.type == CommandEventType.REDO)) updateManualSymbol()
 		if (event is CommandEvent && event.type in DOCUMENT_CHANGES) {
@@ -670,6 +672,15 @@ class AntaresWebEditor(
 			analysis.scheduleCheck()
 		}
 		notifyChanged()
+	}
+
+	/**
+	 * Disposes the edited copy of a circuit once another circuit or project is open, or an undo replay replaced it, so
+	 * that its views stop listening to the event bus and models and the copy can be freed. The desktop keeps it (see
+	 * `ApplicationDataViewController.data`). Other documents, e.g. truth tables, reuse replaced content in their undo.
+	 */
+	private fun disposeReplaced(old: io.antarescircuit.jabbah.io.Storable?, current: io.antarescircuit.jabbah.io.Storable?) {
+		if (old is MetaGraph && old !== current) old.dispose()
 	}
 
 	/**

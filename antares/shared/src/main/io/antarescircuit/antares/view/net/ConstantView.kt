@@ -83,6 +83,7 @@ class ConstantView(
 	}
 
 	override fun dispose() {
+		super.dispose()
 		eventBus.unregister(preferencesChangedHandler)
 	}
 

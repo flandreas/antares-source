@@ -4,6 +4,7 @@ import io.antarescircuit.jabbah.base.event.EventHandler
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.graph.TempFileLibraryTestRule
 import io.antarescircuit.jabbah.graph.TestLibraryBuilder
+import io.antarescircuit.jabbah.graph.view.GraphViewTestRule
 import kotlin.test.*
 
 
@@ -15,6 +16,7 @@ class LibraryServiceImportLibraryTest {
 
 	@BeforeTest
 	fun setup() {
+		GraphViewTestRule.configure()
 		TempFileLibraryTestRule.configure()
 		BaseModule.eventBus.register(LibraryImportsEvent::class, libraryImportsHandler)
 		libraryImportEventSent = false
@@ -63,5 +65,21 @@ class LibraryServiceImportLibraryTest {
 
 		// F contains a MetaGraph with a SubGraphVerticeRef E
 		assertTrue(LibraryModule.libraryHolder.library.libraryService.evaluateLibraryReferences(LibraryModule.libraryHolder.library, libraryE).hasNonSystemReferences)
+	}
+
+	@Test
+	fun shouldDisposeImportedLibrariesWithLibrary() {
+		val libraryG = TempFileLibraryTestRule.createLibrary("G")
+		TestLibraryBuilder().addInnerCustomComponent(libraryG)
+		TempFileLibraryTestRule.createAndEstablishCurrentLibrary("H")
+		val library = LibraryModule.libraryHolder.library
+		library.libraryService.addImport(library, libraryG.uuid)
+		val imported = library.expandedImports.libraries.single { it.uuid == libraryG.uuid }
+		val element = imported.firstLocalItemOrNull { it is ContainerLibraryElement }!!
+
+		library.dispose()
+
+		// The imported instance was loaded for H only, so it is freed with H
+		assertNull(element.library)
 	}
 }

@@ -53,6 +53,8 @@ open class LibraryImpl(
 
 	override fun dispose() {
 		directory.dispose()
+		// The imported libraries were loaded for this one (see LibraryImports.calculate)
+		if (_imports.isInitialized()) _imports.value.libraries.forEach { if (it !== this) it.dispose() }
 	}
 
 	/** ---- [Any] */
