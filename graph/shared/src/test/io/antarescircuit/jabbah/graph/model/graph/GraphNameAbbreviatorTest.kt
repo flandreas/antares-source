@@ -10,6 +10,9 @@ class GraphNameAbbreviatorTest {
 		assertEquals("", GraphNameAbbreviator.abbreviate(""))
 		assertEquals("A", GraphNameAbbreviator.abbreviate("A"))
 		assertEquals("Bla", GraphNameAbbreviator.abbreviate("Bla"))
+		assertEquals("Half Adder", GraphNameAbbreviator.abbreviate("Half Adder"))
+		assertEquals("Halbaddierer", GraphNameAbbreviator.abbreviate("Halbaddierer"))
+		assertEquals("Volladdierer", GraphNameAbbreviator.abbreviate("Volladdierer"))
 	}
 
 	@Test
@@ -19,9 +22,20 @@ class GraphNameAbbreviatorTest {
 
 	@Test
 	fun shouldUseFirstLetterOfWordsAsUppercase() {
-		assertEquals("HA", GraphNameAbbreviator.abbreviate("Half Adder"))
 		assertEquals("MFC", GraphNameAbbreviator.abbreviate("My first circuit"))
-		assertEquals("ACN", GraphNameAbbreviator.abbreviate("A circuit name with many words"))
+		assertEquals("ACNW", GraphNameAbbreviator.abbreviate("A circuit name with many words"))
+	}
+
+	@Test
+	fun shouldSplitHyphenatedWordsAndKeepNumbers() {
+		assertEquals("4BA", GraphNameAbbreviator.abbreviate("4-Bit-Addierer"))
+		assertEquals("16BR", GraphNameAbbreviator.abbreviate("16-Bit-Register"))
+	}
+
+	@Test
+	fun shouldKeepEmojiAndOtherScripts() {
+		assertEquals("⚡️ Sub 子回路 🔌", GraphNameAbbreviator.abbreviate("⚡️ Sub 子回路 🔌"))
+		assertEquals("⚡S子🔌", GraphNameAbbreviator.abbreviate("⚡️ Subcircuit 子回路 🔌"))
 	}
 
 	@Test
@@ -31,7 +45,8 @@ class GraphNameAbbreviatorTest {
 	}
 
 	@Test
-	fun shouldAbbreviateRichText() {
-		assertEquals("RT", GraphNameAbbreviator.abbreviate("!(Rich Text)_(12)"))
+	fun shouldKeepShortRichTextAndAbbreviateLongRichText() {
+		assertEquals("!(Rich Text)_(12)", GraphNameAbbreviator.abbreviate("!(Rich Text)_(12)"))
+		assertEquals("RTNL", GraphNameAbbreviator.abbreviate("!(Rich Text)_(Name long)"))
 	}
 }
