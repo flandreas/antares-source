@@ -33,6 +33,7 @@ import io.antarescircuit.jabbah.edit.Look.SCALE
 import io.antarescircuit.jabbah.edit.model.Size
 import io.antarescircuit.jabbah.edit.model.Size.LARGE
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
+import io.antarescircuit.jabbah.edit.model.text.RotationDisplayStrategy
 import io.antarescircuit.jabbah.graph.model.GraphElementEvent
 import io.antarescircuit.jabbah.graph.model.Port
 import io.antarescircuit.jabbah.graph.view.InternalLabelStyle
@@ -360,6 +361,8 @@ class LogicGateView(
 		initExternalLabel(Direction.NORTH)
 		modelExchanged(null)
 		internalLabel?.font = internalLabelFont
+		// The IEC qualifying symbol ("&", "≥1", "=1", "1") stays upright, like in the standard
+		internalLabel?.rotationDisplayStrategy = RotationDisplayStrategy.KEEP_HORIZONTAL
 	}
 
 	override val internalLabelFont: Font get() = SymbolStyle.getSymbolFont(size, font)
