@@ -274,12 +274,17 @@ class WebSimulation internal constructor(private val ctx: WebEditorContext) {
 		ctx.notifyChanged()
 	}
 
+	/** The part that [operatePart] pressed, which its release lets go of, also when the focus moved on meanwhile. */
+	private var pressedPart: ActorView? = null
+
 	/**
 	 * Presses ([down]) or releases the focused part like Enter does, for Space (which the page doesn't hand on to the
 	 * circuit while a part has the focus). A keyboard gets the Space itself.
 	 */
 	fun operatePart(down: Boolean) = ctx.guarded(Unit) {
-		val owner = FocusManager.focusOwner as? ActorView ?: return@guarded
+		val focused = FocusManager.focusOwner as? ActorView
+		val owner = (if (down) focused else pressedPart ?: focused) ?: return@guarded
+		pressedPart = if (down) owner else null
 		if (!ctx.frame().applicationModeHolder.currentMode.isExecute()) return@guarded
 		val type = if (down) KeyEventType.PRESSED else KeyEventType.RELEASED
 		val event = if (owner is KeyboardView) KeyEventImpl(type, key = KeyEvent.VK_SPACE, keyChar = ' ')

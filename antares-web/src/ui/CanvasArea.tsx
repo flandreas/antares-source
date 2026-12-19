@@ -168,11 +168,18 @@ function usePartKeyboard(simulating: boolean) {
 	}
 	useEffect(() => setFocused(parts?.focused ?? -1), [parts?.focused])
 	const spaceDown = useRef(false)
+	// Lets go of a part pressed with Space, also when the focus moves on before Space is released
+	const release = () => {
+		if (!spaceDown.current) return
+		spaceDown.current = false
+		void simulationApi.operatePart(false)
+	}
 
 	const onKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
 		canvas.current = e.currentTarget
 		if (!parts || parts.count === 0 || e.metaKey || e.ctrlKey || e.altKey) return
 		if (e.key === 'Tab') {
+			release()
 			if (e.shiftKey && focused.current < 0) return
 			const next = focused.current + (e.shiftKey ? -1 : 1)
 			if (next < parts.count) e.preventDefault()
@@ -184,12 +191,10 @@ function usePartKeyboard(simulating: boolean) {
 		}
 	}
 	const onKeyUp = (e: KeyboardEvent<HTMLCanvasElement>) => {
-		if (e.key !== ' ' || !spaceDown.current) return
-		spaceDown.current = false
-		void simulationApi.operatePart(false)
+		if (e.key === ' ') release()
 	}
 	const announcement = parts && parts.focused >= 0 && parts.label ? t('partFocused', parts.label, parts.focused + 1, parts.count) : ''
-	return { onKeyDown, onKeyUp, announcement }
+	return { onKeyDown, onKeyUp, onBlur: release, announcement }
 }
 
 async function continueWithoutBreakpoints() {
@@ -369,6 +374,7 @@ export function CanvasArea({ state }: { state: EditorState }) {
 					partKeys.onKeyDown(e)
 				}}
 				onKeyUp={partKeys.onKeyUp}
+				onBlur={partKeys.onBlur}
 			/>
 			<div className="sr-only" aria-live="polite">
 				{partKeys.announcement}

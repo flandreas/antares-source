@@ -333,7 +333,7 @@ class DigitalCircuitInOutView(
 		} else if ((key == KeyEvent.VK_UP || key == KeyEvent.VK_DOWN) && checkTopLevelKey()) {
 			countFocusDigit(if (key == KeyEvent.VK_UP) 1 else -1, contextHolder, skipAnimation)
 		} else if (key == KeyEvent.VK_ENTER && checkTopLevelKey()) {
-			if (signalRepresentation == DigitalSignalRepresentation.BINARY) {
+			if (togglesWithEnter) {
 				toggleFocusBitWithEnter(contextHolder.scheduler)
 			}
 		} else if (key == KeyEvent.VK_DELETE && portType == PortType.INOUT && checkTopLevelKey()) {
@@ -395,6 +395,10 @@ class DigitalCircuitInOutView(
 				.start()
 		}
 	}
+
+	/** Whether Enter toggles the focused digit: a bit, also the only one of a 1-bit input in any representation. */
+	private val togglesWithEnter: Boolean
+		get() = signalRepresentation == DigitalSignalRepresentation.BINARY || bitWidth.width == 1
 
 	private fun toggleFocusBitWithEnter(signalHandler: SignalHandler) {
 		model.toggleBit(numberView!!.focusIndex!!, false, signalHandler)
@@ -480,7 +484,7 @@ class DigitalCircuitInOutView(
 				return null
 			}
 			if (numberView!!.focusIndex != null) {
-				if (context.keyEvent?.key == KeyEvent.VK_ENTER && checkTopLevelKey()) {
+				if (context.keyEvent?.key == KeyEvent.VK_ENTER && togglesWithEnter && checkTopLevelKey()) {
 					toggleFocusBitWithEnter(context.signalHandler)
 				}
 			}
