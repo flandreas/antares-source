@@ -7,13 +7,13 @@
         </name>
         <desc>
             <translation lang='en' text='Contains only built-in components'/>
-            <translation lang='de' text='Enthält nur alle eingebauten Komponenten'/>
+            <translation lang='de' text='Enthält nur die eingebauten Komponenten'/>
         </desc>
     </libraryDictionaryEntry>
     <libraryDictionaryEntry _id='2' uuid='6707f981-110d-4629-a0bf-c35a4688025c' author='5ecf330b-e395-4e17-88b0-0883834b384a' visibility="public">
       <name>
           <translation lang='en' text='Standard'/>
-          <translation lang='de' text='Standart'/>
+          <translation lang='de' text='Standard'/>
       </name>
       <desc>
         <translation lang='en' text='Contains built-in components and some commonly used subcircuits'/>
