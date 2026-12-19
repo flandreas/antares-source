@@ -358,12 +358,15 @@ export function Editor({
 	)
 }
 
-/** Focuses the open document's first control, or the visible circuit or symbol canvas. */
+/** Focuses the open document's main content or first control, or the visible circuit or symbol canvas. */
 function skipToEditor(e: React.MouseEvent) {
 	e.preventDefault()
 	const main = document.querySelector<HTMLElement>('main.canvas-area')
 	const visible = (el: HTMLElement) => el.offsetParent !== null
 	const host = main?.querySelector<HTMLElement>('.document-host')
+	// A document's main content (e.g. a truth table's grid) rather than its first control (a view tab)
+	const content = host?.querySelector<HTMLElement>('[data-skip-target]')
+	if (content && visible(content)) return content.focus()
 	const candidates = host
 		? host.querySelectorAll<HTMLElement>('input, textarea, select, button, [tabindex="0"], [contenteditable="true"]')
 		: main?.querySelectorAll<HTMLElement>('canvas.editor-canvas:not(.hidden)')

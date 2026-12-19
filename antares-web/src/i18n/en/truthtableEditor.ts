@@ -21,7 +21,8 @@ export const en = {
 	exportCsv: 'Export CSV',
 	createCircuit: 'Create circuit…',
 	tableTip: (copy: string, paste: string) =>
-		`Click an output to cycle 0, 1 and X (don’t care). Drag to select; type 0, 1 or X to fill, ${copy}/${paste} to copy and paste.`,
+		`Click an output to cycle 0, 1 and X (don’t care), or move with the arrow keys and type 0, 1 or X. Drag to select a block; ${copy}/${paste} copy and paste.`,
+	gridCellLabel: (output: string, row: number, inputs: string, value: string) => `${output}, row ${row} (${inputs}): ${value}`,
 	tableTipTouch: 'Tap an output to cycle 0, 1 and X (don’t care).',
 	readOnly: 'Read-only.',
 	minimizedExpressions: 'Minimized expressions',

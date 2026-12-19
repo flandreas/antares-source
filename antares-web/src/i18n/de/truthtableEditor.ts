@@ -20,7 +20,8 @@ export default {
 	exportCsv: 'CSV exportieren',
 	createCircuit: 'Schaltung erzeugen…',
 	tableTip: (copy, paste) =>
-		`Klicke auf einen Ausgang, um zwischen 0, 1 und X (beliebig) zu wechseln. Ziehe, um auszuwählen; tippe 0, 1 oder X zum Füllen, ${copy}/${paste} zum Kopieren und Einsetzen.`,
+		`Klicke auf einen Ausgang, um zwischen 0, 1 und X (beliebig) zu wechseln, oder wähle mit den Pfeiltasten und tippe 0, 1 oder X. Ziehe, um einen Block auszuwählen; ${copy}/${paste} kopiert und setzt ein.`,
+	gridCellLabel: (output, row, inputs, value) => `${output}, Zeile ${row} (${inputs}): ${value}`,
 	tableTipTouch: 'Tippe auf einen Ausgang, um zwischen 0, 1 und X (beliebig) zu wechseln.',
 	readOnly: 'Schreibgeschützt.',
 	minimizedExpressions: 'Minimierte Ausdrücke',
