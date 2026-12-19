@@ -3,6 +3,7 @@ import { ChevronRight, Library, Plus, Search, X } from 'lucide-react'
 import { dragType, engine } from '../core/engine'
 import type { EditorState, PaletteItem, PaletteNode, ProjectNode } from '../core/types'
 import { Menu } from './Menu'
+import { command, matches } from './commands'
 import { LibrariesDialog } from './features/library/dialogs'
 import { Thumbnail } from './Thumbnail'
 import { useEngine, useStoredState } from './hooks'
@@ -147,6 +148,12 @@ function Palette({ state, onPlaced }: { state: EditorState; onPlaced?: () => voi
 					placeholder={t('searchComponents')}
 					aria-label={t('searchComponents')}
 					onKeyDown={(e) => {
+						// The search keeps the focus after placing a part: starting the simulation works from here too
+						if (matches(e.nativeEvent, 'Mod+Enter')) {
+							e.preventDefault()
+							command('simulate').run()
+							return
+						}
 						if (e.key === 'Escape') setQuery('')
 						if (e.key === 'Enter' && results?.[0] && canPlace) place(results[0].key)
 					}}
