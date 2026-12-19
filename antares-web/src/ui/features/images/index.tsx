@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Download, ImagePlus, Pencil, Replace } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { dataUrlMimeType, dataUrlToBytes, IMAGE_TYPES, imageMimeType, svgSize, type Size } from '../../../core/dataUrl'
-import { askNewItemName, download, renameItem } from '../../projectActions'
+import { askNewItemName, download, fileNameOf, renameItem } from '../../projectActions'
 import { useQuery } from '../../hooks'
 import { documentEditors, documentInspectors, newItemActions, register } from '../registry'
 import { formatNumber, locale } from '../../../i18n'
@@ -72,8 +72,7 @@ async function replaceImage(uuid: string) {
 }
 
 async function downloadImage(info: ImageInfo) {
-	const safe = info.name.replace(/[^\w\- ]+/g, '').trim() || 'image'
-	const fileName = `${safe}.${info.type}`
+	const fileName = `${fileNameOf(info.name, 'image')}.${info.type}`
 	download(fileName, dataUrlToBytes(info.url), dataUrlMimeType(info.url))
 	engine.message('success', '', t('exported', fileName))
 }

@@ -25,6 +25,8 @@ class WebEditorContext internal constructor(
 	internal val openItem: (String) -> Unit,
 	/** Opens an item without clearing the listed issues. */
 	internal val openItemKeepingIssues: (String) -> Unit,
+	/** Opens the open project or library again with its open item, e.g. after a library it uses changed. */
+	internal val reopen: () -> Unit,
 	/** The document shown instead of the circuit editor, if any. */
 	internal val document: () -> WebDocumentItem?,
 	/** The document shown in a dialog, if any. */

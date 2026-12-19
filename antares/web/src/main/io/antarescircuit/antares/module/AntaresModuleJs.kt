@@ -12,7 +12,11 @@ import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.draw.module.DrawModule
 import io.antarescircuit.jabbah.edit.module.EditModuleJs
+import io.antarescircuit.jabbah.edit.auth.Authorizer
+import io.antarescircuit.jabbah.edit.auth.Operation
 import io.antarescircuit.jabbah.graph.draw.ImageLoaderJs
+import io.antarescircuit.jabbah.graph.library.Library
+import io.antarescircuit.jabbah.graph.project.Project
 import io.antarescircuit.jabbah.graph.library.LibraryManagementService
 import io.antarescircuit.jabbah.graph.library.LibraryModule
 import io.antarescircuit.jabbah.graph.library.dictionary.LibraryDictionaryService
@@ -47,11 +51,10 @@ object AntaresModuleJs : AbstractModule() {
 
         DrawModule.imageLoader = ImageLoaderJs()
 
-        GraphModelModule.nonVolatileService = EmptyNonVolatileService()
-
         LibraryModule.libraryFactory = AntaresLibraryFactory()
 
         val web = persistence
+        GraphModelModule.nonVolatileService = web?.nonVolatile ?: EmptyNonVolatileService()
         if (web != null) {
             LibraryModule.systemLibraryPersistenceService = web.systemLibraries
             LibraryModule.systemLibraryDictionaryService = LibraryDictionaryService(web.systemDictionary)
@@ -60,6 +63,9 @@ object AntaresModuleJs : AbstractModule() {
             ProjectModule.projectLibraryPersistenceService = web.projects
             ProjectModule.projectDictionaryService = LibraryDictionaryService(web.projectDictionary)
             GraphViewModule.containerEditorFactory = { dv1, dv2 -> DigitalContainerEditor(dv1, dv2) }
+            // Everything in this browser belongs to its one user: projects and libraries keep the author they were
+            // imported with (e.g. from the desktop), and can be edited anyway
+            Authorizer.authorize().currentUser().to(Operation.Change).data { it is Project || (it is Library && !it.isSystem) }
         } else {
             installDefaultAkrabPersistence(akrabUrl)
         }

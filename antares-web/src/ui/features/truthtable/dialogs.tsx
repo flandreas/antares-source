@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Plus, Save, Sigma, Trash2 } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
-import { askNewItemName, download, itemNames } from '../../projectActions'
+import { askNewItemName, download, fileNameOf, itemNames } from '../../projectActions'
 import { RichName } from './RichName'
 import { TruthTableGrid } from './TruthTableGrid'
 import { truthTableApi, type ColumnSpec, type SynthesisType, type TableData, type TableSource } from './api'
@@ -16,8 +16,6 @@ function uniqueName(base: string, existing: string[]): string {
 	while (existing.includes(`${base} ${i}`)) i++
 	return `${base} ${i}`
 }
-
-const safeFileName = (name: string, fallback: string) => name.replace(/[^\w\- ]+/g, '').trim() || fallback
 
 /** A form dialog with an error line and Cancel/confirm buttons; [submit] returns an error message or ''. */
 function FormDialog({
@@ -265,7 +263,7 @@ function CsvImportDialog({ done }: { done: (v: boolean | null) => void }) {
 }
 
 export async function exportCsv(name: string) {
-	const fileName = `${safeFileName(name, 'truth-table')}.csv`
+	const fileName = `${fileNameOf(name, 'truth-table')}.csv`
 	download(fileName, await truthTableApi.exportCsv(), 'text/csv')
 	engine.message('success', '', t('exported', fileName))
 }

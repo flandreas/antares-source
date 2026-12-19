@@ -734,6 +734,7 @@ class AntaresWebEditor(
 			saveNow = { saveNow() },
 			openItem = { openItem(it) },
 			openItemKeepingIssues = { openItem(it, keepIssues = true) },
+			reopen = ::reopen,
 			document = { document },
 			dialog = { dialog },
 			guardedAny = { fallback, block -> guarded(fallback, block) },
@@ -1674,6 +1675,29 @@ class AntaresWebEditor(
 			is io.antarescircuit.jabbah.graph.model.image.ImageLibraryElement ->
 				BaseModule.eventBus.post(io.antarescircuit.jabbah.graph.model.image.OpenImageLibraryElementRequest(item))
 		}
+	}
+
+	/**
+	 * Opens the open project or user library again with its open item, so that it loads the libraries it imports
+	 * anew, e.g. after one of them was imported, replaced or deleted: its parts, palette and documentation then come
+	 * from the libraries as they are now. Like opening another project, this ends the undo history.
+	 */
+	private fun reopen() {
+		val open = LibraryModule.libraryHolder.l ?: return
+		val item = openItemUuid
+		val circuit = (dataController.data?.content as? MetaGraph)?.uuid
+			?: open.defaultElementUUID
+			?: open.firstLocalItemOrNull { it is ContainerLibraryElement }?.let { (it as ContainerLibraryElement).uuid }
+		saveNow()
+		if (modeHolder.currentMode.isExecute()) modeHolder.setMode(ApplicationMode.EDIT) {}
+		editor.commandManager.reset()
+		if (isSymbolView) frame.viewDesktopAction.execute(actionEvent("circuit"))
+		dataController.closeData()
+		LibraryModule.libraryHolder.l = null
+		val id = LibraryIdentification(open.uuid, LOCAL_USER)
+		if (open is Project) dataController.openProject(id, circuit) else dataController.openLibrary(id, circuit)
+		// A document (truth table, …) opens after its project
+		if (item != null && openItemUuid != item) openItem(item, keepIssues = false)
 	}
 
 	/** Renames project item [uuid]. */

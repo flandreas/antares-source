@@ -88,7 +88,8 @@ export function App() {
 		)
 
 	useEffect(() => {
-		engine.tabLock.onLost = () => setStatus('moved')
+		// A tab that waited and never edited only goes on waiting
+		engine.tabLock.onLost = () => setStatus((s) => (s === 'busy' ? s : 'moved'))
 		void boot().then((acquired) => (acquired ? start() : setStatus('busy')))
 		// Theme changes after start are applied through the dark effect
 		// eslint-disable-next-line react-hooks/exhaustive-deps

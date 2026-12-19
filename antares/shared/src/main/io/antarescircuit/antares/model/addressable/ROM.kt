@@ -204,6 +204,7 @@ class ROM(
 	/** Copies the library memory sparsely, masking values to [dataWidth] like a dump round trip would. */
 	private fun loadFromMemoryStorable() {
 		findMemoryLibraryItem()?.let {
+			warnIfTooLarge(it)
 			val mask = dataWidth.maxValue
 			val masked = Memory()
 			it.storable.memory.getNonZeroCells().forEach { cell ->
@@ -211,6 +212,23 @@ class ROM(
 			}
 			memory.replaceWith(masked)
 		}
+	}
+
+	/** Reports that memory item [item] has more or wider words than this ROM, which then holds only part of it. */
+	private fun warnIfTooLarge(item: MemoryLibraryItem) {
+		val source = item.storable
+		if (source.dataWidth.width <= dataWidth.width && source.addressWidth.width <= addressWidth.width) return
+		fun words(width: BitWidth) = (1L shl width.width).toString()
+		BaseModule.eventBus.post(IssueImpl(
+			IssueSeverity.Warning,
+			Translations.getString("ROM.memoryStorable.tooLarge.name"),
+			Translations.getString(
+				"ROM.memoryStorable.tooLarge.txt",
+				item.name.value, words(source.addressWidth), source.dataWidth.width.toString(), words(addressWidth), dataWidth.width.toString(),
+			),
+			"ROM (ID $id)",
+			null)
+		)
 	}
 
 	/** ---- [ROM]  */

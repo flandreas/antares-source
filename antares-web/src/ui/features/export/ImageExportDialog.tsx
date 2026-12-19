@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { engine } from '../../../core/engine'
 import { DialogFrame, dialogs } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
-import { download } from '../../projectActions'
+import { download, fileNameOf as safeFileName } from '../../projectActions'
 import { exportApi, type ThemeInfo } from './api'
 import { t } from '../../../i18n/en/imageExport'
 
@@ -18,9 +18,6 @@ const scales = [0.5, 1, 2, 3, 4]
 
 /** Browsers fail to create larger canvases. */
 const MAX_PIXELS = 16384
-
-/** A file name for [name] without characters that file systems don't accept. */
-export const safeFileName = (name: string, fallback: string) => name.replace(/[\\/:*?"<>|]+/g, '').trim() || fallback
 
 /**
  * Exports the shown circuit or symbol as image (desktop: `ExportSvgAction`, `ExportRasterImageAction`),

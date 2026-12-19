@@ -375,7 +375,6 @@ internal class WebLibrary(
 			}
 		}
 		library.uuid = uuid
-		library.author = localUser
 		if (name != null) library.name = io.antarescircuit.jabbah.edit.model.text.description.Name(TranslatableText(name))
 
 		// Files of a replaced project that the new version doesn't have are removed after the new ones are written. The

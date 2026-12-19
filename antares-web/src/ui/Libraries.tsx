@@ -3,6 +3,7 @@ import { engine } from '../core/engine'
 import { DialogFrame } from './Dialogs'
 import { libraryApi, useLibraryImports, type LibraryImport } from './features/library/api'
 import { showLibraryManager } from './features/library/LibraryManager'
+import { pickFiles } from './projectActions'
 import { t } from '../i18n/en/projects'
 
 /**
@@ -44,9 +45,13 @@ export function LibrariesDialog({ onClose }: { onClose: () => void }) {
 					</p>
 				) : (
 					<ul className="library-list">
-						{own.map((lib) => (
-							<LibraryRow key={lib.uuid} lib={lib} editable={editable} />
-						))}
+						{own.map((lib) =>
+							lib.missing ? (
+								<MissingLibraryRow key={lib.uuid} lib={lib} onImport={onClose} />
+							) : (
+								<LibraryRow key={lib.uuid} lib={lib} editable={editable} />
+							),
+						)}
 					</ul>
 				)}
 			</div>
@@ -56,6 +61,28 @@ export function LibrariesDialog({ onClose }: { onClose: () => void }) {
 				</button>
 			</div>
 		</DialogFrame>
+	)
+}
+
+/** A library the open project uses that isn't in this browser, e.g. because the project was shared without it. */
+function MissingLibraryRow({ lib, onImport }: { lib: LibraryImport; onImport: () => void }) {
+	return (
+		<li>
+			<div className="library-text">
+				<strong className="library-warning">{lib.name}</strong>
+				<span className="subtle">{t('missingLibraryNote')}</span>
+			</div>
+			<button
+				type="button"
+				className="btn btn-sm"
+				onClick={() => {
+					onImport()
+					void pickFiles('.acl')
+				}}
+			>
+				{t('importLibraryFile')}
+			</button>
+		</li>
 	)
 }
 

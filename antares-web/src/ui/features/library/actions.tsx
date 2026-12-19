@@ -1,8 +1,8 @@
 // User-facing operations on the project tree and on user libraries, with their dialogs.
 import { engine } from '../../../core/engine'
-import { dialogs } from '../../Dialogs'
-import { download, fileNameOf, itemNames, offerUndo, pickFiles, UNDO_TIME } from '../../projectActions'
-import { libraryApi, type Translations, type TreeNode } from './api'
+import { DialogFrame, dialogs } from '../../Dialogs'
+import { download, fileNameOf, itemNames, keepCircuitVersions, offerUndo, pickFiles, UNDO_TIME } from '../../projectActions'
+import { libraryApi, type MissingItem, type Translations, type TreeNode } from './api'
 import { recentProjects } from '../../places'
 import { language } from '../../../i18n'
 import { t } from '../../../i18n/en/library'
@@ -187,8 +187,54 @@ export function importLibrary(): Promise<void> {
 }
 
 /**
- * Imports the exported library [data] from file [fileName], asking whether to replace it if it is there already.
- * Reports success if [single]. Resolves whether it was imported.
+ * Asks whether to replace the library [name] by the one from a file, or to import it as a copy, listing the [missing]
+ * items the file lacks. Resolves to null if the user cancels.
+ */
+function chooseLibraryImport(name: string, missing: MissingItem[]): Promise<'replace' | 'copy' | null> {
+	return dialogs.custom<'replace' | 'copy'>((done) => (
+		<DialogFrame title={t('replaceLibrary')} onCancel={() => done(null)}>
+			<div className="dialog-body">
+				<p className="dialog-p">
+					{t('libraryExistsBefore')}
+					<strong>{name}</strong>
+					{t('libraryExistsAfter')}
+				</p>
+				{missing.length > 0 && (
+					<div className="dialog-p library-warning">
+						{t('missingInFile', missing.length)}
+						<ul className="library-missing">
+							{missing.map((item, i) => (
+								<li key={i}>
+									<strong>{item.name}</strong>
+									{item.usedIn.length > 0 && t('usedIn', item.usedIn.join(', '))}
+								</li>
+							))}
+						</ul>
+					</div>
+				)}
+			</div>
+			<div className="dialog-actions">
+				<button type="button" className="btn" onClick={() => done(null)}>
+					{t('cancel')}
+				</button>
+				<button type="button" className="btn btn-primary" autoFocus onClick={() => done('copy')}>
+					{t('importAsCopy')}
+				</button>
+				<button type="button" className="btn btn-danger" onClick={() => done('replace')}>
+					{t('replace')}
+				</button>
+			</div>
+		</DialogFrame>
+	))
+}
+
+/** Exported library [json] to be imported under [name], as a new library if [copy]. */
+const renamed = (json: string, name: string, copy: boolean) => JSON.stringify({ ...(JSON.parse(json) as object), rename: name, ...(copy ? { copy } : {}) })
+
+/**
+ * Imports the exported library [data] from file [fileName], asking whether to replace it or import it as a copy if it
+ * is there already, and to rename it if another library has its name. Replacing can be undone for a while, and keeps
+ * the replaced circuits as versions. Reports success if [single]. Resolves whether it was imported.
  */
 export async function importLibraryFile(data: Uint8Array, fileName: string, single: boolean): Promise<boolean> {
 	let parsed: { json: string; name: string }
@@ -201,22 +247,39 @@ export async function importLibraryFile(data: Uint8Array, fileName: string, sing
 		engine.message('error', t('importFailedOf', fileName), text)
 		return false
 	}
-	let result = await libraryApi.importLibrary(parsed.json, false)
+	let json = parsed.json
+	let result = await libraryApi.importLibrary(json, false)
+	const names = async () => (await libraryApi.list()).map((l) => l.name)
+	let backup = ''
 	if (result.status === 'exists') {
-		const replace = await dialogs.confirm({
-			title: t('replaceLibrary'),
+		const choice = await chooseLibraryImport(result.name, await libraryApi.missingInImport(json))
+		if (!choice) return false
+		if (choice === 'copy') {
+			json = renamed(json, uniqueName(result.name, await names()), true)
+		} else {
+			backup = await libraryApi.exportLibrary(result.uuid)
+			if (backup) await keepCircuitVersions(backup, t('beforeReplacing'), 'user')
+		}
+		result = await libraryApi.importLibrary(json, choice === 'replace')
+	}
+	if (result.status === 'nameExists') {
+		// Another library has this name: the user's own one stays as it is
+		const name = uniqueName(result.name, await names())
+		const ok = await dialogs.confirm({
+			title: t('nameTakenTitle'),
 			message: (
 				<>
-					{t('libraryExistsBefore')}
+					{t('nameTakenBefore')}
 					<strong>{result.name}</strong>
-					{t('libraryExistsAfter')}
+					{t('nameTakenAfter')}
+					<strong>{name}</strong>?
 				</>
 			),
-			confirmLabel: t('replace'),
-			danger: true,
+			confirmLabel: t('importAsName', name),
 		})
-		if (!replace) return false
-		result = await libraryApi.importLibrary(parsed.json, true)
+		if (!ok) return false
+		json = renamed(json, name, false)
+		result = await libraryApi.importLibrary(json, !!backup)
 	}
 	const messages: Record<typeof result.status, string> = {
 		ok: t('imported', result.name),
@@ -227,6 +290,12 @@ export async function importLibraryFile(data: Uint8Array, fileName: string, sing
 		invalid: t('importInvalid'),
 	}
 	if (result.status !== 'ok') engine.message('error', t('importFailedOf', fileName), messages[result.status])
-	else if (single) engine.message('success', '', messages.ok)
+	else if (backup) {
+		const name = result.name
+		offerUndo(t('replacedLibrary', name), async () => {
+			const { status } = await libraryApi.importLibrary(backup, true)
+			if (status !== 'ok') engine.message('info', '', status === 'open' ? t('importOpen', name) : t('cantRestore', name))
+		})
+	} else if (single) engine.message('success', '', messages.ok)
 	return result.status === 'ok'
 }

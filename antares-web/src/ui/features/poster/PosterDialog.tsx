@@ -5,7 +5,7 @@ import { Download, Printer } from 'lucide-react'
 import { engine } from '../../../core/engine'
 import { DialogFrame } from '../../Dialogs'
 import { useStoredState } from '../../hooks'
-import { download } from '../../projectActions'
+import { download, fileNameOf } from '../../projectActions'
 import { formatNumber } from '../../../i18n'
 import { t } from '../../../i18n/en/poster'
 
@@ -68,7 +68,7 @@ export function PosterDialog({ options, onClose }: { options: PosterOptions; onC
 		}
 	}, [selectedKey, settings, longSide])
 
-	const fileName = `${options.project.replace(/[^\w\- ]+/g, '').trim() || 'project'} poster.png`
+	const fileName = `${fileNameOf(options.project, 'project')} poster.png`
 	const pixels = (mm: number) => Math.floor((mm / MM_PER_INCH) * settings.dpi)
 
 	const savePng = async () => {

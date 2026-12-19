@@ -48,7 +48,12 @@ export function MarkdownView({ text, empty }: { text: string; empty: string }) {
 	return (
 		<div
 			className="markdown"
-			onClick={(e) => void import('./markdown').then((m) => m.loadBlockedImage(e.target))}
+			onClick={(e) => {
+				if (!(e.target instanceof Element && e.target.closest('button.md-blocked-image'))) return
+				// At once, not after loading the code: not also opening a link around the image
+				e.preventDefault()
+				void import('./markdown').then((m) => m.loadBlockedImage(e.target))
+			}}
 			dangerouslySetInnerHTML={{ __html: html }}
 		/>
 	)

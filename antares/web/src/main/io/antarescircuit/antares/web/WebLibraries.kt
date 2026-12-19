@@ -12,6 +12,7 @@ import io.antarescircuit.jabbah.base.UUID
 import io.antarescircuit.jabbah.base.richtext.RichText
 import io.antarescircuit.jabbah.edit.auth.EditAuthModule
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
+import io.antarescircuit.jabbah.edit.model.text.description.Name
 import io.antarescircuit.jabbah.graph.MetaGraph
 import io.antarescircuit.jabbah.graph.app.ApplicationMode
 import io.antarescircuit.jabbah.graph.library.*
@@ -26,6 +27,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -415,10 +417,24 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	fun delete(uuid: String) = ctx.guarded(Unit) {
 		val id = UUID(uuid)
 		require(holder.l?.uuid != id) { Translations.getString("web.library.deleteOpen") }
-		val files = ctx.library().filesOf(prefixOf(uuid))
+		deleteFiles(id)
+		reopenIfUsing(id)
+		ctx.notifyChanged()
+	}
+
+	private fun deleteFiles(id: UUID) {
+		val files = ctx.library().filesOf(prefixOf(id.id))
 		management.delete(LibraryIdentification(id, user))
 		files.forEach { ctx.library().store.remove(it) }
-		ctx.notifyChanged()
+	}
+
+	/**
+	 * Opens the open project or library again if it uses library [id], which was just imported, replaced or deleted,
+	 * so that its parts, palette and documentation come from the library as it is now.
+	 */
+	private fun reopenIfUsing(id: UUID) {
+		val open = holder.l ?: return
+		if (open.uuid != id && open.expandedImports.contains(id)) ctx.reopen()
 	}
 
 	private fun prefixOf(uuid: String) = "${WebPersistence.USER}/$uuid/"
@@ -442,10 +458,24 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		})
 	}
 
+	/** The library in exported library [data] (see [exportLibrary]), or null if it isn't one. */
+	private fun libraryOf(data: JsonObject): Library? {
+		if (data["format"]?.jsonPrimitive?.contentOrNull != EXPORT_FORMAT) return null
+		val xml = (data["files"] as? JsonObject)?.get("library.xml")?.jsonPrimitive?.contentOrNull ?: return null
+		val library = try {
+			StoreXmlReader(TreeXmlReader(xml)).readStorable() as? Library
+		} catch (_: Throwable) {
+			null
+		}
+		return library?.takeIf { it !is Project && !it.isSystem && !systemDictionary.contains(it.uuid) }
+	}
+
 	/**
 	 * Imports a user library exported by [exportLibrary] (or read from a desktop `.acl` file), like the desktop's
 	 * `LibraryImportProcess`. Returns JSON with status (`ok`, `exists`, `nameExists`, `staleReference`, `open`
 	 * or `invalid`), uuid and name. An existing library with the same UUID is only replaced if [replace] is set.
+	 * With `"copy": true` in [json], the library is imported as a new library (with a new UUID), and with `"rename"`
+	 * under that name.
 	 */
 	fun importLibrary(json: String, replace: Boolean): String = ctx.guarded("""{"status":"invalid"}""") {
 		val data = parseJson(json).jsonObject
@@ -454,19 +484,11 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			"uuid" to uuid
 			"name" to name
 		})
-		if (data["format"]?.jsonPrimitive?.contentOrNull != EXPORT_FORMAT) return@guarded result("invalid")
-		val files = data["files"] as? JsonObject ?: return@guarded result("invalid")
+		val library = libraryOf(data) ?: return@guarded result("invalid")
+		val files = data["files"] as JsonObject
 		val read = { name: String -> files[name]?.jsonPrimitive?.contentOrNull }
-		val library = read("library.xml")?.let {
-			try {
-				StoreXmlReader(TreeXmlReader(it)).readStorable() as? Library
-			} catch (_: Throwable) {
-				null
-			}
-		}
-		if (library == null || library is Project || library.isSystem || systemDictionary.contains(library.uuid)) {
-			return@guarded result("invalid")
-		}
+		if (data["copy"]?.jsonPrimitive?.booleanOrNull == true) library.uuid = System.createUUID()
+		data["rename"]?.jsonPrimitive?.contentOrNull?.let { library.name = Name(TranslatableText(nameFromDisplay(it.trim()))) }
 		val uuid = library.uuid
 		val name = displayName(library.name.value)
 		val exists = userDictionary.contains(uuid)
@@ -477,15 +499,47 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			library.importedLibraryIds.any { !userDictionary.contains(it) && !systemDictionary.contains(it) } ->
 				return@guarded result("staleReference", uuid.id, name)
 		}
-		if (exists) delete(uuid.id)
-		library.author = user
+		if (exists) deleteFiles(uuid)
+		// The author stays (see AntaresModuleJs): it tells whose library it is, also on the desktop
 		val web = ctx.library()
 		val prefix = prefixOf(uuid.id)
 		web.fileNamesOf(library).forEach { file -> read(file)?.let { web.store.write("$prefix$file", it) } }
 		web.store.write("${prefix}library.xml", StorableCloner.serialize(library))
 		userDictionary.add(library)
+		reopenIfUsing(uuid)
 		ctx.notifyChanged()
 		result("ok", uuid.id, name)
+	}
+
+	/**
+	 * Lists the items of the stored user library that exported library [json] replaces which [json] lacks, e.g.
+	 * because it is an older version, as JSON array of name and usedIn: the projects and libraries with circuits
+	 * that use the item (a circuit) as sub-circuit.
+	 */
+	fun missingInImport(json: String): String = ctx.guarded("[]") {
+		val incoming = libraryOf(parseJson(json).jsonObject) ?: return@guarded "[]"
+		if (!userDictionary.contains(incoming.uuid)) return@guarded "[]"
+		val existing = management.loadLibrary(LibraryIdentification(incoming.uuid, user))
+		val kept = incoming.allLocalItems { true }.mapNotNullTo(HashSet()) { WebItemKinds.uuidOf(it) }
+		val missing = existing.allLocalItems { WebItemKinds.uuidOf(it).let { id -> id != null && id !in kept } }
+		if (missing.isEmpty()) return@guarded "[]"
+		// The circuit files of all other projects and libraries, by their names
+		val web = ctx.library()
+		val folders = ProjectModule.projectManagementService.getProjectDirectoryEntries().map { it to "${WebPersistence.PROJECTS}/${it.uuid.id}/" } +
+			userDictionary.getEntries().filter { it.uuid != incoming.uuid }.map { it to prefixOf(it.uuid.id) }
+		val circuits = folders.map { (entry, prefix) ->
+			displayName(entry.name.value) to web.filesOf(prefix).filter { it.endsWith(".cir") }
+		}
+		toJson(jArr(missing.map { item ->
+			val reference = (item as? ContainerLibraryElement)?.let { "uuid='${it.uuid.id}'" }
+			val usedIn = if (reference == null) emptyList() else
+				circuits.filter { (_, paths) -> paths.any { web.store.read(it)?.contains(reference) == true } }.map { it.first }
+			val name = displayName(item.name.value)
+			jObj {
+				"name" to name
+				"usedIn" to jArrStr(usedIn)
+			}
+		}))
 	}
 
 	/** ---- Libraries imported by the open project or library */
@@ -493,8 +547,9 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	/**
 	 * Lists all system and user libraries as JSON with whether the open project or library imports them:
 	 * uuid, name, description, system, imported (directly), indirect (through another library) and
-	 * cyclic (a library that imports the open library and can't be imported by it), and isDefault (the standard
-	 * library that new projects and libraries import).
+	 * cyclic (a library that imports the open library and can't be imported by it), isDefault (the standard
+	 * library that new projects and libraries import) and missing (a library the open one imports that isn't in this
+	 * browser, e.g. because a project was shared without it).
 	 */
 	fun imports(): String = ctx.guarded("[]") {
 		val open = holder.l
@@ -520,12 +575,27 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 				"indirect" to indirect
 				"cyclic" to cyclic
 				"isDefault" to isDefault
+				"missing" to false
 			}
 		}
 		val system = systemDictionary.getEntries().map { entry(it, true).second }
 		val users = userDictionary.getEntries().filter { it.uuid != open?.uuid }.map { entry(it, false) }
 			.sortedBy { it.first.lowercase() }.map { it.second }
-		toJson(system + users)
+		val missingName = Translations.getString("web.library.missing.name")
+		val missing = direct.filter { !systemDictionary.contains(it) && !userDictionary.contains(it) }.map { uuid ->
+			jObj {
+				"uuid" to uuid.id
+				"name" to missingName
+				"description" to ""
+				"system" to false
+				"imported" to true
+				"indirect" to false
+				"cyclic" to false
+				"isDefault" to false
+				"missing" to true
+			}
+		}
+		toJson(system + missing + users)
 	}
 
 	/** Makes the components of library [uuid] available in the open project or library. */

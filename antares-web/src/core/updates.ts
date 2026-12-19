@@ -46,9 +46,12 @@ class Updates {
 	register() {
 		window.addEventListener('vite:preloadError', () => this.loadFailed())
 		if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
-		// Only the switch this tab asked for reloads it, not the first worker taking control on the first visit
+		// A new version taking over a page of the old one (also after this tab stopped waiting for its answer to
+		// switch) serves only its own files, so the page reloads; the first worker taking control on the first visit
+		// changes nothing
+		const controlled = !!navigator.serviceWorker.controller
 		navigator.serviceWorker.addEventListener('controllerchange', () => {
-			if (this.switching) void reload()
+			if (this.switching || controlled) void reload()
 		})
 		this.settled = this.switchOnStart()
 	}
@@ -82,14 +85,17 @@ class Updates {
 
 	private watch(registration: ServiceWorkerRegistration) {
 		this.registration = registration
-		if (registration.waiting && navigator.serviceWorker.controller) this.set('available')
-		registration.addEventListener('updatefound', () => {
-			const worker = registration.installing
-			worker?.addEventListener('statechange', () => {
-				// Without a controller, this is the first version: nothing to update
-				if (worker.state === 'installed' && navigator.serviceWorker.controller) this.set('available')
-			})
-		})
+		// Without a controller, a new worker is the first version: nothing to update
+		const offer = () => {
+			if (registration.waiting && navigator.serviceWorker.controller) this.set('available')
+		}
+		const follow = (worker: ServiceWorker | null) => worker?.addEventListener('statechange', () => worker.state === 'installed' && offer())
+		offer()
+		// A version may be installing already: the browser looks for one when the page loads, before this runs
+		follow(registration.installing)
+		registration.addEventListener('updatefound', () => follow(registration.installing))
+		// Looks for a new version now too, rather than relying on the browser doing so on load
+		void registration.update().catch(() => {})
 		let lastCheck = Date.now()
 		document.addEventListener('visibilitychange', () => {
 			if (document.visibilityState !== 'visible' || Date.now() - lastCheck < CHECK_INTERVAL) return

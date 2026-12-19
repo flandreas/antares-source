@@ -44,15 +44,16 @@ export function markdownToHtml(markdown: string): string {
 	const body = DOMPurify.sanitize(marked.parse(markdown) as string, { ALLOWED_TAGS, ALLOWED_ATTR, ALLOW_DATA_ATTR: false, RETURN_DOM: true }) as HTMLElement
 	for (const image of body.querySelectorAll<HTMLImageElement>('img[data-blocked-src]')) {
 		const src = image.dataset.blockedSrc ?? ''
-		if (!src) {
-			image.remove()
-			continue
-		}
-		let host = src
+		// Only web images can be loaded: a relative source would request a file of the editor itself
+		let host = ''
 		try {
-			host = new URL(src, location.href).host
+			if (/^https?:\/\//i.test(src)) host = new URL(src).host
 		} catch {
-			// Keep the text as it is
+			// Not a valid URL
+		}
+		if (!host) {
+			image.replaceWith(image.alt)
+			continue
 		}
 		const button = document.createElement('button')
 		button.type = 'button'
@@ -66,9 +67,17 @@ export function markdownToHtml(markdown: string): string {
 	return body.innerHTML
 }
 
-/** Loads a remote image that [markdownToHtml] blocked, if [target] is one; for click handlers of rendered Markdown. */
+/** The button of a remote image that [markdownToHtml] blocked, if [target] is (in) one. */
+export function blockedImageAt(target: EventTarget | null): HTMLElement | null {
+	return target instanceof Element ? target.closest<HTMLElement>('button.md-blocked-image') : null
+}
+
+/**
+ * Loads a remote image that [markdownToHtml] blocked, if [target] is one; for click handlers of rendered Markdown,
+ * which must also cancel the click (see [blockedImageAt]), as the image may be inside a link.
+ */
 export function loadBlockedImage(target: EventTarget | null): void {
-	const button = target instanceof Element ? target.closest<HTMLElement>('button.md-blocked-image') : null
+	const button = blockedImageAt(target)
 	if (!button?.dataset.blockedSrc) return
 	const image = document.createElement('img')
 	image.alt = button.dataset.alt ?? ''
