@@ -159,7 +159,7 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("navigateTo") { a -> e.navigateTo(a.int(0)) }
 	bool("setSimulating") { a -> e.setSimulating(a.bool(0)) }
 	unit("togglePause") { e.togglePause() }
-	unit("step") { e.step() }
+	unit("step") { a -> e.step(if (a.size > 0) a.str(0) else "cycle", if (a.size > 1) a.int(1) else 1) }
 	unit("restart") { e.restart() }
 	unit("setSpeed") { a -> e.setSpeed(a.int(0)) }
 	unit("saveNow") { e.saveNow() }
@@ -417,6 +417,8 @@ private fun buildRegistry(e: AntaresWebEditor): WebMethodRegistry = WebMethodReg
 	unit("simulation.setScenarioMode") { a -> e.simulation.setScenarioMode(a.str(0)) }
 	unit("simulation.setCurrentFlow") { a -> e.simulation.setCurrentFlow(a.int(0), a.bool(1)) }
 	str("simulation.resetExecutionTime") { e.simulation.resetExecutionTime() }
+	unit("simulation.focusPart") { a -> e.simulation.focusPart(a.int(0)) }
+	unit("simulation.operatePart") { a -> e.simulation.operatePart(a.bool(0)) }
 
 	// ---- exporter
 	str("exporter.themes") { e.exporter.themes() }

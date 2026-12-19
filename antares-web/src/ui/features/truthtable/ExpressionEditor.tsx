@@ -15,6 +15,7 @@ const EXAMPLES = [
 	['exampleLogic', 'Y = (A ∧ ¬B) ∨ (¬A ∧ B)'],
 	['exampleProgramming', 'Y = (A && !B) || (!A && B)'],
 	['exampleVerbose', 'Y = (A AND NOT B) OR (NOT A AND B)'],
+	['exampleXor', 'Y = A ^ B'],
 ] as const
 
 /**

@@ -1149,6 +1149,13 @@ main.canvas-area:focus {
 	margin-left: 2px;
 }
 
+/* The menu with the other ways to step, attached to the step button */
+.sim-bar .icon-btn.sim-step-more {
+	width: 16px;
+	min-width: 16px;
+	margin-left: -3px;
+}
+
 .pulse {
 	width: 8px;
 	height: 8px;
@@ -2106,6 +2113,12 @@ main.canvas-area:focus {
 		height: 40px;
 		min-width: 40px;
 		min-height: 40px;
+	}
+
+	.sim-bar .icon-btn.sim-step-more {
+		width: 28px;
+		min-width: 28px;
+		margin-left: 0;
 	}
 
 	.zoom-value {

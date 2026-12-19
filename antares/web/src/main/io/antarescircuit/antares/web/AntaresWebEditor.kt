@@ -129,6 +129,9 @@ class AntaresWebEditor(
 		/** How long a single step may run without reaching a clock edge or breakpoint before it pauses anyway. */
 		private const val MAX_STEP_MILLIS = 2_000.0
 
+		/** The most clock cycles one step runs through. */
+		private const val MAX_STEP_CYCLES = 1_000_000
+
 		/** How far (in steps of two grid units) click-to-add looks for a free place. */
 		private const val MAX_PLACEMENT_RINGS = 24
 
@@ -463,8 +466,8 @@ class AntaresWebEditor(
 		frame.applicationContextHolder.pausedShowsState = true
 		// A speed stored by an older version may be below the lowest one offered now
 		frame.applicationContextHolder.currentSystemSpeedCategory.systemSpeed.let { if (it.speed < MIN_SPEED) it.speed = MIN_SPEED }
-		// A single step ends at the next clock edge (see step)
-		(scheduler as? SchedulerImpl)?.stepBreakpoint = { it is io.antarescircuit.antares.model.input.Clock }
+		// A single step ends at a clock edge (see step)
+		(scheduler as? SchedulerImpl)?.stepBreakpoint = ::stepEndsAt
 		io.antarescircuit.jabbah.graph.ui.knob.KnobLauncherImpl.keepInView = true
 		val panel = frame.graphPanelViewController
 		val editViewController = panel.editViewController
@@ -1023,6 +1026,8 @@ class AntaresWebEditor(
 			"mode" to (if (restarting || modeHolder.currentMode.isExecute()) "simulate" else "edit")
 			"paused" to scheduler.systemSpeedCategory.systemSpeed.isPaused
 			"stepping" to (scheduler.isSingleStepMode && !scheduler.systemSpeedCategory.systemSpeed.isPaused)
+			"stepTarget" to stepTarget
+			"stepCyclesLeft" to stepCyclesLeft
 			"pauseReason" to pauseReason?.let { r -> jObj { "kind" to r.kind; "text" to r.text } }
 			// A stop after a single step is just a pause
 			"inBreakpoint" to (scheduler.isInBreakpoint && !scheduler.isSingleStepMode)
@@ -1310,13 +1315,17 @@ class AntaresWebEditor(
 	}
 
 	/**
-	 * Runs the simulation to the next clock edge or breakpoint and pauses there. The desktop toggles a single-step
-	 * mode instead, in which each resume runs to the next breakpoint; here the mode is on while stepping and
-	 * [togglePause] turns it off. With soft breakpoints, steps also end at every change in the shown circuit.
-	 * A step that reaches neither within [MAX_STEP_MILLIS], or after which nothing is left to simulate, pauses
-	 * anyway, so stepping never turns into running.
+	 * Runs the simulation to the [target] and pauses there:
+	 * - "cycle": through [cycles] rising clock edges, pausing once the last one has settled (before the falling edge
+	 *   that follows), so each step shows what a clock cycle changed;
+	 * - "edge": to the next clock edge, rising or falling;
+	 * - "breakpoint": on until a breakpoint (or with soft breakpoints, a change in the shown circuit).
+	 * Breakpoints end every step. The desktop toggles a single-step mode instead, in which each resume runs to the next
+	 * breakpoint; here the mode is on while stepping and [togglePause] turns it off. A step to a clock edge that makes
+	 * no progress within [MAX_STEP_MILLIS], or after which nothing is left to simulate, pauses anyway, so stepping
+	 * never turns into running.
 	 */
-	fun step() = simulationGuarded {
+	fun step(target: String = "cycle", cycles: Int = 1) = simulationGuarded {
 		if (!modeHolder.currentMode.isExecute()) return@simulationGuarded
 		val speed = scheduler.systemSpeedCategory.systemSpeed
 		if (scheduler.isQueueEmpty) {
@@ -1327,10 +1336,51 @@ class AntaresWebEditor(
 			notifyChanged()
 			return@simulationGuarded
 		}
+		stepTarget = target
+		stepCyclesLeft = if (target == "cycle") cycles.coerceIn(1, MAX_STEP_CYCLES) else 0
+		stepRose = false
 		scheduler.isSingleStepMode = true
 		pauseReason = null
 		if (speed.isPaused) speed.resume()
 		watchStep(JsGlobal.dateNow())
+	}
+
+	/** What the running or last step runs to, see [step]. */
+	private var stepTarget = "cycle"
+
+	/** The rising clock edges a "cycle" step still has to run through. */
+	private var stepCyclesLeft = 0
+
+	/** Whether a "cycle" step ran through a rising clock edge since it last stopped or counted a cycle. */
+	private var stepRose = false
+
+	/** When a step last made progress (a cycle), for [watchStep]. */
+	private var stepProgress = 0.0
+
+	/**
+	 * Whether a single step ends before [actor] acts, see [step]. A clock about to rise doesn't end a "cycle" step;
+	 * one about to fall after a rising edge counts a cycle, and ends the step after the last.
+	 */
+	private fun stepEndsAt(actor: io.antarescircuit.jabbah.execution.actor.Actor): Boolean {
+		if (actor !is io.antarescircuit.antares.model.input.Clock) return false
+		return when (stepTarget) {
+			"edge" -> true
+			"cycle" -> when {
+				!actor.isOn -> {
+					stepRose = true
+					false
+				}
+				stepRose -> {
+					stepRose = false
+					stepProgress = JsGlobal.dateNow()
+					stepCyclesLeft = (stepCyclesLeft - 1).coerceAtLeast(0)
+					notifyChanged()
+					stepCyclesLeft == 0
+				}
+				else -> false
+			}
+			else -> false
+		}
 	}
 
 	/**
@@ -1362,20 +1412,29 @@ class AntaresWebEditor(
 		stepWatch = null
 	}
 
-	/** Ends the running single step if it doesn't reach a breakpoint, see [step]. */
+	/**
+	 * Ends the running single step if nothing is left to simulate, or if a step to a clock edge doesn't get to one
+	 * within [MAX_STEP_MILLIS] of its start or of its last cycle, see [step].
+	 */
 	private fun watchStep(started: Double) {
 		stopWatchingStep()
+		stepProgress = started
+		watchStepLater()
+	}
+
+	private fun watchStepLater() {
 		stepWatch = JsGlobal.setTimeout({
 			stepWatch = null
 			val speed = scheduler.systemSpeedCategory.systemSpeed
 			if (modeHolder.currentMode.isExecute() && scheduler.isSingleStepMode && !speed.isPaused) {
 				val reason = when {
 					scheduler.isQueueEmpty -> PauseReason("settled", "")
-					JsGlobal.dateNow() - started > MAX_STEP_MILLIS -> PauseReason("step", Translations.getString("web.simulation.noClockEdge"))
+					stepTarget != "breakpoint" && JsGlobal.dateNow() - stepProgress > MAX_STEP_MILLIS ->
+						PauseReason("step", Translations.getString("web.simulation.noClockEdge"))
 					else -> null
 				}
 				if (reason == null) {
-					watchStep(started)
+					watchStepLater()
 				} else {
 					speed.pause()
 					pauseReason = reason

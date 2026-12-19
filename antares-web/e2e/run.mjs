@@ -228,6 +228,19 @@ async function runSuite(browser, engineMode) {
 		const pixelsChanged = !beforeClickPng.equals(afterClickPng)
 		assert(pixelsChanged, 'Clicking the Input switch on canvas should update rendered pixels')
 		console.log(`  [ok] Clicked switch on canvas during simulation (canvas changed: ${pixelsChanged})`)
+
+		// Operate it with the keyboard: Tab focuses it, Space toggles it, Tab past the last part leaves the canvas
+		await circuitCanvas.focus()
+		await page.keyboard.press('Tab')
+		await page.waitForFunction(() => window.engine.value(['simulation', 'state'])?.parts?.focused === 0, null, { timeout: 5_000 })
+		await page.waitForTimeout(250)
+		const beforeSpacePng = await circuitCanvas.screenshot()
+		await page.keyboard.press('Space')
+		await page.waitForTimeout(250)
+		assert(!beforeSpacePng.equals(await circuitCanvas.screenshot()), 'Space should operate the focused input')
+		await page.keyboard.press('Tab')
+		assert(await page.evaluate(() => document.activeElement?.tagName !== 'CANVAS'), 'Tab after the last part should leave the canvas')
+		console.log('  [ok] Operated the input with Tab and Space')
 		await page.locator('button[role="tab"]', { hasText: 'Edit' }).click()
 		await page.waitForSelector('.sim-bar', { state: 'detached', timeout: 10_000 })
 

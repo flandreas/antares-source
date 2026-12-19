@@ -323,7 +323,7 @@ abstract class AbstractSwitchView<T : AbstractSwitch<T>>(
 				}
 			}
 			return when (keyEvent.key) {
-				'0'.code, '1'.code, '\n'.code -> true
+				'0'.code, '1'.code, KeyEvent.VK_ENTER -> true
 				else -> false
 			}
 		}
@@ -341,7 +341,7 @@ abstract class AbstractSwitchView<T : AbstractSwitch<T>>(
 					when (context.keyEvent?.key) {
 						'0'.code -> switchOff(context)
 						'1'.code -> switchOn(context)
-						'\n'.code -> toggle(context)
+						KeyEvent.VK_ENTER -> toggle(context)
 					}
 				}
 				keyDown = true
@@ -362,7 +362,7 @@ abstract class AbstractSwitchView<T : AbstractSwitch<T>>(
 					if (isFocusOwner) {
 						when (context.keyEvent?.key) {
 							'1'.code -> switchOff(context)
-							'\n'.code -> switchOff(context)
+							KeyEvent.VK_ENTER -> switchOff(context)
 						}
 					}
 				}

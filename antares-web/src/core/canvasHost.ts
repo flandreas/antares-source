@@ -188,6 +188,8 @@ export function attachCanvas(port: CanvasPort, element: HTMLCanvasElement, bindi
 	for (const type of ['keydown', 'keyup'] as const) {
 		on(type, (e) => {
 			if (CANVAS_KEYS.has(e.key) && !e.metaKey && !e.ctrlKey) e.preventDefault()
+			// While simulating, Space operates the part with the keyboard focus (see CanvasArea), not the hand tool
+			if (e.key === ' ' && element.dataset.partFocus !== undefined) return
 			if (e.key === ' ' && spaceHeld !== (type === 'keydown')) {
 				spaceHeld = type === 'keydown'
 				showCursor()

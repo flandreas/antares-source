@@ -72,6 +72,16 @@ class TestcaseScriptGeneratorTest {
 		assertEquals(List(16) { if (it == 10) Value.State.FAILED else Value.State.PASSED }, outputStates(result))
 	}
 
+	@Test
+	fun shouldWriteHeaderOfCircuitPins() {
+		val circuit = synthesize(createTruthTable(), CircuitSynthesisType.AndOrGate)
+		val header = TestcaseScriptGenerator.header(circuit)
+
+		assertEquals("A  B  Cin  S  '!Co'", header)
+		// Vectors can be added below it
+		assertEquals(1, run(circuit, "$header\n0 0 0 0 1").collector.size)
+	}
+
 	private fun synthesize(truthTable: TruthTable, type: CircuitSynthesisType): DigitalGraph {
 		val metaGraph = MetaGraph.create(TranslatableText("Test"), AntaresGraphTypes.Digital)
 		type.build(truthTable, false, metaGraph.graph)

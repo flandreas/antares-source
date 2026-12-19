@@ -330,6 +330,8 @@ class DigitalCircuitInOutView(
 			numberView!!.transferFocusLeft()
 		} else if (key == KeyEvent.VK_RIGHT) {
 			numberView!!.transferFocusRight()
+		} else if ((key == KeyEvent.VK_UP || key == KeyEvent.VK_DOWN) && checkTopLevelKey()) {
+			countFocusDigit(if (key == KeyEvent.VK_UP) 1 else -1, contextHolder, skipAnimation)
 		} else if (key == KeyEvent.VK_ENTER && checkTopLevelKey()) {
 			if (signalRepresentation == DigitalSignalRepresentation.BINARY) {
 				toggleFocusBitWithEnter(contextHolder.scheduler)
@@ -363,6 +365,21 @@ class DigitalCircuitInOutView(
 			model.setSignalManually(it, contextHolder.scheduler)
 			numberView!!.transferFocusRight()
 		} ?: rejectSignal(contextHolder, skipAnimation)
+	}
+
+	/** Counts the focused digit up ([delta] 1) or down (-1), wrapping around, and keeps the focus on it. */
+	private fun countFocusDigit(delta: Int, contextHolder: GraphApplicationContextHolder, skipAnimation: Boolean) {
+		val index = numberView!!.focusIndex ?: return
+		val signal = model.signal ?: return
+		val representation = signalRepresentation
+		val base = representation.base
+		// An undefined digit counts from 0
+		val digit = representation.represent(representation.signalAt(signal, index)).lastOrNull()?.digitToIntOrNull(base) ?: 0
+		val next = ((digit + delta) % base + base) % base
+		representation.digitToWord(BitWidth.of(representation.bitCount), next.digitToChar(base).uppercaseChar())
+			?.let { representation.withDigit(signal, it, index) }
+			?.let { model.setSignalManually(it, contextHolder.scheduler) }
+			?: rejectSignal(contextHolder, skipAnimation)
 	}
 
 	private fun rejectSignal(contextHolder: GraphApplicationContextHolder, skipAnimation: Boolean) {
