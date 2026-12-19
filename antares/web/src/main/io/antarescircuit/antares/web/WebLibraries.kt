@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -423,6 +424,8 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	}
 
 	private fun deleteFiles(id: UUID) {
+		// Projects that use it can still name it
+		runCatching { management.loadLibrary(LibraryIdentification(id, user)) }.getOrNull()?.let { ctx.library().known.remember(it) }
 		val files = ctx.library().filesOf(prefixOf(id.id))
 		management.delete(LibraryIdentification(id, user))
 		files.forEach { ctx.library().store.remove(it) }
@@ -439,14 +442,21 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 
 	private fun prefixOf(uuid: String) = "${WebPersistence.USER}/$uuid/"
 
-	/** Exports user library [uuid] with all its files as JSON (format `antares-library`), see [importLibrary]. */
-	fun exportLibrary(uuid: String): String = ctx.guarded("") {
+	/**
+	 * Exports user library [uuid] with all its files as JSON (format `antares-library`), see [importLibrary]: with the
+	 * stored contents of its non-volatile parts if [withData] (for copies kept in the browser), and remembering that it
+	 * went to file [fileName] if set (see [WebKnownLibraries]).
+	 */
+	fun exportLibrary(uuid: String, withData: Boolean = false, fileName: String = ""): String = ctx.guarded("") {
 		if (holder.l?.uuid?.id == uuid) ctx.saveNow()
 		val entry = userDictionary.getEntry(UUID(uuid)) ?: throw IllegalArgumentException("Unknown library $uuid")
 		val prefix = prefixOf(uuid)
 		val web = ctx.library()
+		val library = management.loadLibrary(LibraryIdentification(UUID(uuid), user))
+		if (fileName.isNotEmpty()) web.known.remember(library, fileName)
 		val files = jObj {
 			web.filesOf(prefix).forEach { path -> set(path.removePrefix(prefix), web.store.read(path)) }
+			if (withData) web.dataFileNamesOf(library).forEach { name -> web.store.read("$prefix$name")?.let { set(name, it) } }
 		}
 		val name = displayName(entry.name.value)
 		toJson(jObj {
@@ -474,20 +484,23 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 	 * Imports a user library exported by [exportLibrary] (or read from a desktop `.acl` file), like the desktop's
 	 * `LibraryImportProcess`. Returns JSON with status (`ok`, `exists`, `nameExists`, `staleReference`, `open`
 	 * or `invalid`), uuid and name. An existing library with the same UUID is only replaced if [replace] is set.
-	 * With `"copy": true` in [json], the library is imported as a new library (with a new UUID), and with `"rename"`
-	 * under that name.
+	 * With `"copy": true` in [json], the library is imported as a new library, with new UUIDs for it and its circuits
+	 * (so that projects can use both), and with `"rename"` under that name. `"fileName"` is the file it came from.
 	 */
 	fun importLibrary(json: String, replace: Boolean): String = ctx.guarded("""{"status":"invalid"}""") {
-		val data = parseJson(json).jsonObject
+		var data = parseJson(json).jsonObject
 		fun result(status: String, uuid: String = "", name: String = "") = toJson(jObj {
 			"status" to status
 			"uuid" to uuid
 			"name" to name
 		})
-		val library = libraryOf(data) ?: return@guarded result("invalid")
+		var library = libraryOf(data) ?: return@guarded result("invalid")
+		if (data["copy"]?.jsonPrimitive?.booleanOrNull == true) {
+			data = withNewUuids(data, library)
+			library = libraryOf(data) ?: return@guarded result("invalid")
+		}
 		val files = data["files"] as JsonObject
 		val read = { name: String -> files[name]?.jsonPrimitive?.contentOrNull }
-		if (data["copy"]?.jsonPrimitive?.booleanOrNull == true) library.uuid = System.createUUID()
 		data["rename"]?.jsonPrimitive?.contentOrNull?.let { library.name = Name(TranslatableText(nameFromDisplay(it.trim()))) }
 		val uuid = library.uuid
 		val name = displayName(library.name.value)
@@ -503,43 +516,80 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		// The author stays (see AntaresModuleJs): it tells whose library it is, also on the desktop
 		val web = ctx.library()
 		val prefix = prefixOf(uuid.id)
-		web.fileNamesOf(library).forEach { file -> read(file)?.let { web.store.write("$prefix$file", it) } }
+		(web.fileNamesOf(library) + web.dataFileNamesOf(library)).forEach { file -> read(file)?.let { web.store.write("$prefix$file", it) } }
 		web.store.write("${prefix}library.xml", StorableCloner.serialize(library))
 		userDictionary.add(library)
+		web.known.remember(library, data["fileName"]?.jsonPrimitive?.contentOrNull)
 		reopenIfUsing(uuid)
 		ctx.notifyChanged()
 		result("ok", uuid.id, name)
 	}
 
 	/**
-	 * Lists the items of the stored user library that exported library [json] replaces which [json] lacks, e.g.
-	 * because it is an older version, as JSON array of name and usedIn: the projects and libraries with circuits
-	 * that use the item (a circuit) as sub-circuit.
+	 * Exported library [data] of [library] with new UUIDs for the library and its circuits, also where its circuits use
+	 * each other as sub-circuits. A copy with the same circuit UUIDs would make sub-circuits ambiguous in projects that
+	 * use both libraries.
+	 */
+	private fun withNewUuids(data: JsonObject, library: Library): JsonObject {
+		val ids = (listOf(library.uuid) + library.allLocalItems { it is ContainerLibraryElement }.map { (it as ContainerLibraryElement).uuid })
+			.associate { it.id to System.createUUID().id }
+		val pattern = Regex(ids.keys.joinToString("|") { Regex.escape(it) })
+		fun renew(text: String) = pattern.replace(text) { ids.getValue(it.value) }
+		val files = (data["files"] as JsonObject).entries.associate { (name, content) ->
+			// Images keep their contents (`data:` URLs)
+			val text = content.jsonPrimitive.contentOrNull
+			renew(name) to if (text != null && !text.startsWith("data:")) JsonPrimitive(renew(text)) else content
+		}
+		return JsonObject(data + ("files" to JsonObject(files)))
+	}
+
+	/**
+	 * Lists what replacing the stored user library with exported library [json] (e.g. an older version) would break,
+	 * as JSON array of name, reason and usedIn: the items [json] lacks (reason `missing`), and the circuits used as
+	 * sub-circuits whose pins differ in [json] (reason `pins`). usedIn names the projects and libraries with circuits
+	 * that use the item as sub-circuit.
 	 */
 	fun missingInImport(json: String): String = ctx.guarded("[]") {
-		val incoming = libraryOf(parseJson(json).jsonObject) ?: return@guarded "[]"
+		val data = parseJson(json).jsonObject
+		val incoming = libraryOf(data) ?: return@guarded "[]"
 		if (!userDictionary.contains(incoming.uuid)) return@guarded "[]"
 		val existing = management.loadLibrary(LibraryIdentification(incoming.uuid, user))
+		val files = data["files"] as JsonObject
 		val kept = incoming.allLocalItems { true }.mapNotNullTo(HashSet()) { WebItemKinds.uuidOf(it) }
-		val missing = existing.allLocalItems { WebItemKinds.uuidOf(it).let { id -> id != null && id !in kept } }
-		if (missing.isEmpty()) return@guarded "[]"
-		// The circuit files of all other projects and libraries, by their names
 		val web = ctx.library()
-		val folders = ProjectModule.projectManagementService.getProjectDirectoryEntries().map { it to "${WebPersistence.PROJECTS}/${it.uuid.id}/" } +
-			userDictionary.getEntries().filter { it.uuid != incoming.uuid }.map { it to prefixOf(it.uuid.id) }
+		// The circuit files of the projects and other libraries that use the library
+		val usesLibrary = { load: () -> Library -> runCatching { load().expandedImports.contains(incoming.uuid) }.getOrDefault(false) }
+		val folders = ProjectModule.projectManagementService.getProjectDirectoryEntries()
+			.filter { e -> usesLibrary { ProjectModule.projectManagementService.load(LibraryIdentification(e.uuid, user)) } }
+			.map { it to "${WebPersistence.PROJECTS}/${it.uuid.id}/" } +
+			userDictionary.getEntries()
+				.filter { e -> e.uuid != incoming.uuid && usesLibrary { management.loadLibrary(LibraryIdentification(e.uuid, user)) } }
+				.map { it to prefixOf(it.uuid.id) }
 		val circuits = folders.map { (entry, prefix) ->
-			displayName(entry.name.value) to web.filesOf(prefix).filter { it.endsWith(".cir") }
+			displayName(entry.name.value) to web.filesOf(prefix).filter { it.endsWith(".cir") }.mapNotNull { web.store.read(it) }
 		}
-		toJson(jArr(missing.map { item ->
-			val reference = (item as? ContainerLibraryElement)?.let { "uuid='${it.uuid.id}'" }
-			val usedIn = if (reference == null) emptyList() else
-				circuits.filter { (_, paths) -> paths.any { web.store.read(it)?.contains(reference) == true } }.map { it.first }
-			val name = displayName(item.name.value)
-			jObj {
-				"name" to name
-				"usedIn" to jArrStr(usedIn)
-			}
-		}))
+		fun usages(item: LibraryItem): List<String> {
+			val uuid = (item as? ContainerLibraryElement)?.uuid?.id ?: return emptyList()
+			// Parts that use it, not circuits that only have the same UUID in their own symbol (`<subGraphVertice …>`)
+			val reference = Regex("<subGraphVerticeRef\\b[^>]*\\buuid='${Regex.escape(uuid)}'")
+			return circuits.filter { (_, contents) -> contents.any { reference.containsMatchIn(it) } }.map { it.first }
+		}
+		fun item(item: LibraryItem, reason: String, usedIn: List<String>) = jObj {
+			"name" to displayName(item.name.value)
+			"reason" to reason
+			"usedIn" to jArrStr(usedIn)
+		}
+		val missing = existing.allLocalItems { WebItemKinds.uuidOf(it).let { id -> id != null && id !in kept } }
+			.map { item(it, "missing", usages(it)) }
+		// Wires to pins that are gone or changed would be lost; only matters for circuits that are used
+		val changed = existing.allLocalItems { it is ContainerLibraryElement && it.uuid.id in kept }.mapNotNull { element ->
+			val uuid = (element as ContainerLibraryElement).uuid.id
+			val before = pinsOf(web.store.read("${prefixOf(incoming.uuid.id)}$uuid.cir"))
+			val after = pinsOf(files["$uuid.cir"]?.jsonPrimitive?.contentOrNull)
+			if (before == after) return@mapNotNull null
+			usages(element).takeIf { it.isNotEmpty() }?.let { item(element, "pins", it) }
+		}
+		toJson(missing + changed)
 	}
 
 	/** ---- Libraries imported by the open project or library */
@@ -581,11 +631,12 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 		val system = systemDictionary.getEntries().map { entry(it, true).second }
 		val users = userDictionary.getEntries().filter { it.uuid != open?.uuid }.map { entry(it, false) }
 			.sortedBy { it.first.lowercase() }.map { it.second }
-		val missingName = Translations.getString("web.library.missing.name")
 		val missing = direct.filter { !systemDictionary.contains(it) && !userDictionary.contains(it) }.map { uuid ->
+			val known = ctx.library().known.get(uuid.id)
 			jObj {
 				"uuid" to uuid.id
-				"name" to missingName
+				"name" to (known?.name ?: Translations.getString("web.library.missing.name"))
+				"file" to known?.file
 				"description" to ""
 				"system" to false
 				"imported" to true
@@ -596,6 +647,23 @@ class WebLibraries internal constructor(private val ctx: WebEditorContext) {
 			}
 		}
 		toJson(system + missing + users)
+	}
+
+	/**
+	 * What this browser knows about libraries [uuids] (a JSON array), e.g. missing ones of an imported project: JSON
+	 * array of uuid, name and file (null if unknown).
+	 */
+	fun known(uuids: String): String = ctx.guarded("[]") {
+		val known = ctx.library().known
+		toJson((parseJson(uuids) as JsonArray).map { it.jsonPrimitive.content }.map { uuid ->
+			val entry = known.get(uuid)
+			val name = userDictionary.getEntry(UUID(uuid))?.let { displayName(it.name.value) } ?: entry?.name
+			jObj {
+				"uuid" to uuid
+				"name" to name
+				"file" to entry?.file
+			}
+		})
 	}
 
 	/** Makes the components of library [uuid] available in the open project or library. */
@@ -692,4 +760,13 @@ internal fun useAnalogComponents(library: Library) {
 	io.antarescircuit.antares.AntaresApplication.ANALOG_LIBRARY_IDS.map { io.antarescircuit.jabbah.base.UUID(it) }
 		.filter { !library.expandedImports.contains(it) }
 		.forEach { library.libraryService.addImport(library, it) }
+}
+
+/** The pins of the circuit in circuit file [xml] (from its symbol): number, name, bit width and direction. */
+internal fun pinsOf(xml: String?): Set<String> {
+	val container = xml?.indexOf("<container>")?.takeIf { it >= 0 } ?: return emptySet()
+	fun attribute(tag: String, name: String) = Regex("\\b$name='([^']*)'").find(tag)?.groupValues?.get(1)
+	return Regex("<\\w*ubCircuitPort\\b[^>]*>").findAll(xml, container).map { match ->
+		listOf("portId", "name", "bitWidth", "type").joinToString("|") { attribute(match.value, it).orEmpty() }
+	}.toSet()
 }

@@ -1676,10 +1676,13 @@ class AntaresWebEditor(
 	/** Imports the bundled sample project [uuid] as a new, editable project and returns its UUID. */
 	fun importSample(uuid: String): String = guarded("") { library.importSample(UUID(uuid)) }
 
-	/** Exports project [uuid] (open or not) with all its circuits as JSON. */
-	fun exportProject(uuid: String): String = guarded("") {
+	/**
+	 * Exports project [uuid] (open or not) with all its circuits as JSON, with the stored contents of non-volatile parts
+	 * if [withData] (for copies kept in the browser, e.g. to undo deleting it).
+	 */
+	fun exportProject(uuid: String, withData: Boolean = false): String = guarded("") {
 		saveNow()
-		library.exportProject(UUID(uuid))
+		library.exportProject(UUID(uuid), withData)
 	}
 
 	/** ---- Libraries used by the open project */
@@ -1820,6 +1823,8 @@ class AntaresWebEditor(
 					dataController.closeData()
 				}
 				lib.libraryService.removeLibraryItem(lib, item)
+				// Its non-volatile parts' contents go with it (undoing the deletion brings them back from the backup)
+				if (item is ContainerLibraryElement) io.antarescircuit.jabbah.graph.model.module.GraphModelModule.nonVolatileService.delete(item.uuid)
 			},
 			elseHandler = { e -> onMessage("info", "", e.message ?: "") }
 		)

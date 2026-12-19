@@ -154,10 +154,12 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 		val graphView = metaGraph.graph.graphView
 		val designErrors = graph.elements.filter { it.designError != null }.map { element ->
 			val isNet = element is io.antarescircuit.jabbah.graph.model.Net<*>
-			val type = if ((element as? SubGraphVerticeRef)?.isBrokenReference == true) Translations.getString("web.issue.missingPart.name") else element.type
+			val missing = (element as? SubGraphVerticeRef)?.takeIf { it.isBrokenReference }
+			// A missing part is named as far as known (see WebKnownLibraries): its circuit isn't there to tell
+			val type = if (missing != null) missingCircuitOf(missing)?.second ?: Translations.getString("web.issue.missingPart.name") else element.type
 			IssueImpl(
 				IssueSeverity.Error,
-				Translations.getString("graph.designError.name"),
+				Translations.getString(if (missing != null) "web.issue.missingPart.title" else "graph.designError.name"),
 				designErrorDescription(element, graphView),
 				if (isNet) Translations.getString("web.issue.wire") else "$type (${element.id})",
 				circuit,
@@ -189,11 +191,7 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 
 	/** Inconsistent bit widths of a wire name the parts and pins of each width, the other errors are described as is. */
 	private fun designErrorDescription(element: io.antarescircuit.jabbah.graph.model.GraphElement, graphView: GraphView): String? {
-		if ((element as? SubGraphVerticeRef)?.isBrokenReference == true) {
-			// Most often a project shared without the library its parts come from
-			val libraryMissing = ctx.project?.expandedImports?.libraries?.any { it.isBrokenImport } == true
-			return Translations.getString(if (libraryMissing) "web.issue.missingLibraryPart" else "web.issue.missingPart")
-		}
+		if ((element as? SubGraphVerticeRef)?.isBrokenReference == true) return missingPartDescription(element)
 		val byWidth = (element as? DigitalNet)?.inconsistentBitWidthPorts.orEmpty()
 		if (byWidth.isEmpty()) return element.designError?.description
 		val widths = byWidth.entries.sortedByDescending { it.key }.joinToString("; ") { (width, ports) ->
@@ -207,6 +205,30 @@ class WebAnalysis internal constructor(private val ctx: WebEditorContext) {
 			if (width == 1) Translations.getString("web.issue.bitWidth.one", pins) else Translations.getString("web.issue.bitWidth.other", width, pins)
 		}
 		return Translations.getString("digitalnet.designError.text", widths)
+	}
+
+	/** The library (as far as known) and name of the circuit that the broken reference [ref] uses. */
+	private fun missingCircuitOf(ref: SubGraphVerticeRef): Pair<WebKnownLibraries.Known, String>? =
+		ref.graphUUID?.let { ctx.library().known.circuit(it.id) }
+
+	/**
+	 * Why the part [ref] is missing. Most often a project was shared without the library its parts come from, which is
+	 * named if this browser knows it (see [WebKnownLibraries]).
+	 */
+	private fun missingPartDescription(ref: SubGraphVerticeRef): String {
+		val known = ctx.library().known
+		val missingLibraries = ctx.project?.expandedImports?.libraries?.filter { it.isBrokenImport }.orEmpty()
+		val circuit = missingCircuitOf(ref)
+		if (missingLibraries.isEmpty()) {
+			val library = circuit?.first?.name
+			return if (circuit != null && library != null) Translations.getString("web.issue.missingPart.named", circuit.second, library)
+			else Translations.getString("web.issue.missingPart")
+		}
+		// The part's library, or else the only missing one
+		val library = circuit?.first?.takeIf { it.name != null } ?: missingLibraries.singleOrNull()?.let { known.get(it.uuid.id) }
+		val name = library?.name ?: return Translations.getString("web.issue.missingLibraryPart")
+		return library.file?.let { Translations.getString("web.issue.missingLibraryPart.file", name, it) }
+			?: Translations.getString("web.issue.missingLibraryPart.named", name)
 	}
 
 	/** Selects the views of [element] in the shown circuit and brings them into view. */

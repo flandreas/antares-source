@@ -42,6 +42,10 @@ export const en = {
 	libraryExistsAfter: ' already exists in this browser. Replace it with the version from the file, or import the file as a separate library?',
 	missingInFile: (n: number) =>
 		n === 1 ? 'The file doesn’t have this item of the library, maybe because it is an older version:' : `The file doesn’t have these ${formatNumber(n)} items of the library, maybe because it is an older version:`,
+	pinsChangedInFile: (n: number) =>
+		n === 1
+			? 'The pins of this circuit differ in the file, so wires to them may be lost where it is used:'
+			: `The pins of these ${formatNumber(n)} circuits differ in the file, so wires to them may be lost where they are used:`,
 	usedIn: (names: string) => ` (used in ${names})`,
 	importAsCopy: 'Import as copy',
 	replace: 'Replace',

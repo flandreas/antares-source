@@ -44,6 +44,9 @@ internal class WebLibrary(
 ) {
 	private val holder get() = LibraryModule.libraryHolder
 
+	/** Names of user libraries, also of missing ones. */
+	internal val known = WebKnownLibraries(store)
+
 	/**
 	 * Library elements of the palette and project, by key. Filled by every [palette] and [items] call, and emptied when
 	 * another project opens, so that it doesn't keep closed projects in memory.
@@ -319,13 +322,28 @@ internal class WebLibrary(
 			}
 		}
 
-	/** Exports the stored project [uuid] with all its files as JSON (the open project must be saved first). */
-	fun exportProject(uuid: UUID): String {
+	/**
+	 * Names of the files with the stored contents of non-volatile parts (see [WebNonVolatileService]) of the circuits in
+	 * [library]. They are copied along with the project or library in the browser, e.g. to undo deleting it, but not
+	 * exported to files, like on the desktop.
+	 */
+	internal fun dataFileNamesOf(library: Library): List<String> =
+		library.allLocalItems { it is ContainerLibraryElement }.map { "${(it as ContainerLibraryElement).uuid.id}${WebNonVolatileService.EXTENSION}" }
+
+	/**
+	 * Exports the stored project [uuid] with all its files as JSON (the open project must be saved first), with the
+	 * stored contents of its non-volatile parts if [withData] (for copies within the browser, not for files).
+	 * The names of the user libraries it uses go along in [WebKnownLibraries.EXPORT_FILE].
+	 */
+	fun exportProject(uuid: UUID, withData: Boolean = false): String {
 		val prefix = "${WebPersistence.PROJECTS}/${uuid.id}/"
 		val xml = store.read("${prefix}library.xml") ?: throw IllegalArgumentException("Unknown project ${uuid.id}")
 		val project = StoreXmlReader(TreeXmlReader(xml)).readStorable() as Library
+		val libraries = userLibrariesOf(project)
 		val files = jObj {
 			filesOf(prefix).forEach { path -> set(path.removePrefix(prefix), store.read(path)) }
+			if (withData) dataFileNamesOf(project).forEach { name -> store.read("$prefix$name")?.let { set(name, it) } }
+			if (libraries.isNotEmpty()) set(WebKnownLibraries.EXPORT_FILE, toJson(known.forExport(libraries)))
 		}
 		return toJson(jObj {
 			"format" to EXPORT_FORMAT
@@ -358,6 +376,18 @@ internal class WebLibrary(
 		return addProject(uuid, rename, complete = true) { name -> files[name]?.jsonPrimitive?.contentOrNull }
 	}
 
+	/**
+	 * The UUIDs of the user libraries that [library] imports directly, remembering those in this browser (see
+	 * [WebKnownLibraries]) as they are now.
+	 */
+	private fun userLibrariesOf(library: Library): List<String> {
+		val users = LibraryModule.userLibraryDictionaryService
+		return library.importedLibraryIds.filter { !LibraryModule.systemLibraryDictionaryService.contains(it) }.onEach { id ->
+			if (users.contains(id)) runCatching { LibraryModule.libraryManagementService.loadLibrary(LibraryIdentification(id, localUser)) }
+				.getOrNull()?.let { known.remember(it) }
+		}.map { it.id }
+	}
+
 	/** Imports the sample project [uuid] (whose files the web application has put into the store below `samples/`). */
 	fun importSample(uuid: UUID): String {
 		if (ProjectModule.projectDictionaryService.contains(uuid)) {
@@ -385,6 +415,8 @@ internal class WebLibrary(
 			throw ImportException(Translations.getString("web.import.damaged", e.message ?: e.toString()))
 		} ?: throw ImportException(Translations.getString("web.import.invalid"))
 		val fileNames = fileNamesOf(library)
+		// The names of the libraries it uses, from an exported project
+		if (complete) jsonObjectOrNull(read(WebKnownLibraries.EXPORT_FILE))?.let { known.merge(it) }
 		if (complete) {
 			val missing = fileNames.count { read(it) == null }
 			if (missing > 0) {
@@ -401,7 +433,7 @@ internal class WebLibrary(
 		val exists = ProjectModule.projectDictionaryService.contains(uuid)
 		val replaced = if (exists) filesOf(prefix) else emptyList()
 		val serialized = StorableCloner.serialize(library)
-		fileNames.forEach { file ->
+		(fileNames + dataFileNamesOf(library)).forEach { file ->
 			read(file)?.let { store.write("$prefix$file", it) }
 		}
 		store.write("${prefix}library.xml", serialized)

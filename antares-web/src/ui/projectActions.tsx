@@ -92,7 +92,8 @@ export async function deleteProject(uuid: string, name: string): Promise<boolean
 	})
 	if (!ok) return false
 	const wasOpen = engine.state.project?.uuid === uuid
-	const backup = await engine.exportProject(uuid)
+	// With the contents of non-volatile parts, which undoing brings back too
+	const backup = await engine.exportProject(uuid, true)
 	await engine.deleteProject(uuid)
 	// Its versions are kept until the deletion can't be undone any more
 	await engine.call(['$host', 'removeFiles'], `projects/${uuid}/`, 2 * UNDO_TIME)
@@ -162,7 +163,7 @@ export async function exportAllProjects() {
 	}
 	let libraries = 0
 	for (const library of await libraryApi.list()) {
-		const json = await libraryApi.exportLibrary(library.uuid)
+		const json = await libraryApi.exportLibrary(library.uuid, false, `${fileNameOf(library.name, 'library')}.acl`)
 		if (!json) continue
 		add(`libraries/${fileNameOf(library.name, 'library')}`, '.acl', await libraryToAcl(json))
 		libraries++
@@ -256,7 +257,7 @@ async function importProjectFile(data: Uint8Array, fileName: string, single: boo
 	const replaced = engine.projects.find((p) => p.uuid === project.uuid)
 	const wasOpen = engine.state.project?.uuid === project.uuid
 	// Replacing keeps the replaced version: as circuit versions for good, and with Undo for a while
-	const backup = replaced ? await engine.exportProject(project.uuid) : ''
+	const backup = replaced ? await engine.exportProject(project.uuid, true) : ''
 	if (backup) await keepCircuitVersions(backup, t('beforeReplacing'))
 	const { uuid, error } = await engine.importProject(JSON.stringify(project))
 	if (!uuid) {
@@ -287,16 +288,20 @@ async function importProjectFile(data: Uint8Array, fileName: string, single: boo
  */
 async function warnOfMissingLibraries(json: string, name: string): Promise<boolean> {
 	const { files } = JSON.parse(json) as { files: Record<string, string> }
-	const imports = /<project\b[^>]*\simports=(['"])([^'"]*)\1/.exec(files['library.xml'] ?? '')?.[2].split(',').filter(Boolean) ?? []
+	// Several (`imports`) or, in older files, one (`import`)
+	const imports = /<project\b[^>]*\simports?=(['"])([^'"]*)\1/.exec(files['library.xml'] ?? '')?.[2].split(',').filter(Boolean) ?? []
 	if (imports.length === 0) return false
-	const known = new Set((await libraryApi.imports()).filter((l) => !l.missing).map((l) => l.uuid))
-	if (engine.state.project) known.add(engine.state.project.uuid)
-	const missing = imports.filter((uuid) => !known.has(uuid)).length
-	if (missing === 0) return false
+	const present = new Set((await libraryApi.imports()).filter((l) => !l.missing).map((l) => l.uuid))
+	if (engine.state.project) present.add(engine.state.project.uuid)
+	const missing = imports.filter((uuid) => !present.has(uuid))
+	if (missing.length === 0) return false
+	// Named if the project file says which libraries they are (projects exported by the web editor do)
+	const known = await libraryApi.known(missing)
+	const names = known.flatMap((l) => (l.name ? [t('libraryLabel', l.name, l.file)] : []))
 	showToast({
 		type: 'warning',
 		title: t('importedProject', name),
-		text: t('missingLibraries', missing),
+		text: names.length === missing.length ? t('missingNamedLibraries', names.join(', '), missing.length) : t('missingLibraries', missing.length),
 		duration: 30_000,
 		action: { label: t('importLibraryShort'), onClick: () => void pickFiles('.acl') },
 	})
@@ -351,7 +356,8 @@ async function chooseImport<T extends ImportedProject>(project: T): Promise<T | 
 					<button type="button" className="btn" onClick={() => done(null)}>
 						{t('cancel')}
 					</button>
-					<button type="button" className="btn btn-primary" autoFocus onClick={() => done('copy')}>
+					{/* Not in the accent colour, which is close to the danger colour: only replacing is destructive */}
+					<button type="button" className="btn" autoFocus onClick={() => done('copy')}>
 						{t('importAsCopy')}
 					</button>
 					<button type="button" className="btn btn-danger" onClick={() => done('replace')}>
@@ -483,7 +489,7 @@ export async function deleteItem(item: { uuid: string; name: string; kind: ItemK
 		fallbackUuid = (defaultCircuit ?? neighbor ?? remainingCircuits[0] ?? remaining[0])?.uuid ?? null
 	}
 	// Undo restores the project as it was before, as long as nothing else changed in the meantime
-	const backup = project && !inLibrary ? await engine.exportProject(project.uuid) : ''
+	const backup = project && !inLibrary ? await engine.exportProject(project.uuid, true) : ''
 	// Kept for "Deleted circuits", also after the time to undo
 	if (item.kind === 'circuit') await keepVersion('Deleted', item.uuid, item.name)
 	await engine.api.deleteItem(item.uuid)
