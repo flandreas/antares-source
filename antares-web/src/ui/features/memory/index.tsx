@@ -17,7 +17,7 @@ import {
 import { memoryApi, useMemoryInfo, type MemoryInfo } from './api'
 import { useBottomPanel } from '../analysis/store'
 import { sessionQuery } from '../help/sessionQuery'
-import type { MenuEntry } from '../../Menu'
+import { focusActiveCanvas, type MenuEntry } from '../../Menu'
 import { locale } from '../../../i18n'
 import { t } from '../../../i18n/en/memory'
 import './memory.css'
@@ -345,7 +345,11 @@ const ISSUES_PANEL = 240
 
 function MemoryContentsDock() {
 	const info = useMemoryInfo('dialog')
-	const close = () => engine.closeDialog()
+	// The focus goes back to the circuit, not to the page (the dock's controls go away)
+	const close = () => {
+		engine.closeDialog()
+		focusActiveCanvas()
+	}
 	const [height, setHeight] = useStoredState('antares.memory.dockHeight', 320)
 	const ref = useRef<HTMLElement>(null)
 	// The stored height, limited to the canvas area (also after the window shrinks), with room for the Issues panel

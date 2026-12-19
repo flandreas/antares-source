@@ -13,6 +13,7 @@ const itemKinds: Record<ItemKind, string> = {
 
 export default {
 	menuNew: 'Neu',
+	newKeywords: 'neu neue neuer neues erstellen anlegen new',
 	menuEdit: 'Bearbeiten',
 	menuView: 'Ansicht',
 	menuSimulation: 'Simulation',
