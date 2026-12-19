@@ -629,7 +629,10 @@ class AntaresWebEditor(
 		// However a simulation ends (stopped, another item, project or library opened), the next one starts running
 		if (event is io.antarescircuit.jabbah.graph.app.ApplicationModeEvent && ::frame.isInitialized) {
 			pauseReason = null
-			if (!modeHolder.currentMode.isExecute()) resetStepping()
+			if (!modeHolder.currentMode.isExecute()) {
+				resetStepping()
+				restarting = false
+			}
 		}
 		if (event is io.antarescircuit.jabbah.base.time.SystemSpeedPauseEvent && !event.isPaused) pauseReason = null
 		// Scenario steps (with "Pause at steps") only stop single steps on the desktop. Here they also pause a running
@@ -1311,8 +1314,9 @@ class AntaresWebEditor(
 	fun restart() = simulationGuarded {
 		if (!modeHolder.currentMode.isExecute()) return@simulationGuarded
 		stopWatchingStep()
-		restarting = true
 		modeHolder.setMode(ApplicationMode.EDIT)
+		// Set after stopping, as any later switch to edit mode clears it (see handleEvent): also when starting fails
+		restarting = true
 		modeHolder.setMode(ApplicationMode.EXECUTE) {
 			restarting = false
 			notifyChanged()
@@ -1321,7 +1325,7 @@ class AntaresWebEditor(
 		if (!modeHolder.currentMode.isExecute()) restarting = false
 	}
 
-	/** `true` while [restart] stops and starts the simulation. */
+	/** `true` while [restart] starts the simulation again; the page keeps seeing simulate mode meanwhile. */
 	private var restarting = false
 
 	private var stepWatch: Int? = null
