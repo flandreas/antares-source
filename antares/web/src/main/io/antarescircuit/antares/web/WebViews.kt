@@ -202,8 +202,10 @@ internal class WebContainerPanelView(
 		get() = (data()?.data?.content as? io.antarescircuit.jabbah.graph.MetaGraph)?.isManualContainer != true &&
 			io.antarescircuit.jabbah.graph.container.CurrentContainerDrawingLayouter.value.doesLayout
 
+	// Posted for the pins of any circuit view, e.g. of sub-circuits loaded for checks: regenerates only when the
+	// shown circuit's pins and the symbol's no longer match
 	private val portViewHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.view.editor.GraphPortViewEvent> = {
-		if (requiresAutoLayout) generateContainerDrawing()
+		if (requiresAutoLayout && pinsChanged()) generateContainerDrawing()
 	}
 	private val portNameHandler: io.antarescircuit.jabbah.base.event.EventHandler<io.antarescircuit.jabbah.graph.model.GraphPortNameChanged<*>> = {
 		if (requiresAutoLayout && ownsPort(it.graphPort)) generateContainerDrawing()
@@ -223,6 +225,15 @@ internal class WebContainerPanelView(
 	}
 
 	private fun ownsPort(port: Any): Boolean = controller()?.graphView?.graph?.graphPorts?.contains(port) == true
+
+	/** `true` if the shown circuit's inputs and outputs differ from the pins of its symbol. */
+	private fun pinsChanged(): Boolean {
+		val c = controller() ?: return false
+		val ports = c.graphView?.graph?.graphPorts ?: return false
+		val drawing = c.containerDrawing ?: return false
+		val pins = drawing.drawables.filterIsInstance<io.antarescircuit.jabbah.graph.container.PortViewComponent>().map { it.port.name }
+		return ports.map { it.name }.sortedBy { it ?: "" } != pins.sortedBy { it ?: "" }
+	}
 
 	override val rightSidebarOpen: Boolean = false
 	override fun dataChanged() {
