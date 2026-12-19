@@ -53,8 +53,8 @@ enum class BooleanExpressionNotation(
 		"AND",
 		"OR",
 		"NOT ", // Intentional trailing blank
-		"true",
-		"false",
+		"1", // Not "true" and "false", which are names
+		"0",
 		false
 	);
 

@@ -44,18 +44,58 @@ class BooleanExpressionSyntaxTest {
 	@Test
 	fun shouldRecognizeKeywordsInBothModes() {
 		assertEquals("0001", bothModes("Y = S AND B", "S", "B"))
-		assertEquals("0001", bothModes("y = s And b", "s", "b"))
+		assertEquals("0001", bothModes("y = s and b", "s", "b"))
+		assertEquals("0001", column("y = s And b", false, "s", "b"))
 		assertEquals("00110101", bothModes("Y = (NOT S AND A) OR (S AND B)", "S", "A", "B"))
 		assertEquals("00110101", bothModes("Y = (not S and A) or (S and B)", "S", "A", "B"))
-		assertEquals("01", bothModes("Y = A AND true", "A"))
-		assertEquals("01", bothModes("Y = A OR False", "A"))
+		assertEquals("01", bothModes("Y = A AND 1", "A"))
+		assertEquals("01", bothModes("Y = A OR 0", "A"))
+	}
+
+	/** Operator words stay names (or letters) where they were names before XOR and its kin existed. */
+	@Test
+	fun shouldKeepKeywordLikeNames() {
+		listOf("Xor", "xor", "XOR", "Nor", "nand", "NAND", "XNOR", "And", "Or", "Not", "true", "FALSE").forEach { name ->
+			assertEquals("0111", column("Y = $name + A", false, name, "A"), name)
+			assertEquals("0001", column("Y = A AND $name", false, "A", name), name)
+			assertEquals("01", column("$name = A", false, "A"), name)
+			listOf("Y = A\n$name = B", "Y = A $name' = B").forEach {
+				assertEquals(listOf("Y", name), service.parseExpressions(it).outputs.keys.map { v -> v.token.value }, it)
+			}
+		}
+		// Every notation, with the operators next to the names
+		val expected = column("Y = A' * B + C", false, "A", "B", "C")
+		listOf(
+			"Y = Xor' * Nand + XNOR",
+			"Y = ¬Xor ∧ Nand ∨ XNOR",
+			"Y = !Xor && Nand || XNOR",
+			"Y = NOT Xor AND Nand OR XNOR",
+			"Y = ~Xor & Nand | XNOR",
+			"Y = (Xor)' · (Nand) + (XNOR)",
+		).forEach { assertEquals(expected, column(it, false, "Xor", "Nand", "XNOR"), it) }
+		// With one-character variables, a word in an operand position is letters
+		listOf("XOR", "xor", "NOR", "TRUE", "Or", "ANd", "OR", "NOT").forEach { word ->
+			assertEquals("0".repeat((1 shl word.length) - 1) + "1", column("Y = $word", true, *word.map { "$it" }.toTypedArray()), word)
+		}
+		// … and so is a word glued to an operand, one at the end of a line, and one not in capitals or lower case
+		mapOf(
+			"Y = AB'NOR" to "Y = A * B' * N * O * R",
+			"Y = A nor" to "Y = A * n * o * r",
+			"Y = A Xor B" to "Y = A * X * o * r * B",
+			"Y = A NOT B" to "Y = A * N * O * T * B",
+		).forEach { (single, multi) ->
+			val inputs = service.parseExpressions(multi).inputNames.toTypedArray()
+			assertEquals(column(multi, false, *inputs), column(single, true, *inputs), single)
+		}
+		assertEquals(listOf("X", "R"), service.parseExpressions("Y = X\nO = R", true).inputNames)
 	}
 
 	@Test
 	fun shouldParseXorAndNegatedOperators() {
-		listOf("A xor B", "A XOR B", "A Xor B", "A ^ B", "A ⊕ B", "(A)^(B)").forEach {
+		listOf("A xor B", "A XOR B", "A ^ B", "A ⊕ B", "(A)^(B)").forEach {
 			assertEquals("0110", bothModes("Y = $it", "A", "B"), it)
 		}
+		assertEquals("0110", column("Y = A Xor B", false, "A", "B"))
 		assertEquals("1001", bothModes("Y = A XNOR B", "A", "B"))
 		assertEquals("1110", bothModes("Y = A NAND B", "A", "B"))
 		assertEquals("1000", bothModes("Y = A nor B", "A", "B"))
@@ -142,6 +182,14 @@ class BooleanExpressionSyntaxTest {
 		assertTrue(error("Y = S'A + SB").startsWith("1:7 "), error("Y = S'A + SB"))
 		assertTrue(error("Y = A B").startsWith("1:7 "))
 		assertTrue(error("X = A\nY = A B C").startsWith("2:7 "))
+	}
+
+	@Test
+	fun shouldRejectOutputInItsOwnExpression() {
+		assertTrue(error("Q = S + R' * Q").startsWith("1:14 Q "), error("Q = S + R' * Q"))
+		assertTrue(error("Q = S + R'Q", singleChar = true).startsWith("1:11 Q "), error("Q = S + R'Q", singleChar = true))
+		assertTrue(error("X = A\nY = A + Y").startsWith("2:9 Y "))
+		assertTrue(error("X = A\nY = X").startsWith("2:5 "))
 	}
 
 	@Test

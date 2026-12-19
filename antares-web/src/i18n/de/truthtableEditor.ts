@@ -61,7 +61,7 @@ export default {
 	syntaxOperators: "AND: * · ∧ & && AND, OR: + ∨ | || OR, XOR: ^ ⊕ XOR, NOT: ' ¬ ~ ! NOT, dazu NAND, NOR, XNOR. Wörter auch klein geschrieben.",
 	syntaxPrecedence: 'NOT bindet am stärksten, dann AND, XOR und OR: A + B ^ C * D ist A + (B ^ (C * D)).',
 	syntaxOmitAnd: "Bei Variablen aus einem Zeichen kann AND weggelassen werden: Y = AB' + C.",
-	syntaxConstants: 'Konstanten: 0 und 1 oder true und false.',
+	syntaxConstants: 'Konstanten: 0 und 1.',
 	karnaughTooManyInputs: (max) => `Karnaugh-Diagramme gibt es für Wahrheitstabellen mit bis zu ${max} Eingängen.`,
 	output: 'Ausgang',
 	karnaughTip: 'Klicke auf eine Zelle oder drücke Enter/Leertaste, um zwischen 0, 1 und X zu wechseln; bewege Dich mit den Pfeiltasten.',

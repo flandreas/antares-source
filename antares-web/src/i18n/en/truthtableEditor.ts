@@ -64,7 +64,7 @@ export const en = {
 	syntaxOperators: "AND: * · ∧ & && AND, OR: + ∨ | || OR, XOR: ^ ⊕ XOR, NOT: ' ¬ ~ ! NOT, and NAND, NOR, XNOR. Words may be lower case.",
 	syntaxPrecedence: 'NOT binds strongest, then AND, XOR and OR: A + B ^ C * D is A + (B ^ (C * D)).',
 	syntaxOmitAnd: "With one-character variables, AND can be omitted: Y = AB' + C.",
-	syntaxConstants: 'Constants: 0 and 1, or true and false.',
+	syntaxConstants: 'Constants: 0 and 1.',
 	// Karnaugh map and grid
 	karnaughTooManyInputs: (max: number) => `Karnaugh maps are available for truth tables with up to ${max} inputs.`,
 	output: 'Output',

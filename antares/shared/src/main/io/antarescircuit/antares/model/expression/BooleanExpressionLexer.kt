@@ -5,6 +5,7 @@ import io.antarescircuit.jabbah.base.dsl.BaseLexer
 import io.antarescircuit.jabbah.base.dsl.BaseTokenType
 import io.antarescircuit.jabbah.base.dsl.SyntaxError
 import io.antarescircuit.jabbah.base.parser.Token
+import io.antarescircuit.jabbah.base.dsl.DslLexer
 import io.antarescircuit.jabbah.base.dsl.DslTokenType
 import io.antarescircuit.jabbah.base.parser.TokenType
 
@@ -21,8 +22,17 @@ enum class BooleanExpressionTokenType(override val id: String) : TokenType {
 /**
  * Scans boolean expressions in all notations of [BooleanExpressionNotation], plus XOR (`^`, `⊕`, `XOR`), the
  * negated operators `NAND`, `NOR` and `XNOR`, and the aliases `&`, `·`, `|` and `~`.
- * Keywords (`AND`, `OR`, `NOT`, `XOR`, …, `TRUE`, `FALSE`) are case-insensitive and are recognized in both modes:
- * with [singleCharIdentifier], every other word is split into one-letter variables (`AB` is `A` and `B`).
+ *
+ * Operator words are only operators where a name would be an error, so texts written before these operators existed
+ * keep their meaning (`Y = Xor + A`, `Nor = A`, `Y = true`):
+ * - `AND`, `OR`, `NOT`, `and`, `or` and `not` are always operators, as they always were.
+ * - Other binary operator words (`XOR`, `nand`, `Xor`, …) are operators between operands: after an operand, unless
+ *   they are the output of the next assignment (`Y = A` on one line, `Xor = B` on the next).
+ *
+ * With [singleCharIdentifier], every other word is split into one-letter variables (`AB` is `A` and `B`). There, words
+ * in capitals or lower case are operators only when they stand apart, before an operand on the same line: binary ones
+ * after an operand (`A xor B`, while `AB'XOR` and `A xor` are letters), and `NOT`/`not` where an operand or a line
+ * starts (`NOT A`, while `Y = NOT` and `A NOT B` are letters).
  */
 class BooleanExpressionLexer(
 	text: String,
@@ -58,26 +68,33 @@ class BooleanExpressionLexer(
 		private val CARET_TOKEN = Token<Unit>(BooleanExpressionTokenType.CARET_XOR)
 		private val CIRCLED_XOR_TOKEN = Token<Unit>(BooleanExpressionTokenType.CIRCLED_XOR)
 
-		// Keywords, matched case-insensitively
-		private val KEYWORDS: Map<String, Token<Any>> = mapOf(
-			"AND" to Token<String>(DslTokenType.AND),
-			"OR" to Token<String>(DslTokenType.OR),
-			"NOT" to Token<String>(DslTokenType.NOT),
-			"XOR" to Token<String>(DslTokenType.XOR),
-			"NAND" to Token<String>(DslTokenType.NAND),
-			"NOR" to Token<String>(DslTokenType.NOR),
-			"XNOR" to Token<String>(DslTokenType.XNOR),
-			"TRUE" to literalToken(true),
-			"FALSE" to literalToken(false)
+		// Operator words, in any case
+		private val OPERATOR_WORDS: Map<String, Token<Any>> = mapOf(
+			"AND" to DslLexer.AND_TOKEN,
+			"OR" to DslLexer.OR_TOKEN,
+			"NOT" to DslLexer.NOT_TOKEN,
+			"XOR" to DslLexer.XOR_TOKEN,
+			"NAND" to DslLexer.NAND_TOKEN,
+			"NOR" to DslLexer.NOR_TOKEN,
+			"XNOR" to DslLexer.XNOR_TOKEN
 		)
 
-		/** Returns `true` if [name] is an operator keyword or constant, so it can't name a variable. */
-		fun isKeyword(name: String): Boolean = name.uppercase() in KEYWORDS
+		/** The operator words that are reserved in capitals and lower case, also where a name could stand. */
+		private val RESERVED = setOf("AND", "OR", "NOT")
+
+		/** Token types that end an operand, so that a binary operator may follow. */
+		private val OPERAND_END = setOf<TokenType>(BaseTokenType.ID, BaseTokenType.LITERAL, DslTokenType.RPAREN, BaseTokenType.SINGLE_QUOTE)
 	}
+
+	/** The type of the last token scanned (not peeked), to tell an operator word from a name. */
+	private var lastType: TokenType? = null
 
 	/** Also locates the end of the text, so errors there point after the last token. */
 	override fun nextToken(state: State): Token<Any> =
-		super.nextToken(state).also { if (it === EOF_TOKEN) recordLocation(state) }
+		super.nextToken(state).also {
+			if (it === EOF_TOKEN) recordLocation(state)
+			if (!isPeeking(state)) lastType = it.type
+		}
 
 	override fun nextTokenImpl(state: State): Token<Any> {
 		val next = peek(state)
@@ -115,13 +132,43 @@ class BooleanExpressionLexer(
 	@Suppress("UNCHECKED_CAST")
 	override fun id(state: State): Token<String> {
 		var length = 0
-		while (peek(state, length)?.let { it.isLetterOrDigit() || it == '_' } == true) length++
+		while (peek(state, length)?.let(::isIdChar) == true) length++
 		val word = text.substring(state.pos, state.pos + length)
-		val keyword = KEYWORDS[word.uppercase()]
+		val keyword = keyword(state, word)
 		val idLength = if (keyword == null && singleCharIdentifier) 1 else length
 		repeat(idLength) { advance(state) }
 		return (keyword ?: idToken(word.substring(0, idLength))) as Token<String>
 	}
+
+	/** Returns the operator [word] at the current position stands for, or `null` if it is a name (see class doc). */
+	private fun keyword(state: State, word: String): Token<Any>? {
+		val upper = word.uppercase()
+		val token = OPERATOR_WORDS[upper] ?: return null
+		val conventional = word == upper || word == word.lowercase()
+		val before = text.getOrNull(state.pos - 1)
+		val after = state.pos + word.length
+		return when {
+			!singleCharIdentifier -> token.takeIf {
+				conventional && upper in RESERVED || upper != "NOT" && lastType in OPERAND_END && !outputFollows(after)
+			}
+			!conventional || before != null && isIdChar(before) -> null
+			upper == "NOT" -> token.takeIf { (lastType !in OPERAND_END || startsLine(state.pos)) && operandFollowsOnLine(after) }
+			else -> token.takeIf { lastType in OPERAND_END && before?.isWhitespace() == true && operandFollowsOnLine(after) }
+		}
+	}
+
+	/** Returns `true` if `=` or `'` follows [pos], so a word before it is an output. */
+	private fun outputFollows(pos: Int): Boolean =
+		text.drop(pos).firstOrNull { !it.isWhitespace() }.let { it == '=' || it == '\'' || it == '’' || it == '′' }
+
+	/** Returns `true` if only blanks are before [pos] on its line. */
+	private fun startsLine(pos: Int): Boolean = text.take(pos).lastOrNull { it != ' ' && it != '\t' }.let { it == null || it == '\n' }
+
+	/** Returns `true` if an operand starts after [pos] on the same line. */
+	private fun operandFollowsOnLine(pos: Int): Boolean =
+		text.drop(pos).firstOrNull { it != ' ' && it != '\t' }.let { it != null && (it.isLetterOrDigit() || it in "(!¬~") }
+
+	private fun isIdChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
 
 	private fun twoChars(state: State, token: Token<Any>): Token<Any> {
 		advance(state)

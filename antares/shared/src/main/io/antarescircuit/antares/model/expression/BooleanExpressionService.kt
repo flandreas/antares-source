@@ -108,7 +108,7 @@ class BooleanExpressionService {
 		val inputNames = mutableListOf<String>()
 		val outputs = mutableMapOf<Variable, Node>()
 
-		private var assignedOutputName: String? = null
+		private var assignment: Assignment? = null
 
 		override fun visitEnter(node: Any): Boolean {
 			when (node) {
@@ -120,7 +120,7 @@ class BooleanExpressionService {
 						throw SemanticError(node.left.location, Translations.getString("antares.booleanExpression.outputAsInput.msg"))
 					} else {
 						outputs[node.left] = node.right
-						assignedOutputName = outputName
+						assignment = node
 					}
 				}
 			}
@@ -129,7 +129,7 @@ class BooleanExpressionService {
 
 		override fun visitLeave(node: Any): Boolean {
 			when (node) {
-				is Assignment -> assignedOutputName = null
+				is Assignment -> assignment = null
 			}
 			return true
 		}
@@ -139,11 +139,10 @@ class BooleanExpressionService {
 				is Variable -> {
 					val name = node.token.value!!
 					if (outputs.any { it.key.token.value == name }) {
-						if (name != assignedOutputName) {
-							throw SemanticError(
-								node.location,
-								Translations.getString("antares.booleanExpression.outputAsInput.msg")
-							)
+						if (node !== assignment?.left) {
+							// Feedback, like Q = S + R'Q, has no truth table
+							val key = if (name == assignment?.left?.token?.value) "outputInOwnExpression" else "outputAsInput"
+							throw SemanticError(node.location, Translations.getString("antares.booleanExpression.$key.msg", name))
 						}
 					} else if (!inputNames.contains(name)) {
 						inputNames.add(name)

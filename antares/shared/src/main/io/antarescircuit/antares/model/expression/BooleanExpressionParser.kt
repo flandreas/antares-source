@@ -35,13 +35,13 @@ import io.antarescircuit.jabbah.base.parser.TokenType
  *     andOp : "*" | "·" | "∧ | "&&" | "&" | "AND" | "NAND"
  *     postfixNotOp: "'"
  *     prefixNotOp: "¬" | "!" | "~" | "NOT"
- *     literal: "0" | "1" | "true" | "false"
+ *     literal: "0" | "1"
  *     variable : identifier
  *     identifier : LETTER (LETTER | DIGIT)*
  * </pre>
  *
- * Keywords are case-insensitive. `A NAND B` is parsed as `NOT (A AND B)`, likewise NOR and XNOR, so the AST only
- * contains AND, OR, XOR and NOT.
+ * [BooleanExpressionLexer] tells operator words from names. `A NAND B` is parsed as `NOT (A AND B)`, likewise NOR
+ * and XNOR, so the AST only contains AND, OR, XOR and NOT.
  *
  * If [singleCharIdentifier] is `true`, the following EBNF production rules apply instead:
  *
