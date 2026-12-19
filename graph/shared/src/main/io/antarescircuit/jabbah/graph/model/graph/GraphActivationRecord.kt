@@ -29,8 +29,9 @@ class GraphActivationRecord(val graph: Graph) : ActivationRecord {
 		throw UnsupportedOperationException("not applicable")
 	}
 
+	/** Scripts only read the circuit, e.g. a scenario condition `Cout = 1` meant as comparison `Cout == 1`. */
 	override fun setValue(variable: Variable, value: Any) {
-		throw UnsupportedOperationException("not applicable")
+		throw RuntimeError(variable.location, Translations.getString("graph.dsl.cannotAssignPort.msg", variable.token.value!!))
 	}
 
 	override fun getValue(variable: Variable): Any =
