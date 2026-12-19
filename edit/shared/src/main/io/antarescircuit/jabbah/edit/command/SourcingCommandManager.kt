@@ -309,6 +309,8 @@ class SourcingCommandManager(
 			transferUndoneSnapshotIfNecessary(storeForRedo = false)
 			state.transactionLevel = 0
 			state.transaction = null
+			// Undo, disabled while the transaction was open, applies to the history again
+			eventBus.post(CommandEvent(this, CommandEventType.ROLLBACK_TRANSACTION))
 		}
 	}
 

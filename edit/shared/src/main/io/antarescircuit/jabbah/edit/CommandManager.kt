@@ -14,6 +14,8 @@ enum class CommandEventType {
 	OPEN_CHECKPOINT,
 	CLOSE_CHECKPOINT,
 	COMMIT_TRANSACTION,
+	/** A transaction was rolled back, e.g. a refused connection: the state is as before it began. */
+	ROLLBACK_TRANSACTION,
 	UNDO,
 	REDO,
 	RESET

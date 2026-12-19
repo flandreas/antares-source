@@ -2,6 +2,9 @@ package io.antarescircuit.jabbah.edit.command
 
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.module.BaseModule
+import io.antarescircuit.jabbah.base.event.EventHandler
+import io.antarescircuit.jabbah.edit.CommandEvent
+import io.antarescircuit.jabbah.edit.CommandEventType
 import io.antarescircuit.jabbah.edit.EditTestRule
 import io.antarescircuit.jabbah.io.*
 import kotlin.test.*
@@ -325,6 +328,24 @@ class SourcingCommandManagerTest {
 
 		assertEquals("", app.mandatoryData.value)
 		assertFalse(cmdManager.canUndo())
+	}
+
+	@Test
+	fun shouldNotifyRollback() {
+		cmdManager.execute(AppendCommand(app, "a"))
+		val events = mutableListOf<CommandEventType>()
+		val handler: EventHandler<CommandEvent> = { events.add(it.type) }
+		BaseModule.eventBus.register(CommandEvent::class, handler)
+		try {
+			cmdManager.beginTransaction(AppendCommand(app, "b"))
+			assertFalse(cmdManager.canUndo())
+			cmdManager.rollbackTransaction()
+		} finally {
+			BaseModule.eventBus.unregister(handler)
+		}
+		// Listeners such as the Undo action update, as Undo applies again
+		assertEquals(listOf(CommandEventType.ROLLBACK_TRANSACTION), events)
+		assertTrue(cmdManager.canUndo())
 	}
 
 	@Test
