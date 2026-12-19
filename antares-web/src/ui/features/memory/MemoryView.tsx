@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Download, Eraser, Locate, MoreH
 import { engine } from '../../../core/engine'
 import { dialogs, DialogFrame } from '../../Dialogs'
 import { MenuButton, type MenuEntry } from '../../Menu'
-import { download } from '../../projectActions'
+import { download, fileNameOf } from '../../projectActions'
 import { showToast } from '../../Toasts'
 import { formatShortcut, isMac, useStoredState } from '../../hooks'
 import {
@@ -492,8 +492,7 @@ function MemoryEditor({ target, info, notice }: { target: MemoryTarget; info: Me
 
 	const exportDump = async (dumpFormat: DumpFormat) => {
 		const text = await memoryApi.exportDump(target, dumpFormat)
-		const safe = info.title.replace(/[^\w\- ]+/g, '').trim() || 'memory'
-		const fileName = `${safe}.${dumpFormat}`
+		const fileName = `${fileNameOf(info.title, 'memory')}.${dumpFormat}`
 		download(fileName, text, 'text/plain')
 		engine.message('success', '', t('exported', fileName))
 	}
