@@ -43,6 +43,9 @@ class ComponentMessageDisplayer<C : Component, T : Drawing<C>>(
 		private const val FADE_IN_DURATION_MS = 300
 
 		private const val FADE_OUT_DURATION_MS = 600
+
+		/** Keys of messages not shown, because the application presents them itself (e.g. the web's design errors). */
+		var hiddenMessageKeys: Set<String> = emptySet()
 	}
 
 	init {
@@ -57,7 +60,7 @@ class ComponentMessageDisplayer<C : Component, T : Drawing<C>>(
 		if (msg.source != null && !drawingView.drawing.contains(msg.source)) {
 			return
 		}
-		if (msg.source == null && !displayGlobalMessages) {
+		if (msg.source == null && !displayGlobalMessages || msg.messageKey in hiddenMessageKeys) {
 			return
 		}
 

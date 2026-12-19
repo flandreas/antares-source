@@ -430,10 +430,15 @@ function MemoryContentsDock() {
 /** Pans the canvas so the selected component (the memory) isn't hidden under a dock [dockHeight] high. */
 async function revealAbove(dock: HTMLElement | null, dockHeight: number) {
 	const canvas = dock?.parentElement?.querySelector<HTMLCanvasElement>('canvas.editor-canvas:not(.hidden)')
-	const bounds = JSON.parse(await engine.api.selectionBounds()) as { y: number; height: number } | null
+	const bounds = JSON.parse(await engine.api.selectionBounds()) as { x: number; y: number; width: number; height: number } | null
 	if (!canvas || !bounds) return
 	const margin = 24
-	const hidden = bounds.y + bounds.height - (canvas.clientHeight - dockHeight - margin)
+	// The zoom controls sit above the dock; on narrow screens they would cover the memory
+	let free = canvas.clientHeight - dockHeight
+	const pill = canvas.parentElement?.querySelector('.zoom-controls')?.getBoundingClientRect()
+	const c = canvas.getBoundingClientRect()
+	if (pill && pill.left - c.left < bounds.x + bounds.width) free = Math.min(free, pill.top - c.top)
+	const hidden = bounds.y + bounds.height - (free - margin)
 	// Up by what is hidden, but not so far that its top leaves the view (sim bar included)
 	const dy = Math.min(hidden, bounds.y - 72)
 	if (hidden > 0 && dy > 0) engine.api.panBy(0, -dy)
@@ -445,6 +450,11 @@ const canOpenSelected = sessionQuery<boolean>('memory.canOpenSelected')
 export function memoryMenuEntries(): MenuEntry[] {
 	if (!canOpenSelected()) return []
 	return [{ label: t('editContents'), icon: <TableProperties size={15} />, onSelect: () => void engine.api.memory.openSelected() }]
+}
+
+/** "Edit contents…" for the RAM, ROM or lookup table at ([x], [y]) on the canvas while simulating. */
+export function memoryContentsEntryAt(x: number, y: number): MenuEntry {
+	return { label: t('editContents'), icon: <TableProperties size={15} />, onSelect: () => void engine.api.openContentsAt(x, y) }
 }
 
 // Keyed by the action's code, not its label, which is looked up when shown

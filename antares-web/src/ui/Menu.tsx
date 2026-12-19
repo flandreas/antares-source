@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
-import { formatShortcut } from './hooks'
+import { formatShortcut, isTouch } from './hooks'
 import { t } from '../i18n/en/common'
 
 /** Active floating menus and popovers; opening a new one or a modal closes the others. */
@@ -46,6 +46,8 @@ type MenuItem = {
 			keepOpen?: boolean
 			/** Subtle styling for a submenu "Back" navigation entry. */
 			back?: boolean
+			/** On desktop, the group this entry opens as a flyout next to the menu (instead of [onSelect]). */
+			flyout?: MenuGroup
 			onSelect: () => void
 	  }
 
@@ -73,6 +75,19 @@ interface MenuProps {
 	plain?: boolean
 }
 
+/** A flyout submenu: closed and positioned by its parent menu, which handles outside clicks for both. */
+interface NestedProps {
+	/** Left edge to use instead of [MenuProps.x] when the flyout doesn't fit right of its parent */
+	flipX?: number
+	/** Whether the flyout takes the keyboard focus (opened with the keyboard or a click, not by hovering) */
+	focused?: boolean
+	/** Called when the pointer moves into the flyout */
+	onEnter?: () => void
+}
+
+/** Hovering a submenu entry this long opens its flyout, so passing over it on the way elsewhere doesn't. */
+const FLYOUT_DELAY = 150
+
 /** Minimum top offset so floating menus never cover the top bar. */
 function menuMinTop(): number {
 	const topbar = document.querySelector('.topbar')
@@ -91,15 +106,26 @@ export function focusActiveCanvas() {
 	})
 }
 
-/** A floating menu, used for dropdowns and context menus. Groups open in place, with a Back entry and ←. */
-export function Menu(props: MenuProps) {
+/**
+ * A floating menu, used for dropdowns and context menus. On desktop, groups open as flyouts next to the menu (on hover,
+ * click or →); on touch screens they open in place, with a Back entry and ←.
+ */
+export function Menu(props: MenuProps & NestedProps) {
 	const [path, setPath] = useState<MenuGroup[]>([])
 	const group = path[path.length - 1]
 	const back = () => setPath(path.slice(0, -1))
 	const flatten = (entries: MenuEntry[]): PanelEntry[] =>
 		entries.map((e) =>
 			typeof e === 'object' && 'children' in e
-				? { label: e.label, icon: e.icon, submenu: true, keepOpen: true, disabled: e.children.length === 0, onSelect: () => setPath([...path, e]) }
+				? {
+						label: e.label,
+						icon: e.icon,
+						submenu: true,
+						keepOpen: true,
+						disabled: e.children.length === 0,
+						flyout: isTouch ? undefined : e,
+						onSelect: () => setPath([...path, e]),
+					}
 				: e,
 		)
 	const entries: PanelEntry[] = group
@@ -123,7 +149,11 @@ function MenuPanel({
 	triggerRef,
 	minWidth = 200,
 	plain,
-}: Omit<MenuProps, 'entries'> & { entries: PanelEntry[] }) {
+	flipX,
+	focused = true,
+	onEnter,
+}: Omit<MenuProps, 'entries'> & NestedProps & { entries: PanelEntry[] }) {
+	const nested = flipX !== undefined
 	// Drop leading, trailing and repeated separators that come from combining entry groups
 	const entries: PanelEntry[] = []
 	for (const e of rawEntries) {
@@ -142,7 +172,25 @@ function MenuPanel({
 		const top = Math.max(menuMinTop(), y)
 		return { x, y: top, maxHeight: Math.max(120, window.innerHeight - top - 8) }
 	})
-	const [active, setActive] = useState(() => selectable[0] ?? -1)
+	// Touch-opened menus start without a highlighted row, which would look pressed
+	const highlightFirst = focused && !isTouch
+	const [active, setActive] = useState(() => (highlightFirst ? (selectable[0] ?? -1) : -1))
+	/** The open flyout submenu: the index of its entry and where it opens */
+	const [flyout, setFlyout] = useState<{ index: number; x: number; y: number; flipX: number; focused: boolean } | null>(null)
+	const flyoutTimer = useRef(0)
+	useEffect(() => () => clearTimeout(flyoutTimer.current), [])
+	const openFlyout = (index: number, focus: boolean) => {
+		clearTimeout(flyoutTimer.current)
+		const rect = itemRefs.current[index]?.getBoundingClientRect()
+		if (!rect) return
+		setFlyout({ index, x: rect.right - 2, y: rect.top - 5, flipX: rect.left + 2, focused: focus })
+	}
+	const closeFlyout = (refocus: boolean) => {
+		clearTimeout(flyoutTimer.current)
+		const index = flyout?.index
+		setFlyout(null)
+		if (refocus && index !== undefined) focusIndex(index)
+	}
 	// Fades the edges that have more entries to scroll to (long menus on short screens)
 	const [more, setMore] = useState({ above: false, below: false })
 	const updateMore = () => {
@@ -153,8 +201,8 @@ function MenuPanel({
 	}
 	useLayoutEffect(updateMore)
 
-	const stateRef = useRef({ entries, selectable, active, onClose, onBack, onForward })
-	stateRef.current = { entries, selectable, active, onClose, onBack, onForward }
+	const stateRef = useRef({ entries, selectable, active, onClose, onBack, onForward, flyout, openFlyout })
+	stateRef.current = { entries, selectable, active, onClose, onBack, onForward, flyout, openFlyout }
 
 	const focusIndex = (index: number) => {
 		setActive(index)
@@ -166,9 +214,10 @@ function MenuPanel({
 	}
 
 	useLayoutEffect(() => {
+		if (nested) return
 		const closer = () => stateRef.current.onClose('outside')
 		return registerOpenMenu(closer)
-	}, [])
+	}, [nested])
 
 	useLayoutEffect(() => {
 		const el = ref.current
@@ -177,7 +226,9 @@ function MenuPanel({
 			const minTop = menuMinTop()
 			const naturalHeight = el.scrollHeight + 2
 			const width = el.getBoundingClientRect().width
-			const clampedX = Math.max(8, Math.min(x, window.innerWidth - width - 8))
+			// A flyout that doesn't fit right of its parent opens to the left
+			const left = flipX !== undefined && x + width > window.innerWidth - 8 ? flipX - width : x
+			const clampedX = Math.max(8, Math.min(left, window.innerWidth - width - 8))
 			const spaceBelow = window.innerHeight - y - 8
 			const top =
 				naturalHeight <= spaceBelow
@@ -188,10 +239,10 @@ function MenuPanel({
 		}
 		position()
 		const first = stateRef.current.selectable[0]
-		if (first !== undefined) {
+		if (highlightFirst && first !== undefined) {
 			setActive(first)
 			itemRefs.current[first]?.focus({ preventScroll: true })
-		} else {
+		} else if (focused) {
 			el.focus({ preventScroll: true })
 		}
 		window.addEventListener('resize', position)
@@ -201,6 +252,10 @@ function MenuPanel({
 	useEffect(() => {
 		const selectEntry = (entry: PanelEntry | undefined) => {
 			if (!entry || typeof entry !== 'object' || !('onSelect' in entry) || entry.disabled) return
+			if (entry.flyout) {
+				stateRef.current.openFlyout(stateRef.current.entries.indexOf(entry), true)
+				return
+			}
 			if (entry.keepOpen) {
 				entry.onSelect()
 				return
@@ -211,13 +266,16 @@ function MenuPanel({
 
 		const onPointer = (e: PointerEvent) => {
 			const target = e.target as Node | null
-			if (ref.current?.contains(target)) return
+			// Clicks into this menu or one of its flyouts
+			if (target instanceof Element && target.closest('.menu')) return
 			if (triggerRef?.current?.contains(target)) return
 			stateRef.current.onClose('outside')
 		}
 		const onBlur = () => stateRef.current.onClose('outside')
 		const onKeyDown = (e: KeyboardEvent) => {
-			const { entries: list, selectable: enabled, active: cur, onClose: close, onBack: back, onForward: forward } = stateRef.current
+			const { entries: list, selectable: enabled, active: cur, onClose: close, onBack: back, onForward: forward, flyout: open } = stateRef.current
+			// A focused flyout handles the keys (its handler runs after this one)
+			if (open?.focused) return
 			if (e.key === 'Escape') {
 				e.preventDefault()
 				e.stopPropagation()
@@ -262,15 +320,20 @@ function MenuPanel({
 				selectEntry(list[cur])
 			}
 		}
-		window.addEventListener('pointerdown', onPointer, true)
-		window.addEventListener('blur', onBlur)
+		if (!nested) {
+			window.addEventListener('pointerdown', onPointer, true)
+			window.addEventListener('blur', onBlur)
+		}
 		window.addEventListener('keydown', onKeyDown, true)
 		return () => {
 			window.removeEventListener('pointerdown', onPointer, true)
 			window.removeEventListener('blur', onBlur)
 			window.removeEventListener('keydown', onKeyDown, true)
 		}
-	}, [triggerRef])
+	}, [triggerRef, nested])
+
+	const openGroup = flyout ? entries[flyout.index] : undefined
+	const flyoutGroup = typeof openGroup === 'object' && 'flyout' in openGroup ? openGroup.flyout : undefined
 
 	return createPortal(
 		<div
@@ -281,6 +344,10 @@ function MenuPanel({
 			style={{ left: layout.x, top: layout.y, minWidth, maxHeight: layout.maxHeight }}
 			onContextMenu={(e) => e.preventDefault()}
 			onScroll={updateMore}
+			onPointerEnter={() => {
+				clearTimeout(flyoutTimer.current)
+				onEnter?.()
+			}}
 		>
 			{entries.map((entry, i) => {
 				if (entry === 'separator') return <div key={i} className="menu-separator" role="separator" />
@@ -299,13 +366,27 @@ function MenuPanel({
 						type="button"
 						role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
 						aria-checked={entry.checked}
+						aria-haspopup={entry.flyout ? 'menu' : undefined}
+						aria-expanded={entry.flyout ? flyout?.index === i : undefined}
 						tabIndex={active === i ? 0 : -1}
-						className={`menu-item${entry.danger ? ' danger' : ''}${entry.back ? ' menu-back' : ''}${active === i ? ' active' : ''}`}
+						className={`menu-item${entry.danger ? ' danger' : ''}${entry.back ? ' menu-back' : ''}${active === i || flyout?.index === i ? ' active' : ''}`}
 						disabled={entry.disabled}
-						onPointerEnter={() => {
+						onPointerEnter={(e) => {
+							if (e.pointerType === 'touch') return
 							if (!entry.disabled) focusIndex(i)
+							// Hovering opens a flyout, or closes another, after a moment
+							clearTimeout(flyoutTimer.current)
+							if (entry.flyout && !entry.disabled) {
+								if (flyout?.index !== i) flyoutTimer.current = window.setTimeout(() => openFlyout(i, false), FLYOUT_DELAY)
+							} else if (flyout) {
+								flyoutTimer.current = window.setTimeout(() => closeFlyout(false), FLYOUT_DELAY)
+							}
 						}}
 						onClick={() => {
+							if (entry.flyout) {
+								openFlyout(i, true)
+								return
+							}
 							if (entry.keepOpen) {
 								entry.onSelect()
 								return
@@ -321,6 +402,24 @@ function MenuPanel({
 					</button>
 				)
 			})}
+			{flyout && flyoutGroup && (
+				<Menu
+					key={flyout.index}
+					entries={flyoutGroup.children}
+					x={flyout.x}
+					y={flyout.y}
+					flipX={flyout.flipX}
+					focused={flyout.focused}
+					minWidth={180}
+					plain={plain}
+					onEnter={() => {
+						clearTimeout(flyoutTimer.current)
+						setFlyout((f) => (f && !f.focused ? { ...f, focused: true } : f))
+					}}
+					onBack={() => closeFlyout(true)}
+					onClose={(reason) => (reason === 'escape' ? closeFlyout(true) : onClose(reason))}
+				/>
+			)}
 		</div>,
 		document.body,
 	)

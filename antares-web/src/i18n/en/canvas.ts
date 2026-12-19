@@ -77,7 +77,7 @@ export const en = {
 	tapSimulate: 'Then tap Simulate to try it.',
 	pressToSimulate: (keys: string) => `Press ${keys} to simulate.`,
 	zoomOut: (keys: string) => `Zoom out (${keys})`,
-	zoomReset: (keys: string) => `Reset to 100% (${keys})`,
+	zoomReset: (percent: string, keys: string) => `Reset to ${percent} (${keys})`,
 	zoomIn: (keys: string) => `Zoom in (${keys})`,
 	zoomFit: (keys: string) => `Zoom to fit (${keys})`,
 } satisfies Catalog

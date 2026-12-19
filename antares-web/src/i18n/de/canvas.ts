@@ -75,7 +75,7 @@ export default {
 	tapSimulate: 'Tippe dann auf «Simulieren», um sie auszuprobieren.',
 	pressToSimulate: (keys) => `Drücke ${keys}, um zu simulieren.`,
 	zoomOut: (keys) => `Verkleinern (${keys})`,
-	zoomReset: (keys) => `Auf 100 % zurücksetzen (${keys})`,
+	zoomReset: (percent, keys) => `Auf ${percent} zurücksetzen (${keys})`,
 	zoomIn: (keys) => `Vergrössern (${keys})`,
-	zoomFit: (keys) => `Anpassen (${keys})`,
+	zoomFit: (keys) => `Alles anzeigen (${keys})`,
 } satisfies Translation<typeof en>

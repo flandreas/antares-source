@@ -321,6 +321,8 @@ class AntaresWebEditor(
 
 		// Must be set before the view modules create the services that capture it
 		EditModule.copyPasteService = GraphViewCopyPasteService()
+		// A failed start shows a toast and the design errors under Issues, not also a bubble on the canvas
+		io.antarescircuit.jabbah.edit.view.ComponentMessageDisplayer.hiddenMessageKeys = setOf("graph.designError.msg")
 
 		AntaresModuleJs.persistence = WebPersistence(store)
 		AntaresModuleJs.require()
@@ -1170,12 +1172,17 @@ class AntaresWebEditor(
 	 *   whole selection stays);
 	 * - `canvas`: there is nothing, and the selection is cleared;
 	 * - `subCircuit`: while simulating, a sub-circuit is under the pointer (see [openSubCircuitAt]);
+	 * - `memory`: while simulating, a RAM, ROM or lookup table is under the pointer (see [openContentsAt]);
 	 * - `simulation`: while simulating, anything else.
 	 */
 	fun selectForContextMenu(x: Double, y: Double): String = guarded("simulation") {
 		val component = componentAt(x, y)
 		if (modeHolder.currentMode.isExecute()) {
-			return@guarded if (component is io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView<*>) "subCircuit" else "simulation"
+			return@guarded when (component) {
+				is io.antarescircuit.jabbah.graph.view.vertice.SubGraphVerticeView<*> -> "subCircuit"
+				is io.antarescircuit.antares.view.addressable.MemoryContentsOpener -> "memory"
+				else -> "simulation"
+			}
 		}
 		val selection = shownEditor.view.selectionManager
 		if (component == null) {
@@ -1186,6 +1193,14 @@ class AntaresWebEditor(
 		}
 		notifyChanged()
 		if (component == null) "canvas" else "component"
+	}
+
+	/** Opens the contents of the RAM, ROM or lookup table at ([x], [y]) (CSS pixels on the canvas), like double-clicking it. */
+	fun openContentsAt(x: Double, y: Double) = guarded(Unit) {
+		val opener = componentAt(x, y) as? io.antarescircuit.antares.view.addressable.MemoryContentsOpener ?: return@guarded
+		@Suppress("UNCHECKED_CAST")
+		opener.openContents(shownEditor.view as io.antarescircuit.jabbah.edit.DrawingView<GraphElementView<*>, GraphView>)
+		notifyChanged()
 	}
 
 	/** Opens the sub-circuit at ([x], [y]) (CSS pixels on the canvas), in place or in a separate view ([newView]). */
