@@ -10,7 +10,8 @@ enum class LEDShape(
 
     Circle("circle", oval = true),
     Square("square", oval = false),
-    Striped("stripe", oval = false);
+    Striped("stripe", oval = false),
+    AnnunciatorLight("annunciatorLight", oval = false);
 
     companion object {
         const val BASE_KEY = "element.property.ledShape"
@@ -20,10 +21,16 @@ enum class LEDShape(
                 ?: throw IllegalArgumentException("unknown LEDShape '$customName'")
     }
 
-    override fun toString(): String =
-        when (this) {
-            Circle -> Translations.getString("$BASE_KEY.circle")
-            Square -> Translations.getString("$BASE_KEY.square")
-            Striped -> Translations.getString("$BASE_KEY.stripe")
-        }
+    override fun toString(): String = Translations.getString("$BASE_KEY.$customName")
+}
+
+enum class LEDIllumination(override val customName: String) : EnumProperty<LEDIllumination> {
+    Background("background"),
+    Text("text");
+
+    companion object {
+        const val BASE_KEY = "element.property.ledIllumination"
+    }
+
+    override fun toString(): String = Translations.getString("$BASE_KEY.$customName")
 }

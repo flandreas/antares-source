@@ -3,6 +3,8 @@ package io.antarescircuit.antares.view.output
 import io.antarescircuit.antares.view.AntaresProperties
 import io.antarescircuit.antares.view.DigitalComponentViewBeanInfo
 import io.antarescircuit.jabbah.edit.Editor
+import io.antarescircuit.jabbah.edit.componentBeanProvider
+import io.antarescircuit.jabbah.edit.properties.CommandPropertySwing
 import io.antarescircuit.jabbah.edit.model.EditProperties
 import io.antarescircuit.jabbah.graph.container.ControlViewComponent
 import io.antarescircuit.jabbah.graph.container.ControlViewComponentBeanInfo
@@ -25,6 +27,7 @@ class LEDViewBeanInfo : DigitalComponentViewBeanInfo<LEDView>() {
 
 		properties.add(lightColor.bind(editor, beanIdProvider(bean.id)))
 		properties.add(shape.bind(editor, beanIdProvider(bean.id)))
+        properties.addAnnunciatorProperties(bean, editor, beanIdProvider(bean.id))
 		properties.add(size.bind(editor,beanIdProvider(bean.id)))
 		properties.add(hasBorder.bind(editor, beanIdProvider(bean.id)))
 	}
@@ -39,4 +42,21 @@ class LEDViewBeanInfo : DigitalComponentViewBeanInfo<LEDView>() {
 		set(value) {
 			super.isShowColor = value
 		}
+}
+
+internal fun MutableList<Property>.addAnnunciatorProperties(
+    led: AbstractLEDView<*>,
+    editor: Editor,
+    ids: Collection<String>,
+    prefix: String = "",
+) {
+    if (led.ledShape != LEDShape.AnnunciatorLight) return
+    val illumination = CommandPropertySwing(
+        "${prefix}illumination", LEDIllumination.BASE_KEY, LEDIllumination::class.java, componentBeanProvider,
+    )
+    val secret = CommandPropertySwing(
+        "${prefix}secretUntilLit", "element.property.secretUntilLit", Boolean::class.java, componentBeanProvider,
+    )
+    add(illumination.bind(editor, ids))
+    add(secret.bind(editor, ids))
 }

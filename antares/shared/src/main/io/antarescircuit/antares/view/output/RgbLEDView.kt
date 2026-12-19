@@ -43,5 +43,8 @@ class RgbLEDView(
 
 	/** ---- [AbstractLEDView] */
 
-	override fun getBulbExecuteColor(): Color = model.color
+    override val offColor: Color get() = Color.BLACK
+    override val onColor: Color get() = Color.WHITE
+
+    override fun getBulbExecuteColor(): Color = model.color
 }

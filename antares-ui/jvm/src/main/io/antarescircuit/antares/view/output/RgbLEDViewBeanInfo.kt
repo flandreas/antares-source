@@ -18,6 +18,7 @@ class RgbLEDViewBeanInfo : DigitalComponentViewBeanInfo<RgbLEDView>() {
 	override fun addProperties(bean: RgbLEDView, editor: Editor, properties: MutableList<Property>) {
 		super.addProperties(bean, editor, properties)
 		properties.add(shape.bind(editor, beanIdProvider(bean.id)))
+        properties.addAnnunciatorProperties(bean, editor, beanIdProvider(bean.id))
 		properties.add(size.bind(editor, beanIdProvider(bean.id)))
 		properties.add(hasBorder.bind(editor, beanIdProvider(bean.id)))
 	}

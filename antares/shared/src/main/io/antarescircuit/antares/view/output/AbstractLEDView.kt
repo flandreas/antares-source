@@ -14,6 +14,10 @@ import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.DropShadow
+import io.antarescircuit.jabbah.draw.graphics.Font
+import io.antarescircuit.jabbah.draw.graphics.TextRenderInfoFactory
+import io.antarescircuit.jabbah.edit.model.text.Label
+import kotlin.math.ceil
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.Themes
@@ -46,12 +50,13 @@ abstract class AbstractLEDView<T: Vertice>(
 	model: T,
 	ledShape: LEDShape = Circle,
 	eventBus: EventBus = BaseModule.eventBus
-) : LabeledRectangularVerticeView<T>(styleProvider, model, eventBus = eventBus),
+) : LabeledRectangularVerticeView<T>(styleProvider, model, internalLabelText = " ", eventBus = eventBus),
 	ControlView<T>,
 	ControlViewSource<T>
 {
 	companion object {
-		private val DEFAULT_SIZE = Size.LARGE
+        private const val LABEL_INSET = 4.0
+        private val DEFAULT_SIZE = Size.LARGE
 		private const val DEFAULT_HAS_BORDER = true
 	}
 
@@ -63,29 +68,22 @@ abstract class AbstractLEDView<T: Vertice>(
 	@Suppress("MemberVisibilityCanBePrivate") // Reflection
 	var hasBorder: Boolean by ControlViewSourceProperty(DEFAULT_HAS_BORDER, eventBus)
 
-	private val widthOfShape: Int get() = when (ledShape) {
-        Circle -> Look.SCALE
-        Square -> Look.SCALE
-        Striped -> 3 * Look.SCALE
+    var illumination: LEDIllumination by ControlViewSourceProperty(LEDIllumination.Background, eventBus)
+    var secretUntilLit: Boolean by ControlViewSourceProperty(false, eventBus)
+
+    override val supportsExternalLabel: Boolean get() = ledShape != AnnunciatorLight
+    override val label: Label get() = if (supportsExternalLabel) super.label else internalLabel!!
+
+    private val scaleFactor: Int get() = when (size) {
+        Size.SMALL -> 2
+        Size.MEDIUM -> 3
+        Size.LARGE -> 4
     }
 
-	private val heightOfShape: Int get() = when (ledShape) {
-        Circle -> Look.SCALE
-        Square -> Look.SCALE
-        Striped -> Look.SCALE / 2
-    }
+    private val heightOfSize: Int get() = scaleFactor * if (ledShape == Striped) Look.SCALE / 2 else Look.SCALE
 
-	private val widthOfSize: Int get() = when (size) {
-		Size.SMALL -> 2 * widthOfShape
-		Size.MEDIUM -> 3 * widthOfShape
-		Size.LARGE -> 4 * widthOfShape
-	}
-
-	private val heightOfSize: Int get() = when (size) {
-		Size.SMALL -> 2 * heightOfShape
-		Size.MEDIUM -> 3 * heightOfShape
-		Size.LARGE -> 4 * heightOfShape
-	}
+    override val internalLabelFont: Font get() =
+        if (size == Size.SMALL && font.size > 10) font.deriveFont(10) else font
 
 	private val borderOfSize: Int get() {
 		return if (!hasBorder) {
@@ -99,11 +97,10 @@ abstract class AbstractLEDView<T: Vertice>(
 
 	init {
 		initExternalLabel()
-		modelExchanged(null)
-		updateGeometry()
+        modelExchanged(null)
 	}
 
-	override val relativeExternalLabelLocation: Point2D get() = Point2D(widthOfSize + AbstractAntaresPortView.LENGTH + LABEL_DIST, 0)
+    override val relativeExternalLabelLocation: Point2D get() = Point2D(widthInt + AbstractAntaresPortView.LENGTH + LABEL_DIST, 0)
 
 	override fun modelExchanged(oldModel: T?) {
 		super.modelExchanged(oldModel)
@@ -111,12 +108,38 @@ abstract class AbstractLEDView<T: Vertice>(
             it.setLocation(it.unconnectedLength, 0)
             addPortView(it)
         }
-	}
+        updateGeometry()
+    }
 
-	override fun updateGeometry() {
-		setBounds(getInput().unconnectedLength, -heightOfSize / 2, widthOfSize, heightOfSize)
-		super.updateGeometry()
-	}
+    override fun setInternalLabelLocation(location: Point2D) {
+        internalLabel?.location = bounds.center
+    }
+
+    override fun updateInternalLabel() {
+        // During model exchange the new port is installed after the labels.
+        if (ledShape == AnnunciatorLight && getPortView(model.getInput()) != null) {
+            updateGeometry()
+        }
+    }
+
+    override fun updateGeometry() {
+        val unit = scaleFactor * Look.SCALE
+        val text = name.orEmpty()
+        val bodyWidth = when {
+            ledShape == Striped -> 3 * unit
+            ledShape == AnnunciatorLight && text.isNotEmpty() -> {
+                val textWidth = TextRenderInfoFactory.measureSingleLineText(text, internalLabelFont).textBounds.width
+                unit * ceil((textWidth + 2 * LABEL_INSET) / unit).toInt()
+            }
+            else -> unit
+        }
+        setBounds(getInput().unconnectedLength, -heightOfSize / 2, bodyWidth, heightOfSize)
+        if (ledShape == AnnunciatorLight) {
+            internalLabel!!.text = text
+            internalLabelStyle?.updateLabel(this)
+        }
+        super.updateGeometry()
+    }
 
 	protected open fun createPortView(): PortView<*> =
 		DigitalPortView(
@@ -130,6 +153,12 @@ abstract class AbstractLEDView<T: Vertice>(
 		super.write(writer)
 		writer.writeString("shape", ledShape.customName)
 		writer.writeString("size", size.customName)
+        if (illumination != LEDIllumination.Background) {
+            writer.writeString("illumination", illumination.customName)
+        }
+        if (secretUntilLit) {
+            writer.writeBoolean("secretUntilLit", true)
+        }
 		if (!hasBorder) {
 			writer.writeBoolean("hasBorder", hasBorder)
 		}
@@ -147,6 +176,13 @@ abstract class AbstractLEDView<T: Vertice>(
 		} else if (reader.hasAttribute("shape")) {
 			ledShape = LEDShape.withName(reader.readString("shape"))
 		}
+        if (reader.hasAttribute("illumination")) {
+            val value = reader.readString("illumination")
+            illumination = LEDIllumination.entries.first { it.customName == value }
+        }
+        if (reader.hasAttribute("secretUntilLit")) {
+            secretUntilLit = reader.readBoolean("secretUntilLit")
+        }
 		if (reader.hasAttribute("size")) {
 			size = Size.withName(reader.readString("size"))
 		}
@@ -189,6 +225,10 @@ abstract class AbstractLEDView<T: Vertice>(
 		dest.ledShape = source.ledShape
 		dest.size = source.size
 		dest.hasBorder = source.hasBorder
+        dest.illumination = source.illumination
+        dest.secretUntilLit = source.secretUntilLit
+        // Linked control views may already share the renamed model.
+        dest.updateInternalLabel()
 	}
 
 	/** ---- [AbstractComponent] */
@@ -212,21 +252,25 @@ abstract class AbstractLEDView<T: Vertice>(
 			super.drawImpl(c)
 			context.g.stroke = stroke
 			if (ledShape.oval) {
-				context.g.drawOval(xInt, yInt, widthOfSize, heightOfSize)
+                context.g.drawOval(xInt, yInt, widthInt, heightOfSize)
 			} else {
-				context.g.drawRect(xInt, yInt, widthOfSize, heightOfSize)
+                context.g.drawRect(xInt, yInt, widthInt, heightOfSize)
 			}
 			context.g.stroke = Themes.get<AntaresTheme>().annotation.stroke
 			if (ledShape.oval) {
 				context.g.drawOval(
 					xInt + borderOfSize, yInt + borderOfSize,
-					widthOfSize - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
+                    widthInt - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
 			} else {
 				context.g.drawRect(
 					xInt + borderOfSize, yInt + borderOfSize,
-					widthOfSize - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
+                    widthInt - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
 			}
-		}
+            if (ledShape == AnnunciatorLight) {
+                val executing = c.castedAppContext<GraphApplicationContext>()!!.isExecute
+                if (!executing || annunciatorColors().text != null) drawInternalLabel(c)
+            }
+        }
 		super.drawSelected(context)
 	}
 
@@ -237,14 +281,41 @@ abstract class AbstractLEDView<T: Vertice>(
 
 	protected open fun getBulbEditColor(): Color = backgroundColor
 
-	/** Draws the bulb in the color returned by [getBulbExecuteColor].*/
-	private fun drawBulb(context: DrawContext) {
-		if (context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
-			drawBulb(context, transparent.applyTo(getBulbExecuteColor()))
-		} else {
-			drawBulbEdited(context)
-		}
-	}
+    private fun drawBulb(context: DrawContext) {
+        val executing = context.castedAppContext<GraphApplicationContext>()!!.isExecute
+        val annunciator = ledShape == AnnunciatorLight
+        if (!executing) {
+            drawBulbEdited(context)
+            if (annunciator) {
+                context.g.color = transparent.applyTo(context.chooseText(textColor))
+                drawInternalLabel(context)
+            }
+        } else if (annunciator) {
+            val colors = annunciatorColors()
+            drawBulb(context, transparent.applyTo(colors.background))
+            colors.text?.let {
+                context.g.color = transparent.applyTo(it)
+                drawInternalLabel(context)
+            }
+        } else {
+            drawBulb(context, transparent.applyTo(getBulbExecuteColor()))
+        }
+    }
+
+    protected abstract val offColor: Color
+    protected abstract val onColor: Color
+
+    internal data class AnnunciatorColors(val background: Color, val text: Color?)
+
+    internal fun annunciatorColors(): AnnunciatorColors {
+        val off = offColor
+        val bulb = getBulbExecuteColor()
+        return when {
+            bulb == off -> AnnunciatorColors(off, if (secretUntilLit) null else off.between(onColor, 0.20f))
+            illumination == LEDIllumination.Background -> AnnunciatorColors(bulb, off)
+            else -> AnnunciatorColors(off, bulb)
+        }
+    }
 
 	protected open fun drawBulbEdited(context: DrawContext) {
 		drawBulb(context, context.chooseBackground(getBulbEditColor()))
@@ -255,10 +326,10 @@ abstract class AbstractLEDView<T: Vertice>(
 		context.g.color = color
 		if (ledShape.oval) {
 			context.g.fillOval(xInt + borderOfSize, yInt + borderOfSize,
-				widthOfSize - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
+                widthInt - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
 		} else {
 			context.g.fillRect(xInt + borderOfSize, yInt + borderOfSize,
-				widthOfSize - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
+                widthInt - 2 * borderOfSize, heightOfSize - 2 * borderOfSize)
 		}
 	}
 
@@ -266,27 +337,27 @@ abstract class AbstractLEDView<T: Vertice>(
 		if (shadow) {
 			DropShadow.draw(context, transparency) {
 				if (ledShape.oval) {
-					context.g.fillOval(xInt, yInt, widthOfSize, heightOfSize)
+                    context.g.fillOval(xInt, yInt, widthInt, heightOfSize)
 				} else {
-					context.g.fillRect(xInt, yInt, widthOfSize, heightOfSize)
+                    context.g.fillRect(xInt, yInt, widthInt, heightOfSize)
 				}
 			}
 		}
 		context.g.color = Themes.get<AntaresTheme>().screen.foregroundColor
 		context.g.stroke = stroke
 		if (ledShape.oval) {
-			context.g.fillOval(xInt, yInt, widthOfSize, heightOfSize)
+            context.g.fillOval(xInt, yInt, widthInt, heightOfSize)
 		} else {
-			context.g.fillRect(xInt, yInt, widthOfSize, heightOfSize)
+            context.g.fillRect(xInt, yInt, widthInt, heightOfSize)
 		}
 		drawBulb(context)
 
 		if (model.inactive && context.castedAppContext<GraphApplicationContext>()!!.isExecute) {
 			context.g.color = Look.inactiveColor
 			if (ledShape.oval) {
-				context.g.fillOval(xInt, yInt, widthOfSize, heightOfSize)
+                context.g.fillOval(xInt, yInt, widthInt, heightOfSize)
 			} else {
-				context.g.fillRect(xInt, yInt, widthOfSize, heightOfSize)
+                context.g.fillRect(xInt, yInt, widthInt, heightOfSize)
 			}
 		}
 	}

@@ -110,6 +110,9 @@ class AnalogLEDControlView(
 
     /** ---- [AbstractLEDView] */
 
+    override val offColor: Color get() = lightColor.offColor
+    override val onColor: Color get() = lightColor.onColor
+
     override fun getBulbExecuteColor(): Color =
         lightColor.gradient.at(
             LightBulbView.getExecutionLightFactor(

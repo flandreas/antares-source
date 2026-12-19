@@ -46,13 +46,15 @@ open class VerticeViewBeanInfo<T : AbstractVerticeView<*>> : AbstractComponentBe
 		}
 		if (isShowName && bean is LabeledRectangularVerticeView<*>) {
 			properties.add(name.bind(editor, beanIdProvider(bean.id)))
-			properties.add(showName.bind(editor, beanIdProvider(bean.id)))
+            if (bean.supportsExternalLabel) {
+                properties.add(showName.bind(editor, beanIdProvider(bean.id)))
+            }
 		}
 		properties.add(description.bind(editor, beanIdProvider(bean.id)))
 	}
 
 	override fun addControlViewProperties(bean: ControlViewComponent, editor: Editor, properties: MutableList<Property>) {
-		if (isShowName && bean.controlView is LabeledRectangularVerticeView<*>)  {
+        if (isShowName && (bean.controlView as? LabeledRectangularVerticeView<*>)?.supportsExternalLabel == true) {
 			properties.add(controlViewShowName.bind(editor, beanIdProvider(bean.id)))
 		}
 	}

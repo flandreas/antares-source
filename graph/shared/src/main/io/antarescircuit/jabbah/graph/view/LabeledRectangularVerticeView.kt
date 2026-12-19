@@ -90,6 +90,8 @@ abstract class LabeledRectangularVerticeView<T : Vertice>(
      */
     protected abstract val relativeExternalLabelLocation: Point2D
 
+    open val supportsExternalLabel: Boolean get() = true
+
     /** UI property for showing/hiding the external label. Primarily used for [ControlView]s. */
     var showExternalLabel: Boolean = true
         set(value) {
@@ -177,7 +179,7 @@ abstract class LabeledRectangularVerticeView<T : Vertice>(
 
     override val boundingBox: RectangularShape
         get() {
-            if (showExternalLabel) {
+            if (supportsExternalLabel && showExternalLabel) {
                 val bb = Rectangle2D(super.boundingBox)
                 val lbb = Rectangle2D(externalLabel.boundingBox).moveBy(location)
                 bb.add(lbb)
@@ -189,7 +191,7 @@ abstract class LabeledRectangularVerticeView<T : Vertice>(
 
     override fun draw(context: DrawContext) {
         super.draw(context)
-        if (showExternalLabel) {
+        if (supportsExternalLabel && showExternalLabel) {
             drawExternalLabel(context)
         }
     }
@@ -219,7 +221,7 @@ abstract class LabeledRectangularVerticeView<T : Vertice>(
     }
 
     override fun drawSelected(context: DrawContext) {
-        if (showExternalLabel) {
+        if (supportsExternalLabel && showExternalLabel) {
             externalLabel.draw(context)
         }
     }

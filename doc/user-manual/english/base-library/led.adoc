@@ -18,13 +18,28 @@ An LED has only one single input of bit width 1.
 
 Orientation:: The direction in which the luminous body is pointing.
 
-Name:: The name of the LED, which is displayed as text next to the luminous body (on the side opposite the pin).
+Name:: The name appears inside an annunciator light. For other shapes, it appears next to the LED, opposite the input pin.
 
-Color:: The color of the luminous body. The menu offers all light colors implemented in Antares for selection.
+LED Color:: Selects the color of the LED.
 
-LED shape:: Determines whether the LED is drawn as a circle, a square, or a narrow stripe. This can be useful when the LED is added as control to the circuit's symbol.
+LED shape:: Choose Circle, Square, Stripe, or <<annunciator-light,Annunciator light>>.
 
 Size:: The size in which the LED is drawn.
 
 Border:: If not set, the LED is drawn without a border, which can be useful for building areas of multiple rectangular LEDs.
 
+[[annunciator-light]]
+== Annunciator light
+
+Set "LED shape" to "Annunciator light" and enter a "Name", such as "LOW OIL". The LED displays the name in the center of a rectangle that widens to fit the text. The rectangle keeps its width even when the text is hidden.
+
+Only this shape offers the following two properties.
+
+Illumination:: Selects which part of the LED lights up when the input is 1.
+
+* *Background* (default) lights up the rectangle and draws the name in the LED's off color.
+* *Text* lights up the name and draws the background in the LED's off color.
+
+Secret until lit:: When the input is 0, the background stays in the LED's off color. By default, the name remains visible in a slightly brighter shade. Enable "Secret until lit" to hide the name until the input is 1.
+
+In edit mode, the name is always visible in the component's text color, even when "Secret until lit" is enabled.

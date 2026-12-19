@@ -14,9 +14,10 @@ The color in which the RGB LED lights up is determined by the 24-bit value appli
 
 An RGB LED has only a single input of bit width 24. The most significant 8 bits contain the value of the red color channel, the middle 8 bits contain the value of the green color channel, and the least significant 8 bits contain the value of the blue color channel.
 
-== Pins
+== Properties
 
 Orientation:: The direction in which the luminous body is pointing.
 
-Name:: The name of the RGB LED, which is displayed as text next to the luminous body (on the side opposite the pin).
+Name:: The name appears inside an annunciator light. For other shapes, it appears next to the RGB LED, opposite the input pin.
 
+LED shape:: Choose Circle, Square, Stripe, or link:{{site.basedir}}/user-manual/english/base-library/led#annunciator-light[Annunciator light]. With the annunciator shape, "Illumination" selects whether the input color lights up the background or the name. Enable "Secret until lit" to hide the name when the input is black (all 24 bits are 0).

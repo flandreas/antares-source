@@ -16,6 +16,7 @@ import io.antarescircuit.antares.model.signal.DigitalSignalRepresentation
 import io.antarescircuit.antares.view.input.JoystickDeflection
 import io.antarescircuit.antares.view.net.TransistorViewSymbol
 import io.antarescircuit.antares.view.net.tunnel.TunnelFlowDirection
+import io.antarescircuit.antares.view.output.LEDIllumination
 import io.antarescircuit.antares.view.output.LEDShape
 import io.antarescircuit.antares.view.output.LightColor
 import io.antarescircuit.antares.view.output.VideoRamColorModel
@@ -219,6 +220,13 @@ class FSMStateTypeEditor : ComboBoxPropertyEditor() {
 		setAvailableValues(FSMStateType.entries.toTypedArray())
 		(editor as JComboBox<FSMStateType>).renderer = EnumRenderer()
 	}
+}
+
+class LEDIlluminationEditor : ComboBoxPropertyEditor() {
+    init {
+        setAvailableValues(LEDIllumination.entries.toTypedArray())
+        (editor as JComboBox<LEDIllumination>).renderer = EnumRenderer()
+    }
 }
 
 class LEDShapeEditor : ComboBoxPropertyEditor() {

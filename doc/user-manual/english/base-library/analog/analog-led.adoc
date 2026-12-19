@@ -30,4 +30,4 @@ Max. current:: The current (A) at which the largest brightness is reached.
 
 == Symbol control properties
 
-LED Shape:: Determines whether the LED is drawn as a circle, a square, or a narrow stripe.
+LED shape:: Choose Circle, Square, Stripe, or link:{{site.basedir}}/user-manual/english/base-library/led#annunciator-light[Annunciator light]. The annunciator displays the LED's name inside a rectangle that widens to fit it. "Illumination" selects whether the background or the name lights up as the current increases. Enable "Secret until lit" to hide the name while the LED is off.

@@ -378,6 +378,20 @@ class AntaresBeanInfoTest {
 		readWrite(LEDMatrixView(), LEDMatrixViewBeanInfo())
 	}
 
+    @Test
+    fun shouldOfferIlluminationAndSecrecyOnlyOnAnnunciators() {
+        val view = LEDView()
+        val info = LEDViewBeanInfo()
+        for (shape in LEDShape.entries) {
+            view.ledShape = shape
+            readWrite(view, info)
+            val names = info.getProperties(view, editor).map { it.name }
+            assertEquals(shape == LEDShape.AnnunciatorLight, "illumination" in names)
+            assertEquals(shape == LEDShape.AnnunciatorLight, "secretUntilLit" in names)
+            assertEquals(shape != LEDShape.AnnunciatorLight, "showExternalLabel" in names)
+        }
+    }
+
 	@Test
 	fun shouldReadWriteLEDView() {
 		readWrite(LEDView(), LEDViewBeanInfo())

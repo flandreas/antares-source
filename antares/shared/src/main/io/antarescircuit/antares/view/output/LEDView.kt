@@ -104,6 +104,9 @@ class LEDView(
 
     /** ---- [AbstractLEDView] */
 
+    override val offColor: Color get() = lightColor.offColor
+    override val onColor: Color get() = lightColor.onColor
+
     override fun getBulbExecuteColor(): Color = lightColor.executeColor(model.isOn)
 
     override fun getBulbEditColor(): Color = lightColor.editColor

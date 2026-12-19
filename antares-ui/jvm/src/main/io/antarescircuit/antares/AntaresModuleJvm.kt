@@ -330,6 +330,7 @@ class AntaresModuleJvm(private val app: AntaresDesktop) : AbstractModule() {
 		registry.registerRenderer(AnalogOscilloscopeSignalType::class.java, EnumRenderer::class.java)
 		registry.registerRenderer(FSMStateType::class.java, EnumRenderer::class.java)
 		registry.registerRenderer(LEDShape::class.java, EnumRenderer::class.java)
+        registry.registerRenderer(LEDIllumination::class.java, EnumRenderer::class.java)
 	}
 
 	@Suppress("UNCHECKED_CAST")
@@ -365,6 +366,7 @@ class AntaresModuleJvm(private val app: AntaresDesktop) : AbstractModule() {
 		registry.registerEditor(AnalogOscilloscopeSignalType::class.java, AnalogOscilloscopeSignalTypeEditor::class.java)
 		registry.registerEditor(FSMStateType::class.java, FSMStateTypeEditor::class.java)
 		registry.registerEditor(LEDShape::class.java, LEDShapeEditor::class.java)
+        registry.registerEditor(LEDIllumination::class.java, LEDIlluminationEditor::class.java)
 
 		registry.register(BitWidth::class.java) { prop ->
 			BitWidthEditor(
