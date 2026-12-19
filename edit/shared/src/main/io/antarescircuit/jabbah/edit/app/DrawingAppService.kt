@@ -58,14 +58,16 @@ interface DrawingAppService : ComponentCustomizer {
 	fun duplicate(drawingView: DrawingView<Component, Drawing<Component>>): Int
 
 	/**
-	 * Moves the specified [Movable]s by a given offset.
+	 * Moves the specified [Movable]s by a given offset. A registered move runs [additionalCommands] now, and then
+	 * records with [result] what a replay must restore (see [io.antarescircuit.jabbah.edit.MoveRecorder]).
 	 */
 	fun move(
 		movables: Collection<Movable>,
 		offset: Point2D,
 		editor: Editor,
 		register: Boolean,
-		additionalCommands: List<Command> = emptyList())
+		additionalCommands: List<Command> = emptyList(),
+		result: (() -> Command?)? = null)
 }
 
 open class DrawingAppServiceImpl(
@@ -200,14 +202,15 @@ open class DrawingAppServiceImpl(
 		offset: Point2D,
 		editor: Editor,
 		register: Boolean,
-		additionalCommands: List<Command>
+		additionalCommands: List<Command>,
+		result: (() -> Command?)?
 	) {
-		val command = MoveCommand(editor, movables.map { it.id }.toList(), offset, additionalCommands)
+		val ids = movables.map { it.id }.toList()
 		if (register) {
 			additionalCommands.forEach { it.execute() }
-			commandManager.register(command)
+			commandManager.register(MoveCommand(editor, ids, offset, additionalCommands + listOfNotNull(result?.invoke())))
 		} else {
-			commandManager.execute(command)
+			commandManager.execute(MoveCommand(editor, ids, offset, additionalCommands))
 		}
 	}
 }

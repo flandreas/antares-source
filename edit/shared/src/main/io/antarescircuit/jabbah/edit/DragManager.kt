@@ -83,3 +83,12 @@ interface DragManagerDestinationPlugin : DragManagerPlugin {
 	/** Performs additional logic when the user drags [component] onto [destination].*/
 	fun handleDragged(editor: Editor, component: Component, destination: Component?)
 }
+
+/**
+ * Records what replaying a move doesn't reproduce by itself, e.g. wire routes that follow the path of a drag while a
+ * replay moves in one step. [begin] is called before a drag moves the selection; the function it returns is called
+ * when the drag ends and returns a [Command] that restores the result, run after the move whenever it is replayed.
+ */
+fun interface MoveRecorder {
+	fun begin(editor: Editor): () -> Command?
+}

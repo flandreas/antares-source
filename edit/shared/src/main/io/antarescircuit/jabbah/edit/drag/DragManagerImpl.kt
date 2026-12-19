@@ -19,7 +19,8 @@ import kotlin.math.max
 class DragManagerImpl(
 	private val editor: Editor,
 	private val drawingAppService: DrawingAppService = EditModule.drawingAppService,
-	plugins: Collection<DragManagerPlugin> = emptySet()
+	plugins: Collection<DragManagerPlugin> = emptySet(),
+	private val moveRecorder: MoveRecorder? = null
 ) : InputEventHandlerAdapter<InputEventContext>(), DragManager {
 
 	companion object {
@@ -30,6 +31,9 @@ class DragManagerImpl(
 	}
 
 	private val plugins = mutableSetOf<DragManagerPlugin>()
+
+	/** Ends the recording of [moveRecorder] for the current drag, once it moved something. */
+	private var endRecording: (() -> Command?)? = null
 
 	/**
 	 * Set to `true` if any of the registered plugins implements [DragManagerDestinationPlugin], in which
@@ -143,6 +147,7 @@ class DragManagerImpl(
 			}
 		}
 
+		if (endRecording == null && dropComponent == null) endRecording = moveRecorder?.begin(editor)
 		// Move all selected [Components] by the same snapped offset
 		Movable.moveBy(components, delta.x + snap.x, delta.y + snap.y)
 
@@ -186,7 +191,8 @@ class DragManagerImpl(
 						offset,
 						editor,
 						register = true,
-						additionalCommands = additionalCommands
+						additionalCommands = additionalCommands,
+						result = endRecording
 					)
 				} catch (e: Throwable) {
 					LOG.error("mouseReleased: error '${e.message}'")
@@ -231,6 +237,7 @@ class DragManagerImpl(
 	}
 
 	private fun involvePluginsDragTerminated() {
+		endRecording = null
 		multiComponentSnappable = null
 		movedReferenceComponent = null
 		dropComponent = null

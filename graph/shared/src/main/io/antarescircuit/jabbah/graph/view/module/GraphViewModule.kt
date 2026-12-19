@@ -169,7 +169,7 @@ object GraphViewModule : AbstractModule() {
 
 		EditEditorModule.dragManagerFactory = { editor ->
             when (editor) {
-                is GraphEditor -> DragManagerImpl(editor, plugins = setOf(AutoConnector))
+                is GraphEditor -> DragManagerImpl(editor, plugins = setOf(AutoConnector), moveRecorder = EdgeRouteRecorder)
                 is ContainerEditor -> DragManagerImpl(editor, plugins = setOf(DragDestinationHighlighter))
                 else -> DragManagerImpl(editor)
             }
