@@ -46,11 +46,19 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 	 */
 	private var brokenRefDesignError: DesignError? = null
 
+	/**
+	 * Connections read from the persistence store to ports that don't exist (yet): of a sub-circuit whose circuit is
+	 * missing, e.g. with its library, or a pin that its circuit no longer has. They are written back unchanged, so
+	 * that the connections come back when the circuit or pin does, e.g. after importing the library.
+	 */
+	private val unresolvedPorts = mutableListOf<PortRef>()
+
 	/** ---- [GraphElement] interface */
 
 	override val type: String get() = NetImpl.type
 	override val typeDesc: String? get() = NetImpl.typeDesc
-	override val designError: DesignError? get() = brokenRefDesignError
+	override val designError: DesignError? get() =
+		brokenRefDesignError ?: Net.BROKEN_REF_DESIGN_ERROR.takeIf { unresolvedPorts.any { it.owner!!.designError == null } }
 
 	/** ---- [Net] interface */
 
@@ -162,6 +170,15 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 			other.unconnect(port)
 			connect(port)
 		}
+		if (other is NetImpl<*>) {
+			unresolvedPorts.addAll(other.unresolvedPorts)
+			other.unresolvedPorts.clear()
+		}
+	}
+
+	/** Forgets the unresolved connections to the ports of vertices that [predicate] matches, e.g. removed ones. */
+	fun removeUnresolvedPorts(predicate: (Vertice) -> Boolean) {
+		unresolvedPorts.removeAll { predicate(it.owner!!) }
 	}
 
 	override fun activateBrokenRefError() {
@@ -267,7 +284,7 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 
 	override fun write(writer: StoreWriter) {
 		super.write(writer)
-		val portRefs = _ports.map { PortRef(it) }.sortedBy { it.verticeId }
+		val portRefs = _ports.map { PortRef(it.owner, it.portId) } + unresolvedPorts
 		if (portRefs.isNotEmpty()) {
 			writer.writeStorables("ports", portRefs.iterator())
 		}
@@ -314,11 +331,11 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 				weakOwnerCacheValid = false
 				port.connectTo(this)
 			} catch (_: NoSuchElementException) {
+				unresolvedPorts.add(PortRef(vertice, portId))
 				// If vertice has a DesignError, we assume that it is a SubGraphVerticeRef with a broken reference,
 				// and we can't connect this Net that Vertice
 				if (vertice.designError == null) {
 					LOG.warn("Couldn't resolve Port $portId of Vertice ${System.getClassName(vertice)}")
-					brokenRefDesignError = Net.BROKEN_REF_DESIGN_ERROR
 					BaseModule.eventBus.post(IssueImpl(
 						severity = IssueSeverity.Error,
 						name = Translations.getString("graph.designError.brokenPortRef.text"),
@@ -332,15 +349,14 @@ open class NetImpl<T : Any> : AbstractGraphElement(), Net<T> {
 
 	/** ---- [NetImpl] */
 
-	/** Used for storing references to the [Port]s of a [Net].*/
-	class PortRef(val port: Port<*>? = null) : AbstractStorable() {
+	/** Used for storing references to the [Port]s of a [Net]: the port [portId] of [owner].*/
+	class PortRef(val owner: Vertice? = null, var portId: Int = -1) : AbstractStorable() {
 
 		var verticeId: Int = -1
-		var portId: Int = -1
 
 		override fun write(writer: StoreWriter) {
-			writer.writeInt("verticeId", writer.provideIdentity(port!!.owner!!))
-			writer.writeInt("portId", port.portId)
+			writer.writeInt("verticeId", writer.provideIdentity(owner!!))
+			writer.writeInt("portId", portId)
 		}
 
 		override fun read(reader: StoreReader) {

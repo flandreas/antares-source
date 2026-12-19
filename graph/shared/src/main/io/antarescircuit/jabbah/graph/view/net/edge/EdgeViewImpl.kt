@@ -149,8 +149,15 @@ open class EdgeViewImpl<T : Any>(
 
 	override val executionStroke: Stroke get() = stroke
 
+	/**
+	 * The ends read from the persistence store at a port that doesn't exist (yet), see [NetImpl]: written back while
+	 * that end stays unconnected or connected to the part only, so that the wire connects again when the port is back.
+	 */
+	private val unresolvedEnds = mutableMapOf<String, VerticeViewRef>()
+
 	final override var origin: Connection<T>? = null
 		private set(value) {
+			forgetUnresolvedEnd("orig", value)
 			if (field != value) {
 				invalidate()
 				field = value
@@ -163,6 +170,7 @@ open class EdgeViewImpl<T : Any>(
 
 	final override var destination: Connection<T>? = null
 		private set(value) {
+			forgetUnresolvedEnd("dest", value)
 			if (field != value) {
 				invalidate()
 				field = value
@@ -822,28 +830,34 @@ open class EdgeViewImpl<T : Any>(
 			writer.writeBoolean("arrow", true)
 		}
 
-		origin?.let {
-			writer.writeInt("orig", writer.provideIdentity(it.connectableView))
-			if (it.port != null) {
-				writer.writeInt("origPort", it.port.portId)
-				if (it.port.portType.isOutput) {
-					writer.writeBoolean("origPortOutput", true)
-				}
-			}
-		}
-
-		destination?.let {
-			writer.writeInt("dest", writer.provideIdentity(it.connectableView))
-			if (it.port != null) {
-				writer.writeInt("destPort", it.port.portId)
-				if (it.port.portType.isOutput) {
-					writer.writeBoolean("destPortOutput", true)
-				}
-			}
-		}
+		writeEnd(writer, "orig", origin)
+		writeEnd(writer, "dest", destination)
 
 		writer.writeBoolean("adjusted", layout.isAdjusted)
 		writer.writePoints("shape", "polylineShape", "points", polyline.getPoints(0, polyline.pointsCount))
+	}
+
+	/** Writes the end [connection], or the port it was read with while that port doesn't exist. */
+	private fun writeEnd(writer: StoreWriter, end: String, connection: Connection<T>?) {
+		val unresolved = unresolvedEnds[end]
+		val view = connection?.connectableView ?: unresolved?.view?.takeIf { it.parent != null && it.parent === parent } ?: return
+		writer.writeInt(end, writer.provideIdentity(view))
+		val port = connection?.port
+		if (port != null) {
+			writer.writeInt("${end}Port", port.portId)
+			if (port.portType.isOutput) {
+				writer.writeBoolean("${end}PortOutput", true)
+			}
+		} else if (unresolved != null && unresolved.view === view) {
+			writer.writeInt("${end}Port", unresolved.portId!!)
+		}
+	}
+
+	/** Forgets the unresolved port at [end] once it is connected to something else. */
+	private fun forgetUnresolvedEnd(end: String, connection: Connection<T>?) {
+		if (connection != null && (connection.port != null || connection.connectableView !== unresolvedEnds[end]?.view)) {
+			unresolvedEnds.remove(end)
+		}
 	}
 
 	override fun read(reader: StoreReader) {
@@ -910,8 +924,11 @@ open class EdgeViewImpl<T : Any>(
 					port = cv.getPort(ref.portId)
 				} catch (_: NoSuchElementException) {
 					LOG.warn("Couldn't resolve Port ${ref.portId} to connect to EdgeView")
+					unresolvedEnds[reference.name!!] = ref.copy(view = cv)
 					return
 				}
+				// A part with a design error, e.g. a missing sub-circuit, has no ports: connect to the part only
+				if (port == null) unresolvedEnds[reference.name!!] = ref.copy(view = cv)
 			}
 
 			if (cv.isConnectable) {
@@ -932,7 +949,7 @@ open class EdgeViewImpl<T : Any>(
 		styling.updateBoundingBox()
 	}
 
-	private data class VerticeViewRef(val verticeViewId: Int, val portId: Int?)
+	private data class VerticeViewRef(val verticeViewId: Int, val portId: Int?, val view: ConnectableView? = null)
 
 	/** ---- [AbstractGraphElementView] */
 
