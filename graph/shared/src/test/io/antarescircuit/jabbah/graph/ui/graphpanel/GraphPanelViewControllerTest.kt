@@ -7,10 +7,12 @@ import io.antarescircuit.jabbah.app.ApplicationDataContentEvent
 import io.antarescircuit.jabbah.app.ApplicationDataEvent
 import io.antarescircuit.jabbah.app.Savable
 import io.antarescircuit.jabbah.base.event.EventBusImpl
+import io.antarescircuit.jabbah.base.event.VetoException
 import io.antarescircuit.jabbah.base.time.SystemSpeed
 import io.antarescircuit.jabbah.draw.CanvasMockBuilder
 import io.antarescircuit.jabbah.edit.Drawing
 import io.antarescircuit.jabbah.edit.Editor
+import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.edit.view.DrawingViewImpl
 import io.antarescircuit.jabbah.execution.scheduler.SchedulerImpl
 import io.antarescircuit.jabbah.execution.speed.CurrentSystemSpeedCategory
@@ -18,10 +20,14 @@ import io.antarescircuit.jabbah.graph.GraphApplicationContextHolder
 import io.antarescircuit.jabbah.graph.GraphEditorMockBuilder
 import io.antarescircuit.jabbah.graph.GraphStorable
 import io.antarescircuit.jabbah.graph.MetaGraph
+import io.antarescircuit.jabbah.graph.TestLibraryBuilder
 import io.antarescircuit.jabbah.graph.app.ApplicationMode
 import io.antarescircuit.jabbah.graph.app.ApplicationModeHolderImpl
 import io.antarescircuit.jabbah.graph.container.ContainerDrawing
+import io.antarescircuit.jabbah.graph.library.DeleteLibraryItemRequest
+import io.antarescircuit.jabbah.graph.library.LibraryImpl
 import io.antarescircuit.jabbah.graph.library.LibraryModule
+import io.antarescircuit.jabbah.graph.library.MemoryLibraryPersistenceService
 import io.antarescircuit.jabbah.graph.ui.GraphPanelViewMockBuilder
 import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
@@ -29,6 +35,7 @@ import io.antarescircuit.jabbah.graph.view.GraphViewBuilder
 import io.antarescircuit.jabbah.graph.view.GraphViewTestRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 class GraphPanelViewControllerTest {
@@ -61,6 +68,25 @@ class GraphPanelViewControllerTest {
 		controller = GraphPanelViewController(drawingView, editor, mock(MockMode.autofill), applicationContextHolder, applicationModeHolder, eventBus = eventBus)
 		GraphPanelViewMockBuilder(controller)
 	}
+
+    @Test
+    fun shouldAllowDeletingSubGraphAfterClosingAndDeletingItsParent() {
+        LibraryModule.userLibraryPersistenceService = MemoryLibraryPersistenceService()
+        val library = LibraryImpl(TranslatableText("test"))
+        LibraryModule.libraryHolder.l = library
+        val builder = TestLibraryBuilder()
+        builder.addInnerCustomComponent(library)
+        val parent = builder.addOuterCustomComponent(library)
+        val data = ApplicationData(parent, mock<Savable>(MockMode.autofill))
+        val request = DeleteLibraryItemRequest(library.get(TestLibraryBuilder.INNER_CUSTOM_COMP)!!)
+
+        eventBus.post(ApplicationDataEvent(null, data))
+        assertFailsWith<VetoException> { eventBus.post(request) }
+
+        eventBus.post(ApplicationDataEvent(data, null))
+        library.libraryService.removeLibraryItem(library, library.get(TestLibraryBuilder.OUTER_CUSTOM_COMP)!!)
+        eventBus.post(request)
+    }
 
 	@Test
 	fun shouldSetApplicationData() {

@@ -76,11 +76,12 @@ class NavigationStack<T : GraphView>(
 			}
 			return null
 		}
-		set(value) {
-			require(value != null)
-			entries.clear()
-			push(value)
-		}
+        set(value) {
+            entries.clear()
+            if (value != null) {
+                push(value)
+            }
+        }
 
 	fun dispose() {
 		entries.forEach { it.dispose() }

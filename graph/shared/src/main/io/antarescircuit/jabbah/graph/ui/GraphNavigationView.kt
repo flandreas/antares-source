@@ -198,6 +198,15 @@ class GraphNavigationViewController(
 
 	/** ---- [GraphNavigationView] */
 
+    fun clearRootGraphView() {
+        scenarioDetector?.dispose()
+        scenarioDetector = null
+        navigationStack.rootEntry = null
+        navigationStackViewController.view.refresh()
+        // Keep an empty drawing in the reusable editor until the next graph opens.
+        drawingView.setDrawing(GraphViewModule.graphViewFactory.create(null), applyDefaultZoomStrategy = false)
+    }
+
 	fun setRootGraphView(graphView: GraphView, editable: Boolean, applyZoomStrategy: Boolean = true, originSubGraphVerticeView: SubGraphVerticeView<*>? = null) {
 		this.editable = editable
 

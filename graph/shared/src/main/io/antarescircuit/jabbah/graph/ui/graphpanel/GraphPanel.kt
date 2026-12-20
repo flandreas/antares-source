@@ -59,7 +59,6 @@ import io.antarescircuit.jabbah.graph.ui.logview.LogViewController
 import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphElementViewWrapper
 import io.antarescircuit.jabbah.graph.view.GraphView
-import io.antarescircuit.jabbah.graph.view.module.GraphViewModule
 
 /** Posted on [EventBus] when the currently (one and only) edited root [GraphView] changes. */
 class EditedGraphViewEvent(
@@ -267,10 +266,7 @@ class GraphPanelViewController(
 		eventBus.post(CurrentEditorEvent(editor))
 		isSavableEditable = editable
 		if (graphView == null) {
-			// Set empty drawing to avoid flickering (i.e. showing the old drawing) when
-			// the subsequent drawing gets displayed
-			@Suppress("UNCHECKED_CAST")
-			editor.view.setDrawing(GraphViewModule.graphViewFactory.create(null) as Drawing<Component>, applyDefaultZoomStrategy = false)
+            editViewController.graphNavigationViewController.clearRootGraphView()
 			graphHierarchyController.setRootGraphView(null)
 			desktopController.closeAll()
 		} else if (rootGraphView != graphView) {
