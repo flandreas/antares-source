@@ -1,6 +1,7 @@
 package io.antarescircuit.antares.view.input
 
 import io.antarescircuit.antares.model.input.Switch
+import io.antarescircuit.antares.view.output.LightColor
 import io.antarescircuit.antares.view.port.DigitalPortView
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.event.EventBus
@@ -12,6 +13,7 @@ import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.graph.view.ControlView
 import io.antarescircuit.jabbah.graph.view.ControlViewSource
+import io.antarescircuit.jabbah.graph.view.ControlViewSourceProperty
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
 
 /**
@@ -41,6 +43,9 @@ class SwitchView(
 
 		const val PROP_ICON_PATH = "io.antarescircuit.antares.view.input.SwitchView.iconPath"
 	}
+
+    override var illuminated: Boolean by ControlViewSourceProperty(false, eventBus)
+    override var illuminationColor: LightColor? by ControlViewSourceProperty<LightColor?>(null, eventBus)
 
 	override var customColor: PredefinedColor?
 		get() = super.customColor
@@ -94,6 +99,7 @@ class SwitchView(
 		clone.isShowPortViews = false
 		clone.location = Point2D.ZERO
 		clone.labelPosition = labelPosition
+        clone.buttonWidth = buttonWidth
 		copyControlViewProperties(this, clone)
 		return clone
 	}

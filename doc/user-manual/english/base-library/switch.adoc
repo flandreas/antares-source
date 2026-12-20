@@ -28,7 +28,9 @@ Label Position:: Determines where the "Name" of the switch is displayed as text.
 
 * *Hide*: The name is not displayed.
 * *Externally*: The name is displayed outside of the switch, opposite to the pin.
-* *Internally*: The name is displayed inside the switch. If the name contains more than one character, the switch is enlarged accordingly.
+* *Internally*: The name is displayed inside the switch. By default, the switch expands to fit the name.
+
+Width (px):: Available only for internal labels. Enter a positive width in pixels to fix the button width. Names that do not fit are clipped. Leave the field blank or enter 0 to restore automatic sizing.
 
 Switch:: If this property is set (default), the switch remains in the pressed state after the user has released the mouse button (or the keyboard key that triggered the pressing of the switch).
 

@@ -15,7 +15,10 @@ import dev.mokkery.verify.VerifyMode.Companion.exactly
 import io.antarescircuit.jabbah.graph.model.Graph
 import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
+import io.antarescircuit.jabbah.graph.view.vertice.VerticeLabelPosition
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -28,6 +31,29 @@ class SwitchViewTest {
 		AntaresTestRule.configure()
 		switchView = SwitchView()
 	}
+
+    @Test
+    fun shouldUseButtonWidthOnlyForInternalLabels() {
+        val size = switchView.width
+        val right = switchView.x + size
+        switchView.buttonWidth = 37
+        assertEquals(size, switchView.width)
+        switchView.labelPosition = VerticeLabelPosition.INTERNAL
+        assertEquals(37.0, switchView.width)
+        switchView.name = "Hydraulic pressure warning"
+        assertEquals(37.0, switchView.width)
+        assertEquals(right, switchView.x + switchView.width)
+        assertEquals(switchView.bounds.center, switchView.label.location)
+        for (position in listOf(VerticeLabelPosition.HIDE, VerticeLabelPosition.EXTERNAL)) {
+            switchView.labelPosition = position
+            assertEquals(size, switchView.width)
+            switchView.labelPosition = VerticeLabelPosition.INTERNAL
+            assertEquals(37.0, switchView.width)
+        }
+        switchView.buttonWidth = 0
+        assertNull(switchView.buttonWidth)
+        assertTrue(switchView.width > 37)
+    }
 
 	@Test
 	fun shouldConsumeKeyEventForName() {

@@ -42,6 +42,7 @@ import io.antarescircuit.jabbah.edit.properties.AbstractReflectionPropertySwing
 import io.antarescircuit.jabbah.edit.properties.CommandPropertySwing
 import io.antarescircuit.jabbah.graph.view.GraphElementView
 import io.antarescircuit.jabbah.graph.view.GraphView
+import io.antarescircuit.jabbah.graph.view.vertice.VerticeLabelPosition
 import io.antarescircuit.jabbah.graph.view.graph.GraphViewImpl
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
@@ -358,7 +359,14 @@ class AntaresBeanInfoTest {
 
 	@Test
 	fun shouldReadWriteSwitchView() {
-		readWrite(SwitchView(), SwitchViewBeanInfo())
+        val view = SwitchView()
+        val info = SwitchViewBeanInfo()
+        for (position in VerticeLabelPosition.entries) {
+            view.labelPosition = position
+            readWrite(view, info)
+            val names = info.getProperties(view, editor).map { it.name }
+            assertEquals(position == VerticeLabelPosition.INTERNAL, "buttonWidth" in names)
+        }
 	}
 
 	// memory

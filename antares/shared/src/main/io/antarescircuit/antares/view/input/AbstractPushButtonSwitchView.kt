@@ -2,23 +2,27 @@ package io.antarescircuit.antares.view.input
 
 import io.antarescircuit.antares.model.input.AbstractSwitch
 import io.antarescircuit.antares.model.signal.Bit
-import io.antarescircuit.jabbah.edit.Look
-import io.antarescircuit.jabbah.edit.Look.SCALE
 import io.antarescircuit.antares.view.analog.AnalogSwitchView
+import io.antarescircuit.antares.view.output.LightColor
 import io.antarescircuit.antares.view.port.AbstractAntaresPortView
 import io.antarescircuit.antares.view.style.AntaresTheme
 import io.antarescircuit.jabbah.base.StringUtils
-import io.antarescircuit.jabbah.base.geom.*
+import io.antarescircuit.jabbah.base.geom.Direction
+import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.base.geom.Rectangle2D
+import io.antarescircuit.jabbah.base.geom.RectangularShape
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.drawable.AbstractDrawable
-import io.antarescircuit.jabbah.draw.graphics.DropShadow
-import io.antarescircuit.jabbah.draw.graphics.TextRenderInfoFactory
+import io.antarescircuit.jabbah.draw.graphics.*
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
 import io.antarescircuit.jabbah.draw.style.Themes
 import io.antarescircuit.jabbah.edit.Component
+import io.antarescircuit.jabbah.edit.Look
+import io.antarescircuit.jabbah.edit.Look.SCALE
 import io.antarescircuit.jabbah.edit.SelectionDrawingStrategy
-import io.antarescircuit.jabbah.edit.model.text.*
+import io.antarescircuit.jabbah.edit.model.text.Label
+import io.antarescircuit.jabbah.edit.model.text.Labeled
 import io.antarescircuit.jabbah.graph.GraphApplicationContext
 import io.antarescircuit.jabbah.graph.model.Graph
 import io.antarescircuit.jabbah.graph.model.vertice.VerticeLink
@@ -46,30 +50,45 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 	companion object {
 		private const val SIZE = 4 * SCALE
 		private const val BORDER_WIDTH = 3
-		private const val LABEL_INSET = 4.0
+		private const val LABEL_INSET = BORDER_WIDTH + 1
 		//private const val LABEL_DIST = SCALE
 	}
 
 	private val face = AnalogFace()
 
-	// Individually controlled by ControlView
-	var labelPosition: VerticeLabelPosition = VerticeLabelPosition.EXTERNAL
-		set(value) {
-			invalidate()
-			field = value
-			setBounds(calculateBounds())
-			//updateLabelGeometries()
-			updateGeometry()
-			invalidate()
-			update()
-			validate()
-		}
+    // Each control view can configure its own label position and width.
+    var labelPosition: VerticeLabelPosition = VerticeLabelPosition.EXTERNAL
+        set(value) {
+            invalidate()
+            field = value
+            updateButtonLayout()
+        }
+
+    var buttonWidth: Int? = null
+        set(value) {
+            invalidate()
+            field = value?.takeIf { it > 0 }
+            updateButtonLayout()
+        }
+
+    private fun updateButtonLayout() {
+        setBounds(calculateBounds())
+        updateGeometry()
+        invalidate()
+        update()
+        validate()
+    }
 
 	var interactivePropagationDelay: Long
 		get() = model.interactivePropagationDelay
 		set(value) {
 			model.interactivePropagationDelay = value
 		}
+
+	/** If set, the background is illuminated with [illuminationColor] during simulation if in "on" state. */
+    open var illuminated: Boolean = false
+
+    open var illuminationColor: LightColor? = null
 
 	init {
 		initExternalLabel(Direction.WEST)
@@ -145,6 +164,8 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 
 	protected open fun copyControlViewProperties(source: AbstractPushButtonSwitchView<*>, dest: AbstractPushButtonSwitchView<*>) {
 		dest.name = source.name
+		dest.illuminated = source.illuminated
+		dest.illuminationColor = source.illuminationColor
 	}
 
 	/** ---- [AbstractDrawable] */
@@ -211,12 +232,23 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 		drawExternalLabel(context)
 	}
 
-	override fun drawInternalLabel(context: DrawContext, text: String?) {
-		if (labelPosition == VerticeLabelPosition.INTERNAL) {
-			internalLabel!!.text = StringUtils.orEmpty(model.name)
-			super.drawInternalLabel(context, text)
-		}
-	}
+    override fun drawInternalLabel(context: DrawContext, text: String?) {
+        if (labelPosition != VerticeLabelPosition.INTERNAL) return
+        internalLabel!!.text = StringUtils.orEmpty(model.name)
+        if (buttonWidth == null) {
+            super.drawInternalLabel(context, text)
+            return
+        }
+        val inset = LABEL_INSET
+        if (widthInt <= 2 * inset) return
+        context.g.save()
+        try {
+            context.g.clip(xInt + inset, yInt + inset, widthInt - 2 * inset, heightInt - 2 * inset)
+            super.drawInternalLabel(context, text)
+        } finally {
+            context.g.restore()
+        }
+    }
 
 	override fun drawExternalLabel(context: DrawContext) {
 		if (labelPosition == VerticeLabelPosition.EXTERNAL) {
@@ -250,6 +282,9 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 		if (labelPosition != VerticeLabelPosition.EXTERNAL) {
 			writer.writeString("labelPos", labelPosition.customName)
 		}
+        buttonWidth?.let { writer.writeInt("buttonWidth", it) }
+		writer.writeNonDefaultBoolean("illuminated", false, illuminated)
+		illuminationColor?.let { writer.writeString("illuminationColor", it.customName) }
 	}
 
 	override fun read(reader: StoreReader) {
@@ -257,11 +292,17 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 		if (reader.hasAttribute("labelPos")) {
 			labelPosition = VerticeLabelPosition.withName(reader.readString("labelPos"))
 		}
+        if (reader.hasAttribute("buttonWidth")) {
+            buttonWidth = reader.readInt("buttonWidth")
+        }
+		reader.readOptionalBoolean("illuminated")?.let { illuminated = it }
+		reader.readOptionalString("illuminationColor")?.let { illuminationColor = LightColor.withName(it) }
 	}
 
 	/** ---- [AbstractSwitchView] */
 
 	override fun drawFocus(context: DrawContext) {
+        if (widthInt <= 2 * BORDER_WIDTH) return
 		if (isFocusOwner) {
 			context.g.color = transparent.applyTo(Themes.get<AntaresTheme>().focus.color.foregroundColor)
 			context.g.stroke = Themes.get<AntaresTheme>().focus.stroke
@@ -272,25 +313,15 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 
 	/** ---- [AbstractPushButtonSwitchView] */
 
-	/**
-	 * Calculates the bounds of this [SwitchView] depending on the [labelPosition] and the
-	 * current externalLabel text
-	 */
 	private fun calculateBounds(): RectangularShape {
 		val width = calculateWidth()
 		return Rectangle2D(-AbstractAntaresPortView.LENGTH - width, -SIZE / 2, width, SIZE)
 	}
 
-	/**
-	 * Calculates the width of this [AbstractPushButtonSwitchView] depending on the current externalLabel and
-	 * the [VerticeLabelPosition]. If [labelPosition] is [VerticeLabelPosition.INTERNAL],
-	 * the width is calculated as the smallest integer multiple of [SIZE] that contains the
-	 * externalLabel when drawn with the current font.
-	 */
-	private fun calculateWidth(): Int {
-		if (labelPosition != VerticeLabelPosition.INTERNAL || StringUtils.isEmpty(model.name)) {
-			return SIZE
-		}
+    private fun calculateWidth(): Int {
+        if (labelPosition != VerticeLabelPosition.INTERNAL) return SIZE
+        buttonWidth?.let { return it }
+        if (StringUtils.isEmpty(model.name)) return SIZE
 		val tri = TextRenderInfoFactory.measureSingleLineText(model.name!!, font)
 		val requiredSpace = tri.textBounds.width + 2 * LABEL_INSET
 		return (SIZE * max(1.0, ceil(requiredSpace / SIZE))).toInt()
@@ -314,12 +345,18 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 		}
 
 		fun drawExecuted(context: DrawContext) {
-			drawSignalBackground(context)
-			context.g.color = transparent.applyTo(if (model.isOn) Themes.get<AntaresTheme>().one.textColor else Themes.get<AntaresTheme>().zero.textColor)
-			drawContent(context, true)
+            val color = illuminationColor
+            if (illuminated && color != null) {
+                drawIllumination(context, color)
+			} else {
+				drawSignalBackground(context)
+				context.g.color = transparent.applyTo(if (model.isOn) Themes.get<AntaresTheme>().one.textColor else Themes.get<AntaresTheme>().zero.textColor)
+				drawContent(context, true)
+			}
 		}
 
 		private fun drawInnerRectangle(context: DrawContext) {
+            if (widthInt <= 2 * BORDER_WIDTH) return
 			context.g.stroke = Themes.get<AntaresTheme>().annotation.stroke
 			context.g.drawRect(xInt + BORDER_WIDTH, yInt + BORDER_WIDTH,
 				width.toInt() - 2 * BORDER_WIDTH, SIZE - 2 * BORDER_WIDTH)
@@ -335,14 +372,40 @@ abstract class AbstractPushButtonSwitchView<T: AbstractSwitch<T>>(
 			context.g.fillRect(xInt, yInt, widthInt, heightInt)
 		}
 
-		private fun drawSignalBackground(context: DrawContext) {
+		private fun drawExecutionBorder(context: DrawContext) {
 			context.g.color = transparent.applyTo(Themes.get<AntaresTheme>().background.color.backgroundColor)
 			context.g.fillRect(xInt, yInt, widthInt, heightInt)
-			context.g.color = transparent.applyTo(Bit.of(model.isOn).color.foregroundColor)
-			context.g.fillRect(xInt + BORDER_WIDTH, yInt + BORDER_WIDTH,
-				widthInt - 2 * BORDER_WIDTH, heightInt - 2 * BORDER_WIDTH)
 		}
 
+		private fun drawExecutionBackground(context: DrawContext, color: Color) {
+            if (widthInt <= 2 * BORDER_WIDTH) return
+			context.g.color = color
+			context.g.fillRect(xInt + BORDER_WIDTH, yInt + BORDER_WIDTH,
+			widthInt - 2 * BORDER_WIDTH, heightInt - 2 * BORDER_WIDTH)
+		}
+
+		private fun drawSignalBackground(context: DrawContext) {
+			drawExecutionBorder(context)
+			drawExecutionBackground(context, transparent.applyTo(Bit.of(model.isOn).color.foregroundColor))
+		}
+
+        private fun drawIllumination(context: DrawContext, color: LightColor) {
+			drawExecutionBorder(context)
+			drawExecutionBackground(
+				context,
+				if (model.isOn) {
+                    color.onColor
+				} else {
+					PredefinedColorRepository.withIdentity(PredefinedColorIdentity.Gray)!!.color.backgroundColor
+				}
+			)
+			context.g.color = if (model.isOn) {
+                color.offColor
+			} else {
+				PredefinedColorRepository.withIdentity(PredefinedColorIdentity.Gray)!!.color.textColor
+			}
+			drawContent(context, true)
+		}
 
 		private fun drawContent(context: DrawContext, isExecution: Boolean) {
 			if (labelPosition == VerticeLabelPosition.INTERNAL) {
