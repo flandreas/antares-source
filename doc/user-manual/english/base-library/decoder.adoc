@@ -1,0 +1,42 @@
+= Decoder
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/decoder
+
+== Appearance
+
+image:user-manual/base-library/decoder.png[Two-bit Decoder, 165]
+
+== Behavior
+
+The Decoder sets the output selected by a binary number to 1 and all other outputs to 0.
+Outputs are numbered from `0` at the top.
+With the default two select bits, setting `S1` to 1 and `S0` to 0 selects output `2`.
+
+[cols="1,1,1,1,1,1,1",options="header"]
+|===
+|EN |S1 |S0 |0 |1 |2 |3
+|1 |0 |0 |1 |0 |0 |0
+|1 |0 |1 |0 |1 |0 |0
+|1 |1 |0 |0 |0 |1 |0
+|1 |1 |1 |0 |0 |0 |1
+|0 |Any |Any |0 |0 |0 |0
+|===
+
+== Pins
+
+S0, S1, …:: One-bit select inputs on the left, numbered from top to bottom. `S0` is the least significant bit.
+
+S:: When *Combine select bits* is on, a single bus on the left replaces the individual select inputs. Its width equals the number of select bits.
+
+EN:: Optional one-bit enable input at the bottom or top. By default, 1 enables the Decoder. With negative logic, 0 enables it.
+
+0, 1, …:: One-bit outputs on the right, numbered from top to bottom. When the Decoder is enabled, only the output whose number matches the select value is 1.
+
+== Properties
+
+Number of select bits:: Choose 1 to 6 bits for 2, 4, 8, 16, 32 or 64 outputs. `S0` is the least significant bit.
+Combine select bits:: Use a single bus `S` in place of the individual select pins.
+Use enable:: Turn this off to hide `EN` and keep the decoder enabled.
+Position of EN pin:: Place `EN` at the bottom (South, the default) or at the top (North).
+Enable logic:: Positive logic enables the decoder at 1, as shown above. Negative logic enables it at 0.
+Tri-state outputs:: When the decoder is disabled, all outputs become high impedance (`Z`) instead of 0.

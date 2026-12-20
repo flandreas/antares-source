@@ -27,6 +27,7 @@ import io.antarescircuit.antares.model.input.*
 import io.antarescircuit.antares.model.net.*
 import io.antarescircuit.antares.model.output.*
 import io.antarescircuit.antares.model.plexer.Multiplexer
+import io.antarescircuit.antares.model.codec.Decoder
 import io.antarescircuit.antares.model.plexer.Demultiplexer
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.port.SubCircuitPort
@@ -182,6 +183,7 @@ object AntaresModelModule : AbstractModule() {
 		typeMap.register("register", Register::class)
         typeMap.register("shiftRegister", ShiftRegister::class)
 		typeMap.register("multiplexer", Multiplexer::class)
+        typeMap.register("decoder", Decoder::class)
         typeMap.register("demultiplexer", Demultiplexer::class)
 
 		typeMap.register("truthTable", TruthTable::class)

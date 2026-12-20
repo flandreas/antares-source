@@ -132,6 +132,7 @@ These components are contained in the built-in library "Standard".
 
 === Codec
 
+* link:{{site.basedir}}/user-manual/english/base-library/decoder[Decoder]
 * 2-4 Decoder
 * 3-8 Decoder
 * 4-16 Decoder

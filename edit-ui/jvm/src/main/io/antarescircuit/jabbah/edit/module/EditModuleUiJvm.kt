@@ -96,7 +96,10 @@ object EditModuleUiJvm : AbstractModule() {
 				isOptional = (it as CommandPropertySwing<Long>).optional
 			)
 		}
-		registry.registerEditor(Direction::class.java, DirectionEditor::class.java)
+        registry.register(Direction::class.java) { property ->
+            val filter = (property as? AbstractReflectionPropertySwing<Direction>)?.filter
+            if (filter == null) DirectionEditor() else DirectionEditor(filter)
+        }
 		registry.register(Point2D::class.java) { property ->
 			Point2DEditor { (property as Point2DProperty).parseException = it }
 		}

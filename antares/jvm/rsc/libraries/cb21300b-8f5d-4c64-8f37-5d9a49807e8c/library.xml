@@ -135,6 +135,15 @@
             <baseLibraryElement _id='75' id='Counter'/>
           </items>
         </libraryFolder>
+        <libraryFolder _id='89'>
+          <name>
+            <translation lang='en' text='Codec'/>
+            <translation lang='de' text='Codec'/>
+          </name>
+          <items>
+            <baseLibraryElement _id='90' id='Decoder'/>
+          </items>
+        </libraryFolder>
         <libraryFolder _id='79'>
           <name>
             <translation lang='en' text='Flip-Flops'/>

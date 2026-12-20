@@ -26,13 +26,17 @@ import io.antarescircuit.antares.view.net.*
 import io.antarescircuit.antares.view.net.tunnel.TunnelView
 import io.antarescircuit.antares.view.net.tunnel.TunnelViewBeanInfo
 import io.antarescircuit.antares.view.output.*
+import io.antarescircuit.antares.view.codec.DecoderView
+import io.antarescircuit.antares.view.codec.DecoderViewBeanInfo
 import io.antarescircuit.antares.view.plexer.DemultiplexerView
 import io.antarescircuit.antares.view.plexer.DemultiplexerViewBeanInfo
 import io.antarescircuit.antares.view.plexer.MultiplexerView
 import io.antarescircuit.antares.view.plexer.MultiplexerViewBeanInfo
 import io.antarescircuit.jabbah.base.collection.toImmutableList
+import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.edit.*
 import io.antarescircuit.jabbah.edit.module.EditModule
+import io.antarescircuit.jabbah.edit.module.EditModuleUiJvm
 import io.antarescircuit.jabbah.edit.properties.AbstractBeanInfo
 import io.antarescircuit.jabbah.edit.properties.AbstractReflectionPropertySwing
 import io.antarescircuit.jabbah.edit.properties.CommandPropertySwing
@@ -49,6 +53,7 @@ import dev.mokkery.matcher.capture.capture
 import dev.mokkery.matcher.capture.get
 import dev.mokkery.mock
 import org.junit.Test
+import javax.swing.JComboBox
 import kotlin.test.Ignore
 import kotlin.test.assertEquals
 
@@ -100,6 +105,53 @@ class AntaresBeanInfoTest {
 				}
 			}
 	}
+
+    @Test
+    fun shouldKeepDecoderSelectPropertiesVisibleWhileConnected() {
+        val view = DecoderView()
+        try {
+            val info = DecoderViewBeanInfo()
+            val net = DigitalNet()
+            val port = view.model.selectPorts.first()
+            view.useEnablePort = false
+            net.connect(port)
+            val connected = info.getProperties(view, editor)
+            for (name in listOf("selectorBitsCount", "combineSelectBits")) {
+                assertEquals(false, connected.single { it.name == name }.isEditable)
+            }
+            assertEquals(true, connected.single { it.name == "useEnablePort" }.isEditable)
+            assertEquals(0, connected.count { it.name in listOf("enableDirection", "enableLogic", "triStateOutputs") })
+
+            net.unconnect(port)
+            val disconnected = info.getProperties(view, editor)
+            for (name in listOf("selectorBitsCount", "combineSelectBits")) {
+                assertEquals(true, disconnected.single { it.name == name }.isEditable)
+            }
+        } finally {
+            view.dispose()
+        }
+    }
+
+    @Test
+    fun shouldExposeDecoderSettingsAndLimitSelectWidth() {
+        val view = DecoderView()
+        try {
+            val info = DecoderViewBeanInfo()
+            readWrite(view, info)
+            val properties = info.getProperties(view, editor)
+            @Suppress("UNCHECKED_CAST")
+            val selector = properties.single { it.name == "selectorBitsCount" } as CommandPropertySwing<PortCount>
+            assertEquals((1..6).toList(), PortCount.entries.filter(selector.filter).map { it.count })
+            val direction = properties.single { it.name == "enableDirection" }
+            val combo = EditModuleUiJvm.propertyEditorRegistry.getEditor(direction).customEditor as JComboBox<*>
+            assertEquals(listOf(Direction.NORTH, Direction.SOUTH), (0 until combo.itemCount).map { combo.getItemAt(it) })
+            for (name in listOf("combineSelectBits", "useEnablePort", "enableLogic", "triStateOutputs")) {
+                assertEquals(1, properties.count { it.name == name })
+            }
+        } finally {
+            view.dispose()
+        }
+    }
 
     @Test
     fun shouldExposeDemultiplexerPropertiesAndHideUnusedEnableLogic() {
