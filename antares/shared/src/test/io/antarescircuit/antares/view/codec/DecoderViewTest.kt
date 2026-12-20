@@ -21,6 +21,8 @@ class DecoderViewTest {
         val view = DecoderView()
         try {
             val pin = view.getPortView(view.model.enable)!!
+            assertEquals(false, pin.visible)
+            view.useEnablePort = true
             assertEquals(Direction.SOUTH, pin.direction)
             assertEquals(view.bounds.maxY, pin.location.y)
             view.enableDirection = Direction.NORTH
@@ -29,6 +31,7 @@ class DecoderViewTest {
             val copy = StorableCloner.clone(view)
             try {
                 val north = copy.getPortView(copy.model.enable)!!
+                assertEquals(true, north.visible)
                 assertEquals(Direction.NORTH, north.direction)
                 assertEquals(Point2D(copy.bounds.minX + copy.width / 2, copy.bounds.minY), north.location)
             } finally {
@@ -45,6 +48,7 @@ class DecoderViewTest {
         val builder = TestCircuitBuilder("decoder")
         val view = builder.addVerticeView(DecoderView())
         val input = builder.addInput().apply { location = Point2D(-140, 210) }
+        view.useEnablePort = true
         val enable = view.model.enable
         view.enableLogic = Logic.NEGATIVE
         val wire = builder.connect(input, view, enable)

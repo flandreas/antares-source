@@ -4,13 +4,13 @@ include::../../page-variables.txt[]
 
 == Appearance
 
-image:user-manual/base-library/decoder.png[Two-bit Decoder, 165]
+image:user-manual/base-library/decoder.png[Two-bit Decoder with EN, 165]
 
 == Behavior
 
 The Decoder sets the output selected by a binary number to 1 and all other outputs to 0.
 Outputs are numbered from `0` at the top.
-With the default two select bits, setting `S1` to 1 and `S0` to 0 selects output `2`.
+With the default two select bits, setting `S1` to 1 and `S0` to 0 selects output `2`. The table below shows the behavior with *Use enable* turned on.
 
 [cols="1,1,1,1,1,1,1",options="header"]
 |===
@@ -36,7 +36,7 @@ EN:: Optional one-bit enable input at the bottom or top. By default, 1 enables t
 
 Number of select bits:: Choose 1 to 6 bits for 2, 4, 8, 16, 32 or 64 outputs. `S0` is the least significant bit.
 Combine select bits:: Use a single bus `S` in place of the individual select pins.
-Use enable:: Turn this off to hide `EN` and keep the decoder enabled.
+Use enable:: Turn this on to add `EN`. By default, the decoder is always enabled.
 Position of EN pin:: Place `EN` at the bottom (South, the default) or at the top (North).
 Enable logic:: Positive logic enables the decoder at 1, as shown above. Negative logic enables it at 0.
 Tri-state outputs:: When the decoder is disabled, all outputs become high impedance (`Z`) instead of 0.

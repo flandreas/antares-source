@@ -14,6 +14,7 @@ import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.jabbah.base.LongValueImpl
 import io.antarescircuit.jabbah.base.Translations
+import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.PortType.INPUT
@@ -53,7 +54,7 @@ class Decoder : CalculatingVertice(CALCULATOR) {
             }
         }
 
-    var useEnablePort = true
+    var useEnablePort = false
         set(value) {
             if (field != value) {
                 field = value
@@ -79,7 +80,10 @@ class Decoder : CalculatingVertice(CALCULATOR) {
             }
         }
 
-    val enable: DigitalPort = DigitalPortImpl(INPUT, "EN")
+    val enable: DigitalPort = DigitalPortImpl(
+        INPUT, "EN",
+        description = TranslatableText(Translations.getString("$BASE_KEY.enable.desc")),
+    )
     lateinit var selectPorts: List<DigitalPort>
         private set
     lateinit var outputPorts: List<DigitalPort>
@@ -98,13 +102,28 @@ class Decoder : CalculatingVertice(CALCULATOR) {
         removeLastPorts(1)
         val bits = selectorBitsCount.count
         selectPorts = if (combineSelectBits) {
-            listOf(DigitalPortImpl(INPUT, "S", bitWidth = BitWidth.of(bits)))
+            listOf(
+                DigitalPortImpl(
+                    INPUT, "S",
+                    description = TranslatableText(Translations.getString("$BASE_KEY.selectBus.desc")),
+                    bitWidth = BitWidth.of(bits),
+                ),
+            )
         } else {
-            List(bits) { DigitalPortImpl(INPUT, "S$it") }
+            List(bits) {
+                DigitalPortImpl(
+                    INPUT, "S$it",
+                    description = TranslatableText(Translations.getString("$BASE_KEY.selectBit.desc", it)),
+                )
+            }
         }
         selectPorts.forEach { addPort(it) }
         outputPorts = List(1 shl bits) {
-            DigitalPortImpl(OUTPUT, it.toString(), canBeUndefined = useEnablePort && triStateOutputs)
+            DigitalPortImpl(
+                OUTPUT, it.toString(),
+                description = TranslatableText(Translations.getString("$BASE_KEY.output.desc", it)),
+                canBeUndefined = useEnablePort && triStateOutputs,
+            )
         }
         outputPorts.forEach { addPort(it) }
         stateChanged()
@@ -158,7 +177,7 @@ class Decoder : CalculatingVertice(CALCULATOR) {
         super.write(writer)
         if (selectorBitsCount != TWO) writer.writeString("selectorBits", selectorBitsCount.customName)
         writer.writeNonDefaultBoolean("combineSelectBits", false, combineSelectBits)
-        writer.writeNonDefaultBoolean("useEnablePort", true, useEnablePort)
+        writer.writeNonDefaultBoolean("useEnablePort", false, useEnablePort)
         if (enableLogic != Logic.POSITIVE) writer.writeString("enableLogic", enableLogic.customName)
         writer.writeNonDefaultBoolean("triStateOutputs", false, triStateOutputs)
     }

@@ -27,7 +27,9 @@ import io.antarescircuit.antares.view.net.tunnel.TunnelView
 import io.antarescircuit.antares.view.net.tunnel.TunnelViewBeanInfo
 import io.antarescircuit.antares.view.output.*
 import io.antarescircuit.antares.view.codec.DecoderView
+import io.antarescircuit.antares.view.codec.PriorityEncoderView
 import io.antarescircuit.antares.view.codec.DecoderViewBeanInfo
+import io.antarescircuit.antares.view.codec.PriorityEncoderViewBeanInfo
 import io.antarescircuit.antares.view.plexer.DemultiplexerView
 import io.antarescircuit.antares.view.plexer.DemultiplexerViewBeanInfo
 import io.antarescircuit.antares.view.plexer.MultiplexerView
@@ -114,7 +116,6 @@ class AntaresBeanInfoTest {
             val info = DecoderViewBeanInfo()
             val net = DigitalNet()
             val port = view.model.selectPorts.first()
-            view.useEnablePort = false
             net.connect(port)
             val connected = info.getProperties(view, editor)
             for (name in listOf("selectorBitsCount", "combineSelectBits")) {
@@ -134,9 +135,40 @@ class AntaresBeanInfoTest {
     }
 
     @Test
+    fun shouldExposePriorityEncoderSettingsAndLimitInputWidth() {
+        val view = PriorityEncoderView()
+        try {
+            view.useEnablePort = true
+            val info = PriorityEncoderViewBeanInfo()
+            readWrite(view, info)
+            val properties = info.getProperties(view, editor)
+            @Suppress("UNCHECKED_CAST")
+            val input = properties.single { it.name == "inputBitsCount" } as CommandPropertySwing<PortCount>
+            assertEquals((1..16).toList(), PortCount.entries.filter(input.filter).map { it.count })
+            val direction = properties.single { it.name == "enableDirection" }
+            val combo = EditModuleUiJvm.propertyEditorRegistry.getEditor(direction).customEditor as JComboBox<*>
+            assertEquals(listOf(Direction.NORTH, Direction.SOUTH), (0 until combo.itemCount).map { combo.getItemAt(it) })
+            for (name in listOf("combineInputBits", "enableLogic")) {
+                assertEquals(1, properties.count { it.name == name })
+            }
+            val net = DigitalNet()
+            net.connect(view.model.enable)
+            assertEquals(false, info.getProperties(view, editor).single { it.name == "useEnablePort" }.isEditable)
+            net.unconnect(view.model.enable)
+            view.useEnablePort = false
+            val hidden = info.getProperties(view, editor)
+            assertEquals(true, hidden.single { it.name == "useEnablePort" }.isEditable)
+            assertEquals(0, hidden.count { it.name == "enableDirection" || it.name == "enableLogic" })
+        } finally {
+            view.dispose()
+        }
+    }
+
+    @Test
     fun shouldExposeDecoderSettingsAndLimitSelectWidth() {
         val view = DecoderView()
         try {
+            view.useEnablePort = true
             val info = DecoderViewBeanInfo()
             readWrite(view, info)
             val properties = info.getProperties(view, editor)

@@ -1,0 +1,40 @@
+= Priority Encoder
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/priority-encoder
+
+== Appearance
+
+image:user-manual/base-library/priority-encoder.png[Four-input Priority Encoder with EN hidden, 165]
+
+== Behavior
+
+The Priority Encoder (`PRI`) outputs the index of the highest set input bit on `O`.
+For example, when bits 3 and 1 are both set, bit 3 takes priority.
+Use `V` to distinguish a set bit 0 from an input with no bits set.
+
+With four inputs, *Use enable* turned on, and positive enable logic, the outputs are as follows.
+
+[cols="1,2,1,1",options="header"]
+|===
+|EN |Input (bits 3 to 0) |O |V
+|1 |1010 |11 |1
+|1 |0011 |01 |1
+|1 |0001 |00 |1
+|1 |0000 |00 |0
+|0 |Any |ZZ |0
+|===
+
+== Pins
+
+0, 1, …:: Data inputs on the left, numbered from top to bottom. Bit 0 is the least significant bit.
+EN:: Optional one-bit enable input.
+O:: Binary index on the upper right. Its width is the smallest number of bits needed to represent the largest index, with a minimum of one bit. When disabled, this output is undefined (high impedance).
+V:: Valid output on the lower right. It is 1 only when the encoder is enabled and at least one input bit is set.
+
+== Properties
+
+Number of input bits:: Choose 1 to 16 bits. The default is 4.
+Combine input bits:: Replace the individual pins with a single bus `I` of the selected width.
+Use enable:: Turn this on to add `EN`. By default, the encoder is always enabled.
+Enable logic:: Positive logic enables the encoder at 1 (default). Negative logic enables it at 0.
+Position of EN pin:: Place `EN` at the bottom (South, default) or top (North).

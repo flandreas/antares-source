@@ -142,6 +142,7 @@
           </name>
           <items>
             <baseLibraryElement _id='90' id='Decoder'/>
+            <baseLibraryElement _id='91' id='PriorityEncoder'/>
           </items>
         </libraryFolder>
         <libraryFolder _id='79'>

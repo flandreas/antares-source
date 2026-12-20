@@ -15,6 +15,7 @@ import io.antarescircuit.jabbah.io.StorableCloner
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DecoderExecutionTest {
 
@@ -25,6 +26,18 @@ class DecoderExecutionTest {
     fun configure() {
         AntaresTestRule.configure()
         handler = ForwardSignalHandler(CurrentSystemSpeedCategory(SystemSpeed()))
+    }
+
+    @Test
+    fun shouldDescribeEnableSelectorsAndOutputsInBothInputModes() {
+        with(Decoder()) {
+            for (combined in listOf(false, true)) {
+                combineSelectBits = combined
+                assertTrue(!enable.description.value.isNullOrBlank())
+                assertTrue(selectPorts.all { !it.description.value.isNullOrBlank() })
+                assertTrue(outputPorts.all { !it.description.value.isNullOrBlank() })
+            }
+        }
     }
 
     @Test
@@ -60,6 +73,7 @@ class DecoderExecutionTest {
         for (logic in Logic.entries) {
             for (triState in listOf(false, true)) {
                 with(Decoder()) {
+                    useEnablePort = true
                     enableLogic = logic
                     triStateOutputs = triState
                     executionInitialize(setup)
@@ -83,7 +97,7 @@ class DecoderExecutionTest {
         val original = Decoder().apply {
             selectorBitsCount = PortCount.SIX
             combineSelectBits = true
-            useEnablePort = false
+            assertEquals(false, useEnablePort)
             enableLogic = Logic.NEGATIVE
             triStateOutputs = true
         }

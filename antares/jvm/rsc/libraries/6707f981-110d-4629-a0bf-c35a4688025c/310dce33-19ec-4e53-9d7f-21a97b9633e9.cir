@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<metaGraph _id='0' manualContainer='true'>
+<metaGraph _id='0' dataVersion='2.5.0' manualContainer='true'>
   <graph>
     <graphStorable _id='1'>
       <model>
-        <graph _id='2' type='digital' startupTime='30'>
+        <graph _id='2' type='digital' calculatedDelay='20' startupTime='30'>
           <elements>
             <circuitInOut _id='3' id='1' name='I0' type='input' bitWidth='1'/>
             <circuitInOut _id='4' id='2' name='I1' type='input' bitWidth='1'/>
@@ -54,22 +54,22 @@
             <netView _id='23' modelId='15' style='line'/>
           </netViews>
           <components>
-            <circuitInOutView _id='24' id='1' rot='0' filled='true' stroked='true' modelId='3' orientation='east' representation='binary'>
+            <circuitInOutView _id='24' id='1' filled='true' stroked='true' modelId='3' orientation='east' representation='binary'>
               <location>
                 <point x='-252.0' y='-98.0'/>
               </location>
             </circuitInOutView>
-            <circuitInOutView _id='25' id='2' rot='0' filled='true' stroked='true' modelId='4' orientation='east' representation='binary'>
+            <circuitInOutView _id='25' id='2' filled='true' stroked='true' modelId='4' orientation='east' representation='binary'>
               <location>
                 <point x='-252.0' y='-189.0'/>
               </location>
             </circuitInOutView>
-            <circuitInOutView _id='26' id='14' rot='0' filled='true' stroked='true' modelId='5' orientation='east' representation='binary'>
+            <circuitInOutView _id='26' id='14' filled='true' stroked='true' modelId='5' orientation='east' representation='binary'>
               <location>
                 <point x='-35.0' y='-189.0'/>
               </location>
             </circuitInOutView>
-            <circuitInOutView _id='27' id='15' rot='0' filled='true' stroked='true' modelId='6' orientation='east' representation='binary'>
+            <circuitInOutView _id='27' id='15' filled='true' stroked='true' modelId='6' orientation='east' representation='binary'>
               <location>
                 <point x='-35.0' y='-112.0'/>
               </location>
@@ -156,6 +156,7 @@
           </desc>
           <name>
             <translation lang='en' text='2-1 Priority Encoder'/>
+            <translation lang='de' text='2-1 Priority-Kodierer'/>
           </name>
           <ports>
             <subCircuitPort _id='40' portId='1' name='I0' logic='positive' bitWidth='1' trigger='level' type='input' representation='binary'/>
