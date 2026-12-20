@@ -676,41 +676,57 @@
           </name>
           <items>
             <baseLibraryElement _id='166' id='Counter' type='digital'/>
-            <containerLibraryElement _id='167' uuid='a3990de2-dd5b-481e-ae95-2c77c12e0f87' type='digital'>
+            <libraryFolder _id='167'>
               <name>
-                <translation lang='de' text='Counter n Bit'/>
+                <translation lang='de' text='Aus Gattern gebildet'/>
+                <translation lang='en' text='Built from gates'/>
               </name>
-            </containerLibraryElement>
-            <containerLibraryElement _id='168' uuid='2be67615-ff7b-4f4b-a2e1-3fd9ff1d1d97' type='digital'>
+              <items>
+                <containerLibraryElement _id='168' uuid='2be67615-ff7b-4f4b-a2e1-3fd9ff1d1d97' type='digital'>
+                  <name>
+                    <translation lang='en' text='Sync. Forward Counter 3 Bit'/>
+                    <translation lang='de' text='Synch. Vorwärtszähler 3-Bit'/>
+                  </name>
+                </containerLibraryElement>
+                <containerLibraryElement _id='169' uuid='380a6b70-ca2f-4983-8a45-d2c4de03c7f4' type='digital'>
+                  <name>
+                    <translation lang='en' text='Sync. BCD Counter'/>
+                    <translation lang='de' text='Synch. BCD-Zähler'/>
+                  </name>
+                </containerLibraryElement>
+                <containerLibraryElement _id='170' uuid='0a2995f4-af04-4830-b141-76de188e2e34' type='digital'>
+                  <name>
+                    <translation lang='en' text='Frequency Divider 1:16'/>
+                    <translation lang='de' text='Frequenzteiler 1:16'/>
+                  </name>
+                </containerLibraryElement>
+                <containerLibraryElement _id='171' uuid='7de920b3-7694-4f03-a1e6-f44ff92475ec' type='digital'>
+                  <name>
+                    <translation lang='de' text='Binärzähler 4-Bit mit Load\/Reset'/>
+                    <translation lang='en' text='Binary Counter 4 Bit sync. LD\/CLR'/>
+                  </name>
+                </containerLibraryElement>
+                <containerLibraryElement _id='172' uuid='33baa406-9834-416c-a6d5-62b4173991b4' type='digital'>
+                  <name>
+                    <translation lang='de' text='BCD-Zähler mit async. !(CLR)'/>
+                    <translation lang='en' text='BCD counter with async. !(CLR)'/>
+                  </name>
+                </containerLibraryElement>
+              </items>
+            </libraryFolder>
+            <libraryFolder _id='173'>
               <name>
-                <translation lang='en' text='Sync. Forward Counter 3 Bit'/>
-                <translation lang='de' text='Synch. Vorwärtszähler 3-Bit'/>
+                <translation lang='de' text='Veraltet'/>
+                <translation lang='en' text='Deprecated'/>
               </name>
-            </containerLibraryElement>
-            <containerLibraryElement _id='169' uuid='380a6b70-ca2f-4983-8a45-d2c4de03c7f4' type='digital'>
-              <name>
-                <translation lang='en' text='Sync. BCD Counter'/>
-                <translation lang='de' text='Synch. BCD-Zähler'/>
-              </name>
-            </containerLibraryElement>
-            <containerLibraryElement _id='170' uuid='0a2995f4-af04-4830-b141-76de188e2e34' type='digital'>
-              <name>
-                <translation lang='en' text='Frequency Divider 1:16'/>
-                <translation lang='de' text='Frequenzteiler 1:16'/>
-              </name>
-            </containerLibraryElement>
-            <containerLibraryElement _id='171' uuid='7de920b3-7694-4f03-a1e6-f44ff92475ec' type='digital'>
-              <name>
-                <translation lang='de' text='Binärzähler 4-Bit mit Load\/Reset'/>
-                <translation lang='en' text='Binary Counter 4 Bit sync. LD\/CLR'/>
-              </name>
-            </containerLibraryElement>
-            <containerLibraryElement _id='172' uuid='33baa406-9834-416c-a6d5-62b4173991b4' type='digital'>
-              <name>
-                <translation lang='de' text='BCD-Zähler mit async. !(CLR)'/>
-                <translation lang='en' text='BCD counter with async. !(CLR)'/>
-              </name>
-            </containerLibraryElement>
+              <items>
+                <containerLibraryElement _id='174' uuid='a3990de2-dd5b-481e-ae95-2c77c12e0f87' type='digital'>
+                  <name>
+                    <translation lang='de' text='Counter n Bit'/>
+                  </name>
+                </containerLibraryElement>
+              </items>
+            </libraryFolder>
           </items>
         </libraryFolder>
       </items>
