@@ -10,6 +10,7 @@ import io.antarescircuit.jabbah.animation.AnimationTask
 import io.antarescircuit.jabbah.animation.AnimationTaskAdapter
 import io.antarescircuit.jabbah.base.event.EventBus
 import io.antarescircuit.jabbah.base.event.KeyEvent
+import io.antarescircuit.jabbah.base.event.Modifier
 import io.antarescircuit.jabbah.base.event.PropertyChangeListener
 import io.antarescircuit.jabbah.base.geom.Dimension2D
 import io.antarescircuit.jabbah.base.geom.Direction
@@ -317,7 +318,10 @@ class DigitalCircuitInOutView(
 	/** Consumes a key the user pressed during simulation while this [DigitalCircuitInOutView] has focus.*/
 	fun consumeKey(key: Int, contextHolder: GraphApplicationContextHolder, keyEvent: KeyEvent? = null, skipAnimation: Boolean = false) {
 		invalidate()
-		if (keyEvent != null && keyEvent.modifiers != 0) {
+        val character = keyEvent?.keyChar ?: key.toChar()
+        val signKey = signalRepresentation == DigitalSignalRepresentation.SIGNED &&
+            (character == '-' || character == '+')
+        if (keyEvent != null && keyEvent.modifiers != 0 && !(signKey && keyEvent.modifiers == Modifier.Shift.mask)) {
 			// Ignore everything that should be handled by MenuItem accelerators
 		} else if (key == KeyEvent.VK_ESCAPE) {
 			hideKeyboard()
@@ -340,11 +344,14 @@ class DigitalCircuitInOutView(
 				contextHolder)
 		} else {
 			if (checkTopLevelKey()) {
-				val keyChar = if (key >= KeyEvent.VK_NUMPAD_0 && key <= KeyEvent.VK_NUMPAD_9) {
-					(KeyEvent.VK_0 + (key - KeyEvent.VK_NUMPAD_0)).toChar()
-				} else {
-					key.toChar()
-				}
+                val keyChar = when {
+                    signKey -> {
+                        numberView!!.setFocusTo(numberView!!.digitCount - 1)
+                        character
+                    }
+                    key in KeyEvent.VK_NUMPAD_0..KeyEvent.VK_NUMPAD_9 -> (KeyEvent.VK_0 + key - KeyEvent.VK_NUMPAD_0).toChar()
+                    else -> key.toChar()
+                }
 				consumeSignal(
 					signalRepresentation.digitToWord(BitWidth.of(signalRepresentation.bitCount), keyChar),
 					contextHolder,
@@ -401,7 +408,7 @@ class DigitalCircuitInOutView(
 		val digitIndex = getDigitIndexAt(context.x, context.y)
 		if (digitIndex != null) {
 			if (signalRepresentation == DigitalSignalRepresentation.BINARY || bitWidth === BitWidth.BW_1) {
-				model.toggleBit(digitIndex, undefine, context.signalHandler)
+                model.toggleBit(if (bitWidth.width == 1) 0 else digitIndex, undefine, context.signalHandler)
 			} else {
 				if (context.view is DrawingView<*,*>) {
 					context.mouseEvent?.consumeEvent()

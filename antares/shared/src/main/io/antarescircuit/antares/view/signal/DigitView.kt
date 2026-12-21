@@ -51,11 +51,7 @@ class DigitView(
 
     /** The [DigitalSignal] whose digit at [index] is displayed by this [DigitView]. */
     var signalDigit: DigitalSignal = DigitalSignalFactory.of(false)
-        private set(value) {
-            field = value
-            label.text = representation.represent(field)
-            invalidate()
-        }
+        private set
 
     init {
         setBounds(x, y, WIDTH.toDouble(), HEIGHT.toDouble())
@@ -161,5 +157,12 @@ class DigitView(
 
     fun setSignal(signal: DigitalSignal) {
         signalDigit = representation.signalAt(signal, index)
+        label.text = when {
+            representation != DigitalSignalRepresentation.SIGNED -> representation.represent(signalDigit)
+            index == representation.digitCount(signal.bitWidth) - 1 && signalDigit.toLong() != null ->
+                if (signalDigit.isZero) "+" else "-"
+            else -> signalDigit.decimalString
+        }
+        invalidate()
     }
 }

@@ -21,6 +21,57 @@ class DigitalSignalRepresentationTest {
 		BaseModule.require()
 	}
 
+    @Test
+    fun shouldInterpretTwosComplementAtEverySignalWidth() {
+        for (width in BitWidth.PREDEFINED) {
+            val sign = 1UL shl (width.width - 1)
+            assertEquals("0", SIGNED.represent(of(width, 0UL)))
+            assertEquals((sign - 1UL).toString(), SIGNED.represent(of(width, sign - 1UL)))
+            assertEquals("-$sign", SIGNED.represent(of(width, sign)))
+            assertEquals("-1", SIGNED.represent(of(width, width.maxValue)))
+            assertEquals("-$sign".length, SIGNED.digitCount(width))
+        }
+        assertEquals("-1", SIGNED.represent(ULong.MAX_VALUE))
+        assertEquals("255", DECIMAL.represent(of(BW_8, 255UL)))
+        assertEquals(SIGNED, DigitalSignalRepresentation.withName("signed"))
+    }
+
+    @Test
+    fun shouldPreserveNonNumericSignalsInSignedDecimal() {
+        for (signal in listOf(DigitalSignalFactory.undefined(BW_8), DigitalSignalFactory.error(BW_8))) {
+            assertEquals(DECIMAL.represent(signal), SIGNED.represent(signal))
+            assertEquals(DECIMAL.signalAt(signal, 0), SIGNED.signalAt(signal, 0))
+        }
+    }
+
+    @Test
+    fun shouldReadAndEditSignedMagnitudeDigitsWithinRange() {
+        val minimum = of(BW_8, 128UL)
+        assertEquals(of(BW_4, 1UL), SIGNED.signalAt(minimum, 3))
+        assertEquals(of(BW_4, 8L), SIGNED.signalAt(minimum, 0))
+        assertEquals(of(BW_8, 129UL), SIGNED.withDigit(minimum, of(BW_4, 7L), 0))
+        assertNull(SIGNED.withDigit(minimum, of(BW_4, 9L), 0))
+        assertNull(SIGNED.withDigit(of(BW_8, 127UL), of(BW_4, 8L), 0))
+        assertEquals(of(BW_8, 247UL), SIGNED.withDigit(of(BW_8, 9UL), of(true), 3))
+        val minimum64 = of(BitWidth.of(64), 1UL shl 63)
+        assertEquals(of(BW_4, 8L), SIGNED.signalAt(minimum64, 0))
+        assertEquals(minimum64, SIGNED.withDigit(minimum64, of(BW_4, 8L), 0))
+    }
+
+	@Test
+	fun shouldRepresentSignedDecimal() {
+		assertEquals("0", SIGNED.represent(of(BW_4, 0)))
+		assertEquals("1", SIGNED.represent(of(BW_4, 1)))
+		// ...
+		assertEquals("7", SIGNED.represent(of(BW_4, 7)))
+		assertEquals("-8", SIGNED.represent(of(BW_4, 8)))
+		assertEquals("-7", SIGNED.represent(of(BW_4, 9)))
+		assertEquals("-6", SIGNED.represent(of(BW_4, 10)))
+		// ...
+		assertEquals("-2", SIGNED.represent(of(BW_4, 14)))
+		assertEquals("-1", SIGNED.represent(of(BW_4, 15)))
+	}
+
 	@Test
 	fun shouldRetrieveBinarySignalAt() {
 		assertEquals(of(BW_1, 0L), BINARY.signalAt(of(BW_8, 0L), 0))

@@ -300,19 +300,20 @@ class DigitalPortView(
 
 	/** ---- [DigitalKeyboard.Target] */
 
-	override fun consumeKey(key: Int, contextHolder: GraphApplicationContextHolder) {
-		signalRepresentation.digitToWord(BitWidth.of(signalRepresentation.bitCount), key.toChar())?.let { signal ->
-			val newSignal = digitalPort.getIncomingSignal()?.let { incomingSignal ->
-				signalRepresentation.withDigit(incomingSignal, signal, keyboardDigitIndex)
-			}  ?: signal
-			digitalPort.setIncomingSignal(newSignal, contextHolder.scheduler)
-			if (keyboardDigitIndex == 0) {
-				keyboardDigitIndex = signalRepresentation.digitCount(digitalPort.bitWidth) - 1
-			} else {
-				keyboardDigitIndex -= 1
-			}
-		}
-	}
+    override fun consumeKey(key: Int, contextHolder: GraphApplicationContextHolder) {
+        val digit = signalRepresentation.digitToWord(BitWidth.of(signalRepresentation.bitCount), key.toChar()) ?: return
+        val incoming = digitalPort.getIncomingSignal() ?: DigitalSignalFactory.falseValue(digitalPort.bitWidth)
+        if (signalRepresentation == DigitalSignalRepresentation.SIGNED && (key == '-'.code || key == '+'.code)) {
+            keyboardDigitIndex = signalRepresentation.digitCount(digitalPort.bitWidth) - 1
+        }
+        val newSignal = signalRepresentation.withDigit(incoming, digit, keyboardDigitIndex) ?: return
+        digitalPort.setIncomingSignal(newSignal, contextHolder.scheduler)
+        if (keyboardDigitIndex == 0) {
+            keyboardDigitIndex = signalRepresentation.digitCount(digitalPort.bitWidth) - 1
+        } else {
+            keyboardDigitIndex -= 1
+        }
+    }
 
 	override fun clear(contextHolder: GraphApplicationContextHolder) {
 		digitalPort.setIncomingSignal(DigitalSignalFactory.of(digitalPort.bitWidth, 0L), contextHolder.scheduler)

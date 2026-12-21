@@ -35,6 +35,25 @@ import kotlin.test.assertTrue
 
 class CounterViewRenderingTest {
 
+    @Test
+    fun shouldShowIndividualBitsAlongsideTheSignedCount() {
+        SwingUtilities.invokeAndWait {
+            AntaresTestRule.configure()
+            val originalNotation = CurrentDigitalSignalNotation.notation
+            val view = CounterView(model = Counter(BitWidth.BW_4, BranchCount.BC_4))
+            try {
+                CurrentDigitalSignalNotation.notation = DigitalSignalNotation.BASE_SUBSCRIPT
+                view.signalRepresentation = DigitalSignalRepresentation.SIGNED
+                loadValue(view, 0b1010UL)
+                val rendered = renderDataValues(view, ApplicationMode.EXECUTE, expectedCount = "-6₁₀")
+                assertEquals(listOf("0", "1", "0", "1"), rendered.second)
+            } finally {
+                view.dispose()
+                CurrentDigitalSignalNotation.notation = originalNotation
+            }
+        }
+    }
+
 	@Test
 	fun shouldRenderCurrentOutputOfEachDataBlockOnlyDuringSimulation() {
 		SwingUtilities.invokeAndWait {
@@ -173,7 +192,11 @@ class CounterViewRenderingTest {
 
 	private data class RenderedText(val text: String, val center: Point2D, val color: SignalColor)
 
-	private fun renderDataValues(view: CounterView, mode: ApplicationMode): Pair<BufferedImage, List<String>> {
+    private fun renderDataValues(
+        view: CounterView,
+        mode: ApplicationMode,
+        expectedCount: String? = null,
+    ): Pair<BufferedImage, List<String>> {
 		val image = BufferedImage(280, 480, BufferedImage.TYPE_INT_RGB)
 		val graphics = image.createGraphics()
 		val drawnText = mutableListOf<RenderedText>()
@@ -223,6 +246,7 @@ class CounterViewRenderingTest {
 				val controlText = drawnText.single {
 					abs(it.center.x - expectedX) < 3 && it.center.y > (view.location.y - 42) * 1.5 && it.center.y < (view.location.y - 14) * 1.5
 				}
+                if (expectedCount != null) assertEquals(expectedCount, controlText.text)
 				assertValueBox(controlText, DigitalSignalFactory.of(view.model.bitWidth, view.model.value).color, view.width - 28)
 			}
 			return image to values

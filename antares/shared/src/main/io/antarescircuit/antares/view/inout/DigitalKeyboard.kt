@@ -69,9 +69,7 @@ object DigitalKeyboard : ActorViewContainer<Drawable>(useLocation = true), Focus
 
 	private val quitHandler = QuitHandler()
 
-	init {
-		buildHexadecimalUI()
-	}
+    private var signedLayout: Boolean? = null
 
 	fun show(
 		target: Target,
@@ -148,25 +146,30 @@ object DigitalKeyboard : ActorViewContainer<Drawable>(useLocation = true), Focus
 
 	/** ---- [DigitalKeyboard] */
 
-	private fun buildHexadecimalUI() {
+    private fun buildKeyboard(signed: Boolean) {
+        clear()
+        digitButtons.clear()
+        signedLayout = signed
 		var x = MARGIN + PADDING
 		var y = MARGIN + PADDING
-		for (i in 1..18) {
+        for (i in BitOperation.HEX_CHAR.indices) {
+            val sign = if (signed && i == 10) '-' else if (signed && i == 11) '+' else null
+            val key = sign?.code ?: BitOperation.HEX_KEY[i]
 			val button = ActorDrawableButton<EditInputEventContext>(
 				location = Point2D(x, y),
 				styleType = styleType,
 				renderer = TextDrawableButtonRenderer(
-					text = BitOperation.HEX_CHAR[i - 1].toString(),
+                    text = (sign ?: BitOperation.HEX_CHAR[i]).toString(),
 					dimension = Dimension2D(BUTTON_SIZE, BUTTON_SIZE),
 					style = styleProvider.getStyle(styleType)),
-				actorAction = { buttonClickHandler(BitOperation.HEX_KEY[i - 1]) },
+                actorAction = { buttonClickHandler(key) },
 				round = true
 			)
 			digitButtons.add(button)
 			add(button)
 
 			x += BUTTON_SIZE + BUTTON_GAP
-			if (i.mod(4) == 0) {
+            if ((i + 1) % 4 == 0) {
 				x = MARGIN + PADDING
 				y += BUTTON_SIZE + BUTTON_GAP
 			}
@@ -185,11 +188,14 @@ object DigitalKeyboard : ActorViewContainer<Drawable>(useLocation = true), Focus
 	}
 
 	private fun updateUI() {
-		digitButtons.forEachIndexed { index, button ->
+        val signed = target!!.signalRepresentation == DigitalSignalRepresentation.SIGNED
+        if (signedLayout != signed) buildKeyboard(signed)
+        digitButtons.forEachIndexed { index, button ->
 			button.enabled = when (target!!.signalRepresentation) {
 				DigitalSignalRepresentation.BINARY -> index < 2 || index >= 16
 				DigitalSignalRepresentation.OCTAL -> index < 8 || index >= 16
-				DigitalSignalRepresentation.DECIMAL -> index < 10 || index >= 16
+                DigitalSignalRepresentation.DECIMAL -> index < 10 || index >= 16
+                DigitalSignalRepresentation.SIGNED -> index < 12 || index >= 16
 				DigitalSignalRepresentation.HEXADECIMAL -> true
 				else -> false
 			}

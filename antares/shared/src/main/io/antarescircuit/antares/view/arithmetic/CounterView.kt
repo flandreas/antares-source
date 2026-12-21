@@ -408,21 +408,33 @@ class CounterView(
 		var y = -hInt(2)
 		context.g.stroke = stroke
 		val showValues = context.castedAppContext<GraphApplicationContext>()!!.showNetState
-		repeat(model.branchCount.count) { index ->
+        val dataRepresentation = if (model.dataElementBitWidth.width == 1) {
+            DigitalSignalRepresentation.BINARY
+        } else {
+            signalRepresentation
+        }
+        repeat(model.branchCount.count) { index ->
 			context.g.color = backgroundColor
 			context.g.fillRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
 			context.g.color = foregroundColor
 			context.g.drawRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
 			if (showValues) {
 				dataValueLabel.location = Point2D(LENGTH + w(WIDTH) / 2, y + h(DATA_ELEMENT_HEIGHT) / 2)
-				drawSignalValue(context, dataValueLabel, model.getDataOutput(index).getOutgoingSignal()!!, w(WIDTH) - w(6))
+                val signal = model.getDataOutput(index).getOutgoingSignal()!!
+                drawSignalValue(context, dataValueLabel, signal, w(WIDTH) - w(6), dataRepresentation)
 			}
 			y += h(DATA_ELEMENT_HEIGHT).toInt()
 		}
 	}
 
-	private fun drawSignalValue(context: DrawContext, label: Label, signal: DigitalSignal, maxWidth: Double) {
-		label.text = CurrentDigitalSignalNotation.notation.notate(signal, signalRepresentation)
+    private fun drawSignalValue(
+        context: DrawContext,
+        label: Label,
+        signal: DigitalSignal,
+        maxWidth: Double,
+        representation: DigitalSignalRepresentation = signalRepresentation,
+    ) {
+        label.text = CurrentDigitalSignalNotation.notation.notate(signal, representation)
 		label.font = font
 		val maxHeight = h(DATA_ELEMENT_HEIGHT) - 2 * VALUE_BLOCK_INSET
 		while (label.font.size > 1 &&

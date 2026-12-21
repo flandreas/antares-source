@@ -8,6 +8,13 @@ class DigitalSignalNotationTest {
 
 	private val value = DigitalSignalFactory.of(BitWidth.BW_8, 17)
 
+    @Test
+    fun shouldUseDecimalNotationForSignedValues() {
+        assertEquals("0d17", DigitalSignalNotation.PREFIX.notate(value, SIGNED))
+        assertEquals("17d", DigitalSignalNotation.SUFFIX.notate(value, SIGNED))
+        assertEquals("17D", DigitalSignalNotation.SUFFIX_UPPERCASE.notate(value, SIGNED))
+    }
+
 	@Test
 	fun shouldNotateWithPrefix() {
 		assertEquals("0b10001", DigitalSignalNotation.PREFIX.notate(value, BINARY))

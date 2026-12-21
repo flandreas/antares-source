@@ -4,6 +4,9 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.capture.Capture
+import dev.mokkery.matcher.capture.capture
+import dev.mokkery.matcher.capture.get
 import dev.mokkery.mock
 import io.antarescircuit.antares.AntaresTestRule
 import io.antarescircuit.antares.TestCircuitBuilder
@@ -13,12 +16,15 @@ import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.antares.model.signal.DigitalSignalRepresentation
 import io.antarescircuit.jabbah.base.event.KeyEvent
+import io.antarescircuit.jabbah.base.event.KeyEventImpl
+import io.antarescircuit.jabbah.base.event.KeyEventType
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
 import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.edit.model.text.TranslatableText
 import io.antarescircuit.jabbah.execution.SignalHandler
+import io.antarescircuit.jabbah.execution.actor.ActorData
 import io.antarescircuit.jabbah.graph.GraphApplicationContextHolder
 import io.antarescircuit.jabbah.graph.library.LibraryImpl
 import io.antarescircuit.jabbah.graph.library.LibraryModule
@@ -188,6 +194,32 @@ class CircuitInOutViewTest {
 		input.focusGained()
 		input.consumeKey(KeyEvent.VK_Z, GraphApplicationContextHolder(mock(MockMode.autofill)), skipAnimation = true)
 	}
+
+    @Test
+    fun shouldEnterNegativeSignedDecimalsWithTheSameDigitColors() {
+        val input = DigitalCircuitInOutView(model = DigitalCircuitInOutImpl(bitWidth = BitWidth.BW_8))
+        input.signalRepresentation = DigitalSignalRepresentation.SIGNED
+        input.focusGained()
+        val context = GraphApplicationContextHolder(mock(MockMode.autofill))
+        assertEquals(input.getDigitSignal(0).color, input.getDigitSignal(3).color)
+
+        fun enter(key: Int, event: KeyEvent? = null) {
+            val data = Capture.slot<ActorData>()
+            every { context.scheduler.requestActingAfter(input.model, any(), capture(data)) } returns Unit
+            input.consumeKey(key, context, event, skipAnimation = true)
+            input.model.act(signalHandler, data.get())
+        }
+
+        enter(109, KeyEventImpl(KeyEventType.PRESSED, key = 109, keyChar = '-'))
+        enter(KeyEvent.VK_0)
+        enter(KeyEvent.VK_4)
+        enter(KeyEvent.VK_2)
+        assertEquals(DigitalSignalFactory.of(BitWidth.BW_8, 214UL), input.model.signal)
+        enter('+'.code)
+        assertEquals(DigitalSignalFactory.of(BitWidth.BW_8, 42UL), input.model.signal)
+        enter('-'.code)
+        assertEquals(DigitalSignalFactory.of(BitWidth.BW_8, 214UL), input.model.signal)
+    }
 
 	@Test
 	fun shouldClearByUser() {
