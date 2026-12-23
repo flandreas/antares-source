@@ -36,8 +36,7 @@ object GraphPortName {
 			return name
 		}
 		val structure = createStructure(name)
-		// A name without number counts as the first one, e.g. "I" is followed by "I2"
-		var count = if (structure.number < 0) 1 else structure.number
+        var count = structure.effectiveNumber
 		var newName: String
 		do {
 			count++
@@ -46,33 +45,54 @@ object GraphPortName {
 		return newName
 	}
 
-	/**
-	 * Shifts the trailing numbers of the pasted [graphPorts] that clash with names in [graph] by a common
-	 * offset per stem, so that a pasted group keeps its relative order, e.g. pasting D0, D1 into a [graph]
-	 * containing D0..D3 yields D4, D5. Clashes that cannot be resolved this way are left to [createPastedName].
-	 */
-	fun renumberPasted(graphPorts: List<GraphPort<*>>, graph: Graph) {
-		val existingStructures = graph.graphPorts.mapNotNull { it.name }.map { createStructure(it) }
+    // A bare name counts as the first one, e.g. "I" is followed by "I2".
+    private val GraphPortNameStructure.effectiveNumber: Int
+        get() = if (number < 0) 1 else number
 
-		graphPorts
-			.mapNotNull { port -> port.name?.let { port to createStructure(it) } }
-			.filter { (_, structure) -> structure.number >= 0 }
-			.groupBy { (_, structure) -> structure.text }
-			.forEach { (stem, group) ->
-				if (group.none { (port, _) -> isTaken(port.name!!, graph) }) {
-					return@forEach
-				}
-				val maxExisting = existingStructures.filter { it.text == stem }.maxOfOrNull { it.number }
-					?: return@forEach
-				val delta = maxExisting - group.minOf { (_, structure) -> structure.number } + 1
-				val newNames = group.map { (port, structure) -> port to "$stem${structure.number + delta}" }
-				val distinct = newNames.map { it.second }.toSet().size == newNames.size
-				// All ports of the group are renamed, so their original names cannot clash
-				if (distinct && newNames.none { (_, name) -> isTaken(name, graph) }) {
-					newNames.forEach { (port, name) -> port.name = name }
-				}
-			}
-	}
+    /**
+     * Shift each conflicting group by a common offset, e.g. duplicating I and I2 yields I3 and I4.
+     * Plan all names before changing ports, since the clipboard graph also enforces uniqueness.
+     */
+    fun renumberPasted(graphPorts: List<GraphPort<*>>, graph: Graph) {
+        if (graphPorts.isEmpty()) return
+
+        val existing = graph.graphPorts.mapNotNull { it.name }.toSet()
+        val reserved = graphPorts.mapNotNull { it.name }.toMutableSet()
+        val changes = mutableListOf<Pair<GraphPort<*>, String>>()
+        fun isTaken(name: String) = name in existing || graph.parameterDefinitions.contains(name)
+
+        val groups = graphPorts.mapNotNull { port -> port.name?.let { port to createStructure(it) } }
+            .groupBy { (_, structure) -> structure.text }
+        val existingByStem = existing.map { createStructure(it) }.groupBy { it.text }
+        for ((stem, group) in groups) {
+            if (group.none { (port, _) -> isTaken(port.name!!) }) continue
+
+            // Rename larger suffixes first to free names needed by smaller ones.
+            val ordered = group.sortedByDescending { it.second.effectiveNumber }
+            val maxExisting = existingByStem[stem]?.maxOfOrNull { it.effectiveNumber }
+            // A lone bare name keeps the first free suffix, even when there are gaps.
+            if (maxExisting != null && group.any { it.second.number >= 0 }) {
+                val delta = maxExisting - ordered.last().second.effectiveNumber + 1
+                val shifted = ordered.map { (port, structure) -> port to "$stem${structure.effectiveNumber + delta}" }
+                val names = shifted.map { it.second }.toSet()
+                if (delta > 0 && names.size == group.size && names.none { isTaken(it) }) {
+                    changes.addAll(shifted)
+                    reserved.addAll(names)
+                    continue
+                }
+            }
+
+            // A common shift can collide with a parameter or map both I and I1 to the same name.
+            for ((port, _) in ordered) {
+                val original = port.name!!
+                if (!isTaken(original)) continue
+                val name = createUniqueName(original) { isTaken(it) || it in reserved }
+                reserved.add(name)
+                changes.add(port to name)
+            }
+        }
+        changes.forEach { (port, name) -> port.name = name }
+    }
 
 	/** Splits [name] into its text and its trailing number, which is -1 if there is none. */
 	fun createStructure(name: String): GraphPortNameStructure {

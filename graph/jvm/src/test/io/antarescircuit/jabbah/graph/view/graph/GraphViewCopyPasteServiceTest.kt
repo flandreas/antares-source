@@ -155,6 +155,33 @@ class GraphViewCopyPasteServiceTest {
 		assertEquals("Test3", newInput.model.name)
 	}
 
+    @Test
+    fun shouldDuplicateUnnumberedAndNumberedInputsInEitherDrawingOrder() {
+        val expected = mapOf("I" to "I3", "I2" to "I4")
+        assertEquals(expected, duplicateInputs("I", "I2"))
+        assertEquals(expected, duplicateInputs("I2", "I"))
+    }
+
+    @Test
+    fun shouldReserveDistinctNamesWhenBareAndExplicitFirstInputsOverlap() {
+        assertEquals(setOf("I2", "I3"), duplicateInputs("I", "I1").values.toSet())
+    }
+
+    private fun duplicateInputs(vararg names: String): Map<String, String> {
+        val builder = GraphViewBuilder<Boolean>()
+        val view = DrawingViewMockBuilder().withDrawing(builder.graphView)
+        val inputs = names.map { name ->
+            builder.add(TestGraphPortView.input<Boolean>(name)).also { it.model.description = Description(name) }
+        }
+        val contents = service.copy(inputs.map { it.id }, builder.graphView)
+        val pasteInfo = service.paste(contents, view.build(), Point2D(10, 10))
+
+        return pasteInfo.componentIds.associate { id ->
+            val model = (builder.graphView.getWithId(id) as TestGraphPortView<*>).model
+            model.description.value!! to model.name!!
+        }
+    }
+
 	@Test
 	fun shouldRenumberPastedGraphPortsInOrder() {
 		val builder = GraphViewBuilder<Boolean>()
