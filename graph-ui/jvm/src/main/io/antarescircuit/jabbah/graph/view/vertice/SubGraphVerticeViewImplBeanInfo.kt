@@ -46,8 +46,9 @@ class SubGraphVerticeViewImplBeanInfo : AbstractComponentBeanInfo<SubGraphVertic
 		}
 
 	    properties.add(orientation.bind(editor, beanIdProvider(bean.id)))
-	    properties.add(mirrorH.bind(editor, beanIdProvider(bean.id)))
-	    properties.add(mirrorV.bind(editor, beanIdProvider(bean.id)))
+        val mirrorEditable = !bean.model.isConnected
+        properties.add(mirrorH.bind(editor, beanIdProvider(bean.id), editable = mirrorEditable))
+        properties.add(mirrorV.bind(editor, beanIdProvider(bean.id), editable = mirrorEditable))
 	    properties.add(color.bind(editor, beanIdProvider(bean.id)))
 	    properties.add(displayMode.bind(editor, beanIdProvider(bean.id)))
 	    properties.add(controlViewVisibility.bind(editor, beanIdProvider(bean.id)))

@@ -18,6 +18,7 @@ import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
 import io.antarescircuit.jabbah.draw.style.StyleProvider
 import io.antarescircuit.jabbah.draw.style.StyleType
+import io.antarescircuit.jabbah.draw.drawable.Mirrorable
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.edit.Look
 import io.antarescircuit.jabbah.edit.model.text.HorizontalAlignment
@@ -51,7 +52,7 @@ class RegisterView(
         text = "REG",
         rotationDisplayStrategy = RotationDisplayStrategy.ROTATE_HALF,
         horizontalAlignment = HorizontalAlignment.CENTER,
-        verticalAlignment = VerticalAlignment.TOP
+        verticalAlignment = labelVerticalAlignment
     )
 
     /** Lazy initialized. */
@@ -59,6 +60,11 @@ class RegisterView(
 
     /** Set when [numberView] is created and checked if it fits into the bounds without overlaps. */
     private var showNumberView: Boolean = false
+
+    private val labelVerticalAlignment: VerticalAlignment get() = when (isVerticallyMirrored) {
+        true -> VerticalAlignment.BOTTOM
+        false -> VerticalAlignment.TOP
+    }
 
     /** ---- UI bean properties */
 
@@ -238,6 +244,21 @@ class RegisterView(
     override fun rotationChanged(newRotation: Rotation) {
         super.rotationChanged(newRotation)
         label.ownerRotation = rotation
+    }
+
+    /** ---- [Mirrorable] */
+
+    override val canMirror: Boolean get() = true
+
+    override fun mirrorHorizontally(x: Double) {
+        super.mirrorHorizontally(x)
+        label.location = label.location.mirrorHorizontally(x - location.x)
+    }
+
+    override fun mirrorVertically(y: Double) {
+        super.mirrorVertically(y)
+        label.location = label.location.mirrorVertically(y - location.y)
+        label.verticalAlignment = labelVerticalAlignment
     }
 
     /** ---- [AbstractVerticeView] */

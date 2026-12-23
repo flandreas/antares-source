@@ -65,6 +65,8 @@ class AbstractFlipFlopViewBeanInfoTest {
                         val properties = properties()
                         val context = "$trigger, usePresetClear=$usePresetClear, port=${port.name}"
 
+                        assertFalse(properties.getValue("horizontallyMirrored").isEditable, context)
+                        assertFalse(properties.getValue("verticallyMirrored").isEditable, context)
                         val presetClearConnected = port == view.model.presetInput || port == view.model.clearInput
                         // A null trigger hides the clock and preset/clear ports, but leaves data/output ports visible.
                         val triggerEditable = !presetClearConnected && port != view.model.triggerInput
@@ -79,6 +81,8 @@ class AbstractFlipFlopViewBeanInfoTest {
                     }
 
                     val properties = properties()
+                    assertTrue(properties.getValue("horizontallyMirrored").isEditable, port.name)
+                    assertTrue(properties.getValue("verticallyMirrored").isEditable, port.name)
                     assertTrue(properties.getValue("trigger").isEditable, port.name)
                     assertTrue(properties.getValue("usePresetClear").isEditable, port.name)
                 }

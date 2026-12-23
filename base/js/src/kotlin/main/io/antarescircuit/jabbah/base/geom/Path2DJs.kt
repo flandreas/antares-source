@@ -15,73 +15,64 @@ class Path2DJs(
 
     override fun clone(): Path {
 	    val clone = Path2DJs(Rectangle2D(_boundingBox))
+        clone.hasPoints = hasPoints
 	    entries.forEach {
 			clone.entries.add(Entry(it.command.clone()))
 	    }
 	    return clone
     }
 
-	override fun moveTo(x: Double, y: Double): Path {
-        _boundingBox.add(x, y)
-        entries.add(Entry(MoveTo(Point2D(x, y))))
-        return this
+    // Rectangle2D.add treats a single point at the origin as an empty rectangle.
+    private var hasPoints = !boundingBox.isInitial
+
+    private fun include(point: Point2D): Point2D {
+        with(_boundingBox) {
+            if (hasPoints) {
+                val left = minOf(minX, point.x)
+                val top = minOf(minY, point.y)
+                setFrame(left, top, maxOf(maxX, point.x) - left, maxOf(maxY, point.y) - top)
+            } else {
+                setFrame(point.x, point.y, 0.0, 0.0)
+                hasPoints = true
+            }
+        }
+        return point
     }
 
-    override fun moveTo(x: Int, y: Int): Path {
-        _boundingBox.add(x.toDouble(), y.toDouble())
-        entries.add(Entry(MoveTo(Point2D(x, y))))
-        return this
-    }
-
-    override fun moveTo(x: Float, y: Float): Path {
-        _boundingBox.add(x.toDouble(), y.toDouble())
-        entries.add(Entry(MoveTo(Point2D(x.toDouble(), y.toDouble()))))
+    override fun moveTo(x: Double, y: Double): Path {
+        entries.add(Entry(MoveTo(include(Point2D(x, y)))))
         return this
     }
 
     override fun lineTo(x: Double, y: Double): Path {
-        _boundingBox.add(x, y)
-        entries.add(Entry(LineTo(Point2D(x, y))))
-        return this
-    }
-
-    override fun lineTo(x: Int, y: Int): Path {
-        _boundingBox.add(x.toDouble(), y.toDouble())
-        entries.add(Entry(LineTo(Point2D(x, y))))
-        return this
-    }
-
-    override fun lineTo(x: Float, y: Float): Path {
-        _boundingBox.add(x.toDouble(), y.toDouble())
-        entries.add(Entry(LineTo(Point2D(x.toDouble(), y.toDouble()))))
+        entries.add(Entry(LineTo(include(Point2D(x, y)))))
         return this
     }
 
     override fun quadTo(x1: Double, y1: Double, x2: Double, y2: Double): Path {
-        _boundingBox.add(x1, y1)
-        _boundingBox.add(x2, y2)
-        entries.add(Entry(QuadTo(Point2D(x1, y1), Point2D(x2, y2))))
+        val control = include(Point2D(x1, y1))
+        val end = include(Point2D(x2, y2))
+        entries.add(Entry(QuadTo(control, end)))
         return this
     }
 
     override fun curveTo(x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double): Path {
-        _boundingBox.add(x1, y1)
-        _boundingBox.add(x2, y2)
-        _boundingBox.add(x3, y3)
-        entries.add(Entry(CurveTo(Point2D(x1, y1), Point2D(x2, y2), Point2D(x3, y3))))
+        val first = include(Point2D(x1, y1))
+        val second = include(Point2D(x2, y2))
+        val end = include(Point2D(x3, y3))
+        entries.add(Entry(CurveTo(first, second, end)))
         return this
     }
 
     override fun close(): Path {
-        lastMoveToEntry()?.let {
-            _boundingBox.add((it.command as MoveTo).p)
-        }
         entries.add(Entry(ClosePath()))
         return this
     }
 
     override fun transform(transform: AffineTransform) {
-        entries.forEach { it.transform(transform) }
+        hasPoints = false
+        val mapPoint: (Point2D) -> Point2D = { include(transform.transform(it)) }
+        entries.forEach { it.command.transform(mapPoint) }
     }
 
     /** ---- [Shape] interface */
@@ -113,7 +104,7 @@ class Path2DJs(
     private interface Command {
 	    fun clone(): Command
         fun play(path: Path2DJs, ctx: CanvasRenderingContext2D)
-        fun transform(transform: AffineTransform)
+        fun transform(transform: (Point2D) -> Point2D)
     }
 
     private data class MoveTo(var p: Point2D) : Command {
@@ -121,8 +112,8 @@ class Path2DJs(
         override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             ctx.moveTo(p.x, p.y)
         }
-        override fun transform(transform: AffineTransform) {
-            p = transform.transform(p)
+        override fun transform(transform: (Point2D) -> Point2D) {
+            p = transform(p)
         }
     }
 
@@ -131,8 +122,8 @@ class Path2DJs(
         override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             ctx.lineTo(p.x, p.y)
         }
-        override fun transform(transform: AffineTransform) {
-            p = transform.transform(p)
+        override fun transform(transform: (Point2D) -> Point2D) {
+            p = transform(p)
         }
     }
 
@@ -141,9 +132,9 @@ class Path2DJs(
         override fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             ctx.quadraticCurveTo(controlPoint.x, controlPoint.y, endPoint.x, endPoint.y)
         }
-        override fun transform(transform: AffineTransform) {
-            controlPoint = transform.transform(controlPoint)
-            endPoint = transform.transform(endPoint)
+        override fun transform(transform: (Point2D) -> Point2D) {
+            controlPoint = transform(controlPoint)
+            endPoint = transform(endPoint)
         }
     }
 
@@ -153,10 +144,10 @@ class Path2DJs(
             ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, endPoint.x, endPoint.y)
         }
 
-        override fun transform(transform: AffineTransform) {
-            cp1 = transform.transform(cp1)
-            cp2 = transform.transform(cp2)
-            endPoint = transform.transform(endPoint)
+        override fun transform(transform: (Point2D) -> Point2D) {
+            cp1 = transform(cp1)
+            cp2 = transform(cp2)
+            endPoint = transform(endPoint)
         }
     }
 
@@ -168,7 +159,7 @@ class Path2DJs(
             }
         }
 
-        override fun transform(transform: AffineTransform) {
+        override fun transform(transform: (Point2D) -> Point2D) {
             // empty
         }
     }
@@ -177,10 +168,6 @@ class Path2DJs(
 
         fun play(path: Path2DJs, ctx: CanvasRenderingContext2D) {
             command.play(path, ctx)
-        }
-
-        fun transform(transform: AffineTransform) {
-            command.transform(transform)
         }
     }
 }

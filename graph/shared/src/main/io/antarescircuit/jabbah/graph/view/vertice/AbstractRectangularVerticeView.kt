@@ -1,11 +1,15 @@
 package io.antarescircuit.jabbah.graph.view.vertice
 
-import io.antarescircuit.jabbah.base.geom.*
+import io.antarescircuit.jabbah.base.geom.MutableRectangularShape
+import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.base.geom.Rectangle2D
+import io.antarescircuit.jabbah.base.geom.Rotation
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.draw.Drawable
 import io.antarescircuit.jabbah.draw.DrawableAdapter
 import io.antarescircuit.jabbah.draw.DrawableEvent
 import io.antarescircuit.jabbah.draw.drawable.Locatable
+import io.antarescircuit.jabbah.draw.drawable.Mirrorable
 import io.antarescircuit.jabbah.draw.drawable.RectangularDrawable
 import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.DrawStyleModule
@@ -19,6 +23,7 @@ import io.antarescircuit.jabbah.graph.view.VerticeView
 import io.antarescircuit.jabbah.graph.view.net.edge.EdgeViewConnectionGeometry
 import io.antarescircuit.jabbah.graph.view.port.PortView
 import io.antarescircuit.jabbah.graph.view.style.GraphTheme
+import io.antarescircuit.jabbah.graph.view.vertice.AbstractSubGraphVerticeView.Companion.LOG
 import io.antarescircuit.jabbah.io.Storable
 import io.antarescircuit.jabbah.io.StoreReader
 import io.antarescircuit.jabbah.io.StoreWriter
@@ -39,7 +44,7 @@ abstract class AbstractRectangularVerticeView<T : Vertice>(
 	styleProvider: StyleProvider = DrawStyleModule.styleProvider,
 	model: T,
 	rectangle: MutableRectangularShape
-) : AbstractVerticeView<T>(styleProvider, model), RectangularDrawable {
+) : AbstractVerticeView<T>(styleProvider, model), RectangularDrawable, Mirrorable {
 
 	/**
 	 * @param x the x-coordinate of the upper-left rectangle corner, relative to [location]
@@ -74,6 +79,29 @@ abstract class AbstractRectangularVerticeView<T : Vertice>(
 		}
 	}
 
+	/** ----  UI properties --- */
+
+	@Suppress("MemberVisibilityCanBePrivate")
+	var isHorizontallyMirrored: Boolean = false
+		set(value) {
+			if (value == field) {
+				return
+			}
+			field = value
+			mirrorHorizontally(location.x)
+		}
+
+	// Used by reflection as bean property
+	@Suppress("MemberVisibilityCanBePrivate")
+	var isVerticallyMirrored: Boolean = false
+		set(value) {
+			if (value == field) {
+				return
+			}
+			field = value
+			mirrorVertically(location.y)
+		}
+
 	/** ---- [Locatable] interface  */
 
 	/** Holds the absolute location of this [AbstractRectangularVerticeView], which must not necessarily be the upper-left corner. */
@@ -98,6 +126,12 @@ abstract class AbstractRectangularVerticeView<T : Vertice>(
 			writer.writeDouble("w", width)
 			writer.writeDouble("h", height)
 		}
+		if (isHorizontallyMirrored) {
+			writer.writeBoolean("mirrorH", isHorizontallyMirrored)
+		}
+		if (isVerticallyMirrored) {
+			writer.writeBoolean("mirrorV", isVerticallyMirrored)
+		}
 	}
 
 	override fun read(reader: StoreReader) {
@@ -106,6 +140,8 @@ abstract class AbstractRectangularVerticeView<T : Vertice>(
 		if (storeSize) {
 			setDimension(reader.readDouble("w"), reader.readDouble("h"))
 		}
+		reader.readOptionalBoolean("mirrorH")?.let { isHorizontallyMirrored = it }
+		reader.readOptionalBoolean("mirrorV")?.let { isVerticallyMirrored = it }
 	}
 
 	/** ---- [Drawable] interface */
@@ -184,6 +220,46 @@ abstract class AbstractRectangularVerticeView<T : Vertice>(
 
 	override fun contains(x: Double, y: Double, w: Double, h: Double): Boolean {
 		return rectangle.contains(x, y, w, h)
+	}
+
+	/**
+	 * ---- Mirrorable
+	 * Implements [Mirrorable] by mirroring [rectangle] and all its [PortView]s at [location].
+	 * Does not overwrite [canMirror] intentionally, as subclasses might display additional elements
+	 * like labels, and therefore have to explicitly opt-in by setting [canMirror] to `true`.
+	 */
+
+	override fun mirrorHorizontally(x: Double) {
+		if (!canMirror) {
+			LOG.error("Unsupported request to mirror horizontally")
+			throw UnsupportedOperationException("cannot mirror horizontally")
+		}
+		invalidate()
+		rectangle.setFrame(
+			Point2D(
+				rectangle.x + rectangle.width, rectangle.y).mirrorHorizontally(x - location.x).x,
+				rectangle.y,
+				rectangle.width,
+				rectangle.height)
+		getPortViews().forEach { it.mirrorHorizontally(x - location.x) }
+		invalidate()
+		validate()
+	}
+
+	override fun mirrorVertically(y: Double) {
+		if (!canMirror) {
+			LOG.error("Unsupported request to mirror vertically")
+			throw UnsupportedOperationException("cannot mirror vertically")
+		}
+		invalidate()
+		rectangle.setFrame(
+			rectangle.x,
+			Point2D(rectangle.x, rectangle.y + height).mirrorVertically(y - location.y).y,
+			rectangle.width,
+			rectangle.height)
+		getPortViews().forEach { (it as Mirrorable).mirrorVertically(y - location.y) }
+		invalidate()
+		validate()
 	}
 
 	/** ---- [AbstractRectangularVerticeView] */

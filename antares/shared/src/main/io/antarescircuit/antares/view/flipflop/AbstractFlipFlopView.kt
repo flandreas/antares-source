@@ -12,6 +12,7 @@ import io.antarescircuit.jabbah.base.geom.Direction.NORTH
 import io.antarescircuit.jabbah.base.geom.Direction.SOUTH
 import io.antarescircuit.jabbah.base.geom.Direction.WEST
 import io.antarescircuit.jabbah.draw.DrawContext
+import io.antarescircuit.jabbah.draw.drawable.Mirrorable
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.StyleProvider
@@ -161,6 +162,10 @@ abstract class AbstractFlipFlopView<T: FlipFlop>(
             INTERNAL
         ))
     }
+
+    /** ---- [Mirrorable] */
+
+    override val canMirror: Boolean get() = true
 
     /** ---- [AbstractVerticeView] */
 

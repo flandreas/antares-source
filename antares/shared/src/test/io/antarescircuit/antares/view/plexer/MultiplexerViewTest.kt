@@ -3,11 +3,17 @@ package io.antarescircuit.antares.view.plexer
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.every
+import dev.mokkery.matcher.capture.Capture
+import dev.mokkery.matcher.capture.capture
+import dev.mokkery.matcher.capture.get
 import dev.mokkery.mock
 import io.antarescircuit.antares.AntaresTestRule
 import io.antarescircuit.antares.model.PortCount
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
+import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
+import io.antarescircuit.jabbah.base.geom.Rectangle2D
+import io.antarescircuit.jabbah.base.geom.Shape
 import io.antarescircuit.jabbah.base.time.SystemSpeed
 import io.antarescircuit.jabbah.draw.DrawContext
 import io.antarescircuit.jabbah.graphics.Graphics2DMockBuilder
@@ -60,6 +66,39 @@ class MultiplexerViewTest {
             act(handler, createActorData(enable))
             view.draw(simulation)
             assertEquals(1, routes)
+        }
+    }
+
+    @Test
+    fun shouldMirrorBodyAndPortsWhenResizingEitherPlexer() {
+        val demux = DemultiplexerView()
+        try {
+            val graphics = Graphics2DMockBuilder().build()
+            val app = GraphApplicationContext(CurrentSystemSpeedCategory(SystemSpeed()))
+            val body = Capture.slot<Shape>()
+            every { graphics.fill(capture(body)) } calls { }
+            for (plex in listOf(view, demux)) {
+                plex.location = Point2D(31, 46)
+                plex.isHorizontallyMirrored = true
+                plex.isVerticallyMirrored = true
+                for (width in listOf(PortCount.TWO, PortCount.THREE, PortCount.ONE)) {
+                    plex.selectorBitsCount = width
+                    plex.draw(DrawContext(graphics, appContext = app))
+                    assertEquals(Rectangle2D(plex.bounds), body.get().boundingBox)
+                    assertEquals(plex === view, plex.bounds.minX > 0)
+                    val selector = plex.getPortView(plex.model.selector)!!
+                    assertEquals(Direction.NORTH, selector.direction)
+                    assertEquals(plex.bounds.minY + Look.GRID, selector.location.y)
+                    assertEquals(plex.bounds.minY + 2 * Look.GRID, plex.getPortView(plex.model.enable)!!.location.y)
+                    assertEquals(plex.location, plex.getUnconnectedPortConnectionPoint(plex.model.commonPort))
+                    val first = plex.getPortView(plex.model.branchPorts.first())!!
+                    assertEquals(if (plex === view) Direction.EAST else Direction.WEST, first.direction)
+                    assertEquals(plex.bounds.maxY - 4 * Look.GRID, first.location.y)
+                    assertEquals(if (plex === view) plex.bounds.maxX else plex.bounds.minX, first.location.x)
+                }
+            }
+        } finally {
+            demux.dispose()
         }
     }
 

@@ -10,6 +10,9 @@ import io.antarescircuit.jabbah.edit.Editor
 import io.antarescircuit.jabbah.edit.properties.AbstractBeanInfo
 import io.antarescircuit.jabbah.graph.container.ContainerDrawing
 import io.antarescircuit.jabbah.graph.container.ContainerDrawingBeanInfo
+import io.antarescircuit.jabbah.graph.model.PortType
+import io.antarescircuit.jabbah.graph.model.net.NetImpl
+import io.antarescircuit.jabbah.graph.model.port.PortImpl
 import io.antarescircuit.jabbah.graph.view.graph.GraphViewImpl
 import io.antarescircuit.jabbah.graph.view.graph.GraphViewImplBeanInfo
 import io.antarescircuit.jabbah.graph.view.net.edge.EdgeViewImpl
@@ -113,6 +116,28 @@ class GraphBeanInfoTest {
 	fun shouldReadUsecase() {
 		read(UsecaseImpl(), UsecaseImplBeanInfo())
 	}
+
+    @Test
+    fun shouldAllowSubGraphMirroringOnlyWhileDisconnected() {
+        val bean = SubGraphVerticeViewImpl()
+        val beanInfo = SubGraphVerticeViewImplBeanInfo()
+        val input = PortImpl<Boolean>(PortType.INPUT, "in")
+        bean.model.addPort(input)
+        bean.model.addPort(PortImpl<Boolean>(PortType.OUTPUT, "out"))
+        val net = NetImpl<Boolean>()
+
+        fun assertMirrorEditable(expected: Boolean) {
+            val properties = beanInfo.getProperties(bean, editor).associateBy { it.name }
+            assertEquals(expected, properties.getValue("horizontallyMirrored").isEditable)
+            assertEquals(expected, properties.getValue("verticallyMirrored").isEditable)
+        }
+
+        assertMirrorEditable(true)
+        net.connect(input)
+        assertMirrorEditable(false)
+        net.unconnect(input)
+        assertMirrorEditable(true)
+    }
 
 	@Test
 	fun shouldReadSubGraphVerticeView() {

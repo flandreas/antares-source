@@ -11,6 +11,7 @@ import io.antarescircuit.jabbah.base.geom.Direction.*
 import io.antarescircuit.jabbah.base.geom.Path
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.draw.DrawContext
+import io.antarescircuit.jabbah.draw.drawable.Mirrorable
 import io.antarescircuit.jabbah.draw.graphics.Color
 import io.antarescircuit.jabbah.draw.graphics.DropShadow
 import io.antarescircuit.jabbah.draw.style.StyleProvider
@@ -26,8 +27,10 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
 ) : OrientableRectangularVerticeView<T>(styleProvider, model) {
 
     // Reflect local x coordinates about the common pin, which stays at the grid origin.
-    private val mirrored: Boolean get() = model.commonPort.portType.isInput
-    private fun localX(x: Int): Int = if (mirrored) -x else x
+    private val commonOnLeft: Boolean get() = model.commonPort.portType.isInput != isHorizontallyMirrored
+    private fun localX(x: Int): Int = if (commonOnLeft) -x else x
+    private fun localY(y: Int): Int = if (isVerticallyMirrored) -y else y
+    private val controlDirection get() = if (isVerticallyMirrored) NORTH else SOUTH
 
     companion object {
         private const val BRANCH_INSET = 4
@@ -100,7 +103,7 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
             model.commonPort,
             localX(-LENGTH),
             0,
-            if (mirrored) WEST else EAST,
+            if (commonOnLeft) WEST else EAST,
             INTERNAL,
         ))
 
@@ -110,7 +113,7 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
             model.selector,
             0,
             0,
-            SOUTH,
+            controlDirection,
             INTERNAL,
         ))
 
@@ -120,7 +123,7 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
             model.enable,
             0,
             0,
-            SOUTH,
+            controlDirection,
             INTERNAL,
         ))
 
@@ -137,8 +140,8 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
                 styleProvider,
                 port,
                 localX(-LENGTH - widthInt),
-                pY,
-                if (mirrored) EAST else WEST,
+                localY(pY),
+                if (commonOnLeft) EAST else WEST,
                 if (index == 0) INTERNAL else HIDE,
             ))
             pY += hInt(branchSpacing)
@@ -147,13 +150,22 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
         // Measure from the tall edge towards the common port.
         fun controlLocation(step: Int) = Point2D(
             localX(-LENGTH - WIDTH + wInt(SLOPE_RUN * step)),
-            bounds.maxY.toInt() - hInt(step),
+            localY(bounds.maxY.toInt() - hInt(step)),
         )
         getPortView(model.selector)!!.location = controlLocation(1)
         with(getPortView(model.enable)!!) {
             location = controlLocation(2)
             visible = useEnablePort
         }
+    }
+
+    /** ---- [Mirrorable] */
+
+    override val canMirror: Boolean get() = true
+
+    override fun mirrorHorizontally(x: Double) {
+        super.mirrorHorizontally(x)
+        shapePath.mirrorHorizontally(x - location.x)
     }
 
     /** ---- [AbstractVerticeView] */
@@ -172,7 +184,7 @@ abstract class AbstractPlexerView<T : AbstractPlexer>(
         if (context.castedAppContext<GraphApplicationContext>()?.showNetState == true) {
             model.selectedPort?.let { branch ->
                 val common = model.commonPort.name!!
-                if (mirrored) {
+                if (model.commonPort.portType.isInput) {
                     drawDataFlow(common, branch.name!!, context)
                 } else {
                     drawDataFlow(branch.name!!, common, context)

@@ -1,5 +1,7 @@
 package io.antarescircuit.jabbah.base.geom
 
+import io.antarescircuit.jabbah.base.System
+
 /**
  * The [Path] interface provides a simple, yet flexible shape which represents an arbitrary geometric path.
  */
@@ -52,4 +54,19 @@ interface Path : Shape {
     /** Transforms the geometry of this [Path] using the specified [AffineTransform].*/
     fun transform(transform: AffineTransform)
 
+    /** Reflects this path in place across the vertical line at [x]. */
+    fun mirrorHorizontally(x: Double) {
+        val reflection = System.createAffineTransform()
+        reflection.translate(2.0 * x, 0.0)
+        reflection.scale(-1.0, 1.0)
+        transform(reflection)
+    }
+
+    /** Reflects this path in place across the horizontal line at [y]. */
+    fun mirrorVertically(y: Double) {
+        val reflection = System.createAffineTransform()
+        reflection.translate(0.0, 2.0 * y)
+        reflection.scale(1.0, -1.0)
+        transform(reflection)
+    }
 }
