@@ -24,7 +24,7 @@ import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
 import io.antarescircuit.jabbah.io.StoreReader
 import io.antarescircuit.jabbah.io.StoreWriter
 
-class Multiplier(bitWidth: BitWidth = BitWidth.BW_8) : CalculatingVertice(Calculator), ArithmeticComponent {
+class Multiplier(bitWidth: BitWidth = BitWidth.BW_8) : CalculatingVertice(Calculator), DualOutputArithmeticComponent {
 
     companion object {
         const val BASE_KEY = "library.element.Multiplier"

@@ -5,6 +5,8 @@ package io.antarescircuit.antares.view
 
 import io.antarescircuit.antares.model.*
 import io.antarescircuit.antares.model.analog.AnalogOscilloscopeSignalType
+import io.antarescircuit.model.arithmetic.ShiftDirection
+import io.antarescircuit.model.arithmetic.ShiftMode
 import io.antarescircuit.antares.model.fsm.FSMStateType
 import io.antarescircuit.antares.model.input.SwitchConfiguration
 import io.antarescircuit.antares.model.net.BranchCount
@@ -234,4 +236,18 @@ class LEDShapeEditor : ComboBoxPropertyEditor() {
 		setAvailableValues(LEDShape.entries.toTypedArray())
 		(editor as JComboBox<LEDShape>).renderer = EnumRenderer()
 	}
+}
+
+class ShiftDirectionEditor : ComboBoxPropertyEditor() {
+    init {
+        setAvailableValues(ShiftDirection.entries.toTypedArray())
+        (editor as JComboBox<ShiftDirection>).renderer = EnumRenderer()
+    }
+}
+
+class ShiftModeEditor : ComboBoxPropertyEditor() {
+    init {
+        setAvailableValues(ShiftMode.entries.toTypedArray())
+        (editor as JComboBox<ShiftMode>).renderer = EnumRenderer()
+    }
 }

@@ -11,5 +11,8 @@ interface ArithmeticComponent : AdjustableBitWidth {
     val inputB: DigitalPort get() = getPort<DigitalSignal>(2) as DigitalPort
     val secondaryInput: DigitalPort get() = getPort<DigitalSignal>(3) as DigitalPort
     val resultPort: DigitalPort get() = getPort<DigitalSignal>(4) as DigitalPort
+}
+
+interface DualOutputArithmeticComponent : ArithmeticComponent {
     val secondaryOutput: DigitalPort get() = getPort<DigitalSignal>(5) as DigitalPort
 }

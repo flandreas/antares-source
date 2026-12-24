@@ -21,6 +21,7 @@ import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition.INTERNAL
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractRectangularVerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
 import io.antarescircuit.model.arithmetic.ArithmeticComponent
+import io.antarescircuit.model.arithmetic.DualOutputArithmeticComponent
 
 abstract class AbstractArithmeticView<T : ArithmeticComponent>(
     styleProvider: StyleProvider,
@@ -64,7 +65,9 @@ abstract class AbstractArithmeticView<T : ArithmeticComponent>(
         addPortView(DigitalPortView(styleProvider, model.inputB, LENGTH, hInt(4), WEST, INTERNAL))
         addPortView(DigitalPortView(styleProvider, model.secondaryInput, LENGTH, hInt(8), WEST, INTERNAL))
         addPortView(DigitalPortView(styleProvider, model.resultPort, right, 0, EAST, INTERNAL))
-        addPortView(DigitalPortView(styleProvider, model.secondaryOutput, right, hInt(8), EAST, INTERNAL))
+        (model as? DualOutputArithmeticComponent)?.let {
+            addPortView(DigitalPortView(styleProvider, it.secondaryOutput, right, hInt(8), EAST, INTERNAL))
+        }
     }
 
     /** ---- [Mirrorable] */

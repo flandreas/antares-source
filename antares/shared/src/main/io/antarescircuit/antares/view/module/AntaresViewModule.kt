@@ -44,6 +44,7 @@ import io.antarescircuit.view.arithmetic.AdderView
 import io.antarescircuit.view.arithmetic.SubtractorView
 import io.antarescircuit.view.arithmetic.MultiplierView
 import io.antarescircuit.view.arithmetic.DividerView
+import io.antarescircuit.view.arithmetic.ShifterView
 import io.antarescircuit.antares.view.arithmetic.CounterView
 import io.antarescircuit.antares.view.arithmetic.RandomView
 import io.antarescircuit.antares.view.container.DigitalPortViewComponent
@@ -202,6 +203,7 @@ object AntaresViewModule : AbstractModule() {
     private const val SUBTRACTOR = "Subtractor"
     private const val MULTIPLIER = "Multiplier"
     private const val DIVIDER = "Divider"
+    private const val SHIFTER = "Shifter"
 	private const val COUNTER = "Counter"
 
 	private const val SR_FLIP_FLOP = "SRFlipFlop"
@@ -453,6 +455,7 @@ object AntaresViewModule : AbstractModule() {
         typeMap.register("subtractorView", SubtractorView::class)
         typeMap.register("multiplierView", MultiplierView::class)
         typeMap.register("dividerView", DividerView::class)
+        typeMap.register("shifterView", ShifterView::class)
 		typeMap.register("counterView", CounterView::class)
 		typeMap.register("registerView", RegisterView::class)
         typeMap.register("shiftRegisterView", ShiftRegisterView::class)
@@ -564,6 +567,7 @@ object AntaresViewModule : AbstractModule() {
         factory.register(SelectionDrawingStrategy.REPLACE, SubtractorView::class, selectedColorSelectionModelFactory)
         factory.register(SelectionDrawingStrategy.REPLACE, MultiplierView::class, selectedColorSelectionModelFactory)
         factory.register(SelectionDrawingStrategy.REPLACE, DividerView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, ShifterView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, CounterView::class, selectedColorSelectionModelFactory)
 
 		factory.register(SelectionDrawingStrategy.BELOW, DilCase::class) { RectangularBelowSelectionModel(it as AbstractRectangularComponent) }
@@ -778,6 +782,7 @@ object AntaresViewModule : AbstractModule() {
         repository.register(SUBTRACTOR, "library.element.Subtractor", { "/img/subtractor.png" }, SubtractorView::class)
         repository.register(MULTIPLIER, "library.element.Multiplier", { "/img/multiplier.png" }, MultiplierView::class)
         repository.register(DIVIDER, "library.element.Divider", { "/img/divider.png" }, DividerView::class)
+        repository.register(SHIFTER, "library.element.Shifter", { "/img/shifter.png" }, ShifterView::class)
 		repository.register(COUNTER, "library.element.Counter", { "/img/counter.png" }, CounterView::class)
 
 		repository.register(SR_FLIP_FLOP, SRFlipFlop.BASE_KEY, { "/img/sr-flipflop.png" }, SRFlipFlopView::class)
@@ -947,6 +952,7 @@ object AntaresViewModule : AbstractModule() {
         addLibraryItem(library, BaseLibraryElement(Digital, SUBTRACTOR), arithmetic)
         addLibraryItem(library, BaseLibraryElement(Digital, MULTIPLIER), arithmetic)
         addLibraryItem(library, BaseLibraryElement(Digital, DIVIDER), arithmetic)
+        addLibraryItem(library, BaseLibraryElement(Digital, SHIFTER), arithmetic)
 		addLibraryItem(library, BaseLibraryElement(Digital, RANDOM), arithmetic)
 		addLibraryItem(library, BaseLibraryElement(Digital, BIT_EXTENDER), arithmetic)
 		addLibraryItem(library, arithmetic, library)
@@ -1049,6 +1055,7 @@ object AntaresViewModule : AbstractModule() {
             register(HelpId(SubtractorView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
             register(HelpId(MultiplierView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
             register(HelpId(DividerView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
+            register(HelpId(ShifterView::class.simpleName!!), HelpSource("$base/shifter"))
 
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/bit-extender"))

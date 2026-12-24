@@ -1,0 +1,47 @@
+= Shifter
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/shifter
+
+== Appearance
+
+image:user-manual/base-library/shifter.png[Shifter,300]
+
+== Behaviour
+
+The Shifter (SHF) shifts or rotates a word by a specified number of bit positions.
+A distance of zero leaves the word unchanged.
+You can find the Shifter in the *Arithmetic* folder of both the *Standard* and *Base* libraries.
+
+== Pins
+
+I:: The _n_-bit input word.
+
+W:: The unsigned shift distance. W has just enough bits to represent _n_ − 1, with a minimum of one bit. For an 8-bit word, W has 3 bits and selects distances from 0 to 7.
+
+D:: The one-bit direction input, visible when *Dynamic shift direction* is enabled. A zero selects left and a one selects right.
+
+O:: The _n_-bit result.
+
+== Properties
+
+Bit Width:: Sets the width of I and O from 1 to 64 bits. The default is 8.
+
+Dynamic shift direction:: Enable this option to control the direction with D. Disconnect D before switching back to a fixed direction.
+
+Shift direction:: When *Dynamic shift direction* is off, select *Left* (default) or *Right*.
+
+Mode:: *Logical* (default) fills vacant positions with zeros. *Rotate* brings bits that leave one end back in at the other end. *Arithmetic* copies the sign bit into vacant positions on a right shift. A left shift works exactly like a logical left shift and can change the sign on overflow.
+
+== Examples
+
+With I = `10010001` and W = 2, the outputs are as follows.
+
+[cols="2,2,2",options="header"]
+|===
+|Mode |Left |Right
+|Logical |`01000100` |`00100100`
+|Rotate |`01000110` |`01100100`
+|Arithmetic |`01000100` |`11100100`
+|===
+
+For a 5-bit word, W can also select 5, 6 or 7. Rotating by 5 returns the original word. Rotating by 6 has the same effect as rotating by 1.

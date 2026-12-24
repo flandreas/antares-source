@@ -254,6 +254,7 @@
             <baseLibraryElement _id='179' id='Subtractor' type='digital'/>
             <baseLibraryElement _id='180' id='Multiplier' type='digital'/>
             <baseLibraryElement _id='181' id='Divider' type='digital'/>
+            <baseLibraryElement _id='182' id='Shifter' type='digital'/>
             <baseLibraryElement _id='89' id='Random' type='digital'/>
             <baseLibraryElement _id='90' id='BitExtender' type='digital'/>
             <containerLibraryElement _id='91' uuid='52255dc4-c010-4f6f-8ea6-9c2c8f5f9a82' type='digital'>

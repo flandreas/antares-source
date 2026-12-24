@@ -29,7 +29,7 @@ abstract class AbstractAdderSubtractor(
     bitWidth: BitWidth,
     private val baseKey: String,
     private val resultName: String,
-) : CalculatingVertice(Calculator), ArithmeticComponent {
+) : CalculatingVertice(Calculator), DualOutputArithmeticComponent {
 
     protected abstract fun calculateResult(a: ULong, b: ULong, ci: ULong): ULong
     protected abstract fun calculateCarryOut(a: ULong, b: ULong, ci: ULong): Boolean

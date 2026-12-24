@@ -8,6 +8,8 @@ import io.antarescircuit.antares.health.SubCircuitPortConsistencyCheck
 import io.antarescircuit.antares.model.*
 import io.antarescircuit.antares.model.addressable.MemoryStorableIdentification
 import io.antarescircuit.antares.model.analog.AnalogOscilloscopeSignalType
+import io.antarescircuit.model.arithmetic.ShiftDirection
+import io.antarescircuit.model.arithmetic.ShiftMode
 import io.antarescircuit.antares.model.expression.BooleanExpressionNotation
 import io.antarescircuit.antares.model.fsm.FSMStateType
 import io.antarescircuit.antares.model.gate.CurrentDefaultPropagationDelay
@@ -328,6 +330,8 @@ class AntaresModuleJvm(private val app: AntaresDesktop) : AbstractModule() {
 		registry.registerRenderer(MemoryStorableIdentification::class.java, MemoryStorableIdentificationRenderer::class.java)
 		registry.registerRenderer(SwitchConfiguration::class.java, EnumRenderer::class.java)
 		registry.registerRenderer(AnalogOscilloscopeSignalType::class.java, EnumRenderer::class.java)
+        registry.registerRenderer(ShiftMode::class.java, EnumRenderer::class.java)
+        registry.registerRenderer(ShiftDirection::class.java, EnumRenderer::class.java)
 		registry.registerRenderer(FSMStateType::class.java, EnumRenderer::class.java)
 		registry.registerRenderer(LEDShape::class.java, EnumRenderer::class.java)
         registry.registerRenderer(LEDIllumination::class.java, EnumRenderer::class.java)
@@ -364,6 +368,8 @@ class AntaresModuleJvm(private val app: AntaresDesktop) : AbstractModule() {
 		registry.registerEditor(MemoryStorableIdentification::class.java, MemoryStorableIdentificationEditor::class.java)
 		registry.registerEditor(SwitchConfiguration::class.java, SwitchConfigurationEditor::class.java)
 		registry.registerEditor(AnalogOscilloscopeSignalType::class.java, AnalogOscilloscopeSignalTypeEditor::class.java)
+        registry.registerEditor(ShiftMode::class.java, ShiftModeEditor::class.java)
+        registry.registerEditor(ShiftDirection::class.java, ShiftDirectionEditor::class.java)
 		registry.registerEditor(FSMStateType::class.java, FSMStateTypeEditor::class.java)
 		registry.registerEditor(LEDShape::class.java, LEDShapeEditor::class.java)
         registry.registerEditor(LEDIllumination::class.java, LEDIlluminationEditor::class.java)

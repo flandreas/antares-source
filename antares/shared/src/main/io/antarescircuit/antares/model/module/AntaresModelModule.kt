@@ -11,6 +11,7 @@ import io.antarescircuit.model.arithmetic.Adder
 import io.antarescircuit.model.arithmetic.Subtractor
 import io.antarescircuit.model.arithmetic.Multiplier
 import io.antarescircuit.model.arithmetic.Divider
+import io.antarescircuit.model.arithmetic.Shifter
 import io.antarescircuit.antares.model.arithmetic.Counter
 import io.antarescircuit.antares.model.arithmetic.Random
 import io.antarescircuit.antares.model.expression.BooleanExpressionLibraryItem
@@ -188,6 +189,7 @@ object AntaresModelModule : AbstractModule() {
         typeMap.register("subtractor", Subtractor::class)
         typeMap.register("multiplier", Multiplier::class)
         typeMap.register("divider", Divider::class)
+        typeMap.register("shifter", Shifter::class)
 		typeMap.register("counter", Counter::class)
 		typeMap.register("register", Register::class)
         typeMap.register("shiftRegister", ShiftRegister::class)

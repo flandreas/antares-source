@@ -59,6 +59,8 @@ import io.antarescircuit.view.arithmetic.DividerView
 import io.antarescircuit.view.arithmetic.DividerViewBeanInfo
 import io.antarescircuit.view.arithmetic.MultiplierView
 import io.antarescircuit.view.arithmetic.MultiplierViewBeanInfo
+import io.antarescircuit.view.arithmetic.ShifterView
+import io.antarescircuit.view.arithmetic.ShifterViewBeanInfo
 import org.junit.Test
 import javax.swing.JComboBox
 import kotlin.test.Ignore
@@ -223,6 +225,25 @@ class AntaresBeanInfoTest {
     }
 
 	// arithmetic
+
+    @Test
+    fun shouldOfferFixedDirectionOnlyWithoutDirectionPin() {
+        val view = ShifterView()
+        try {
+            val info = ShifterViewBeanInfo()
+            assertEquals(true, info.getProperties(view, editor).any { it.name == "shiftDirection" })
+            view.dynamicShiftDirection = true
+            DigitalNet().connect(view.model.directionInput)
+            val properties = info.getProperties(view, editor)
+            assertEquals(false, properties.any { it.name == "shiftDirection" })
+            fun editable(name: String) =
+                (properties.single { it.name == name } as AbstractReflectionPropertySwing<*>).editable
+            assertEquals(false, editable("dynamicShiftDirection"))
+            assertEquals(true, editable("mode"))
+        } finally {
+            view.dispose()
+        }
+    }
 
     @Test
     fun shouldKeepConnectedDividerPinsVisibleAndFixedWidth() {
