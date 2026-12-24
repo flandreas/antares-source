@@ -124,16 +124,19 @@ object AutoConnector : DragManagerPlugin {
 		return commands
 	}
 
+    private val PortView<*>.canAutoConnect: Boolean
+        get() = visible && connectable && !port.isConnected
+
 	private fun matchOtherDrawable(draggedVerticeView: VerticeView<*>, drawable: Drawable, graphView: GraphView) {
 		when (drawable) {
 			is VerticeView<*> -> {
 				draggedVerticeView.getPortViews()
-					.filter { !it.port.isConnected }
+                    .filter { it.canAutoConnect }
 					.forEach { matchPortViewOfOtherVerticeView(draggedVerticeView, it, drawable) }
 			}
 			is EdgeView<*> -> {
 				draggedVerticeView.getPortViews()
-					.filter { !it.port.isConnected }
+                    .filter { it.canAutoConnect }
 					.forEach { matchOpenEndpointOfOtherEdgeView(draggedVerticeView, it, drawable, graphView) }
 			}
 			else -> {}
@@ -189,7 +192,7 @@ object AutoConnector : DragManagerPlugin {
 
 	private fun matchPortViewOfOtherVerticeView(draggedVerticeView: VerticeView<*>, portView: PortView<*>, otherVerticeView: VerticeView<*>) {
 		otherVerticeView.getPortViews()
-			.filter { !it.port.isConnected }
+            .filter { it.canAutoConnect }
 			.forEach {
 				if (!ports.contains(portView.port) && portView.owner!!.getPortConnectionPoint(portView.port) == it.owner!!.getPortConnectionPoint(it.port)) {
 					if (ORIGIN.canConnectTo(portView.port) && DESTINATION.canConnectTo(it.port)
