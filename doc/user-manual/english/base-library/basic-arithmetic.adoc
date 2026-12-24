@@ -2,6 +2,12 @@
 include::../../page-variables.txt[]
 :page-permalink: /user-manual/english/base-library/basic-arithmetic
 
+== Appearance
+
+image:user-manual/base-library/basic-arithmetic.png[Basic arithmetic,500]
+
+== Overview
+
 Open *Arithmetic* in the standard or base library to find the built-in Adder, Subtractor, Multiplier and Divider.
 Each component accepts two inputs A and B of the same width.
 Set *Bit Width* to choose the number of bits (_n_) in each input. The default is 8.
