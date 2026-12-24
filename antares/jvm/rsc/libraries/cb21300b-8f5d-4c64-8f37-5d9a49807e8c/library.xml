@@ -130,6 +130,10 @@
             <translation lang='de' text='Arithmetik'/>
           </name>
           <items>
+            <baseLibraryElement _id='92' id='Adder'/>
+            <baseLibraryElement _id='93' id='Subtractor'/>
+            <baseLibraryElement _id='94' id='Multiplier'/>
+            <baseLibraryElement _id='95' id='Divider'/>
             <baseLibraryElement _id='34' id='Random'/>
             <baseLibraryElement _id='52' id='BitExtender'/>
             <baseLibraryElement _id='75' id='Counter'/>

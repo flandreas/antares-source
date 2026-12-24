@@ -1,0 +1,144 @@
+= Basic arithmetic
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/basic-arithmetic
+
+Open *Arithmetic* in the standard or base library to find the built-in Adder, Subtractor, Multiplier and Divider.
+Each component accepts two inputs A and B of the same width.
+Set *Bit Width* to choose the number of bits (_n_) in each input. The default is 8.
+
+[cols="2,3,3,3",options="header"]
+|===
+|Component |Calculation |Main output |Second output
+|Adder (ADD) |A + B + CI |S, _n_ bits |CO, 1-bit carry
+|Subtractor (SUB) |A − B − CI |D, _n_ bits |CO, 1-bit borrow
+|Multiplier (MUL) |A × B + CI |P, 2 × _n_ bits by default |CO, upper _n_ bits when split
+|Divider (DIV) |Dividend ÷ B |Q, _n_ bits |R, _n_-bit remainder
+|===
+
+[[adder]]
+== Adder
+
+Choose a width from 1 to 64 bits. Connect the one-bit carry-in CI to 0 for ordinary addition.
+S contains the low _n_ bits of the sum. CO is 1 if the unsigned sum needs an extra bit.
+
+For example, with 8 bits, 255 + 1 gives S = 0 and CO = 1.
+To build a 16-bit adder from two 8-bit adders, connect CO of the low byte to CI of the high byte.
+The two S outputs form the result.
+
+[[subtractor]]
+== Subtractor
+
+Choose a width from 1 to 64 bits. Connect the one-bit borrow-in CI to 0 for ordinary subtraction.
+CI = 1 subtracts one more. CO is 1 when the unsigned value of A is smaller than B + CI.
+To subtract wider numbers, connect CO of each lower stage to CI of the next higher stage.
+
+For example, with 8 bits, 3 − 5 gives D = 11111110 in binary and CO = 1.
+The same bits represent 254 unsigned or −2 in two’s complement.
+
+=== Reading signed results
+
+Addition and subtraction give the same low _n_ bits for signed and unsigned inputs.
+Signal flow animations show S and D as signed values.
+CO reports unsigned carry or borrow. To check for signed overflow, examine the signs of the operands and result.
+For example, adding 127 and 1 with 8 bits gives −128 with CO = 0, even though the signed result is out of range.
+
+[[multiplier]]
+== Multiplier
+
+By default, two unsigned 8-bit inputs produce one 16-bit output P.
+For example, 200 × 3 gives 600. The double-width output keeps all the bits of the product.
+
+=== Properties
+
+Bit Width:: Select 1 to 32 bits per input. The largest product uses all 64 bits of an Antares signal. The same limit applies when the product is split.
+
+Signed operation:: Enable this option to interpret A, B and the optional CI as two’s complement numbers. The full P output then displays signed values. The default is unsigned.
+
+Split product:: Enable this option to send the low _n_ bits to P and the high _n_ bits to CO. Both halves display as unsigned words. To reconstruct the result, place CO to the left of P and interpret the combined bits according to *Signed operation*.
+
+Use carry-in:: Enable this option to add CI to the product. CI is as wide as A and B, so it can receive an entire upper half from another Multiplier. When disabled, CI contributes zero.
+
+Set the width before wiring the component. To change *Split product*, disconnect P and CO first.
+To hide CI, disconnect it first.
+
+=== Why signed operation changes the product
+
+With 8-bit inputs, the bit pattern 11111111 represents either 255 or −1.
+Multiplying by 2 gives the following 16-bit results.
+
+[cols="2,2,2,2",options="header"]
+|===
+|Signed operation |Calculation |High byte (CO) |Low byte (P)
+|Off |255 × 2 = 510 |00000001 |11111110
+|On |−1 × 2 = −2 |11111111 |11111110
+|===
+
+The low byte is the same in both cases. The upper byte changes because signed multiplication extends the sign of each operand.
+
+=== Cascading two unsigned multipliers
+
+To multiply a 16-bit value by an 8-bit value, use two 8-bit Multipliers with *Signed operation* off.
+In this example all values are hexadecimal.
+
+. Separate the 16-bit input 0x1234 into the low byte 0x34 and the high byte 0x12. Connect them to A on the first and second Multiplier respectively.
+. Connect 0x56 to B on both Multipliers.
+. Enable *Split product* on the first Multiplier. Its product is 0x1178, so P supplies 0x78 and CO supplies 0x11.
+. Enable *Use carry-in* on the second Multiplier and connect the first CO to its CI. Leave *Split product* off on this stage. Its P supplies 0x12 × 0x56 + 0x11 = 0x061D.
+. Combine the second P as the upper 16 bits with the first P as the lower 8 bits. The 24-bit result is *0x061D78*.
+
+This wiring assumes unsigned bytes. For a signed 16-bit operand, its low byte is still unsigned.
+Enabling *Signed operation* on both stages would interpret that byte as signed.
+
+[[divider]]
+== Divider
+
+The Divider divides A by B and supplies the integer quotient Q and the remainder R.
+For example, 17 divided by 5 gives Q = 3 and R = 2.
+Both outputs are always available and have the same width as A and B.
+
+=== Properties
+
+Bit Width:: Choose 1 to 32 bits per pin. The default is 8.
+
+Signed operation:: Enable this option to interpret the dividend and divisor as two’s complement numbers. Q and R then display signed values. The default is unsigned.
+
+Use high dividend:: Enable this option to add the HI input. The Divider places HI above A to form a dividend twice as wide as B. With 8-bit pins, HI = 0x12 and A = 0x34 give a dividend of 0x1234. The default is off.
+
+For signed division, the sign comes from the highest bit of the complete dividend.
+With HI enabled, this is the highest bit of HI. For example, with 8-bit pins, A = 0xEF represents −17 on its own.
+With HI = 0x00 the combined dividend is 239, and with HI = 0xFF it is −17.
+
+The Divider rounds the quotient towards zero. A nonzero remainder has the sign of the dividend.
+
+[cols="1,1,1,1",options="header"]
+|===
+|Dividend |B |Q |R
+|17 |5 |3 |2
+|−17 |5 |−3 |−2
+|17 |−5 |−3 |2
+|−17 |−5 |3 |−2
+|===
+
+=== Zero divisor and overflow
+
+*When B is zero, Q equals A and R is zero.* The Divider ignores HI, even when it is enabled.
+This lets the circuit start with a zero divisor while input signals settle.
+If your circuit needs to detect division by zero, test B directly.
+
+If B is nonzero and the quotient does not fit in Q, the Divider sends an error signal on Q and still supplies the correct remainder on R.
+For example, dividing 513 by 2 with 8-bit unsigned outputs gives a quotient of 256, which exceeds 255. R is 1.
+Signed division can also overflow. With 8-bit outputs, −128 divided by −1 gives 128, outside the signed range of −128 to 127.
+
+=== Cascading two unsigned dividers
+
+Start with the most significant word. Each stage passes its remainder to the next stage’s HI input.
+For a nonzero divisor, the unsigned remainder is smaller than B, so the next quotient fits in one word.
+
+To divide 0x1234 by 7, use two unsigned 8-bit Dividers.
+
+. Connect 7 to B on both stages.
+. Feed 0x12 into A on the first stage and leave *Use high dividend* off. Q is 2 and R is 4.
+. Enable *Use high dividend* on the second stage. Connect the first R to HI and feed 0x34 into A. The second stage divides 0x0434 by 7, giving Q = 0x99 and R = 5.
+. Combine the first Q as the high byte and the second Q as the low byte. The quotient is *0x0299* (665) and the final remainder is *5*.
+
+If B becomes zero, each stage passes its own A through to Q. The combined quotient is then 0x1234 and the final remainder is zero.

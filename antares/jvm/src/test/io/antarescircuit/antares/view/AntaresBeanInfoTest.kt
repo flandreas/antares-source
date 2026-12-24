@@ -55,6 +55,10 @@ import dev.mokkery.matcher.capture.Capture
 import dev.mokkery.matcher.capture.capture
 import dev.mokkery.matcher.capture.get
 import dev.mokkery.mock
+import io.antarescircuit.view.arithmetic.DividerView
+import io.antarescircuit.view.arithmetic.DividerViewBeanInfo
+import io.antarescircuit.view.arithmetic.MultiplierView
+import io.antarescircuit.view.arithmetic.MultiplierViewBeanInfo
 import org.junit.Test
 import javax.swing.JComboBox
 import kotlin.test.Ignore
@@ -219,6 +223,45 @@ class AntaresBeanInfoTest {
     }
 
 	// arithmetic
+
+    @Test
+    fun shouldKeepConnectedDividerPinsVisibleAndFixedWidth() {
+        val view = DividerView()
+        try {
+            view.useHighDividend = true
+            DigitalNet().connect(view.model.highDividend)
+            val properties = DividerViewBeanInfo().getProperties(view, editor)
+            fun editable(name: String) =
+                (properties.single { it.name == name } as AbstractReflectionPropertySwing<*>).editable
+            assertEquals(false, editable("bitWidth"))
+            assertEquals(false, editable("useHighDividend"))
+            assertEquals(true, editable("signedOperation"))
+        } finally {
+            view.dispose()
+        }
+    }
+
+    @Test
+    fun shouldLockOnlyMultiplierOptionsThatAffectConnectedPins() {
+        val view = MultiplierView()
+        try {
+            val info = MultiplierViewBeanInfo()
+            fun editable(name: String): Boolean {
+                val property = info.getProperties(view, editor).single { it.name == name }
+                return (property as AbstractReflectionPropertySwing<*>).editable
+            }
+            view.useCarryIn = true
+            DigitalNet().connect(view.model.carryIn)
+            assertEquals(false, editable("bitWidth"))
+            assertEquals(false, editable("useCarryIn"))
+            assertEquals(true, editable("splitProduct"))
+            DigitalNet().connect(view.model.product)
+            assertEquals(false, editable("splitProduct"))
+            assertEquals(true, editable("signedOperation"))
+        } finally {
+            view.dispose()
+        }
+    }
 
 	@Test
 	fun shouldAllowChangingCounterDataPropertiesWithControlConnections() {

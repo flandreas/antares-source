@@ -40,6 +40,10 @@ import io.antarescircuit.antares.view.analog.*
 import io.antarescircuit.antares.view.app.AntaresGraphViewService
 import io.antarescircuit.antares.view.app.AutoAdjustBitWidth
 import io.antarescircuit.antares.view.arithmetic.BitExtenderView
+import io.antarescircuit.view.arithmetic.AdderView
+import io.antarescircuit.view.arithmetic.SubtractorView
+import io.antarescircuit.view.arithmetic.MultiplierView
+import io.antarescircuit.view.arithmetic.DividerView
 import io.antarescircuit.antares.view.arithmetic.CounterView
 import io.antarescircuit.antares.view.arithmetic.RandomView
 import io.antarescircuit.antares.view.container.DigitalPortViewComponent
@@ -194,6 +198,10 @@ object AntaresViewModule : AbstractModule() {
 
 	private const val RANDOM = "Random"
 	private const val BIT_EXTENDER = "BitExtender"
+    private const val ADDER = "Adder"
+    private const val SUBTRACTOR = "Subtractor"
+    private const val MULTIPLIER = "Multiplier"
+    private const val DIVIDER = "Divider"
 	private const val COUNTER = "Counter"
 
 	private const val SR_FLIP_FLOP = "SRFlipFlop"
@@ -441,6 +449,10 @@ object AntaresViewModule : AbstractModule() {
 		typeMap.register("lookupTableView", LookupTableView::class)
 		typeMap.register("wireTapView", WireTapView::class)
 		typeMap.register("powerOnResetView", PowerOnResetView::class)
+        typeMap.register("adderView", AdderView::class)
+        typeMap.register("subtractorView", SubtractorView::class)
+        typeMap.register("multiplierView", MultiplierView::class)
+        typeMap.register("dividerView", DividerView::class)
 		typeMap.register("counterView", CounterView::class)
 		typeMap.register("registerView", RegisterView::class)
         typeMap.register("shiftRegisterView", ShiftRegisterView::class)
@@ -548,6 +560,10 @@ object AntaresViewModule : AbstractModule() {
 
 		factory.register(SelectionDrawingStrategy.REPLACE, RandomView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, BitExtenderView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, AdderView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, SubtractorView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, MultiplierView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, DividerView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, CounterView::class, selectedColorSelectionModelFactory)
 
 		factory.register(SelectionDrawingStrategy.BELOW, DilCase::class) { RectangularBelowSelectionModel(it as AbstractRectangularComponent) }
@@ -758,6 +774,10 @@ object AntaresViewModule : AbstractModule() {
 
 		repository.register(RANDOM, "library.element.Random", { "/img/random.png" }, RandomView::class)
 		repository.register(BIT_EXTENDER, "library.element.BitExtender", { "/img/bitextender.png" }, BitExtenderView::class)
+        repository.register(ADDER, "library.element.Adder", { "/img/adder.png" }, AdderView::class)
+        repository.register(SUBTRACTOR, "library.element.Subtractor", { "/img/subtractor.png" }, SubtractorView::class)
+        repository.register(MULTIPLIER, "library.element.Multiplier", { "/img/multiplier.png" }, MultiplierView::class)
+        repository.register(DIVIDER, "library.element.Divider", { "/img/divider.png" }, DividerView::class)
 		repository.register(COUNTER, "library.element.Counter", { "/img/counter.png" }, CounterView::class)
 
 		repository.register(SR_FLIP_FLOP, SRFlipFlop.BASE_KEY, { "/img/sr-flipflop.png" }, SRFlipFlopView::class)
@@ -765,7 +785,6 @@ object AntaresViewModule : AbstractModule() {
 		repository.register(JK_FLIP_FLOP, JKFlipFlop.BASE_KEY, { "/img/jk-flipflop.png" }, JKFlipFlopView::class)
 		repository.register(T_FLIP_FLOP, TFlipFlop.BASE_KEY, { "/img/t-flipflop.png" }, TFlipFlopView::class)
 
-		// TODO Icon
         repository.register(MULTIPLEXER, Multiplexer.BASE_KEY, { "/img/multiplexer.png" }, MultiplexerView::class)
         repository.register(DECODER, Decoder.BASE_KEY, { "/img/decoder.png" }, DecoderView::class)
         repository.register(PRIORITY_ENCODER, PriorityEncoder.BASE_KEY, { "/img/priority-encoder.png" }, PriorityEncoderView::class)
@@ -924,6 +943,10 @@ object AntaresViewModule : AbstractModule() {
 		addLibraryItem(library, memory, library)
 
 		val arithmetic = LibraryFolder(Translations.getString("library.folder.arithmetic"))
+        addLibraryItem(library, BaseLibraryElement(Digital, ADDER), arithmetic)
+        addLibraryItem(library, BaseLibraryElement(Digital, SUBTRACTOR), arithmetic)
+        addLibraryItem(library, BaseLibraryElement(Digital, MULTIPLIER), arithmetic)
+        addLibraryItem(library, BaseLibraryElement(Digital, DIVIDER), arithmetic)
 		addLibraryItem(library, BaseLibraryElement(Digital, RANDOM), arithmetic)
 		addLibraryItem(library, BaseLibraryElement(Digital, BIT_EXTENDER), arithmetic)
 		addLibraryItem(library, arithmetic, library)
@@ -1022,6 +1045,10 @@ object AntaresViewModule : AbstractModule() {
 			register(HelpId(LookupTableView::class.simpleName!!), HelpSource("$base/lut"))
 			register(HelpId(RegisterView::class.simpleName!!), HelpSource("$base/register"))
             register(HelpId(ShiftRegisterView::class.simpleName!!), HelpSource("$base/shift-register"))
+            register(HelpId(AdderView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
+            register(HelpId(SubtractorView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
+            register(HelpId(MultiplierView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
+            register(HelpId(DividerView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
 
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/bit-extender"))
