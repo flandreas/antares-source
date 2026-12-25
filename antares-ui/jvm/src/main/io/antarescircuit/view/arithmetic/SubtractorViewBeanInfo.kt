@@ -14,6 +14,6 @@ class SubtractorViewBeanInfo : DigitalComponentViewBeanInfo<SubtractorView>() {
 
     override fun addProperties(bean: SubtractorView, editor: Editor, properties: MutableList<Property>) {
         super.addProperties(bean, editor, properties)
-        properties.add(bitWidth.bind(editor, beanIdProvider(bean.id), editable = !bean.model.dataConnected))
+        properties.add(bitWidth.bind(editor, beanIdProvider(bean.id)))
     }
 }

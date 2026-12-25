@@ -25,7 +25,7 @@ class DividerViewBeanInfo : DigitalComponentViewBeanInfo<DividerView>() {
         val id = beanIdProvider(bean.id)
         val model = bean.model
         properties.add(bitWidth.bind(
-            editor, id, editable = !model.isConnected, filter = { it.width <= Divider.MAX_WIDTH },
+            editor, id, filter = { it.width <= Divider.MAX_WIDTH },
         ))
         properties.add(signedOperation.bind(editor, id))
         properties.add(useHighDividend.bind(editor, id, editable = !model.highDividend.isConnected))

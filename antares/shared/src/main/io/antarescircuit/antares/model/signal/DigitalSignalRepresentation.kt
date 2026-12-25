@@ -102,23 +102,17 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
 
         override fun digitCount(bitWidth: BitWidth): Int = signIndex(bitWidth) + 1
 
-        private fun DigitalSignal.signedValue(): Long? {
-            val value = toLong() ?: return null
-            val shift = Long.SIZE_BITS - bitWidth.width
-            return (value.toLong() shl shift) shr shift
-        }
-
         // Unsigned subtraction also handles the magnitude of Long.MIN_VALUE.
         private fun Long.magnitude(): ULong = if (this < 0) 0UL - toULong() else toULong()
 
         override fun represent(signal: DigitalSignal, properties: Any?): String =
-            signal.signedValue()?.toString() ?: signal.decimalString
+            signal.toSignedLong()?.toString() ?: signal.decimalString
 
         // Without an explicit signal width, use all 64 bits.
         override fun represent(value: ULong): String = value.toLong().toString()
 
         override fun signalAt(signal: DigitalSignal, index: Int): DigitalSignal {
-            val value = signal.signedValue() ?: return DECIMAL.signalAt(signal, index)
+            val value = signal.toSignedLong() ?: return DECIMAL.signalAt(signal, index)
             if (index == signIndex(signal.bitWidth)) {
                 return DigitalSignalFactory.of(BitWidth.of(bitCount), if (value < 0) 1UL else 0UL)
             }
@@ -138,7 +132,7 @@ enum class DigitalSignalRepresentation(override val customName: String) : EnumPr
             if (digitWord.isPartiallyUndefined) return DigitalSignalFactory.undefined(width)
             val digit = digitWord.getValue()
             val limit = 1UL shl (width.width - 1)
-            val value = word.signedValue() ?: 0L
+            val value = word.toSignedLong() ?: 0L
             var negative = value < 0
             var magnitude = value.magnitude()
             if (index == signIndex(width)) {

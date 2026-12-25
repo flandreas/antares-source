@@ -5,6 +5,7 @@ import io.antarescircuit.antares.AntaresJvmTestRule
 import io.antarescircuit.antares.model.DigitalGraph
 import io.antarescircuit.antares.model.PortCount
 import io.antarescircuit.antares.model.net.DigitalNet
+import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.view.addressable.RAMView
 import io.antarescircuit.antares.view.addressable.RAMViewBeanInfo
 import io.antarescircuit.antares.view.addressable.AsynchronousRAMView
@@ -55,16 +56,25 @@ import dev.mokkery.matcher.capture.Capture
 import dev.mokkery.matcher.capture.capture
 import dev.mokkery.matcher.capture.get
 import dev.mokkery.mock
+import io.antarescircuit.view.arithmetic.AdderView
+import io.antarescircuit.view.arithmetic.AdderViewBeanInfo
+import io.antarescircuit.view.arithmetic.SubtractorView
+import io.antarescircuit.view.arithmetic.SubtractorViewBeanInfo
 import io.antarescircuit.view.arithmetic.DividerView
 import io.antarescircuit.view.arithmetic.DividerViewBeanInfo
 import io.antarescircuit.view.arithmetic.MultiplierView
 import io.antarescircuit.view.arithmetic.MultiplierViewBeanInfo
+import io.antarescircuit.view.arithmetic.ComparatorView
+import io.antarescircuit.view.arithmetic.ComparatorViewBeanInfo
 import io.antarescircuit.view.arithmetic.ShifterView
 import io.antarescircuit.view.arithmetic.ShifterViewBeanInfo
 import org.junit.Test
 import javax.swing.JComboBox
 import kotlin.test.Ignore
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class AntaresBeanInfoTest {
 
@@ -227,6 +237,53 @@ class AntaresBeanInfoTest {
 	// arithmetic
 
     @Test
+    fun shouldAllowConnectedWidthChangesAndReportMismatchesUntilWidthsAgree() {
+        val adder = AdderView()
+        val subtractor = SubtractorView()
+        val comparator = ComparatorView()
+        try {
+            val a = DigitalNet()
+            a.connect(adder.model.sum)
+            a.connect(comparator.model.inputA)
+            val b = DigitalNet()
+            b.connect(subtractor.model.difference)
+            b.connect(comparator.model.inputB)
+            DigitalNet().connect(comparator.model.outputEqual)
+
+            fun <T : GraphElementView<*>> editable(view: T, info: AbstractBeanInfo<T>, name: String): Boolean {
+                val property = info.getProperties(view, editor).single { it.name == name }
+                return (property as AbstractReflectionPropertySwing<*>).editable
+            }
+            assertEquals(true, editable(adder, AdderViewBeanInfo(), "bitWidth"))
+            assertEquals(true, editable(subtractor, SubtractorViewBeanInfo(), "bitWidth"))
+            assertEquals(true, editable(comparator, ComparatorViewBeanInfo(), "bitWidth"))
+            assertEquals(true, editable(comparator, ComparatorViewBeanInfo(), "signedOperation"))
+
+            assertNull(a.designError)
+            assertNull(b.designError)
+            fun pinLayout() = comparator.getPortViews().map { Triple(it.port, it.location, it.visible) }
+            val originalLayout = pinLayout()
+            comparator.bitWidth = BitWidth.BW_16
+            assertNotNull(a.designError)
+            assertNotNull(b.designError)
+            assertSame(a, comparator.model.inputA.net)
+            assertSame(b, comparator.model.inputB.net)
+            assertEquals(originalLayout, pinLayout())
+            assertEquals(BitWidth.BW_1, comparator.model.outputEqual.bitWidth)
+
+            adder.bitWidth = BitWidth.BW_16
+            assertNull(a.designError)
+            assertNotNull(b.designError)
+            subtractor.bitWidth = BitWidth.BW_16
+            assertNull(b.designError)
+        } finally {
+            comparator.dispose()
+            subtractor.dispose()
+            adder.dispose()
+        }
+    }
+
+    @Test
     fun shouldOfferFixedDirectionOnlyWithoutDirectionPin() {
         val view = ShifterView()
         try {
@@ -238,6 +295,7 @@ class AntaresBeanInfoTest {
             assertEquals(false, properties.any { it.name == "shiftDirection" })
             fun editable(name: String) =
                 (properties.single { it.name == name } as AbstractReflectionPropertySwing<*>).editable
+            assertEquals(true, editable("bitWidth"))
             assertEquals(false, editable("dynamicShiftDirection"))
             assertEquals(true, editable("mode"))
         } finally {
@@ -246,7 +304,7 @@ class AntaresBeanInfoTest {
     }
 
     @Test
-    fun shouldKeepConnectedDividerPinsVisibleAndFixedWidth() {
+    fun shouldKeepConnectedDividerPinsVisibleAndAllowWidthChanges() {
         val view = DividerView()
         try {
             view.useHighDividend = true
@@ -254,7 +312,7 @@ class AntaresBeanInfoTest {
             val properties = DividerViewBeanInfo().getProperties(view, editor)
             fun editable(name: String) =
                 (properties.single { it.name == name } as AbstractReflectionPropertySwing<*>).editable
-            assertEquals(false, editable("bitWidth"))
+            assertEquals(true, editable("bitWidth"))
             assertEquals(false, editable("useHighDividend"))
             assertEquals(true, editable("signedOperation"))
         } finally {
@@ -273,7 +331,7 @@ class AntaresBeanInfoTest {
             }
             view.useCarryIn = true
             DigitalNet().connect(view.model.carryIn)
-            assertEquals(false, editable("bitWidth"))
+            assertEquals(true, editable("bitWidth"))
             assertEquals(false, editable("useCarryIn"))
             assertEquals(true, editable("splitProduct"))
             DigitalNet().connect(view.model.product)

@@ -1,5 +1,6 @@
 package io.antarescircuit.view.arithmetic
 
+import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.view.port.AbstractAntaresPortView.Companion.LENGTH
 import io.antarescircuit.antares.view.port.DigitalPortView
@@ -21,7 +22,6 @@ import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition.INTERNAL
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractRectangularVerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
 import io.antarescircuit.model.arithmetic.ArithmeticComponent
-import io.antarescircuit.model.arithmetic.DualOutputArithmeticComponent
 
 abstract class AbstractArithmeticView<T : ArithmeticComponent>(
     styleProvider: StyleProvider,
@@ -60,13 +60,14 @@ abstract class AbstractArithmeticView<T : ArithmeticComponent>(
     }
 
     private fun createPortViews() {
+        val (inputs, outputs) = model.getPorts().filterIsInstance<DigitalPort>().partition { it.portType.isInput }
+        inputs.forEachIndexed { index, port ->
+            addPortView(DigitalPortView(styleProvider, port, LENGTH, hInt(4 * index), WEST, INTERNAL))
+        }
         val right = LENGTH + wInt(8)
-        addPortView(DigitalPortView(styleProvider, model.inputA, LENGTH, 0, WEST, INTERNAL))
-        addPortView(DigitalPortView(styleProvider, model.inputB, LENGTH, hInt(4), WEST, INTERNAL))
-        addPortView(DigitalPortView(styleProvider, model.secondaryInput, LENGTH, hInt(8), WEST, INTERNAL))
-        addPortView(DigitalPortView(styleProvider, model.resultPort, right, 0, EAST, INTERNAL))
-        (model as? DualOutputArithmeticComponent)?.let {
-            addPortView(DigitalPortView(styleProvider, it.secondaryOutput, right, hInt(8), EAST, INTERNAL))
+        val spacing = if (outputs.size == 3) 4 else 8
+        outputs.forEachIndexed { index, port ->
+            addPortView(DigitalPortView(styleProvider, port, right, hInt(spacing * index), EAST, INTERNAL))
         }
     }
 

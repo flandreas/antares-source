@@ -27,7 +27,7 @@ class ShifterViewBeanInfo : DigitalComponentViewBeanInfo<ShifterView>() {
         super.addProperties(bean, editor, properties)
         val id = beanIdProvider(bean.id)
         val model = bean.model
-        properties.add(bitWidth.bind(editor, id, editable = !model.isConnected))
+        properties.add(bitWidth.bind(editor, id))
         properties.add(dynamic.bind(editor, id, editable = !model.directionInput.isConnected))
         if (!model.dynamicShiftDirection) properties.add(direction.bind(editor, id))
         properties.add(mode.bind(editor, id))

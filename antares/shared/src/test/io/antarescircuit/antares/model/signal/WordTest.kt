@@ -430,4 +430,24 @@ class WordTest {
 	fun shouldRaiseToThePower() {
 		assertEquals(Word.of(BW_8, 27UL), Word.of(BW_8, 3UL).power(3))
 	}
+
+	@Test
+	fun shouldRetrieveSignedLong() {
+		assertNull(Word.undefined(BW_4).toSignedLong())
+		assertEquals(0L, Word.of(BW_4, 0UL).toSignedLong())
+		assertEquals(7L, Word.of(BW_4, 7UL).toSignedLong())
+		assertEquals(-1L, Word.of(BW_4, 15UL).toSignedLong())
+		assertEquals(-2L, Word.of(BW_4, 14UL).toSignedLong())
+	}
+
+    @Test
+    fun shouldDecodeSignedLimitsFromBitsAtEveryWidth() {
+        for (width in BitWidth.PREDEFINED) {
+            val signBit = 1UL shl (width.width - 1)
+            val max = (signBit - 1UL).toLong()
+            assertEquals(-max - 1, Word.of(width, signBit).getSignedValue(), "minimum at $width")
+            assertEquals(max, Word.of(width, signBit - 1UL).getSignedValue(), "maximum at $width")
+            assertNull(Word.error(width).toSignedLong())
+        }
+    }
 }

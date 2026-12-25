@@ -49,6 +49,9 @@ interface BitWidth {
 			PREDEFINED[31]
 		)
 
+		/** Masks indexed by width, avoiding boxed map lookups on every construction. */
+		val BIT_WIDTH_MASKS = ULongArray(MAX + 1) { if (it == 64) ULong.MAX_VALUE else (1UL shl it) - 1UL }
+
 		fun of(width: Int): BitWidth =
 			PREDEFINED.getOrNull(width - 1) ?: throw IllegalArgumentException("Unsupported bit width $width")
 

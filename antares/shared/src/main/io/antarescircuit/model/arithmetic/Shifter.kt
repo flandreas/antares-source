@@ -35,7 +35,7 @@ enum class ShiftMode(override val customName: String) : EnumProperty<ShiftMode> 
     override fun toString() = Translations.getString("${Shifter.BASE_KEY}.mode.$customName")
 }
 
-class Shifter(bitWidth: BitWidth = BitWidth.BW_8) : CalculatingVertice(Calculator), ArithmeticComponent {
+class Shifter(bitWidth: BitWidth = BitWidth.BW_8) : CalculatingVertice(Calculator), ThreeInputArithmeticComponent {
 
     companion object {
         const val BASE_KEY = "library.element.Shifter"

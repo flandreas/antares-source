@@ -14,9 +14,6 @@ class DefinedWord(
 
 	companion object {
 
-		/** Masks indexed by width, avoiding boxed map lookups on every construction. */
-		private val BIT_WIDTH_MASKS = ULongArray(BitWidth.MAX + 1) { if (it == 64) ULong.MAX_VALUE else (1UL shl it) - 1UL }
-
 		/** Hash shared with fully defined [Word]s, which compare equal to [DefinedWord]s. */
 		internal fun hashOf(width: Int, value: ULong): Int = 31 * width + value.hashCode()
 
@@ -32,7 +29,7 @@ class DefinedWord(
 		/** Returns a [DefinedWord] with [value] masked to [bitWidth], shared for common small widths. */
 		fun of(bitWidth: BitWidth, value: ULong): DefinedWord {
 			if (bitWidth is BitWidthImpl) {
-				val masked = value and BIT_WIDTH_MASKS[bitWidth.width]
+				val masked = value and BitWidth.BIT_WIDTH_MASKS[bitWidth.width]
 				when (bitWidth.width) {
 					1 -> return if (masked == 0UL) ZERO else ONE
 					2 -> return WIDTH_2_VALUES[masked.toInt()]
@@ -43,12 +40,14 @@ class DefinedWord(
 			return DefinedWord(bitWidth, value)
 		}
 
+        fun of(bitWidth: BitWidth, value: Long): DefinedWord = of(bitWidth, value.toULong())
+
 		fun of(bitValue: Boolean): DefinedWord = if (bitValue) ONE else ZERO
 
 		fun random(bitWidth: BitWidth): DefinedWord = DefinedWord(bitWidth, kotlin.random.Random.nextULong())
 	}
 
-	val longValue: ULong = longValue.and(BIT_WIDTH_MASKS[bitWidth.width])
+	val longValue: ULong = longValue.and(BitWidth.BIT_WIDTH_MASKS[bitWidth.width])
 
 	/** ---- [Any] */
 
@@ -147,6 +146,11 @@ class DefinedWord(
 
 	override fun asDefined(): DigitalSignal = this
 
+	override fun toSignedLong(): Long {
+		val shift = Long.SIZE_BITS - bitWidth.width
+		return (longValue.toLong() shl shift) shr shift
+	}
+
 	override fun replaceBy(replacement: Bit, filter: (Int, Bit) -> Boolean): DigitalSignal =
 		Word.of(bitWidth, longValue).replaceBy(replacement, filter)
 
@@ -187,6 +191,8 @@ class DefinedWord(
 		}
 
 	override fun getValue(): ULong = longValue
+
+    override fun getSignedValue(): Long = toSignedLong()
 
 	override fun withSubwordValue(subword: DigitalSignal, index: Int): DigitalSignal =
 		Word.of(bitWidth, longValue).withSubwordValue(subword, index)

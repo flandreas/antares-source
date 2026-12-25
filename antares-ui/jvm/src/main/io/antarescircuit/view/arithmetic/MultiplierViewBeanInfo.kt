@@ -26,7 +26,7 @@ class MultiplierViewBeanInfo : DigitalComponentViewBeanInfo<MultiplierView>() {
         val id = beanIdProvider(bean.id)
         val model = bean.model
         properties.add(bitWidth.bind(
-            editor, id, editable = !model.isConnected, filter = { it.width <= Multiplier.MAX_WIDTH },
+            editor, id, filter = { it.width <= Multiplier.MAX_WIDTH },
         ))
         properties.add(signedOperation.bind(editor, id))
         properties.add(splitProduct.bind(editor, id, editable = !model.product.isConnected && !model.carryOut.isConnected))

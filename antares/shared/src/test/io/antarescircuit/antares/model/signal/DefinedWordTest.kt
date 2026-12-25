@@ -7,7 +7,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DefinedWordTest {
@@ -195,4 +194,19 @@ class DefinedWordTest {
 		assertEquals(0x0FUL, DefinedWord.of(BW_4, 0xFFUL).longValue)
 		assertEquals(0x1UL, DefinedWord.of(BW_1, 3UL).longValue)
 	}
+
+	@Test
+	fun shouldRetrieveSignedLong() {
+		assertEquals(0L, DefinedWord.of(BW_4, 0UL).toSignedLong())
+		assertEquals(7L, DefinedWord.of(BW_4, 7UL).toSignedLong())
+		assertEquals(-1L, DefinedWord.of(BW_4, 15UL).toSignedLong())
+		assertEquals(-2L, DefinedWord.of(BW_4, 14UL).toSignedLong())
+	}
+
+    @Test
+    fun shouldReuseFourBitWordForNegativeInput() {
+        val signal = DigitalSignalFactory.of(BW_4, -1L)
+        assertSame(DefinedWord.of(BW_4, 15UL), signal)
+        assertEquals(-1L, signal.toSignedLong())
+    }
 }

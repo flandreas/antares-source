@@ -263,7 +263,18 @@ internal data class Word(
 
 	override fun toInt(): Int? = toLong()?.toInt()
 
+	override fun toSignedLong(): Long? {
+		if (undefined || error) {
+			return null
+		}
+		val value = toLong() ?: return null
+		val shift = Long.SIZE_BITS - bitWidth.width
+		return (value.toLong() shl shift) shr shift
+	}
+
 	override fun getValue(): ULong = longValue!!
+
+	override fun getSignedValue(): Long = toSignedLong()!!
 
 	override fun isAllOf(bit: Bit): Boolean = bits.all { it == bit }
 

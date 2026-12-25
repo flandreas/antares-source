@@ -64,7 +64,7 @@ Split product:: Enable this option to send the low _n_ bits to P and the high _n
 
 Use carry-in:: Enable this option to add CI to the product. CI is as wide as A and B, so it can receive an entire upper half from another Multiplier. When disabled, CI contributes zero.
 
-Set the width before wiring the component. To change *Split product*, disconnect P and CO first.
+You can change the bit width while the component is wired. To change *Split product*, disconnect P and CO first.
 To hide CI, disconnect it first.
 
 === Why signed operation changes the product

@@ -135,6 +135,7 @@
             <baseLibraryElement _id='94' id='Multiplier'/>
             <baseLibraryElement _id='95' id='Divider'/>
             <baseLibraryElement _id='96' id='Shifter'/>
+            <baseLibraryElement _id='97' id='Comparator'/>
             <baseLibraryElement _id='34' id='Random'/>
             <baseLibraryElement _id='52' id='BitExtender'/>
             <baseLibraryElement _id='75' id='Counter'/>

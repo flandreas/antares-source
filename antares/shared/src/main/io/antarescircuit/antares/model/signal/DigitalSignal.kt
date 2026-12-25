@@ -81,6 +81,8 @@ interface DigitalSignal {
 
     fun toLong(): ULong?
 
+	fun toSignedLong(): Long?
+
 	/**
 	 * Creates a copy of this [DigitalSignal] by replacing all undefined [Bit] according to the
 	 * [CurrentUndefinedGateInputBehavior].
@@ -122,6 +124,8 @@ interface DigitalSignal {
 	fun withBit(index: Int, bit: Bit): DigitalSignal
 
 	fun getValue(): ULong
+
+	fun getSignedValue(): Long
 
 	/**
 	 * Creates a copy of this [DigitalSignal] and sets the specified sub-word in the copy.

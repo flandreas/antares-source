@@ -3,6 +3,7 @@ package io.antarescircuit.antares.model.vertice
 import io.antarescircuit.jabbah.graph.model.Vertice
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.signal.BitWidth
+import io.antarescircuit.antares.model.net.DigitalNet
 
 /**
  * A [Vertice] having [DigitalPort] and the awareness that they have a [BitWidth] that can change

@@ -1,0 +1,35 @@
+= Comparator
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/comparator
+
+== Appearance
+
+image:user-manual/base-library/comparator-sample.png[Comparator, 200]
+
+== Behaviour
+
+The Comparator (CMP) compares two words of the same bit width.
+You can find it in the *Arithmetic* folder of both the *Standard* and *Base* libraries.
+
+== Pins
+
+The inputs A and B are on the left. For fully defined inputs, exactly one of the three one-bit outputs on the right is high.
+
+[cols="1,3",options="header"]
+|===
+|Output |High when
+|`>` |A is greater than B
+|`=` |A equals B
+|`<` |A is less than B
+|===
+
+== Properties
+
+Bit width:: Sets the width of both operands. The default is 8 bits. You can change the width while the inputs are connected. Antares marks wires with mismatched widths until the widths agree.
+
+Signed operation:: By default, the Comparator treats both operands as unsigned. Enable this option to interpret them as two’s complement numbers.
+
+== Example
+
+With four-bit inputs A = `1111` and B = `0000`, the unsigned comparison gives 15 > 0, so the top output is high.
+With *Signed operation* enabled, the same bits represent −1 and 0, so the bottom output is high.
