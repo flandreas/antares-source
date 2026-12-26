@@ -1,10 +1,15 @@
 package io.antarescircuit.antares.view.output
 
 import io.antarescircuit.antares.AntaresTestRule
+import io.antarescircuit.antares.model.addressable.RAM
 import io.antarescircuit.antares.model.port.DigitalPort
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DigitalSignal
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory.of
+import io.antarescircuit.jabbah.base.IssueImpl
+import io.antarescircuit.jabbah.base.IssueSeverity
+import io.antarescircuit.jabbah.base.Translations
+import io.antarescircuit.jabbah.base.module.BaseModule
 import io.antarescircuit.jabbah.edit.model.Size
 import io.antarescircuit.jabbah.execution.SignalHandler
 import io.antarescircuit.jabbah.graphics.TestRasterImage
@@ -31,6 +36,27 @@ class VideoRamViewTest {
         videoRamView.size = Size.SMALL
         videoRamView.rowsCount = 10
         videoRamView.columnsCount = 10
+    }
+
+    @Test
+    fun shouldReportOnlyRamWithSeparateDataPorts() {
+        val issues = mutableListOf<IssueImpl>()
+        val handler: (IssueImpl) -> Unit = { issues.add(it) }
+        BaseModule.eventBus.register(IssueImpl::class, handler)
+        try {
+            VideoRamView(rasterImageFactory = ::TestRasterImage)
+            assertEquals(0, issues.size)
+
+            VideoRamView(
+                model = RAM(separateDataPorts = true),
+                rasterImageFactory = ::TestRasterImage,
+            )
+            val issue = issues.single()
+            assertEquals(IssueSeverity.Error, issue.severity)
+            assertEquals(Translations.getString("element.VideoRam.separateDataPorts.error"), issue.name)
+        } finally {
+            BaseModule.eventBus.unregister(IssueImpl::class, handler)
+        }
     }
 
     @Test

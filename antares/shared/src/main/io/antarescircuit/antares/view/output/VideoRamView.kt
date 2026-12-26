@@ -5,6 +5,8 @@ import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.view.port.AbstractAntaresPortView
 import io.antarescircuit.antares.view.port.DigitalPortView
 import io.antarescircuit.antares.view.style.AntaresTheme
+import io.antarescircuit.jabbah.base.IssueImpl
+import io.antarescircuit.jabbah.base.IssueSeverity
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
@@ -197,6 +199,18 @@ class VideoRamView(
 
 		model.type = Translations.getString("library.element.VideoRam.name")
 		model.typeDesc = Translations.getOptionalString("library.element.VideoRam.desc")
+
+        if (model.separateDataPorts) {
+            BaseModule.eventBus.post(
+                IssueImpl(
+                    severity = IssueSeverity.Error,
+                    name = Translations.getString("element.VideoRam.separateDataPorts.error"),
+                    description = null,
+                    origin = "${model.type} (ID ${model.id})",
+                    context = null,
+                )
+            )
+        }
 
 		model.isAdjustableBitWidth = false
 
