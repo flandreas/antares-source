@@ -118,6 +118,7 @@ These components are contained in the built-in library "Standard".
 * link:{{site.basedir}}/user-manual/english/base-library/basic-arithmetic[Basic arithmetic – Adder, Subtractor, Multiplier and Divider]
 * link:{{site.basedir}}/user-manual/english/base-library/shifter[Shifter]
 * link:{{site.basedir}}/user-manual/english/base-library/comparator[Comparator]
+* link:{{site.basedir}}/user-manual/english/base-library/negator[Negator]
 * image:user-manual/base-library/random.svg[Random] link:{{site.basedir}}/user-manual/english/base-library/random[Random]
 * image:user-manual/base-library/bitextender.svg[Bit Extender] link:{{site.basedir}}/user-manual/english/base-library/bit-extender[Bit Extender]
 * Adder n Bit

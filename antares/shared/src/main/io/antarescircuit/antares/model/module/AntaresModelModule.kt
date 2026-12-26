@@ -13,6 +13,7 @@ import io.antarescircuit.model.arithmetic.Multiplier
 import io.antarescircuit.model.arithmetic.Divider
 import io.antarescircuit.model.arithmetic.Shifter
 import io.antarescircuit.model.arithmetic.Comparator
+import io.antarescircuit.model.arithmetic.Negator
 import io.antarescircuit.antares.model.arithmetic.Counter
 import io.antarescircuit.antares.model.arithmetic.Random
 import io.antarescircuit.antares.model.expression.BooleanExpressionLibraryItem
@@ -199,6 +200,7 @@ object AntaresModelModule : AbstractModule() {
         typeMap.register("priorityEncoder", PriorityEncoder::class)
         typeMap.register("demultiplexer", Demultiplexer::class)
         typeMap.register("comparator", Comparator::class)
+        typeMap.register("negator", Negator::class)
 
 		typeMap.register("truthTable", TruthTable::class)
 		typeMap.register("truthTableInputColumn", TruthTableInputColumn::class)

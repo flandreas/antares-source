@@ -25,7 +25,7 @@ import io.antarescircuit.jabbah.io.StoreWriter
 class Comparator(
     bitWidth: BitWidth = BitWidth.BW_8,
     signedOperation: Boolean = DEF_SIGNED_OPERATION,
-) : CalculatingVertice(Calculator), ArithmeticComponent {
+) : CalculatingVertice(Calculator), TwoInputArithmeticComponent {
 
     companion object {
 

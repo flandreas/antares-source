@@ -1,0 +1,27 @@
+= Negator
+include::../../page-variables.txt[]
+:page-permalink: /user-manual/english/base-library/negator
+
+== Appearance
+
+image:user-manual/base-library/negator-sample.png[Negator, 300]
+
+== Behaviour
+
+The Negator (NEG) changes the sign of a two’s complement number.
+
+== Pins
+
+Input (left):: The signed number to negate.
+
+Output (right):: The negated number, with the same bit width as the input.
+
+== Properties
+
+Bit width:: Sets the width of both pins from 1 to 64 bits. The default is 8 bits.
+
+== Example
+
+At 4 bits, the Negator turns `0011` (+3) into `1101` (−3) and vice versa.
+Zero stays zero. The most negative value also stays unchanged because its positive counterpart does not fit.
+For example, `1000` (−8) produces `1000` (−8) because the largest positive 4-bit signed number is 7.

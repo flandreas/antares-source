@@ -46,6 +46,7 @@ import io.antarescircuit.view.arithmetic.MultiplierView
 import io.antarescircuit.view.arithmetic.DividerView
 import io.antarescircuit.view.arithmetic.ShifterView
 import io.antarescircuit.view.arithmetic.ComparatorView
+import io.antarescircuit.view.arithmetic.NegatorView
 import io.antarescircuit.antares.view.arithmetic.CounterView
 import io.antarescircuit.antares.view.arithmetic.RandomView
 import io.antarescircuit.antares.view.container.DigitalPortViewComponent
@@ -206,6 +207,7 @@ object AntaresViewModule : AbstractModule() {
     private const val DIVIDER = "Divider"
     private const val SHIFTER = "Shifter"
     private const val COMPARATOR = "Comparator"
+    private const val NEGATOR = "Negator"
 	private const val COUNTER = "Counter"
 
 	private const val SR_FLIP_FLOP = "SRFlipFlop"
@@ -459,6 +461,7 @@ object AntaresViewModule : AbstractModule() {
         typeMap.register("dividerView", DividerView::class)
         typeMap.register("shifterView", ShifterView::class)
         typeMap.register("comparatorView", ComparatorView::class)
+        typeMap.register("negatorView", NegatorView::class)
 		typeMap.register("counterView", CounterView::class)
 		typeMap.register("registerView", RegisterView::class)
         typeMap.register("shiftRegisterView", ShiftRegisterView::class)
@@ -572,6 +575,7 @@ object AntaresViewModule : AbstractModule() {
         factory.register(SelectionDrawingStrategy.REPLACE, DividerView::class, selectedColorSelectionModelFactory)
         factory.register(SelectionDrawingStrategy.REPLACE, ShifterView::class, selectedColorSelectionModelFactory)
         factory.register(SelectionDrawingStrategy.REPLACE, ComparatorView::class, selectedColorSelectionModelFactory)
+        factory.register(SelectionDrawingStrategy.REPLACE, NegatorView::class, selectedColorSelectionModelFactory)
 		factory.register(SelectionDrawingStrategy.REPLACE, CounterView::class, selectedColorSelectionModelFactory)
 
 		factory.register(SelectionDrawingStrategy.BELOW, DilCase::class) { RectangularBelowSelectionModel(it as AbstractRectangularComponent) }
@@ -788,6 +792,7 @@ object AntaresViewModule : AbstractModule() {
         repository.register(DIVIDER, "library.element.Divider", { "/img/divider.png" }, DividerView::class)
         repository.register(SHIFTER, "library.element.Shifter", { "/img/shifter.png" }, ShifterView::class)
         repository.register(COMPARATOR, "library.element.Comparator", { "/img/comparator.png" }, ComparatorView::class)
+        repository.register(NEGATOR, "library.element.Negator", { "/img/negator.png" }, NegatorView::class)
 		repository.register(COUNTER, "library.element.Counter", { "/img/counter.png" }, CounterView::class)
 
 		repository.register(SR_FLIP_FLOP, SRFlipFlop.BASE_KEY, { "/img/sr-flipflop.png" }, SRFlipFlopView::class)
@@ -959,6 +964,7 @@ object AntaresViewModule : AbstractModule() {
         addLibraryItem(library, BaseLibraryElement(Digital, DIVIDER), arithmetic)
         addLibraryItem(library, BaseLibraryElement(Digital, SHIFTER), arithmetic)
         addLibraryItem(library, BaseLibraryElement(Digital, COMPARATOR), arithmetic)
+        addLibraryItem(library, BaseLibraryElement(Digital, NEGATOR), arithmetic)
 		addLibraryItem(library, BaseLibraryElement(Digital, RANDOM), arithmetic)
 		addLibraryItem(library, BaseLibraryElement(Digital, BIT_EXTENDER), arithmetic)
 		addLibraryItem(library, arithmetic, library)
@@ -1063,6 +1069,7 @@ object AntaresViewModule : AbstractModule() {
             register(HelpId(DividerView::class.simpleName!!), HelpSource("$base/basic-arithmetic"))
             register(HelpId(ShifterView::class.simpleName!!), HelpSource("$base/shifter"))
             register(HelpId(ComparatorView::class.simpleName!!), HelpSource("$base/comparator"))
+            register(HelpId(NegatorView::class.simpleName!!), HelpSource("$base/negator"))
 
 			register(HelpId(RandomView::class.simpleName!!), HelpSource("$base/random"))
 			register(HelpId(BitExtenderView::class.simpleName!!), HelpSource("$base/bit-extender"))

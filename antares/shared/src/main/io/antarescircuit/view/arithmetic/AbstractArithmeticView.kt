@@ -18,6 +18,7 @@ import io.antarescircuit.jabbah.edit.model.text.Label
 import io.antarescircuit.jabbah.edit.model.text.RotationDisplayStrategy
 import io.antarescircuit.jabbah.edit.model.text.VerticalAlignment
 import io.antarescircuit.jabbah.graph.view.OrientableRectangularVerticeView
+import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition.HIDE
 import io.antarescircuit.jabbah.graph.view.port.PortLabelPosition.INTERNAL
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractRectangularVerticeView
 import io.antarescircuit.jabbah.graph.view.vertice.AbstractVerticeView
@@ -52,23 +53,27 @@ abstract class AbstractArithmeticView<T : ArithmeticComponent>(
     override fun modelExchanged(oldModel: T?) {
         super.modelExchanged(oldModel)
 
-        createPortViews()
-        setBounds(LENGTH.toDouble(), -h(2), w(8), h(12))
-        label.location = Point2D(LENGTH + w(4), h(2))
-        if (isHorizontallyMirrored) mirrorHorizontally(location.x)
-        if (isVerticallyMirrored) mirrorVertically(location.y)
-    }
-
-    private fun createPortViews() {
         val (inputs, outputs) = model.getPorts().filterIsInstance<DigitalPort>().partition { it.portType.isInput }
+        val unary = inputs.size == 1
+        val labelPosition = if (unary) HIDE else INTERNAL
         inputs.forEachIndexed { index, port ->
-            addPortView(DigitalPortView(styleProvider, port, LENGTH, hInt(4 * index), WEST, INTERNAL))
+            addPortView(DigitalPortView(styleProvider, port, LENGTH, hInt(4 * index), WEST, labelPosition))
         }
         val right = LENGTH + wInt(8)
         val spacing = if (outputs.size == 3) 4 else 8
         outputs.forEachIndexed { index, port ->
-            addPortView(DigitalPortView(styleProvider, port, right, hInt(spacing * index), EAST, INTERNAL))
+            addPortView(DigitalPortView(styleProvider, port, right, hInt(spacing * index), EAST, labelPosition))
         }
+
+        if (unary) {
+            setBounds(LENGTH.toDouble(), -h(3), w(8), h(6))
+            label.location = Point2D(LENGTH + w(4), 0.0)
+        } else {
+            setBounds(LENGTH.toDouble(), -h(2), w(8), h(12))
+            label.location = Point2D(LENGTH + w(4), h(2))
+        }
+        if (isHorizontallyMirrored) mirrorHorizontally(location.x)
+        if (isVerticallyMirrored) mirrorVertically(location.y)
     }
 
     /** ---- [Mirrorable] */

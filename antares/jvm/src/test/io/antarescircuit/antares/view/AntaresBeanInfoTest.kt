@@ -66,6 +66,8 @@ import io.antarescircuit.view.arithmetic.MultiplierView
 import io.antarescircuit.view.arithmetic.MultiplierViewBeanInfo
 import io.antarescircuit.view.arithmetic.ComparatorView
 import io.antarescircuit.view.arithmetic.ComparatorViewBeanInfo
+import io.antarescircuit.view.arithmetic.NegatorView
+import io.antarescircuit.view.arithmetic.NegatorViewBeanInfo
 import io.antarescircuit.view.arithmetic.ShifterView
 import io.antarescircuit.view.arithmetic.ShifterViewBeanInfo
 import org.junit.Test
@@ -241,10 +243,13 @@ class AntaresBeanInfoTest {
         val adder = AdderView()
         val subtractor = SubtractorView()
         val comparator = ComparatorView()
+        val negator = NegatorView()
         try {
             val a = DigitalNet()
             a.connect(adder.model.sum)
             a.connect(comparator.model.inputA)
+            a.connect(negator.model.input)
+            DigitalNet().connect(negator.model.output)
             val b = DigitalNet()
             b.connect(subtractor.model.difference)
             b.connect(comparator.model.inputB)
@@ -254,6 +259,7 @@ class AntaresBeanInfoTest {
                 val property = info.getProperties(view, editor).single { it.name == name }
                 return (property as AbstractReflectionPropertySwing<*>).editable
             }
+            assertEquals(true, editable(negator, NegatorViewBeanInfo(), "bitWidth"))
             assertEquals(true, editable(adder, AdderViewBeanInfo(), "bitWidth"))
             assertEquals(true, editable(subtractor, SubtractorViewBeanInfo(), "bitWidth"))
             assertEquals(true, editable(comparator, ComparatorViewBeanInfo(), "bitWidth"))
@@ -272,11 +278,15 @@ class AntaresBeanInfoTest {
             assertEquals(BitWidth.BW_1, comparator.model.outputEqual.bitWidth)
 
             adder.bitWidth = BitWidth.BW_16
+            assertNotNull(a.designError)
+            negator.bitWidth = BitWidth.BW_16
+            assertEquals(BitWidth.BW_16, negator.model.output.bitWidth)
             assertNull(a.designError)
             assertNotNull(b.designError)
             subtractor.bitWidth = BitWidth.BW_16
             assertNull(b.designError)
         } finally {
+            negator.dispose()
             comparator.dispose()
             subtractor.dispose()
             adder.dispose()
