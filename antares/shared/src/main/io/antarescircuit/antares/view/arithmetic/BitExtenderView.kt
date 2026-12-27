@@ -36,7 +36,14 @@ class BitExtenderView(
 			.close()
 	}
 
-	init {
+    private val shape = SHAPE.clone()
+
+    override fun mirrorHorizontally(x: Double) {
+        super.mirrorHorizontally(x)
+        shape.mirrorHorizontally(SIZE / 2.0)
+    }
+
+    init {
 		modelExchanged(null)
 		setBounds(getInput().unconnectedLength, -SIZE / 2, SIZE, SIZE)
 	}
@@ -58,6 +65,7 @@ class BitExtenderView(
 			x = LENGTH + SIZE,
 			y = 0,
 			direction = Direction.EAST))
+        mirrorNewPortViews()
 	}
 
 	/** ---- UI properties */
@@ -95,18 +103,18 @@ class BitExtenderView(
 	private fun drawShadow(context: DrawContext) {
 		if (shadow) {
 			DropShadow.draw(context, transparency) {
-				context.translated(LENGTH.toDouble(), 0.0) { it.g.fill(SHAPE) }
+                context.translated(x, 0.0) { it.g.fill(shape) }
 			}
 		}
 	}
 
 	private fun drawShape(context: DrawContext) {
-		context.translated(LENGTH.toDouble(), 0.0) {
+        context.translated(x, 0.0) {
 			it.g.color = getApplicableBackgroundColor(it)
-			it.g.fill(SHAPE)
+            it.g.fill(shape)
 			it.g.color = getApplicableForegroundColor(it)
 			it.g.stroke = stroke
-			it.g.draw(SHAPE)
+            it.g.draw(shape)
 		}
 	}
 }

@@ -74,7 +74,6 @@ class RegisterView(
             invalidate()
             model.bitWidth = value
             clearNumberView()
-            updateGeometry()
         }
 
     @Suppress("unused") // Reflection
@@ -144,13 +143,15 @@ class RegisterView(
     /** ---- Life cycle */
 
     init {
+        updateGeometry()
         modelExchanged(null)
     }
 
     override fun modelExchanged(oldModel: Register?) {
         super.modelExchanged(oldModel)
         createPortViews()
-        updateGeometry()
+        mirrorNewPortViews()
+        clearNumberView()
         updateOutputEnableVisibility()
         updateOutputLabelPosition()
     }
@@ -253,12 +254,14 @@ class RegisterView(
     override fun mirrorHorizontally(x: Double) {
         super.mirrorHorizontally(x)
         label.location = label.location.mirrorHorizontally(x - location.x)
+        numberView?.let { positionNumberView(it) }
     }
 
     override fun mirrorVertically(y: Double) {
         super.mirrorVertically(y)
         label.location = label.location.mirrorVertically(y - location.y)
         label.verticalAlignment = labelVerticalAlignment
+        numberView?.let { positionNumberView(it) }
     }
 
     /** ---- [AbstractVerticeView] */
@@ -338,10 +341,14 @@ class RegisterView(
 
     private fun createNumberView() {
         numberView = NumberView(signalRepresentation, bitWidth, false)
-        numberView!!.location = Point2D(
-            xInt + widthInt / 2 - numberView!!.width / 2.0,
-            yInt + 16.0)
+        positionNumberView(numberView!!)
+        showNumberView = numberView!!.widthInt < widthInt - 30
+    }
 
-        showNumberView = numberView!!.widthInt < widthInt -  30
+    private fun positionNumberView(view: NumberView) {
+        view.location = Point2D(
+            bounds.centerX - view.width / 2,
+            if (isVerticallyMirrored) bounds.maxY - 16.0 - view.height else bounds.minY + 16.0,
+        )
     }
 }

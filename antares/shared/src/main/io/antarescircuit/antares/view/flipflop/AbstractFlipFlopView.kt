@@ -106,6 +106,7 @@ abstract class AbstractFlipFlopView<T: FlipFlop>(
     override fun modelExchanged(oldModel: T?) {
         super.modelExchanged(oldModel)
         createPortViews()
+        mirrorNewPortViews()
         updateUsePresetClearVisibility()
         updateTriggerVisibility()
         updateOutputPortLabelPositions()
@@ -166,6 +167,18 @@ abstract class AbstractFlipFlopView<T: FlipFlop>(
     /** ---- [Mirrorable] */
 
     override val canMirror: Boolean get() = true
+
+    override fun mirrorHorizontally(x: Double) {
+        super.mirrorHorizontally(x)
+        val left = 2 * (x - location.x) - digitView.bounds.maxX
+        digitView.setBounds(left, digitView.y, digitView.width, digitView.height)
+    }
+
+    override fun mirrorVertically(y: Double) {
+        super.mirrorVertically(y)
+        val top = 2 * (y - location.y) - digitView.bounds.maxY
+        digitView.setBounds(digitView.x, top, digitView.width, digitView.height)
+    }
 
     /** ---- [AbstractVerticeView] */
 

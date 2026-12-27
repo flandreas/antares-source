@@ -45,4 +45,14 @@ open class OrientableRectangularVerticeView<T : Vertice>(
 
 		fun hInt(value: Int): Int = value * Look.SCALE
 	}
+
+    /** Apply the current orientation only to ports rebuilt in unmirrored local coordinates. */
+    protected fun mirrorNewPortViews(firstIndex: Int = 0) {
+        if (!isHorizontallyMirrored && !isVerticallyMirrored) return
+        val ports = getPortViews()
+        for (index in firstIndex until ports.size) {
+            if (isHorizontallyMirrored) ports[index].mirrorHorizontally(0.0)
+            if (isVerticallyMirrored) ports[index].mirrorVertically(0.0)
+        }
+    }
 }

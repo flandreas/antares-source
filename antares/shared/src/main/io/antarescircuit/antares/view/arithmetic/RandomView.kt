@@ -3,7 +3,6 @@ package io.antarescircuit.antares.view.arithmetic
 import io.antarescircuit.antares.model.arithmetic.Random
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.view.gate.BoxGateView
-import io.antarescircuit.antares.view.port.AbstractAntaresPortView.Companion.LENGTH
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.draw.DrawContext
@@ -27,7 +26,7 @@ class RandomView(
 		modelExchanged(null)
 	}
 
-	override val relativeExternalLabelLocation: Point2D get() = Point2D(-LENGTH - width / 2, -height / 2 - LABEL_DIST)
+    override val relativeExternalLabelLocation: Point2D get() = Point2D(bounds.centerX, bounds.minY - LABEL_DIST)
 
 	/** Shows internal state only, which is hidden at speeds that hide the state of nets. */
 	override val showsStateAtAnySpeed: Boolean get() = false
@@ -36,8 +35,15 @@ class RandomView(
 		super.modelExchanged(oldModel)
 		addPortView(createInputPortView(model.getInput()))
 		addPortView(createOutputPortView(model.getOutput()))
-		updateLayout()
-	}
+        updateLayout()
+        if (isHorizontallyMirrored) mirrorHorizontally(location.x)
+        if (isVerticallyMirrored) mirrorVertically(location.y)
+    }
+
+    override fun mirrorHorizontally(x: Double) {
+        super.mirrorHorizontally(x)
+        updateGeometry()
+    }
 
 	/** ---- UI properties */
 
@@ -58,7 +64,7 @@ class RandomView(
 		context.g.color = getApplicableForegroundColor(context)
 		context.g.stroke = styleProvider.getStyle(StyleType.ANNOTATION).stroke
 
-		context.translated(-(LENGTH + bounds.width / 2 + DICE_SIZE / 2), - bounds.height / 3) {
+        context.translated(bounds.centerX - DICE_SIZE / 2, - bounds.height / 3) {
 			drawDice(context)
 		}
 

@@ -67,7 +67,8 @@ class PriorityEncoderView(
             update()
         }
 
-    var enableDirection: Direction = SOUTH
+    // Store the direction before mirroring, but show the actual side in the property editor.
+    private var baseEnableDirection = SOUTH
         set(value) {
             require(value.isVertical())
             if (field != value) {
@@ -77,6 +78,15 @@ class PriorityEncoderView(
                 invalidate()
                 update()
             }
+        }
+
+    private fun localDirection(direction: Direction) =
+        if (isVerticallyMirrored) direction.mirrorVertically() else direction
+
+    var enableDirection: Direction
+        get() = localDirection(baseEnableDirection)
+        set(value) {
+            baseEnableDirection = localDirection(value)
         }
 
     var enableLogic: Logic
@@ -95,15 +105,27 @@ class PriorityEncoderView(
         updateGeometry()
     }
 
+    override val canMirror: Boolean get() = true
+
+    override fun mirrorHorizontally(x: Double) {
+        super.mirrorHorizontally(x)
+        label.mirrorHorizontally(x - location.x)
+    }
+
+    override fun mirrorVertically(y: Double) {
+        super.mirrorVertically(y)
+        label.mirrorVertically(y - location.y)
+    }
+
     override fun read(reader: StoreReader) {
         super.read(reader)
-        reader.readOptionalString("enableDirection")?.let { enableDirection = Direction.withName(it) }
+        reader.readOptionalString("enableDirection")?.let { baseEnableDirection = Direction.withName(it) }
     }
 
     override fun write(writer: StoreWriter) {
         super.write(writer)
-        if (enableDirection != SOUTH) {
-            writer.writeString("enableDirection", enableDirection.customName)
+        if (baseEnableDirection != SOUTH) {
+            writer.writeString("enableDirection", baseEnableDirection.customName)
         }
     }
 
@@ -123,7 +145,9 @@ class PriorityEncoderView(
             val y = center - halfSpan + index * spacing
             addPortView(DigitalPortView(styleProvider, port, east - widthInt, hInt(y), WEST, INTERNAL))
         }
-        addPortView(DigitalPortView(styleProvider, model.enable, 0, 0, enableDirection, INTERNAL))
+        addPortView(DigitalPortView(styleProvider, model.enable, 0, 0, baseEnableDirection, INTERNAL))
+        if (isHorizontallyMirrored) super.mirrorHorizontally(location.x)
+        if (isVerticallyMirrored) super.mirrorVertically(location.y)
         updateEnableLayout()
         invalidate()
     }
@@ -136,8 +160,11 @@ class PriorityEncoderView(
             location = Point2D(middleX, if (north) bounds.minY else bounds.maxY)
             visible = useEnablePort
         }
-        val compact = model.inputPorts.size <= 2 && !(north && useEnablePort)
-        label.location = Point2D(middleX, bounds.minY + h(if (compact) 0.5 else 3.0))
+        // Leave room for EN when it shares the label's edge on compact symbols.
+        val compact = model.inputPorts.size <= 2 && !(baseEnableDirection == NORTH && useEnablePort)
+        val inset = h(if (compact) 0.5 else 3.0)
+        label.verticalAlignment = if (isVerticallyMirrored) VerticalAlignment.BOTTOM else VerticalAlignment.TOP
+        label.location = Point2D(middleX, if (isVerticallyMirrored) bounds.maxY - inset else bounds.minY + inset)
     }
 
     override fun rotationChanged(newRotation: Rotation) {

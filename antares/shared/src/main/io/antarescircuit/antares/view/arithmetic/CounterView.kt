@@ -54,7 +54,7 @@ class CounterView(
 		private const val VALUE_PADDING_Y = 2.0
 		private const val VALUE_BLOCK_INSET = 2.0
 
-		private val controlBlockShape = System.createPath()
+        private val CONTROL_BLOCK_SHAPE = System.createPath()
 			.moveTo(LENGTH + w(2), h(-2))
 			.lineTo(LENGTH + w(2), h(-4))
 			.lineTo(LENGTH.toDouble(), h(-4))
@@ -66,7 +66,9 @@ class CounterView(
 			.close()
 	}
 
-	internal val label = Label(
+    private val controlBlockShape = CONTROL_BLOCK_SHAPE.clone()
+
+    internal val label = Label(
 		font = styleProvider.getStyle(StyleType.TEXT).font,
 		text = "CTR",
 		rotationDisplayStrategy = RotationDisplayStrategy.ROTATE_HALF,
@@ -190,7 +192,8 @@ class CounterView(
 
 	override fun modelExchanged(oldModel: Counter?) {
 		super.modelExchanged(oldModel)
-		addControlPortViews()
+        addControlPortViews()
+        mirrorNewPortViews()
 		addDataPortViews()
 		updateLabels()
 	}
@@ -260,7 +263,8 @@ class CounterView(
 			PortLabelPosition.INTERNAL))
 	}
 
-	private fun addDataPortViews() {
+    private fun addDataPortViews() {
+        val firstIndex = getPortViews().size
 		for (i in 0 until model.branchCount.count) {
 			// Input
 			addPortView(DigitalPortView(
@@ -278,8 +282,9 @@ class CounterView(
 				(i * h(DATA_ELEMENT_HEIGHT)).toInt(),
 				Direction.EAST,
 				PortLabelPosition.HIDE))
-		}
-	}
+        }
+        mirrorNewPortViews(firstIndex)
+    }
 
 	private fun updateDataPortViews() {
 		getPortViews().filter { it.port.portId >= Counter.DATA_START_PORT_ID }.forEach {
@@ -352,17 +357,43 @@ class CounterView(
 		valueLabel.text = notation.notate(model.value, signalRepresentation)
 	}
 
-	private fun updateGeometry() {
-		setBounds(
-			LENGTH.toDouble(),
-			-h(DATA_ELEMENT_HEIGHT) / 2 - h(CONTROL_BLOCK_HEIGHT),
-			w(WIDTH),
-			h(CONTROL_BLOCK_HEIGHT) + model.branchCount.count * h(DATA_ELEMENT_HEIGHT))
+    override fun mirrorHorizontally(x: Double) {
+        super.mirrorHorizontally(x)
+        controlBlockShape.mirrorHorizontally(x - location.x)
+        positionLabels()
+    }
 
-		label.location = Point2D(x + width / 2.0, bounds.minY + LABEL_INSET_Y)
-		valueLabel.location = Point2D(x + width / 2.0, -h(DATA_ELEMENT_HEIGHT) / 2 - LABEL_INSET_Y)
-		update()
-	}
+    override fun mirrorVertically(y: Double) {
+        super.mirrorVertically(y)
+        controlBlockShape.mirrorVertically(y - location.y)
+        positionLabels()
+    }
+
+    private fun updateGeometry() {
+        val top = -h(DATA_ELEMENT_HEIGHT) / 2 - h(CONTROL_BLOCK_HEIGHT)
+        val height = h(CONTROL_BLOCK_HEIGHT) + model.branchCount.count * h(DATA_ELEMENT_HEIGHT)
+        setBounds(
+            if (isHorizontallyMirrored) -LENGTH - w(WIDTH) else LENGTH.toDouble(),
+            if (isVerticallyMirrored) -top - height else top,
+            w(WIDTH),
+            height,
+        )
+        positionLabels()
+        update()
+    }
+
+    private fun positionLabels() {
+        val inset = h(DATA_ELEMENT_HEIGHT) / 2 + LABEL_INSET_Y
+        label.verticalAlignment = if (isVerticallyMirrored) VerticalAlignment.BOTTOM else VerticalAlignment.TOP
+        valueLabel.verticalAlignment = if (isVerticallyMirrored) VerticalAlignment.TOP else VerticalAlignment.BOTTOM
+        label.location = Point2D(bounds.centerX, if (isVerticallyMirrored) bounds.maxY - LABEL_INSET_Y else bounds.minY + LABEL_INSET_Y)
+        valueLabel.location = Point2D(bounds.centerX, if (isVerticallyMirrored) inset else -inset)
+    }
+
+    private fun dataBlockY(index: Int): Int {
+        val offset = index * hInt(DATA_ELEMENT_HEIGHT)
+        return (if (isVerticallyMirrored) -offset else offset) - hInt(DATA_ELEMENT_HEIGHT) / 2
+    }
 
 	override fun drawImpl(context: DrawContext) {
 		if (shadow) {
@@ -378,10 +409,8 @@ class CounterView(
 		DropShadow.draw(context, transparency) {
 			context.g.fill(controlBlockShape)
 
-			var y = -hInt(2)
 			repeat(model.branchCount.count) { index ->
-				context.g.fillRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
-				y += h(DATA_ELEMENT_HEIGHT).toInt()
+                context.g.fillRect(xInt, dataBlockY(index), wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
 			}
 		}
 	}
@@ -405,7 +434,6 @@ class CounterView(
 	}
 
 	private fun drawDataBlocks(context: DrawContext, foregroundColor: Color, backgroundColor: Color) {
-		var y = -hInt(2)
 		context.g.stroke = stroke
 		val showValues = context.castedAppContext<GraphApplicationContext>()!!.showNetState
         val dataRepresentation = if (model.dataElementBitWidth.width == 1) {
@@ -414,16 +442,16 @@ class CounterView(
             signalRepresentation
         }
         repeat(model.branchCount.count) { index ->
-			context.g.color = backgroundColor
-			context.g.fillRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
+            val y = dataBlockY(index)
+            context.g.color = backgroundColor
+            context.g.fillRect(xInt, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
 			context.g.color = foregroundColor
-			context.g.drawRect(LENGTH, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
+            context.g.drawRect(xInt, y, wInt(WIDTH), hInt(DATA_ELEMENT_HEIGHT))
 			if (showValues) {
-				dataValueLabel.location = Point2D(LENGTH + w(WIDTH) / 2, y + h(DATA_ELEMENT_HEIGHT) / 2)
+                dataValueLabel.location = Point2D(bounds.centerX, y + h(DATA_ELEMENT_HEIGHT) / 2)
                 val signal = model.getDataOutput(index).getOutgoingSignal()!!
                 drawSignalValue(context, dataValueLabel, signal, w(WIDTH) - w(6), dataRepresentation)
 			}
-			y += h(DATA_ELEMENT_HEIGHT).toInt()
 		}
 	}
 
