@@ -1,5 +1,6 @@
 package io.antarescircuit.jabbah.graph.view
 
+import io.antarescircuit.jabbah.base.Issue
 import io.antarescircuit.jabbah.edit.Component
 import io.antarescircuit.jabbah.graph.model.Graph
 import io.antarescircuit.jabbah.graph.model.GraphElement
@@ -14,6 +15,13 @@ interface GraphElementView<T : GraphElement> : Component {
 
     /** The model [GraphElement] that this [GraphElementView] displays.  */
     val model: T
+
+    /**
+     * Returns inconsistencies between this view and its model without modifying either or posting issues.
+     * Used to guard against changes by users (or his external tools) done directly in persistent files,
+     * which bypass normal consistency logic prevented by the UI.
+     */
+    fun checkIntegrity(): Set<Issue> = emptySet()
 
 	val isFullyConnected: Boolean
 

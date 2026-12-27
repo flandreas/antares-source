@@ -82,6 +82,9 @@ interface GraphView : Drawing<GraphElementView<*>> {
 	 */
 	fun executionStop(signalHandler: SignalHandler)
 
+    /** Collects integrity issues from direct children only, without descending into subgraphs. */
+    fun checkIntegrity(): Set<Issue> = drawables.flatMapTo(linkedSetOf()) { it.checkIntegrity() }
+
 	/**
 	 * Checks for design errors in the [Graph] and posts an [Issue] on this [GraphView]'s [EventBus] for every
 	 * detected error. This is called before execution of this [GraphView] is started. Design errors are defined

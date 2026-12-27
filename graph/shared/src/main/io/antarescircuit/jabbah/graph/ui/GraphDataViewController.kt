@@ -136,12 +136,17 @@ class GraphDataViewController(
 				 * Create a copy of the [MetaGraph] as part of the [ApplicationData] that can be safely edited
 				 * without corrupting the instance in the [Library].
 				 */
-				ApplicationData(
-					StorableCloner.clone(element.storable!!),
-					library.createSavable(element),
-					eventBus,
-					focusItem = focusVerticeViewId
-				)
+                val metaGraph = StorableCloner.clone(element.storable!!)
+
+				// Validate only the editable copy. Library loading and undo snapshots also deserialize views.
+                metaGraph.graph.graphView.checkIntegrity().forEach { eventBus.post(it) }
+
+                ApplicationData(
+                    metaGraph,
+                    library.createSavable(element),
+                    eventBus,
+                    focusItem = focusVerticeViewId,
+                )
 			}
 		} catch (e: ApplicationTooOldException) {
 			handle(actionName, e)

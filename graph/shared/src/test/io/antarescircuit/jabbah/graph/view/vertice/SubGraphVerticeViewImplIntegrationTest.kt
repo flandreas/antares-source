@@ -2,6 +2,8 @@ package io.antarescircuit.jabbah.graph.view.vertice
 
 import dev.mokkery.MockMode
 import dev.mokkery.mock
+import io.antarescircuit.jabbah.base.IssueImpl
+import io.antarescircuit.jabbah.base.IssueSeverity
 import io.antarescircuit.jabbah.base.geom.Direction
 import io.antarescircuit.jabbah.base.geom.Point2D
 import io.antarescircuit.jabbah.base.geom.Rectangle2D
@@ -16,6 +18,7 @@ import io.antarescircuit.jabbah.graph.library.MemoryLibraryPersistenceService
 import io.antarescircuit.jabbah.graph.model.Vertice
 import io.antarescircuit.jabbah.graph.view.CompositeTestGraphViewBuilder
 import io.antarescircuit.jabbah.graph.view.GraphViewTestRule
+import io.antarescircuit.jabbah.graph.view.net.edge.EdgeViewImpl
 import io.antarescircuit.jabbah.io.StorableCloner
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,6 +34,23 @@ class SubGraphVerticeViewImplIntegrationTest {
 		LibraryModule.userLibraryPersistenceService = MemoryLibraryPersistenceService()
 		LibraryModule.libraryHolder.l = LibraryImpl(TranslatableText("test"))
 	}
+
+    @Test
+    fun shouldCheckIntegrityOnlyAtTheCurrentGraphLevel() {
+        val library = LibraryModule.libraryHolder.library
+        val builder = TestLibraryBuilder()
+        val inner = builder.addInnerCustomComponent(library).graph.graphView
+        val outer = builder.addOuterCustomComponent(library).graph.graphView
+        val issue = IssueImpl(IssueSeverity.Error, "Invalid wire", null, "Inner", null)
+        repeat(2) {
+            inner.add(object : EdgeViewImpl<Boolean>() {
+                override fun checkIntegrity() = setOf(issue)
+            })
+        }
+
+        assertEquals(setOf(issue), inner.checkIntegrity())
+        assertEquals(emptySet(), outer.checkIntegrity())
+    }
 
 	@Test
 	fun shouldResizeEmbeddedGraphAndPreservePortsAcrossModeSwitches() {
