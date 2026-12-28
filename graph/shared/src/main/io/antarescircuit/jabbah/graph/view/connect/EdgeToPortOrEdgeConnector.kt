@@ -357,6 +357,7 @@ class EdgeToPortOrEdgeConnector(
 						}
 						transitTo(connected) {
 							given { mouseLeftDoubleClicked(it) }
+                            onTransit { removeDuplicateOpenEndpoint() }
 						}
 						transitTo(cancelled) {
 							given { escapePressed(it) && isLastUndoAfterRemovingLastPoint() }

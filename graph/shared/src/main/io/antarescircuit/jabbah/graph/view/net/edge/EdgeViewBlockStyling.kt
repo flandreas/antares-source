@@ -130,22 +130,22 @@ class EdgeViewBlockStyling(private val edgeView: EdgeView<*>) : EdgeViewStyling 
 		fun consume(beginL: Point2D, beginR: Point2D, endR: Point2D, endL: Point2D)
 	}
 
-	private fun draw(consumer: Consumer) {
-		for (i in 0..edgeView.segmentPointCount - 2) {
+    // Repeated points have no direction. Look past them when joining corners and orienting arrows.
+    private fun directionAlong(indices: IntProgression): Direction? {
+        for (index in indices) {
+            if (!edgeView.isSegmentDegenerated(index)) return edgeView.getSegmentDirection(index)
+        }
+        return null
+    }
 
-			val dir = edgeView.getSegmentDirection(i) ?: return
+    private fun draw(consumer: Consumer) {
+        val lastSegment = edgeView.segmentPointCount - 2
+        for (i in 0..lastSegment) {
+            val dir = edgeView.getSegmentDirection(i) ?: continue
+            val incomingTurn = directionAlong(i - 1 downTo 0)?.determineTurn(dir) ?: Turn.NONE
+            val outgoingTurn = directionAlong(i + 1..lastSegment)?.let { dir.determineTurn(it) } ?: Turn.NONE
 
-			var incomingTurn = Turn.NONE
-			var outgoingTurn = Turn.NONE
-
-			if (i > 0) {
-				incomingTurn = edgeView.getSegmentDirection(i - 1)!!.determineTurn(dir)
-			}
-			if (i < edgeView.segmentPointCount - 2) {
-				outgoingTurn = dir.determineTurn(edgeView.getSegmentDirection(i + 1)!!)
-			}
-
-			// Calculate begin points
+            // Calculate begin points
 
 			val begin = edgeView.getSegmentPoint(i)
 			var beginL = begin
@@ -259,12 +259,13 @@ class EdgeViewBlockStyling(private val edgeView: EdgeView<*>) : EdgeViewStyling 
 
 	private fun drawArrow(context: DrawContext, endpointType: EdgeViewEndpointType, fill: Boolean) {
 		val location = endpointType.getLocation(edgeView)
-		val angle = when (endpointType) {
-			EdgeViewEndpointType.ORIGIN -> endpointType.getDirection(edgeView)!!.opposite().rotation.angle
-			EdgeViewEndpointType.DESTINATION -> endpointType.getDirection(edgeView)!!.rotation.angle
-		}
+        val lastSegment = edgeView.segmentPointCount - 2
+        val direction = when (endpointType) {
+            EdgeViewEndpointType.ORIGIN -> directionAlong(0..lastSegment)?.opposite()
+            EdgeViewEndpointType.DESTINATION -> directionAlong(lastSegment downTo 0)
+        } ?: return
 
-		context.translatedAndRotated(location, angle) {
+        context.translatedAndRotated(location, direction.rotation.angle) {
 			if (fill) {
 				it.g.fill(getArrowPath(endpointType))
 			} else {

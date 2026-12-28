@@ -136,6 +136,16 @@ abstract class AbstractCreateEdgeViewConnector(
 		edgeView!!.validate()
 	}
 
+    protected fun removeDuplicateOpenEndpoint() {
+        // The first click of a double-click adds a movable copy of the fixed point.
+        val edge = edgeView ?: return
+        if (edge.segmentPointCount <= 2) return
+        val segment = if (draggedEndpointType == ORIGIN) 0 else edge.segmentPointCount - 2
+        if (edge.isSegmentDegenerated(segment)) {
+            draggedEndpointType.remove(edge)
+        }
+    }
+
 	protected fun adjustToTargetPortView(context: EditInputEventContext) {
 		// Start highlighting current destination PortView
 		val connPointAbs = targetPortView!!.owner!!.getPortConnectionPoint(targetPortView!!.port)

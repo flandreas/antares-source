@@ -35,6 +35,52 @@ class ReleaseClickConnectorIntegrationTest : AbstractGraphViewEditingTest() {
 		canvas.releaseMouseAt(x + 1, y, modifiers)
 	}
 
+    private fun doubleClickWithoutMoving(x: Int, y: Int) {
+        canvas.moveMouseTo(x, y)
+        for (count in 1..2) {
+            canvas.pressMouseAt(x, y, clickCount = count)
+            canvas.releaseMouseAt(x, y)
+        }
+    }
+
+    @Test
+    fun shouldKeepSingleOpenEndpointWhenStartingAtEitherPort() {
+        for (startX in listOf(130, 190)) {
+            clickWithMovement(startX, 100)
+            doubleClickWithoutMoving(160, 100)
+
+            val edge = view.drawing.getEdgeViews().single()
+            assertEquals(2, edge.segmentPointCount)
+            assertEquals(Point2D(160, 100), edge.getSegmentPoint(if (startX == 130) 1 else 0))
+            editor.commandManager.undo()
+            assertTrue(view.drawing.getEdgeViews().isEmpty())
+        }
+    }
+
+    @Test
+    fun shouldKeepOneOpenEndpointAndTheBendWhenReplayingBranch() {
+        builder.connect(builder.graphView.getVerticeView("v1")!!, builder.graphView.getVerticeView("v2")!!)
+        editor.commandManager.reset()
+        clickWithMovement(150, 100, modifiers = Modifier.Alt.mask)
+        clickWithMovement(150, 160)
+        doubleClickWithoutMoving(230, 160)
+
+        fun assertBranch() {
+            val branch = view.drawing.getEdgeViews().single { it.destination == null }
+            assertEquals(
+                listOf(Point2D(150, 100), Point2D(150, 160), Point2D(230, 160)),
+                branch.polyline.getPoints(0, branch.segmentPointCount).toList(),
+            )
+            GraphViewConsistencyCheck.execute(view.drawing)
+        }
+
+        assertBranch()
+        editor.commandManager.undo()
+        assertEquals(1, view.drawing.getEdgeViews().size)
+        editor.commandManager.redo()
+        assertBranch()
+    }
+
 	@Test
 	fun shouldStartAddPointsAndCompleteAtInputDespiteMovement() {
 		clickWithMovement(130, 100)
