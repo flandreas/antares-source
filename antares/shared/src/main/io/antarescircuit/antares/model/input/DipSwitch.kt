@@ -115,7 +115,7 @@ class DipSwitch(
 	}
 
 	override fun executionStart(signalHandler: SignalHandler) {
-		requestActingAfter(signalHandler, effectivePropagationDelay, createActorData(null))
+		requestActingAfter(signalHandler, 0, createActorData(null))
 	}
 
 	override fun executionStopped(signalHandler: SignalHandler) {

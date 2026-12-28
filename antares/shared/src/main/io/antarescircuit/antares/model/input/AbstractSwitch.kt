@@ -33,7 +33,7 @@ abstract class AbstractSwitch<T : AbstractSwitch<T>>(
 
 	override fun executionStart(signalHandler: SignalHandler) {
 		super.executionStart(signalHandler)
-		requestSetSignal(closedOnStart, signalHandler)
+		requestSetSignalAfter(closedOnStart, signalHandler, 0)
 	}
 
 	override fun executionStopped(signalHandler: SignalHandler) {
