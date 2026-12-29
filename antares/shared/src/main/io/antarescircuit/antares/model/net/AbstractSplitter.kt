@@ -180,8 +180,30 @@ abstract class AbstractSplitter(
 
 	/** ---- [AbstractSplitter] */
 
-	/** Returns `true` if the calculation upon [data] forwarded from the wide to the narrow side. */
-	protected open fun flushesNarrowSide(data: GraphActorData): Boolean = data.changedPort === wideSidePort
+    // A release can reverse the direction. Flush the side selected before the outputs were updated.
+    private var bidirectionalSplit: Boolean? = null
+
+    protected open fun flushesNarrowSide(data: GraphActorData): Boolean =
+        bidirectionalSplit ?: (data.changedPort === wideSidePort)
+
+    protected object BidirectionalCalculator : VerticeCalculator<AbstractSplitter> {
+        override fun calculate(vertice: AbstractSplitter, data: GraphActorData, signalHandler: SignalHandler) {
+            val wide = listOf(vertice.wideSidePort)
+            val narrow = vertice.narrowSidePorts
+            val split = if (data.changedPort === vertice.wideSidePort) {
+                BidirectionalRelay.forwardsChangedSide(wide, narrow)
+            } else {
+                !BidirectionalRelay.forwardsChangedSide(narrow, wide)
+            }
+
+            vertice.bidirectionalSplit = split
+            if (split) {
+                vertice.split(vertice.wideSidePort.getIncomingSignal()!!, signalHandler)
+            } else {
+                vertice.concentrate(signalHandler)
+            }
+        }
+    }
 
 	abstract val wideSidePort: DigitalPort
 

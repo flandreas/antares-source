@@ -8,11 +8,9 @@ import io.antarescircuit.antares.model.signal.Word
 import io.antarescircuit.jabbah.base.LongValueImpl
 import io.antarescircuit.jabbah.base.Translations
 import io.antarescircuit.jabbah.execution.SignalHandler
-import io.antarescircuit.jabbah.graph.model.GraphActorData
 import io.antarescircuit.jabbah.graph.model.Port
 import io.antarescircuit.jabbah.graph.model.PortType
 import io.antarescircuit.jabbah.graph.model.Vertice
-import io.antarescircuit.jabbah.graph.model.vertice.VerticeCalculator
 import io.antarescircuit.jabbah.io.Storable
 import io.antarescircuit.jabbah.io.StoreReader
 import io.antarescircuit.jabbah.io.StoreWriter
@@ -21,26 +19,13 @@ class WireTap(
 	bitWidth: BitWidth = BitWidth.BW_2,
 	narrowBitWidth: BitWidth = BitWidth.BW_1,
 	narrowPortCount: PortCount = PortCount.ONE,
-) : AbstractSplitter(CALCULATOR) {
+) : AbstractSplitter(BidirectionalCalculator) {
 
 	companion object {
 
 		private const val BASE_RESOURCE_KEY = "library.element.WireTap"
 		private val TYPE get() = Translations.getString("${BASE_RESOURCE_KEY}.name")
 		private val TYPE_DESC get() = Translations.getOptionalString("${BASE_RESOURCE_KEY}.desc")
-
-		private val CALCULATOR = Calculator()
-
-		private class Calculator : VerticeCalculator<AbstractSplitter> {
-			override fun calculate(vertice: AbstractSplitter, data: GraphActorData, signalHandler: SignalHandler) {
-				val changedPortId = data.changedPort!!.portId
-				if (changedPortId == 1) {
-					vertice.split(data.getSignal(1)!!, signalHandler)
-				} else {
-					vertice.concentrate(signalHandler)
-				}
-			}
-		}
 	}
 
 	override val type: String get() = TYPE

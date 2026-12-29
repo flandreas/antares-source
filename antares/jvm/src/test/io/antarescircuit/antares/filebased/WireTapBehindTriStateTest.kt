@@ -3,6 +3,7 @@ package io.antarescircuit.antares.filebased
 import io.antarescircuit.antares.model.signal.BitWidth
 import io.antarescircuit.antares.model.signal.DigitalSignalFactory
 import io.antarescircuit.antares.view.inout.DigitalCircuitInOutView
+import io.antarescircuit.antares.view.input.SwitchView
 import io.antarescircuit.antares.view.net.ProbeView
 import io.antarescircuit.antares.view.net.WireTapView
 import io.antarescircuit.jabbah.base.UUID
@@ -16,6 +17,10 @@ class WireTapBehindTriStateTest : AbstractFileBasedTest() {
     private lateinit var i2View: DigitalCircuitInOutView
     private lateinit var probeView: ProbeView
     private lateinit var wireTapView: WireTapView
+    private lateinit var switchView: SwitchView
+
+    private val wideValue = DigitalSignalFactory.of(BitWidth.BW_8, "E3")
+    private val narrowValue = DigitalSignalFactory.of(BitWidth.BW_4, 6)
 
     @BeforeTest
     fun openAndStartCircuit() {
@@ -23,23 +28,43 @@ class WireTapBehindTriStateTest : AbstractFileBasedTest() {
 
         i1View = openedCircuitView.getWithId(1) as DigitalCircuitInOutView
         i2View = openedCircuitView.getWithId(6) as DigitalCircuitInOutView
+        switchView = openedCircuitView.getWithId(9) as SwitchView
         probeView = openedCircuitView.getWithId(14) as ProbeView
         wireTapView = openedCircuitView.getWithId(16) as WireTapView
 
         startSimulation()
         processUntilQueueIsEmpty()
+
+        i1View.model.setIncomingSignal(wideValue, scheduler)
+        processUntilQueueIsEmpty()
     }
 
     @Test
-    fun shouldNotPropagateUndefined() {
-        i1View.model.setIncomingSignal(DigitalSignalFactory.of(BitWidth.BW_8, "E3"), scheduler)
-        processUntilQueueIsEmpty()
-        assertEquals(DigitalSignalFactory.of(BitWidth.BW_8, "E3"), probeView.model.signal)
+    fun shouldKeepBusStableWhenDisabledInputChanges() {
+        assertEquals(wideValue, probeView.model.signal)
 
-        // Enter 6. Since TriState 2 is disabled, this must not change the value on the bus.
-        // Before the change in this commit, the bus got the wrong value "Z3"
-        i2View.model.setIncomingSignal(DigitalSignalFactory.of(BitWidth.BW_4, 6), scheduler)
+        i2View.model.setIncomingSignal(narrowValue, scheduler)
         processUntilQueueIsEmpty()
-        assertEquals(DigitalSignalFactory.of(BitWidth.BW_8, "E3"), probeView.model.signal)
+
+        assertEquals(wideValue, probeView.model.signal)
+    }
+
+    @Test
+    fun shouldHandOverBusWhenBothTriStateGatesSwitchInTheSameStep() {
+        i2View.model.setIncomingSignal(narrowValue, scheduler)
+        processUntilQueueIsEmpty()
+        assertEquals(wideValue, probeView.model.signal)
+
+        // TriState 2 drives only the low nibble through the tap.
+        switchView.model.toggle(scheduler)
+        processUntilQueueIsEmpty()
+        val tappedValue = DigitalSignalFactory.undefined(BitWidth.BW_8).defineSubword(narrowValue, 0)
+        assertEquals(tappedValue, probeView.model.signal)
+
+        // TriState 1 takes over as TriState 2 releases the narrow side.
+        switchView.model.toggle(scheduler)
+        processUntilQueueIsEmpty()
+        assertEquals(wideValue, probeView.model.signal)
+        assertEquals(wideValue.getSubword(BitWidth.BW_4, 0), wireTapView.model.narrowSidePorts.single().net!!.signal)
     }
 }
