@@ -269,7 +269,7 @@ class RegisterView(
     override fun handleStateChanged(event: GraphElementEvent) {
         super.handleStateChanged(event)
         if (event.signalHandler != null) {
-            numberView?.setSignal(model.dataOutput.dominantSignal)
+            numberView?.setSignal(model.storedValue)
         }
     }
 
@@ -340,9 +340,11 @@ class RegisterView(
     }
 
     private fun createNumberView() {
-        numberView = NumberView(signalRepresentation, bitWidth, false)
-        positionNumberView(numberView!!)
-        showNumberView = numberView!!.widthInt < widthInt - 30
+        numberView = NumberView(signalRepresentation, bitWidth, false).also { view ->
+            view.setSignal(model.storedValue)
+            positionNumberView(view)
+            showNumberView = view.widthInt < widthInt - 30
+        }
     }
 
     private fun positionNumberView(view: NumberView) {

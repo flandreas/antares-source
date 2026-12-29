@@ -93,7 +93,9 @@ class Register : CalculatingVertice(CALCULATOR) {
             }
         }
 
-    private var storedValue = DigitalSignalFactory.falseValue(bitWidth)
+    var storedValue = DigitalSignalFactory.falseValue(bitWidth)
+        private set
+
     private var pendingValue: DigitalSignal? = null
 
     var clockLogic: Logic = POSITIVE
