@@ -117,6 +117,7 @@ open class PortImpl<T : Any>(
 	}
 
 	override fun disconnect() {
+        lastForwardedUndefined = false
 		net = null
 	}
 
@@ -147,6 +148,7 @@ open class PortImpl<T : Any>(
 	}
 
 	private fun clearCombinedNets() {
+        lastForwardedUndefined = false
 		_combinedNets.forEach { combinedNet ->
 			combinedNet.netTopologyChanger.forEach { it.removeNetTopologyChangeListener(this) }
 		}
@@ -190,6 +192,9 @@ open class PortImpl<T : Any>(
 	/** ---- [OutputPort] interface */
 
 	protected var _outgoingSignal: T? = null
+
+    // Buffered writes and the initial default are not necessarily what we last sent to the net.
+    private var lastForwardedUndefined = false
 
 	private val _combinedNets = mutableListOf<CombinedNet<T>>()
 
@@ -311,6 +316,16 @@ open class PortImpl<T : Any>(
 			return
 		}
 
+        // Repeating a release revokes INOUT inputs even when the resolved net value is unchanged.
+        // Bidirectional and weak ports may need to renegotiate their role on each flush.
+        if (portType == PortType.OUTPUT && canBeUndefined && weakBehaviour == null) {
+            val released = isOutputFullyUndefined
+            if (released && lastForwardedUndefined && !force && net!!.executionError == null) {
+                return
+            }
+            lastForwardedUndefined = released
+        }
+
 		var anyConflict = false
 		// Tuning: An index loop avoids allocating an iterator for every forwarded signal
 		for (i in 0 until _combinedNets.size) {
@@ -327,6 +342,7 @@ open class PortImpl<T : Any>(
 		}
 
 		if (anyConflict) {
+            lastForwardedUndefined = false
 			return
 		}
 
