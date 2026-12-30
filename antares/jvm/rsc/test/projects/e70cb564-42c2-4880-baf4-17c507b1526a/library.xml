@@ -300,6 +300,16 @@
             <translation lang='en' text='WireTapBehindTriStateTest'/>
           </name>
         </containerLibraryElement>
+        <containerLibraryElement _id='60' uuid='1d443cea-64f1-4851-b929-6c4af19c09e9' type='digital'>
+          <name>
+            <translation lang='en' text='WireTapRamTest'/>
+          </name>
+        </containerLibraryElement>
+        <containerLibraryElement _id='61' uuid='e42bb751-bbbe-4d7e-b8f9-1f3da2bb7d96' type='digital'>
+          <name>
+            <translation lang='en' text='PC'/>
+          </name>
+        </containerLibraryElement>
       </items>
     </libraryFolder>
   </folder>

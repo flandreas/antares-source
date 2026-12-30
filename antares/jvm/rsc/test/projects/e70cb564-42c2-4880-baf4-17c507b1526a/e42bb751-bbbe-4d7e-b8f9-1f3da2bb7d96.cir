@@ -1,0 +1,225 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<metaGraph _id='0' dataVersion='2.5.0' manualContainer='true'>
+  <graph>
+    <graphStorable _id='1'>
+      <model>
+        <graph _id='2' type='digital' calculatedDelay='40'>
+          <elements>
+            <subGraphVerticeRef _id='3' id='1' delay='0' uuid='7de920b3-7694-4f03-a1e6-f44ff92475ec' type='digital'/>
+            <triStateBufferGate _id='4' id='2' delay='20' bitWidth='4' logic='negative'/>
+            <circuitInOut _id='5' id='3' name='D' type='inout' bitWidth='4'/>
+            <circuitInOut _id='6' id='5' name='CE' type='input' bitWidth='1'/>
+            <circuitInOut _id='7' id='6' name='!(CO)' type='input' bitWidth='1'/>
+            <digitalNet _id='8' id='7' delay='0'>
+              <ports>
+                <netPortRef _id='9' verticeId='6' portId='1'/>
+                <netPortRef _id='10' verticeId='3' portId='6'/>
+              </ports>
+            </digitalNet>
+            <circuitInOut _id='11' id='19' name='!J' type='input' bitWidth='1'/>
+            <notGate _id='12' id='20' delay='20'/>
+            <digitalNet _id='13' id='21' delay='0'>
+              <ports>
+                <netPortRef _id='14' verticeId='11' portId='1'/>
+                <netPortRef _id='15' verticeId='12' portId='1'/>
+              </ports>
+            </digitalNet>
+            <digitalNet _id='16' id='22' delay='0'>
+              <ports>
+                <netPortRef _id='17' verticeId='12' portId='2'/>
+                <netPortRef _id='18' verticeId='3' portId='7'/>
+              </ports>
+            </digitalNet>
+            <digitalNet _id='19' id='25' delay='0'>
+              <ports>
+                <netPortRef _id='20' verticeId='5' portId='1'/>
+                <netPortRef _id='21' verticeId='3' portId='5'/>
+                <netPortRef _id='22' verticeId='4' portId='3'/>
+              </ports>
+            </digitalNet>
+            <digitalNet _id='23' id='27' delay='0'>
+              <ports>
+                <netPortRef _id='24' verticeId='7' portId='1'/>
+                <netPortRef _id='25' verticeId='4' portId='2'/>
+              </ports>
+            </digitalNet>
+            <digitalNet _id='26' id='32' delay='0'>
+              <ports>
+                <netPortRef _id='27' verticeId='3' portId='1'/>
+                <netPortRef _id='28' verticeId='4' portId='1'/>
+              </ports>
+            </digitalNet>
+            <tunnel _id='29' id='33' delay='0' name='CLK' bitWidth='1' global='true'/>
+            <digitalNet _id='30' id='34' delay='0'>
+              <ports>
+                <netPortRef _id='31' verticeId='29' portId='1'/>
+                <netPortRef _id='32' verticeId='3' portId='4'/>
+              </ports>
+            </digitalNet>
+            <constant _id='33' id='35' delay='1' bitWidth='1' value='0'/>
+            <digitalNet _id='34' id='36' delay='0'>
+              <ports>
+                <netPortRef _id='35' verticeId='33' portId='1'/>
+                <netPortRef _id='36' verticeId='3' portId='3'/>
+              </ports>
+            </digitalNet>
+          </elements>
+        </graph>
+      </model>
+      <view>
+        <graphView _id='37'>
+          <netViews>
+            <netView _id='38' modelId='8' style='line'/>
+            <netView _id='39' modelId='13' style='line'/>
+            <netView _id='40' modelId='16' style='line'/>
+            <netView _id='41' modelId='19' style='line'/>
+            <netView _id='42' modelId='23' style='line'/>
+            <netView _id='43' modelId='26' style='line'/>
+            <netView _id='44' modelId='30' style='line'/>
+            <netView _id='45' modelId='34' style='line'/>
+          </netViews>
+          <components>
+            <subGraphVerticeViewRef _id='46' id='1' rot='0' filled='true' stroked='true' modelId='3' x='-168.0' y='-112.0' controlViewVisibility='simulation' displayMode='symbol' graphWidth='0.0' graphHeight='0.0'/>
+            <triStateBufferGateView _id='47' id='2' rot='180' filled='true' stroked='true' modelId='4' x='-56.0' y='28.0' controlOrientation='left'/>
+            <circuitInOutView _id='48' id='3' filled='true' stroked='true' modelId='5' orientation='west' representation='hex'>
+              <location>
+                <point x='-210.0' y='-112.0'/>
+              </location>
+            </circuitInOutView>
+            <circuitInOutView _id='49' id='5' filled='true' stroked='true' modelId='6' orientation='east' representation='binary'>
+              <location>
+                <point x='-224.0' y='-182.0'/>
+              </location>
+            </circuitInOutView>
+            <circuitInOutView _id='50' id='6' filled='true' stroked='true' modelId='7' orientation='east' representation='binary'>
+              <location>
+                <point x='-224.0' y='77.0'/>
+              </location>
+            </circuitInOutView>
+            <digitalEdgeView _id='51' id='7' filled='true' stroked='true' modelId='8' layout='ortho' orig='49' origPort='1' origPortOutput='true' dest='46' destPort='6' adjusted='false'>
+              <shape>
+                <polylineShape points='-238.0,-182.0 -112.0,-182.0 -112.0,-140.0'/>
+              </shape>
+            </digitalEdgeView>
+            <circuitInOutView _id='52' id='22' filled='true' stroked='true' modelId='11' orientation='east' representation='binary'>
+              <location>
+                <point x='-224.0' y='-231.0'/>
+              </location>
+            </circuitInOutView>
+            <notGateView _id='53' id='23' rot='0' filled='true' stroked='true' modelId='12' x='-112.0' y='-231.0'/>
+            <digitalEdgeView _id='54' id='24' filled='true' stroked='true' modelId='13' layout='ortho' orig='52' origPort='1' origPortOutput='true' dest='53' destPort='1' adjusted='false'>
+              <shape>
+                <polylineShape points='-238.0,-231.0 -168.0,-231.0'/>
+              </shape>
+            </digitalEdgeView>
+            <digitalEdgeView _id='55' id='25' filled='true' stroked='true' modelId='16' layout='ortho' orig='53' origPort='2' origPortOutput='true' dest='46' destPort='7' adjusted='false'>
+              <shape>
+                <polylineShape points='-118.0,-231.0 -70.0,-231.0 -70.0,-140.0'/>
+              </shape>
+            </digitalEdgeView>
+            <digitalEdgeView _id='56' id='28' filled='true' stroked='true' modelId='19' layout='ortho' orig='48' origPort='1' origPortOutput='true' dest='57' adjusted='false'>
+              <shape>
+                <polylineShape points='-224.0,-112.0 -189.0,-112.0'/>
+              </shape>
+            </digitalEdgeView>
+            <digitalEdgeView _id='58' id='30' filled='true' stroked='true' modelId='23' layout='ortho' orig='50' origPort='1' origPortOutput='true' dest='47' destPort='2' adjusted='false'>
+              <shape>
+                <polylineShape points='-238.0,77.0 -91.0,77.0 -91.0,46.0'/>
+              </shape>
+            </digitalEdgeView>
+            <digitalNodeView _id='57' id='31' filled='true' stroked='true' modelId='19'>
+              <location>
+                <point x='-189.0' y='-112.0'/>
+              </location>
+            </digitalNodeView>
+            <digitalEdgeView _id='59' id='32' filled='true' stroked='true' modelId='19' layout='ortho' orig='57' dest='46' destPort='5' adjusted='false'>
+              <shape>
+                <polylineShape points='-189.0,-112.0 -154.0,-112.0'/>
+              </shape>
+            </digitalEdgeView>
+            <digitalEdgeView _id='60' id='33' filled='true' stroked='true' modelId='19' layout='ortho' orig='57' dest='47' destPort='3' destPortOutput='true' adjusted='true'>
+              <shape>
+                <polylineShape points='-189.0,-112.0 -189.0,28.0 -112.0,28.0'/>
+              </shape>
+            </digitalEdgeView>
+            <digitalEdgeView _id='61' id='35' filled='true' stroked='true' modelId='26' layout='ortho' orig='46' origPort='1' origPortOutput='true' dest='47' destPort='1' adjusted='true'>
+              <shape>
+                <polylineShape points='-28.0,-112.0 14.0,-112.0 14.0,28.0 -70.0,28.0'/>
+              </shape>
+            </digitalEdgeView>
+            <tunnelView _id='62' id='41' rot='180' filled='true' stroked='true' modelId='29' x='-231.0' y='-84.0' flowDir='out'/>
+            <digitalEdgeView _id='63' id='42' filled='true' stroked='true' modelId='30' layout='ortho' orig='62' origPort='1' origPortOutput='true' dest='46' destPort='4' adjusted='false'>
+              <shape>
+                <polylineShape points='-245.0,-84.0 -154.0,-84.0'/>
+              </shape>
+            </digitalEdgeView>
+            <constantView _id='64' id='43' rot='0' filled='true' stroked='true' modelId='33' x='-91.0' y='-56.0' representation='hex' orientation='north'/>
+            <digitalEdgeView _id='65' id='44' filled='true' stroked='true' modelId='34' layout='ortho' orig='64' origPort='1' origPortOutput='true' dest='46' destPort='3' adjusted='false'>
+              <shape>
+                <polylineShape points='-91.0,-42.0 -91.0,-70.0'/>
+              </shape>
+            </digitalEdgeView>
+          </components>
+        </graphView>
+      </view>
+    </graphStorable>
+  </graph>
+  <container>
+    <containerDrawing _id='66'>
+      <components>
+        <rectangle _id='67' id='1' style='figure' filled='true' stroked='true' x='7.0' y='-14.0' w='182.0' h='70.0'/>
+        <digitalPortViewComp _id='68' id='2' style='figure' filled='true' stroked='true' showBitWidthAnnotation='true'>
+          <portView>
+            <digitalPortView _id='69' x='7.0' y='21.0' dir='west' textPos='internal' portId='70'/>
+          </portView>
+        </digitalPortViewComp>
+        <digitalPortViewComp _id='71' id='3' style='figure' filled='true' stroked='true' showBitWidthAnnotation='true'>
+          <portView>
+            <digitalPortView _id='72' x='189.0' y='0.0' dir='east' textPos='internal' portId='73'/>
+          </portView>
+        </digitalPortViewComp>
+        <digitalPortViewComp _id='74' id='4' style='figure' filled='true' stroked='true' showBitWidthAnnotation='true'>
+          <portView>
+            <digitalPortView _id='75' x='189.0' y='42.0' dir='east' textPos='internal' portId='76'/>
+          </portView>
+        </digitalPortViewComp>
+        <digitalPortViewComp _id='77' id='5' style='figure' filled='true' stroked='true' showBitWidthAnnotation='true'>
+          <portView>
+            <digitalPortView _id='78' x='189.0' y='21.0' dir='east' textPos='internal' portId='79'/>
+          </portView>
+        </digitalPortViewComp>
+        <label _id='80' id='6' rot='0'>
+          <text>
+            <translation lang='en' text='PC'/>
+          </text>
+          <location>
+            <point x='98.0' y='0.0'/>
+          </location>
+        </label>
+        <originIndicator _id='81' id='7'>
+          <location>
+            <point x='-7.0' y='21.0'/>
+          </location>
+        </originIndicator>
+        <controlViewComponent _id='82' id='14' style='figure' filled='true' stroked='true' controlModelId='1/13' name='Circuit Output: O'>
+          <controlView>
+            <digitalSignalSourceCV _id='83' id='13' filled='true' stroked='true' modelId='84' x='84.0' y='28.0' representation='hex' orientation='east' controlId='circuitInOut:13' bitWidth='4' name='Circuit Output: O'/>
+          </controlView>
+        </controlViewComponent>
+      </components>
+      <model>
+        <subGraphVertice _id='85' id='0' delay='0' uuid='e42bb751-bbbe-4d7e-b8f9-1f3da2bb7d96'>
+          <name>
+            <translation lang='en' text='Program Counter'/>
+          </name>
+          <ports>
+            <subCircuitPort _id='70' portId='1' name='D' logic='positive' bitWidth='4' trigger='level' type='inout' representation='hex' canBeUndefined='true'/>
+            <subCircuitPort _id='73' portId='2' name='CE' logic='positive' bitWidth='1' trigger='level' type='input' representation='binary'/>
+            <subCircuitPort _id='76' portId='3' name='!(CO)' logic='negative' bitWidth='1' trigger='level' type='input' representation='binary'/>
+            <subCircuitPort _id='79' portId='4' name='!J' logic='negative' bitWidth='1' trigger='level' type='input' representation='binary'/>
+          </ports>
+        </subGraphVertice>
+      </model>
+    </containerDrawing>
+  </container>
+</metaGraph>

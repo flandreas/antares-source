@@ -82,6 +82,12 @@ class WireTap(
 
 	override val requireUniquePortNames: Boolean get() = false
 
+    override fun formNet(signalHandler: SignalHandler) {
+        super.formNet(signalHandler)
+        // A tap can drive only part of the bus. Resolve the remaining bits from the wide-side drivers.
+        wideSidePort.formNet(signalHandler)
+    }
+
 	override fun split(signal: DigitalSignal, signalHandler: SignalHandler) {
 		for (portId in 2 until 2 + tapCount.count) {
 			val port = getOutput<DigitalSignal>(portId)
