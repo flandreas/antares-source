@@ -37,6 +37,10 @@ class Concentrator(
 
 	override val typeDesc: String? get() = TYPE_DESC
 
+    // Resolve the wide bus at the output. Combining across this one-way component
+    // would feed other bus drivers back into released narrow inputs.
+    override val isNetCombiner: Boolean get() = false
+
 	/** ---- [AbstractSplitter] */
 
 	override fun createWideSidePort(): DigitalPort =
